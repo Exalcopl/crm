@@ -1354,7 +1354,7 @@ export function GanttPanelContent({
           >
             
             {/* Timeline Headers */}
-            <div style={{ display: "flex", flexDirection: "column", height: 54, borderBottom: "2px solid #30363d", background: "#161b22", position: "sticky", top: 0, zIndex: 2 }}>
+            <div style={{ display: "flex", flexDirection: "column", height: 54, borderBottom: "2px solid #30363d", background: "#161b22", position: "sticky", top: 0, zIndex: 10 }}>
               {/* Row 1: Month Headers */}
               <div style={{ display: "flex", height: 22, borderBottom: "1px solid #30363d", background: "#0d1117" }}>
                 {monthHeaderGroups.map((m, idx) => (

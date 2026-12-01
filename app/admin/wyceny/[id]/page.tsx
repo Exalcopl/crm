@@ -25,14 +25,14 @@ import { OwnerNamesProvider, useOwnerName } from "../../_lib/owner-names";
 import { InvestmentModal } from "./_components/investment-section";
 import { TasksKanban } from "./_components/tasks-kanban";
 import { QuoteValueSummary } from "./_components/quote-value-summary";
-import { HelperQuestionsSection } from "./_components/helper-questions";
+import { HelperQuestionsView, countAnsweredQuestions } from "./_components/helper-questions";
 import { QuoteFileBrowser } from "./_components/quote-file-browser";
 import { QuoteVersionsManager } from "./_components/quote-versions-manager";
 import { QuoteConfigurator } from "./_components/quote-configurator";
 import { QuoteNotesFeed } from "./_components/quote-notes-feed";
 import { CustomChecklistsHeader, type CustomList } from "../../_components/CustomChecklistsHeader";
 
-type DetailTab = "szczegoly" | "pozycje" | "pomiary" | "aktywnosc" | "powiazane";
+type DetailTab = "szczegoly" | "pozycje" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
 
 const TABS: { id: DetailTab; label: string; icon: React.ReactNode }[] = [
   { id: "szczegoly", label: "Szczegóły", icon: <I.doc s={22} /> },
@@ -184,6 +184,7 @@ export default function QuoteDetailPage({
         <QuoteDetailMain
           quote={quote}
           activeTab={activeTab}
+          onTabChange={setActiveTab}
           archived={isArchived}
           onRestore={toggleArchive}
         />
@@ -441,6 +442,22 @@ function QuoteDetailRibbon({
   onCreateOrder?: () => void;
 }) {
   const router = useRouter();
+  const answersData = useQuery(
+    api.quoteAnswers.listByQuote,
+    quote ? { quoteId: quote._id } : "skip"
+  );
+  const questionStats = useMemo(() => {
+    if (!answersData) return null;
+    return countAnsweredQuestions(
+      answersData.groups as any,
+      (answersData.answers ?? {}) as any
+    );
+  }, [answersData]);
+  const questionsLabel =
+    questionStats && questionStats.total > 0
+      ? `Pytania (${questionStats.answered}/${questionStats.total})`
+      : "Pytania";
+
   return (
     <div className="fluent-ribbon">
       <RibbonGroup label="Nawigacja">
@@ -457,6 +474,13 @@ function QuoteDetailRibbon({
             onClick={() => onTabChange(t.id)}
           />
         ))}
+        <RibbonBtn
+          icon={<I.help s={22} />}
+          label={questionsLabel}
+          active={activeTab === "pytania"}
+          disabled={disabled}
+          onClick={() => onTabChange("pytania")}
+        />
       </RibbonGroup>
       {quote && order && (
         <RibbonGroup label="Powiązane">
@@ -587,11 +611,13 @@ function QuoteLocationNoteCard({
 function QuoteDetailMain({
   quote,
   activeTab,
+  onTabChange,
   archived,
   onRestore,
 }: {
   quote: Quote;
   activeTab: DetailTab;
+  onTabChange: (tab: DetailTab) => void;
   archived: boolean;
   onRestore: () => void;
 }) {
@@ -624,21 +650,22 @@ function QuoteDetailMain({
               </Section>
             </div>
 
-            {/* Kolumna 4: Zadania + pytania pomocnicze */}
+            {/* Kolumna 4: Zadania */}
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div className="quote-widget-item">
                 <TasksKanban quote={quote} archived={archived} />
-              </div>
-              <div className="quote-widget-item">
-                <Section title="Pytania pomocnicze" icon={<I.help s={14} />}>
-                  <HelperQuestionsSection quoteId={quote._id} />
-                </Section>
               </div>
             </div>
           </div>
         ) : (
           <div className="quote-detail-main">
             {activeTab === "pozycje" && <TabPozycje quote={quote} archived={archived} />}
+            {activeTab === "pytania" && (
+              <HelperQuestionsView
+                quoteId={quote._id}
+                onGoToDetails={() => onTabChange("szczegoly")}
+              />
+            )}
             {activeTab === "pomiary" && <TabPomiary quote={quote} />}
             {activeTab === "aktywnosc" && <TabAktywnosc quote={quote} />}
             {activeTab === "powiazane" && <TabPowiazane />}

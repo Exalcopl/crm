@@ -202,11 +202,29 @@ function answerIsEmpty(answerType: AnswerType, a: Answer | undefined) {
   return true;
 }
 
-export function HelperQuestionsSection({
-  quoteId,
-}: {
-  quoteId: Id<"quotes">;
-}) {
+export function countAnsweredQuestions(
+  groups: Group[],
+  answers: Record<string, Answer>
+): { answered: number; total: number; requiredMissing: number } {
+  let total = 0;
+  let answered = 0;
+  let requiredMissing = 0;
+  for (const g of groups) {
+    for (const q of g.questions) {
+      total++;
+      const a = answers[q._id as unknown as string];
+      const empty = answerIsEmpty(q.answerType, a);
+      if (!empty) {
+        answered++;
+      } else if (q.isRequired) {
+        requiredMissing++;
+      }
+    }
+  }
+  return { answered, total, requiredMissing };
+}
+
+function useHelperQuestions(quoteId: Id<"quotes">) {
   const data = useQuery(api.quoteAnswers.listByQuote, { quoteId });
   const upsert = useMutation(api.quoteAnswers.upsert);
 
@@ -261,6 +279,16 @@ export function HelperQuestionsSection({
       for (const t of Object.values(timers)) clearTimeout(t);
     };
   }, []);
+
+  return { data, drafts, handleChange };
+}
+
+export function HelperQuestionsSection({
+  quoteId,
+}: {
+  quoteId: Id<"quotes">;
+}) {
+  const { data, drafts, handleChange } = useHelperQuestions(quoteId);
 
   if (data === undefined) {
     return (
@@ -329,6 +357,239 @@ export function HelperQuestionsSection({
                         <span
                           style={{
                             marginLeft: 6,
+                            fontSize: 11,
+                            color: "#fbbf24",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          ⚠ wymagane
+                        </span>
+                      )}
+                    </div>
+                    <AnswerInput
+                      question={q}
+                      answer={draft}
+                      onChange={(next) => handleChange(q, next)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function HelperQuestionsView({
+  quoteId,
+  onGoToDetails,
+}: {
+  quoteId: Id<"quotes">;
+  onGoToDetails?: () => void;
+}) {
+  const { data, drafts, handleChange } = useHelperQuestions(quoteId);
+
+  if (data === undefined) {
+    return (
+      <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px", color: "var(--text-muted)", fontSize: 13 }}>
+        Ładowanie pytań pomocniczych…
+      </div>
+    );
+  }
+
+  const groups = data.groups as Group[];
+  if (groups.length === 0) {
+    return (
+      <div
+        style={{
+          maxWidth: 680,
+          margin: "24px auto",
+          padding: 28,
+          borderRadius: 12,
+          border: "1px solid var(--border-subtle)",
+          background: "var(--bg-surface, #161b22)",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 12,
+        }}
+      >
+        <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
+          Brak pytań pomocniczych dla tej wyceny
+        </div>
+        <div style={{ fontSize: 13, color: "var(--text-muted)", lineHeight: 1.5 }}>
+          Wybrany typ projektu nie ma zdefiniowanych pytań pomocniczych lub wycena nie ma jeszcze przypisanego typu projektu.
+        </div>
+        {onGoToDetails && (
+          <button
+            type="button"
+            className="fluent-btn fluent-btn-primary"
+            onClick={onGoToDetails}
+            style={{ marginTop: 4 }}
+          >
+            Przejdź do Szczegółów (wybierz typ projektu)
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const { answered, total, requiredMissing } = countAnsweredQuestions(groups, drafts);
+  const progressPct = total > 0 ? Math.round((answered / total) * 100) : 0;
+
+  return (
+    <div style={{ maxWidth: 960, margin: "0 auto", padding: "8px 0 32px", display: "flex", flexDirection: "column", gap: 18 }}>
+      {/* Nagłówek + pasek postępu */}
+      <div
+        style={{
+          padding: "16px 20px",
+          borderRadius: 12,
+          border: "1px solid var(--border-subtle)",
+          background: "var(--bg-surface, #161b22)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
+              Pytania pomocnicze
+            </div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+              Uzupełniono <strong style={{ color: "var(--text-primary)" }}>{answered}</strong> z{" "}
+              <strong style={{ color: "var(--text-primary)" }}>{total}</strong> pytań ({progressPct}%)
+            </div>
+          </div>
+          <div>
+            {requiredMissing > 0 ? (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  background: "rgba(251, 191, 36, 0.14)",
+                  color: "#fbbf24",
+                  border: "1px solid rgba(251, 191, 36, 0.35)",
+                }}
+              >
+                ⚠ Brakuje {requiredMissing} {requiredMissing === 1 ? "wymaganej odpowiedzi" : "wymaganych odpowiedzi"}
+              </span>
+            ) : (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  background: "rgba(16, 185, 129, 0.14)",
+                  color: "#34d399",
+                  border: "1px solid rgba(16, 185, 129, 0.35)",
+                }}
+              >
+                ✓ Wszystkie wymagane uzupełnione
+              </span>
+            )}
+          </div>
+        </div>
+        <div
+          style={{
+            height: 6,
+            borderRadius: 999,
+            background: "rgba(255,255,255,0.08)",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              width: `${progressPct}%`,
+              height: "100%",
+              background: requiredMissing > 0 ? "#f59e0b" : "#10b981",
+              transition: "width 0.25s ease",
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Karty wg typu projektu */}
+      {groups.map((g) => {
+        const s = hexToTypeStyle(g.projectType.color);
+        const groupStats = countAnsweredQuestions([g], drafts);
+        return (
+          <div
+            key={g.projectType._id}
+            style={{
+              padding: "16px 20px",
+              borderRadius: 12,
+              border: "1px solid var(--border-subtle)",
+              background: "var(--bg-surface, #161b22)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                borderBottom: `1px solid ${s.border}`,
+                paddingBottom: 10,
+                gap: 8,
+              }}
+            >
+              <span
+                className="kanban-chip kanban-chip-type"
+                style={{
+                  background: s.bg,
+                  color: s.fg,
+                  borderColor: s.border,
+                }}
+              >
+                <span className="kanban-chip-dot" style={{ background: s.fg }} />
+                {g.projectType.name}
+              </span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                {groupStats.answered}/{groupStats.total} uzupełnionych
+              </span>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {g.questions.map((q) => {
+                const key = q._id as unknown as string;
+                const draft = drafts[key];
+                const empty = answerIsEmpty(q.answerType, draft);
+                return (
+                  <div
+                    key={q._id}
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 16,
+                      padding: "10px 12px",
+                      borderRadius: 8,
+                      background: "rgba(255,255,255,0.02)",
+                      border: "1px solid rgba(255,255,255,0.06)",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ fontSize: 13.5, color: "var(--text-primary)", flex: 1, minWidth: 220 }}>
+                      {q.text}
+                      {q.isRequired && empty && (
+                        <span
+                          style={{
+                            marginLeft: 8,
                             fontSize: 11,
                             color: "#fbbf24",
                             whiteSpace: "nowrap",
