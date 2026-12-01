@@ -121,9 +121,25 @@ export const create = mutation({
 
     const allTemplates = await ctx.db.query("checklistTemplates").collect();
     const defaultOrderTpl = allTemplates.find((t) => Boolean(t.isDefaultOrder));
-    const initialOrderChecklists = (quote.checklists && (Array.isArray(quote.checklists) ? quote.checklists.length > 0 : Object.keys(quote.checklists).length > 0))
-      ? quote.checklists
-      : (defaultOrderTpl ? defaultOrderTpl.lists : []);
+    const initialOrderChecklists = defaultOrderTpl ? defaultOrderTpl.lists : [];
+
+    const quoteItems = quote.items && quote.items.length > 0 ? quote.items : undefined;
+    const effectiveItems = quoteItems ?? (version ? version.items : []);
+    const effectiveVatRate = quote.vatRate ?? (version ? version.vatRate : 23);
+    const computedNetto =
+      effectiveItems.length > 0
+        ? Number(
+            effectiveItems
+              .reduce((sum, it) => sum + (it.valueNetto ?? 0), 0)
+              .toFixed(2),
+          )
+        : version
+          ? version.valueNetto
+          : (quote.value || 0);
+    const computedVat = Number(
+      ((computedNetto * effectiveVatRate) / 100).toFixed(2),
+    );
+    const computedBrutto = Number((computedNetto + computedVat).toFixed(2));
 
     const orderId = await ctx.db.insert("orders", {
       quoteId: args.quoteId,
@@ -134,11 +150,11 @@ export const create = mutation({
       investment: quote.investment || undefined,
       checklists: initialOrderChecklists,
       notes: undefined,
-      valueNetto: version ? version.valueNetto : (quote.value || 0),
-      valueVat: version ? version.valueVat : 0,
-      valueBrutto: version ? version.valueBrutto : (quote.value || 0),
-      vatRate: version ? version.vatRate : 23,
-      items: version ? version.items : [],
+      valueNetto: computedNetto,
+      valueVat: computedVat,
+      valueBrutto: computedBrutto,
+      vatRate: effectiveVatRate,
+      items: effectiveItems,
       clientName: quote.contact.name,
       clientEmail: quote.contact.email,
       clientPhone: quote.contact.phone,

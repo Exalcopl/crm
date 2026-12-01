@@ -182,8 +182,12 @@ export const acceptVersion = mutation({
     // Accept this version
     await ctx.db.patch(id, { status: "accepted" });
 
-    // Update the main quote value with Netto
-    await ctx.db.patch(version.quoteId, { value: version.valueNetto });
+    // Update the main quote value, items and vatRate from the accepted version
+    await ctx.db.patch(version.quoteId, {
+      value: version.valueNetto,
+      items: version.items,
+      vatRate: version.vatRate,
+    });
   },
 });
 
@@ -194,9 +198,9 @@ export const rejectVersion = mutation({
     if (!version) throw new Error("Wersja nie istnieje");
     await ctx.db.patch(id, { status: "draft" });
 
-    // If this was the accepted version, also null the quote value
+    // If this was the accepted version, also clear the quote value and items
     if (version.status === "accepted") {
-      await ctx.db.patch(version.quoteId, { value: null });
+      await ctx.db.patch(version.quoteId, { value: null, items: [] });
     }
   },
 });

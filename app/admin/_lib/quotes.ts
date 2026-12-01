@@ -39,6 +39,15 @@ export type InvestmentInfo = {
   notes?: string;
 };
 
+export type QuoteItem = {
+  lp: number;
+  description: string;
+  quantity: number | null;
+  unit?: string;
+  priceNetto: number | null;
+  valueNetto: number | null;
+};
+
 export type Quote = {
   _id: Id<"quotes">;
   /** Kod wyświetlany, np. WC-2026-0730 */
@@ -58,6 +67,8 @@ export type Quote = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   configuration?: any;
   notes?: string;
+  items?: QuoteItem[];
+  vatRate?: number;
 };
 
 export const QUOTE_STATUSES: QuoteStatus[] = [

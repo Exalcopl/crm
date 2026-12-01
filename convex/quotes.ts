@@ -1282,6 +1282,72 @@ export const updateChecklists = mutation({
   },
 });
 
+const QUOTE_ITEM_VALUE = v.object({
+  lp: v.number(),
+  description: v.string(),
+  quantity: v.union(v.number(), v.null()),
+  unit: v.optional(v.string()),
+  priceNetto: v.union(v.number(), v.null()),
+  valueNetto: v.union(v.number(), v.null()),
+});
+
+export const updateItems = mutation({
+  args: {
+    id: v.id("quotes"),
+    items: v.array(QUOTE_ITEM_VALUE),
+    vatRate: v.optional(v.number()),
+  },
+  handler: async (ctx, { id, items, vatRate }) => {
+    const callerId = await getAuthUserId(ctx);
+    if (!callerId) throw new Error("Brak autoryzacji");
+
+    const quote = await ctx.db.get(id);
+    if (!quote) throw new Error("Nie znaleziono wyceny");
+
+    const effectiveVat = vatRate ?? quote.vatRate ?? 23;
+    const valueNetto = Number(
+      items.reduce((sum, it) => sum + (it.valueNetto ?? 0), 0).toFixed(2),
+    );
+    const valueVat = Number(((valueNetto * effectiveVat) / 100).toFixed(2));
+    const valueBrutto = Number((valueNetto + valueVat).toFixed(2));
+
+    const nextQuoteValue = items.length > 0 ? valueNetto : null;
+
+    await ctx.db.patch(id, {
+      items,
+      vatRate: effectiveVat,
+      value: nextQuoteValue,
+    });
+
+    // Synchronizuj również zaakceptowaną wersję OCR, jeśli istnieje
+    const versions = await ctx.db
+      .query("quoteVersions")
+      .withIndex("by_quote", (q) => q.eq("quoteId", id))
+      .collect();
+    const accepted = versions.find((vDoc) => vDoc.status === "accepted");
+    if (accepted) {
+      await ctx.db.patch(accepted._id, {
+        items,
+        vatRate: effectiveVat,
+        valueNetto,
+        valueVat,
+        valueBrutto,
+      });
+    }
+
+    const user = await ctx.db.get(callerId);
+    await ctx.db.insert("quoteActivity", {
+      quoteId: id,
+      type: "value_updated",
+      title: "Zaktualizowano pozycje wyceny",
+      detail: `Liczba pozycji: ${items.length} · Netto: ${valueNetto.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PLN`,
+      authorId: callerId,
+      authorName: user?.name ?? user?.email ?? "Handlowiec",
+      createdAt: Date.now(),
+    });
+  },
+});
+
 
 
 

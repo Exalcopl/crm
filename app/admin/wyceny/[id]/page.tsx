@@ -18,6 +18,7 @@ import {
   formatDeadline,
   ownerInitials,
   type Quote,
+  type QuoteItem,
   type InvestmentInfo,
 } from "../../_lib/quotes";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
@@ -29,7 +30,6 @@ import { QuoteFileBrowser } from "./_components/quote-file-browser";
 import { QuoteVersionsManager } from "./_components/quote-versions-manager";
 import { QuoteConfigurator } from "./_components/quote-configurator";
 import { QuoteNotesFeed } from "./_components/quote-notes-feed";
-import { CustomChecklistsHeader, type CustomList } from "../../_components/CustomChecklistsHeader";
 
 type DetailTab = "szczegoly" | "pozycje" | "pliki" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
 
@@ -191,6 +191,7 @@ export default function QuoteDetailPage({
       >
         <QuoteDetailMain
           quote={quote}
+          acceptedVersion={acceptedVersion}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onBack={() => router.push(isArchived ? "/admin/archiwum" : "/admin/wyceny")}
@@ -833,8 +834,409 @@ function QuoteFilesSideRibbon({
   );
 }
 
+function QuoteItemsManager({
+  quote,
+  acceptedVersion,
+  archived,
+}: {
+  quote: Quote;
+  acceptedVersion?: {
+    items?: QuoteItem[];
+    vatRate?: number;
+    valueNetto?: number;
+    valueVat?: number;
+    valueBrutto?: number;
+    title?: string;
+  };
+  archived: boolean;
+}) {
+  const updateItems = useMutation(api.quotes.updateItems);
+
+  const sourceItems = useMemo<QuoteItem[]>(() => {
+    if (quote.items && quote.items.length > 0) return quote.items;
+    if (acceptedVersion?.items && acceptedVersion.items.length > 0) {
+      return acceptedVersion.items;
+    }
+    return [];
+  }, [quote.items, acceptedVersion?.items]);
+
+  const sourceVatRate = quote.vatRate ?? acceptedVersion?.vatRate ?? 23;
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [items, setItems] = useState<QuoteItem[]>(sourceItems);
+  const [vatRate, setVatRate] = useState<number>(sourceVatRate);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setItems(sourceItems);
+      setVatRate(sourceVatRate);
+    }
+  }, [sourceItems, sourceVatRate, isEditing]);
+
+  function handleAddItem() {
+    const nextLp = items.length > 0 ? Math.max(...items.map((i) => i.lp)) + 1 : 1;
+    setItems([
+      ...items,
+      {
+        lp: nextLp,
+        description: "",
+        quantity: 1,
+        unit: "szt.",
+        priceNetto: 0,
+        valueNetto: 0,
+      },
+    ]);
+  }
+
+  function handleRemoveItem(lp: number) {
+    const filtered = items.filter((i) => i.lp !== lp);
+    const renumbered = filtered.map((item, idx) => ({
+      ...item,
+      lp: idx + 1,
+    }));
+    setItems(renumbered);
+  }
+
+  function handleFieldChange(lp: number, field: keyof QuoteItem, value: any) {
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.lp !== lp) return item;
+        const next = { ...item, [field]: value };
+        if (field === "quantity" || field === "priceNetto") {
+          const qty = field === "quantity" ? value : item.quantity;
+          const price = field === "priceNetto" ? value : item.priceNetto;
+          next.valueNetto = Number(((qty || 0) * (price || 0)).toFixed(2));
+        }
+        return next;
+      }),
+    );
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      const validItems: QuoteItem[] = items.map((item, idx) => ({
+        lp: idx + 1,
+        description: item.description.trim() || "Pozycja bez nazwy",
+        quantity: item.quantity != null ? Number(item.quantity) : null,
+        unit: item.unit ? item.unit.trim() : undefined,
+        priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
+        valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+      }));
+      await updateItems({ id: quote._id, items: validItems, vatRate });
+      toast.success("Zapisano pozycje wyceny");
+      setIsEditing(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd zapisu pozycji");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const activeRows = isEditing ? items : sourceItems;
+  const activeVat = isEditing ? vatRate : sourceVatRate;
+
+  const totalNetto =
+    activeRows.length > 0
+      ? Number(activeRows.reduce((acc, item) => acc + (item.valueNetto || 0), 0).toFixed(2))
+      : isEditing
+        ? 0
+        : (acceptedVersion?.valueNetto ?? quote.value ?? 0);
+  const totalVat = Number(((totalNetto * activeVat) / 100).toFixed(2));
+  const totalBrutto = Number((totalNetto + totalVat).toFixed(2));
+
+  return (
+    <div
+      style={{
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
+        borderRadius: 10,
+        overflow: "hidden",
+      }}
+    >
+      <div
+        style={{
+          padding: "12px 16px",
+          borderBottom: "1px solid var(--border-subtle)",
+          background: "var(--bg-titlebar)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ color: "var(--text-muted)", display: "inline-flex" }}>
+            <I.box s={14} />
+          </span>
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: "var(--text-secondary)",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+            }}
+          >
+            Pozycje wyceny
+          </span>
+          {activeRows.length > 0 && (
+            <span className="quote-files-count">{activeRows.length}</span>
+          )}
+        </div>
+
+        {!archived &&
+          (!isEditing ? (
+            <button
+              type="button"
+              className="fluent-btn fluent-btn-sm"
+              onClick={() => setIsEditing(true)}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
+              <I.edit s={13} /> Edytuj pozycje
+            </button>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
+                <span>VAT:</span>
+                <select
+                  value={vatRate}
+                  onChange={(e) => setVatRate(Number(e.target.value))}
+                  disabled={saving}
+                  style={{
+                    background: "#0d1117",
+                    border: "1px solid #30363d",
+                    color: "#f0f6fc",
+                    borderRadius: 4,
+                    padding: "3px 8px",
+                    fontSize: 12,
+                  }}
+                >
+                  <option value={8}>8%</option>
+                  <option value={23}>23%</option>
+                  <option value={0}>0%</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                className="fluent-btn fluent-btn-sm"
+                onClick={handleAddItem}
+                disabled={saving}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  background: "#21262d",
+                  color: "#c9d1d9",
+                }}
+              >
+                <I.plus s={13} /> Dodaj pozycję
+              </button>
+              <button
+                type="button"
+                className="fluent-btn fluent-btn-ghost fluent-btn-sm"
+                onClick={() => setIsEditing(false)}
+                disabled={saving}
+              >
+                Anuluj
+              </button>
+              <button
+                type="button"
+                className="fluent-btn fluent-btn-primary fluent-btn-sm"
+                onClick={() => void handleSave()}
+                disabled={saving}
+              >
+                {saving ? "Zapisywanie…" : "Zapisz"}
+              </button>
+            </div>
+          ))}
+      </div>
+
+      <div style={{ overflowX: "auto" }}>
+        <table className="qvm-items-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th className="qvm-th" style={{ width: 50 }}>Lp.</th>
+              <th className="qvm-th">Opis</th>
+              <th className="qvm-th" style={{ width: 95 }}>Ilość</th>
+              <th className="qvm-th" style={{ width: 85 }}>Jedn.</th>
+              <th className="qvm-th" style={{ width: 130 }}>Cena netto</th>
+              <th className="qvm-th" style={{ width: 140 }}>Wartość netto</th>
+              {isEditing && <th className="qvm-th" style={{ width: 60, textAlign: "center" }}>Akcja</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {activeRows.length === 0 ? (
+              <tr>
+                <td colSpan={isEditing ? 7 : 6} style={{ textAlign: "center", padding: 28, color: "#8b949e", fontSize: 13 }}>
+                  {isEditing
+                    ? "Kliknij „+ Dodaj pozycję”, aby dodać pierwszy wiersz."
+                    : "Brak pozycji wyceny — dodaj pozycje ręcznie lub zaakceptuj ofertę w zakładce „Wycena”."}
+                </td>
+              </tr>
+            ) : (
+              activeRows.map((row) => (
+                <tr key={row.lp} className="qvm-tr">
+                  <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
+                  <td className="qvm-td">
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={row.description}
+                        onChange={(e) => handleFieldChange(row.lp, "description", e.target.value)}
+                        style={{
+                          width: "100%",
+                          background: "#0d1117",
+                          border: "1px solid #30363d",
+                          color: "white",
+                          borderRadius: 4,
+                          padding: "4px 8px",
+                          fontSize: 13,
+                        }}
+                        placeholder="Wpisz opis pozycji..."
+                      />
+                    ) : (
+                      row.description
+                    )}
+                  </td>
+                  <td className="qvm-td">
+                    {isEditing ? (
+                      <input
+                        type="number"
+                        step="any"
+                        value={row.quantity ?? ""}
+                        onChange={(e) =>
+                          handleFieldChange(
+                            row.lp,
+                            "quantity",
+                            e.target.value === "" ? null : Number(e.target.value),
+                          )
+                        }
+                        style={{
+                          width: "100%",
+                          background: "#0d1117",
+                          border: "1px solid #30363d",
+                          color: "white",
+                          borderRadius: 4,
+                          padding: "4px 8px",
+                          fontSize: 13,
+                        }}
+                      />
+                    ) : (
+                      row.quantity ?? "—"
+                    )}
+                  </td>
+                  <td className="qvm-td">
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={row.unit ?? ""}
+                        onChange={(e) =>
+                          handleFieldChange(
+                            row.lp,
+                            "unit",
+                            e.target.value === "" ? undefined : e.target.value,
+                          )
+                        }
+                        style={{
+                          width: "100%",
+                          background: "#0d1117",
+                          border: "1px solid #30363d",
+                          color: "white",
+                          borderRadius: 4,
+                          padding: "4px 8px",
+                          fontSize: 13,
+                        }}
+                        placeholder="szt."
+                      />
+                    ) : (
+                      row.unit ?? "—"
+                    )}
+                  </td>
+                  <td className="qvm-td">
+                    {isEditing ? (
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={row.priceNetto ?? ""}
+                        onChange={(e) =>
+                          handleFieldChange(
+                            row.lp,
+                            "priceNetto",
+                            e.target.value === "" ? null : Number(e.target.value),
+                          )
+                        }
+                        style={{
+                          width: "100%",
+                          background: "#0d1117",
+                          border: "1px solid #30363d",
+                          color: "white",
+                          borderRadius: 4,
+                          padding: "4px 8px",
+                          fontSize: 13,
+                        }}
+                      />
+                    ) : row.priceNetto != null ? (
+                      `${formatPLN(row.priceNetto)} PLN`
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td className="qvm-td" style={{ fontWeight: 600 }}>
+                    {formatPLN(row.valueNetto || 0)} PLN
+                  </td>
+                  {isEditing && (
+                    <td className="qvm-td" style={{ textAlign: "center" }}>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        style={{ color: "#ffb4af" }}
+                        onClick={() => handleRemoveItem(row.lp)}
+                        title="Usuń pozycję"
+                      >
+                        <I.trash s={14} />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div
+        style={{
+          padding: "12px 16px",
+          background: "#161b22",
+          borderTop: "1px solid var(--border-subtle)",
+          display: "flex",
+          justifyContent: "flex-end",
+          gap: 24,
+          fontSize: 13,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          Netto: <strong>{formatPLN(totalNetto)} PLN</strong>
+        </div>
+        <div>
+          VAT ({activeVat}%): <strong>{formatPLN(totalVat)} PLN</strong>
+        </div>
+        <div>
+          Brutto: <strong style={{ color: "#3fb950" }}>{formatPLN(totalBrutto)} PLN</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function QuoteDetailMain({
   quote,
+  acceptedVersion,
   activeTab,
   onTabChange,
   onBack,
@@ -845,6 +1247,7 @@ function QuoteDetailMain({
   onCloseNotes,
 }: {
   quote: Quote;
+  acceptedVersion?: any;
   activeTab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
   onBack: () => void;
@@ -865,7 +1268,6 @@ function QuoteDetailMain({
             quote={quote}
             archived={archived}
             onOpenInvestmentModal={() => setIsInvestmentOpen(true)}
-            hideChecklists={activeTab === "pytania"}
           />
         )}
         {activeTab === "pytania" ? (
@@ -894,7 +1296,15 @@ function QuoteDetailMain({
               }
             />
           </div>
-        ) : activeTab === "szczegoly" ? null : (
+        ) : activeTab === "szczegoly" ? (
+          <div className="quote-detail-main">
+            <QuoteItemsManager
+              quote={quote}
+              acceptedVersion={acceptedVersion}
+              archived={archived}
+            />
+          </div>
+        ) : (
           <div className="quote-detail-main">
             {activeTab === "pozycje" && <TabPozycje quote={quote} archived={archived} />}
             {activeTab === "pomiary" && <TabPomiary quote={quote} />}
@@ -1113,33 +1523,14 @@ function ClientContactStrip({ quote }: { quote: Quote }) {
   );
 }
 
-function QuoteHeaderChecklists({ quote, archived }: { quote: Quote; archived: boolean }) {
-  const updateChecklistsMut = useMutation(api.quotes.updateChecklists);
-
-  async function handleSave(updatedLists: CustomList[]) {
-    if (archived) return;
-    await updateChecklistsMut({ id: quote._id, checklists: updatedLists });
-  }
-
-  return (
-    <CustomChecklistsHeader
-      initialChecklists={(quote as any).checklists}
-      onSave={handleSave}
-      disabled={archived}
-    />
-  );
-}
-
 function QuoteDetailHeader({
   quote,
   archived,
   onOpenInvestmentModal,
-  hideChecklists = false,
 }: {
   quote: Quote;
   archived: boolean;
   onOpenInvestmentModal?: () => void;
-  hideChecklists?: boolean;
 }) {
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const setStatusMutation = useMutation(api.quotes.setStatus);
@@ -1475,7 +1866,6 @@ function QuoteDetailHeader({
         onStatusChange={handleStatusChange}
         isCompact={true}
       />
-      {!hideChecklists && <QuoteHeaderChecklists quote={quote} archived={archived} />}
       {isInvestmentOpen && (
         <InvestmentModal
           quote={quote}

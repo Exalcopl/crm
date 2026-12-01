@@ -7354,8 +7354,9 @@ select.fluent-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 4px 10px;
+  min-height: 30px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-titlebar);
   flex-shrink: 0;

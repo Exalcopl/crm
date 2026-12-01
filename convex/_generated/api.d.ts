@@ -65,6 +65,7 @@ import type * as testing_notifications from "../testing_notifications.js";
 import type * as testing_orders from "../testing_orders.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_question_lists from "../testing_question_lists.js";
+import type * as testing_quote_items from "../testing_quote_items.js";
 import type * as testing_quote_search from "../testing_quote_search.js";
 import type * as testing_search from "../testing_search.js";
 import type * as testing_sub_orders from "../testing_sub_orders.js";
@@ -137,6 +138,7 @@ declare const fullApi: ApiFromModules<{
   testing_orders: typeof testing_orders;
   testing_partners: typeof testing_partners;
   testing_question_lists: typeof testing_question_lists;
+  testing_quote_items: typeof testing_quote_items;
   testing_quote_search: typeof testing_quote_search;
   testing_search: typeof testing_search;
   testing_sub_orders: typeof testing_sub_orders;

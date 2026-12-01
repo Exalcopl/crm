@@ -1017,52 +1017,51 @@ export function QuoteFileBrowser({
           ) : (
             <>
               <header className="quote-files-preview-head">
-                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                  <FileSvg name={preview.item.name} mimeType={preview.item.mimeType} size={18} />
-                  <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: "var(--text-primary)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                      title={preview.item.name}
-                    >
-                      {preview.item.name}
-                    </div>
-                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                      {formatFileSize(preview.item.size)}
-                      {preview.item.lastModifiedDateTime
-                        ? ` · ${fmtDate(preview.item.lastModifiedDateTime)}`
-                        : ""}
-                    </div>
-                  </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+                  <FileSvg name={preview.item.name} mimeType={preview.item.mimeType} size={13} />
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: "var(--text-primary)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                    title={preview.item.name}
+                  >
+                    {preview.item.name}
+                  </span>
+                  <span style={{ fontSize: 11, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                    {formatFileSize(preview.item.size)}
+                  </span>
                 </div>
 
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
                   {preview.blobUrl && (
                     <a
                       href={preview.blobUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="fluent-btn fluent-btn-ghost"
-                      style={{ fontSize: 11.5, padding: "4px 10px", textDecoration: "none" }}
+                      className="quote-detail-files-refresh"
+                      style={{ textDecoration: "none" }}
+                      title="Otwórz w nowej karcie"
                     >
-                      Otwórz w nowej karcie
+                      <Icon s={13} sw={1.8}>
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                        <path d="M15 3h6v6" />
+                        <path d="M10 14 21 3" />
+                      </Icon>
                     </a>
                   )}
                   <button
                     type="button"
-                    className="fluent-btn fluent-btn-ghost"
-                    style={{ fontSize: 11.5, padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: 5 }}
+                    className="quote-detail-files-refresh"
                     disabled={downloading}
                     onClick={() => void handleDownload(preview.item, preview.blobUrl)}
+                    title={downloading ? "Pobieranie…" : "Pobierz plik"}
                   >
                     <I.download s={13} />
-                    <span>{downloading ? "Pobieranie…" : "Pobierz"}</span>
                   </button>
                   <button
                     type="button"
@@ -1070,7 +1069,7 @@ export function QuoteFileBrowser({
                     onClick={closePreview}
                     title="Zamknij podgląd"
                   >
-                    <I.x s={14} />
+                    <I.x s={13} />
                   </button>
                 </div>
               </header>
@@ -1118,7 +1117,7 @@ export function QuoteFileBrowser({
                   (isPdf(preview.item.name) ||
                     preview.item.mimeType === "application/pdf") && (
                     <iframe
-                      src={preview.blobUrl}
+                      src={`${preview.blobUrl}#toolbar=0&navpanes=0`}
                       className="quote-files-preview-iframe"
                       title={preview.item.name}
                     />

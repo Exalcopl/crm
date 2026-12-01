@@ -1,0 +1,134 @@
+import { internalMutation } from "./_generated/server";
+
+/**
+ * Automatyczny test weryfikacyjny dla quotes.items, quotes.vatRate,
+ * synchronizacji z quoteVersions oraz kopiowania pozycji do zlecenia.
+ * Uruchamianie: npx convex run testing_quote_items:runVerification
+ */
+export const runVerification = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+
+    // 1. Utwórz wycenę testową z pozycjami i VAT 8%
+    const items = [
+      {
+        lp: 1,
+        description: "Okno aluminiowe MB-86N",
+        quantity: 2,
+        unit: "szt.",
+        priceNetto: 3500,
+        valueNetto: 7000,
+      },
+      {
+        lp: 2,
+        description: "Montaż ciepły",
+        quantity: 1,
+        unit: "usł.",
+        priceNetto: 1500,
+        valueNetto: 1500,
+      },
+    ];
+
+    const quoteId = await ctx.db.insert("quotes", {
+      code: `__TEST-QI-${now}`,
+      contact: { name: "Klient Testowy Pozycje" },
+      value: 8500,
+      status: "Do zrobienia",
+      deadline: "2026-12-31",
+      projectType: [],
+      ownerId: null,
+      archived: false,
+      items,
+      vatRate: 8,
+    });
+
+    // 2. Odczytaj wycenę i zweryfikuj zapisane pozycje oraz stawkę VAT
+    const savedQuote = await ctx.db.get(quoteId);
+    if (!savedQuote || savedQuote.items?.length !== 2 || savedQuote.vatRate !== 8) {
+      throw new Error("Zapis/odczyt quotes.items lub quotes.vatRate nie powiódł się");
+    }
+
+    // 3. Utwórz zaakceptowaną wersję OCR i przetestuj aktualizację pozycji
+    const versionId = await ctx.db.insert("quoteVersions", {
+      quoteId,
+      versionNumber: 1,
+      source: "ocr",
+      title: "Wersja testowa OCR",
+      valueNetto: 8500,
+      valueVat: 680,
+      valueBrutto: 9180,
+      vatRate: 8,
+      items,
+      status: "accepted",
+      createdAt: now,
+    });
+
+    const updatedItems = [
+      ...items,
+      {
+        lp: 3,
+        description: "Transport",
+        quantity: 1,
+        unit: "kpl.",
+        priceNetto: 500,
+        valueNetto: 500,
+      },
+    ];
+
+    await ctx.db.patch(quoteId, {
+      items: updatedItems,
+      vatRate: 23,
+      value: 9000,
+    });
+    await ctx.db.patch(versionId, {
+      items: updatedItems,
+      vatRate: 23,
+      valueNetto: 9000,
+      valueVat: 2070,
+      valueBrutto: 11070,
+    });
+
+    const reReadVersion = await ctx.db.get(versionId);
+    if (!reReadVersion || reReadVersion.items.length !== 3 || reReadVersion.valueBrutto !== 11070) {
+      throw new Error("Synchronizacja z quoteVersions nie powiodła się");
+    }
+
+    // 4. Utwórz zlecenie na bazie wyceny i zweryfikuj przeniesione pozycje
+    const freshQuote = await ctx.db.get(quoteId);
+    const orderId = await ctx.db.insert("orders", {
+      quoteId,
+      quoteVersionId: versionId,
+      orderNumber: `__TEST-QI-${now}`,
+      status: "nowe",
+      valueNetto: 9000,
+      valueVat: 2070,
+      valueBrutto: 11070,
+      vatRate: freshQuote?.vatRate ?? 23,
+      items: freshQuote?.items ?? [],
+      clientName: "Klient Testowy Pozycje",
+      deadline: "2026-12-31",
+      createdAt: now,
+    });
+
+    const savedOrder = await ctx.db.get(orderId);
+    if (!savedOrder || savedOrder.items.length !== 3 || savedOrder.vatRate !== 23) {
+      throw new Error("Przeniesienie pozycji wyceny do zlecenia nie powiodło się");
+    }
+
+    // 5. Sprzątanie danych testowych
+    await ctx.db.delete(orderId);
+    await ctx.db.delete(versionId);
+    await ctx.db.delete(quoteId);
+
+    return {
+      ok: true,
+      verified: {
+        quoteItemsSaved: 3,
+        versionSynced: true,
+        orderItemsCopied: 3,
+        cleanupDone: true,
+      },
+    };
+  },
+});

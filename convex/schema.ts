@@ -223,6 +223,19 @@ export default defineSchema({
     notes: v.optional(v.string()),
     checklists: v.optional(v.any()),
     questionListIds: v.optional(v.array(v.id("questionLists"))),
+    items: v.optional(
+      v.array(
+        v.object({
+          lp: v.number(),
+          description: v.string(),
+          quantity: v.union(v.number(), v.null()),
+          unit: v.optional(v.string()),
+          priceNetto: v.union(v.number(), v.null()),
+          valueNetto: v.union(v.number(), v.null()),
+        }),
+      ),
+    ),
+    vatRate: v.optional(v.number()),
     publicUploadToken: v.optional(v.string()),
     publicUploadTokenExpiresAt: v.optional(v.number()),
     sharepoint: v.optional(
