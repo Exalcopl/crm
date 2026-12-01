@@ -414,8 +414,7 @@ export default function ProjectTypesPage() {
     <main className="users-content">
       <div className="users-toolbar">
         <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-          Typy projektów definiują kategorie wycen oraz pytania pomocnicze, które konsultant
-          wypełnia podczas rozmowy z klientem.
+          Typy projektów definiują kategorie wycen, galerię zdjęć oraz domyślne zadania.
         </div>
         <div style={{ flex: 1 }} />
         <button
@@ -439,7 +438,6 @@ export default function ProjectTypesPage() {
               <th>Kategoria</th>
               <th style={{ width: 60, textAlign: "center" }}>Kod</th>
               <th>Opis</th>
-              <th style={{ width: 100, textAlign: "center" }}>Pytania</th>
               <th style={{ width: 100, textAlign: "center" }}>Galeria</th>
               <th style={{ width: 100, textAlign: "center" }}>Zadania</th>
               <th style={{ width: 110, textAlign: "center" }}>Status</th>
@@ -449,7 +447,7 @@ export default function ProjectTypesPage() {
           <tbody>
             {types.length === 0 ? (
               <tr>
-                <td colSpan={10} className="users-empty">
+                <td colSpan={9} className="users-empty">
                   Brak typów. Dodaj pierwszy, klikając <strong>Dodaj typ</strong>.
                 </td>
               </tr>
@@ -498,15 +496,6 @@ export default function ProjectTypesPage() {
                     </td>
                     <td style={{ color: "var(--text-muted)", fontSize: 12 }}>
                       {t.description || "—"}
-                    </td>
-                    <td style={{ textAlign: "center" }}>
-                      <Link
-                        href={`/admin/projekt/typy/${t._id}/pytania`}
-                        className="users-btn users-btn-ghost"
-                        style={{ padding: "3px 10px", fontSize: 12 }}
-                      >
-                        {t.questionsCount} <I.edit s={12} />
-                      </Link>
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <Link

@@ -139,6 +139,47 @@ export default defineSchema({
     .index("by_quote_projectType", ["quoteId", "projectTypeId"])
     .index("by_question", ["questionId"]),
 
+  questionLists: defineTable({
+    name: v.string(),
+    color: v.string(),
+    description: v.optional(v.string()),
+    isActive: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_name", ["name"]),
+
+  questionListItems: defineTable({
+    listId: v.id("questionLists"),
+    text: v.string(),
+    answerType: v.union(
+      v.literal("text"),
+      v.literal("boolean"),
+      v.literal("number"),
+    ),
+    units: v.optional(v.array(v.string())),
+    isRequired: v.boolean(),
+    isActive: v.boolean(),
+    order: v.number(),
+  })
+    .index("by_list", ["listId"])
+    .index("by_list_order", ["listId", "order"]),
+
+  quoteQuestionAnswers: defineTable({
+    quoteId: v.id("quotes"),
+    listId: v.id("questionLists"),
+    questionId: v.id("questionListItems"),
+    textValue: v.optional(v.string()),
+    booleanValue: v.optional(v.boolean()),
+    numberValue: v.optional(v.number()),
+    numberUnit: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_quote", ["quoteId"])
+    .index("by_quote_question", ["quoteId", "questionId"])
+    .index("by_quote_list", ["quoteId", "listId"])
+    .index("by_question", ["questionId"])
+    .index("by_list", ["listId"]),
+
   quotes: defineTable({
     code: v.string(),
     customLabel: v.optional(v.string()),
@@ -181,6 +222,7 @@ export default defineSchema({
     calculator: v.optional(v.any()),
     notes: v.optional(v.string()),
     checklists: v.optional(v.any()),
+    questionListIds: v.optional(v.array(v.id("questionLists"))),
     publicUploadToken: v.optional(v.string()),
     publicUploadTokenExpiresAt: v.optional(v.number()),
     sharepoint: v.optional(
@@ -600,6 +642,7 @@ export default defineSchema({
             id: v.string(),
             label: v.string(),
             checked: v.boolean(),
+            level: v.optional(v.number()),
           })
         ),
       })
@@ -614,6 +657,7 @@ export default defineSchema({
             id: v.string(),
             label: v.string(),
             checked: v.boolean(),
+            level: v.optional(v.number()),
           })
         ),
       })

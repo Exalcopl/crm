@@ -1,6 +1,13 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
+const templateItemValidator = v.object({
+  id: v.string(),
+  label: v.string(),
+  checked: v.boolean(),
+  level: v.optional(v.number()),
+});
+
 /** Pobiera listę zapisanych szablonów checklist */
 export const list = query({
   args: {},
@@ -18,13 +25,7 @@ export const saveTemplate = mutation({
         id: v.string(),
         title: v.string(),
         color: v.string(),
-        items: v.array(
-          v.object({
-            id: v.string(),
-            label: v.string(),
-            checked: v.boolean(),
-          })
-        ),
+        items: v.array(templateItemValidator),
       })
     ),
   },
@@ -47,13 +48,7 @@ export const saveSingleTemplate = mutation({
       id: v.string(),
       title: v.string(),
       color: v.string(),
-      items: v.array(
-        v.object({
-          id: v.string(),
-          label: v.string(),
-          checked: v.boolean(),
-        })
-      ),
+      items: v.array(templateItemValidator),
     }),
   },
   handler: async (ctx, { name, singleList }) => {
@@ -77,13 +72,7 @@ export const updateSingleTemplate = mutation({
       id: v.string(),
       title: v.string(),
       color: v.string(),
-      items: v.array(
-        v.object({
-          id: v.string(),
-          label: v.string(),
-          checked: v.boolean(),
-        })
-      ),
+      items: v.array(templateItemValidator),
     }),
   },
   handler: async (ctx, { id, name, singleList }) => {
@@ -130,13 +119,7 @@ export const updateTemplate = mutation({
         id: v.string(),
         title: v.string(),
         color: v.string(),
-        items: v.array(
-          v.object({
-            id: v.string(),
-            label: v.string(),
-            checked: v.boolean(),
-          })
-        ),
+        items: v.array(templateItemValidator),
       })
     ),
   },

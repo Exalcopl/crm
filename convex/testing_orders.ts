@@ -548,3 +548,103 @@ export const testHideInGantt = mutation({
     }
   },
 });
+
+export const testChecklistTemplateNesting = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const singleList = {
+      id: `list_test_${now}`,
+      title: "Testowa lista",
+      color: "#3b82f6",
+      items: [
+        { id: "i1", label: "Zadanie główne", checked: false, level: 0 },
+        { id: "i2", label: "Podzadanie poziom 1", checked: false, level: 1 },
+        { id: "i3", label: "Podzadanie poziom 2", checked: false, level: 2 },
+      ],
+    };
+
+    const templateId = await ctx.db.insert("checklistTemplates", {
+      name: `TEST-NESTING-${now}`,
+      scope: "single",
+      lists: [singleList],
+      singleList,
+      createdAt: now,
+    });
+
+    try {
+      const saved = await ctx.db.get(templateId);
+      if (!saved?.singleList) {
+        throw new Error("Template was not saved");
+      }
+      const levels = saved.singleList.items.map((i) => i.level ?? 0);
+      if (levels[0] !== 0 || levels[1] !== 1 || levels[2] !== 2) {
+        throw new Error(`Unexpected levels: ${JSON.stringify(levels)}`);
+      }
+
+      const updatedList = {
+        ...saved.singleList,
+        items: saved.singleList.items.map((i) =>
+          i.id === "i2" ? { ...i, level: 0 } : i
+        ),
+      };
+      await ctx.db.patch(templateId, {
+        lists: [updatedList],
+        singleList: updatedList,
+      });
+
+      const reloaded = await ctx.db.get(templateId);
+      if (reloaded?.singleList?.items[1]?.level !== 0) {
+        throw new Error("Updated level was not persisted");
+      }
+
+      return "testChecklistTemplateNesting passed!";
+    } finally {
+      await ctx.db.delete(templateId);
+    }
+  },
+});
+
+export const seedSampleQuestionsForType = mutation({
+  args: { projectTypeId: v.id("projectTypes") },
+  handler: async (ctx, { projectTypeId }) => {
+    const existing = await ctx.db
+      .query("projectTypeQuestions")
+      .withIndex("by_projectType", (q) => q.eq("projectTypeId", projectTypeId))
+      .collect();
+    if (existing.length > 0) {
+      return `Already has ${existing.length} questions`;
+    }
+
+    const samples: Array<{
+      text: string;
+      answerType: "text" | "boolean" | "number";
+      units?: string[];
+      isRequired: boolean;
+    }> = [
+      { text: "Kolor profili (RAL / struktura)", answerType: "text", isRequired: true },
+      { text: "System profilowy (np. Aluprof MB-79N, MB-86N)", answerType: "text", isRequired: true },
+      { text: "Czy wymagany jest montaż ciepły (taśmy / EPDM)?", answerType: "boolean", isRequired: true },
+      { text: "Czy wymagane jest szkło bezpieczne / hartowane?", answerType: "boolean", isRequired: true },
+      { text: "Czy w wycenie uwzględnić demontaż starej stolarki?", answerType: "boolean", isRequired: false },
+      { text: "Łączna powierzchnia przeszkleń", answerType: "number", units: ["m²"], isRequired: false },
+      { text: "Maksymalna wysokość konstrukcji", answerType: "number", units: ["mm", "cm", "m"], isRequired: false },
+      { text: "Piętro / dostępność dźwigu lub podnośnika", answerType: "text", isRequired: false },
+    ];
+
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      await ctx.db.insert("projectTypeQuestions", {
+        projectTypeId,
+        text: s.text,
+        answerType: s.answerType,
+        units: s.units,
+        isRequired: s.isRequired,
+        isActive: true,
+        order: i,
+      });
+    }
+
+    return `Seeded ${samples.length} sample questions`;
+  },
+});

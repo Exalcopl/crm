@@ -5,7 +5,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { COLOR_PALETTE, type CustomList } from "../../_components/CustomChecklistsHeader";
-import { CheckSquare, Plus, Trash2, X, Palette, Check } from "lucide-react";
+import { CheckSquare, Plus, Trash2, X, Palette, Check, IndentIncrease, IndentDecrease } from "lucide-react";
 import { toast } from "sonner";
 
 interface TemplateEditorModalProps {
@@ -100,6 +100,22 @@ export function TemplateEditorModal({
     );
   }
 
+  function handleChangeItemLevel(listId: string, itemId: string, delta: -1 | 1) {
+    setLists((prev) =>
+      prev.map((l) => {
+        if (l.id !== listId) return l;
+        return {
+          ...l,
+          items: l.items.map((i) => {
+            if (i.id !== itemId) return i;
+            const nextLevel = Math.max(0, Math.min(3, (i.level ?? 0) + delta));
+            return { ...i, level: nextLevel };
+          }),
+        };
+      })
+    );
+  }
+
   async function handleSave() {
     const cleanName = name.trim();
     if (!cleanName) {
@@ -111,18 +127,28 @@ export function TemplateEditorModal({
       return;
     }
 
+    const cleanLists = lists.map((l) => ({
+      ...l,
+      items: l.items.map((i) => ({
+        id: i.id,
+        label: i.label,
+        checked: i.checked,
+        ...(i.level && i.level > 0 ? { level: i.level } : {}),
+      })),
+    }));
+
     try {
       if (initialData?.id) {
         await updateTemplateMut({
           id: initialData.id,
           name: cleanName,
-          lists,
+          lists: cleanLists,
         });
         toast.success(`Zaktualizowano szablon „${cleanName}”`);
       } else {
         await saveTemplateMut({
           name: cleanName,
-          lists,
+          lists: cleanLists,
         });
         toast.success(`Utworzono szablon „${cleanName}”`);
       }
@@ -366,33 +392,61 @@ export function TemplateEditorModal({
 
                   {/* Items List */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, overflowY: "auto" }}>
-                    {list.items.map((item) => (
-                      <div
-                        key={item.id}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 6,
-                          background: "#161b22",
-                          padding: "3px 6px",
-                          borderRadius: 4,
-                          fontSize: 11,
-                          color: "#c9d1d9",
-                        }}
-                      >
-                        <span>{item.label}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(list.id, item.id)}
-                          style={{ background: "none", border: "none", color: "#484f58", cursor: "pointer", padding: 1 }}
-                          onMouseEnter={(e) => (e.currentTarget.style.color = "#f85149")}
-                          onMouseLeave={(e) => (e.currentTarget.style.color = "#484f58")}
+                    {list.items.map((item) => {
+                      const level = item.level ?? 0;
+                      return (
+                        <div
+                          key={item.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 6,
+                            marginLeft: level * 14,
+                            background: "#161b22",
+                            borderLeft: level > 0 ? `2px solid ${list.color}cc` : "none",
+                            padding: "3px 6px",
+                            borderRadius: 4,
+                            fontSize: 11,
+                            color: "#c9d1d9",
+                          }}
                         >
-                          <X size={11} />
-                        </button>
-                      </div>
-                    ))}
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0 }}>
+                            {level > 0 && <span style={{ color: list.color, fontWeight: 700 }}>↳</span>}
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+                          </span>
+                          <div style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              onClick={() => handleChangeItemLevel(list.id, item.id, -1)}
+                              disabled={level === 0}
+                              style={{ background: "none", border: "none", color: level === 0 ? "#30363d" : "#8b949e", cursor: level === 0 ? "default" : "pointer", padding: 1, display: "flex" }}
+                              title="Zmniejsz wcięcie"
+                            >
+                              <IndentDecrease size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleChangeItemLevel(list.id, item.id, 1)}
+                              disabled={level >= 3}
+                              style={{ background: "none", border: "none", color: level >= 3 ? "#30363d" : "#8b949e", cursor: level >= 3 ? "default" : "pointer", padding: 1, display: "flex" }}
+                              title="Zagnieźdź jako podzadanie"
+                            >
+                              <IndentIncrease size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(list.id, item.id)}
+                              style={{ background: "none", border: "none", color: "#484f58", cursor: "pointer", padding: 1, display: "flex" }}
+                              onMouseEnter={(e) => (e.currentTarget.style.color = "#f85149")}
+                              onMouseLeave={(e) => (e.currentTarget.style.color = "#484f58")}
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Add item input */}

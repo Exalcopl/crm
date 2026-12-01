@@ -1,32 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { TemplateEditorModal } from "./_components/TemplateEditorModal";
 import { SingleTemplateEditorModal } from "./_components/SingleTemplateEditorModal";
 import { type CustomList } from "../_components/CustomChecklistsHeader";
-import { CheckSquare, Plus, Edit3, Trash2, Star, Search, Sliders, AlertTriangle, FileText, ListTodo, Layers, LayoutGrid, Truck } from "lucide-react";
+import { CheckSquare, Plus, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle } from "lucide-react";
 import { SuppliersTab } from "./_components/SuppliersTab";
+import { QuestionListsTab } from "./_components/QuestionListsTab";
 import { toast } from "sonner";
 
-type MainTab = "szablony-checklist" | "dostawcy";
-type TemplateScopeTab = "single" | "full_set";
+type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy";
 
 export default function KonfiguracjePage() {
   const [activeTab, setActiveTab] = useState<MainTab>("szablony-checklist");
-  const [templateScopeTab, setTemplateScopeTab] = useState<TemplateScopeTab>("single");
   const [searchQuery, setSearchQuery] = useState("");
+  const [createQuestionListTrigger, setCreateQuestionListTrigger] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab === "listy-pytan" || tab === "dostawcy" || tab === "szablony-checklist") {
+      setActiveTab(tab);
+    }
+  }, []);
 
   // Editor modal states
-  const [isFullSetEditorOpen, setIsFullSetEditorOpen] = useState(false);
-  const [editingFullSetTemplate, setEditingFullSetTemplate] = useState<{
-    id: Id<"checklistTemplates">;
-    name: string;
-    lists: CustomList[];
-  } | null>(null);
-
   const [isSingleEditorOpen, setIsSingleEditorOpen] = useState(false);
   const [editingSingleTemplate, setEditingSingleTemplate] = useState<{
     id: Id<"checklistTemplates">;
@@ -42,63 +42,13 @@ export default function KonfiguracjePage() {
   } | null>(null);
 
   const templates = useQuery(api.checklistTemplates.list) ?? [];
-  const setDefaultMut = useMutation(api.checklistTemplates.setDefaultTemplate);
-  const setDefaultSlotMut = useMutation(api.checklistTemplates.setDefaultSlotTemplate);
+  const questionLists = useQuery(api.questionLists.list) ?? [];
   const removeTemplateMut = useMutation(api.checklistTemplates.removeTemplate);
 
   const singleTemplates = templates.filter((t) => t.scope === "single");
-  const fullSetTemplates = templates.filter((t) => t.scope !== "single");
-
-  const currentScopeTemplates = templateScopeTab === "single" ? singleTemplates : fullSetTemplates;
-  const filteredTemplates = currentScopeTemplates.filter((t) =>
+  const filteredTemplates = singleTemplates.filter((t) =>
     t.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
   );
-
-  async function handleToggleDefaultFullSet(id: Id<"checklistTemplates">, type: "quote" | "order", currentValue: boolean) {
-    try {
-      await setDefaultMut({
-        id,
-        type,
-        isDefault: !currentValue,
-      });
-      const typeLabel = type === "quote" ? "Wycen" : "Zleceń";
-      if (!currentValue) {
-        toast.success(`Ustawiono zestaw jako domyślny dla ${typeLabel}`);
-      } else {
-        toast.info(`Odznaczono domyślny zestaw dla ${typeLabel}`);
-      }
-    } catch {
-      toast.error("Błąd zmiany domyślnego zestawu");
-    }
-  }
-
-  async function handleToggleDefaultSlot(
-    id: Id<"checklistTemplates">,
-    target: "quote" | "order",
-    slot: "slot1" | "slot2" | "slot3",
-    currentSlot: string | null | undefined
-  ) {
-    try {
-      const isAlreadyThisSlot = currentSlot === slot;
-      await setDefaultSlotMut({
-        id,
-        target,
-        slot,
-        isDefault: !isAlreadyThisSlot,
-      });
-
-      const slotLabel = slot === "slot1" ? "Slota 1" : slot === "slot2" ? "Slota 2" : "Slota 3";
-      const targetLabel = target === "quote" ? "Wycen" : "Zleceń";
-
-      if (!isAlreadyThisSlot) {
-        toast.success(`Przypisano jako domyślny dla ${slotLabel} w ${targetLabel}`);
-      } else {
-        toast.info(`Usunięto przypisanie domyślne z ${slotLabel} w ${targetLabel}`);
-      }
-    } catch {
-      toast.error("Błąd zmiany domyślnego slotu");
-    }
-  }
 
   async function confirmDeleteTemplate() {
     if (!deletingTemplate) return;
@@ -130,13 +80,8 @@ export default function KonfiguracjePage() {
           <button
             type="button"
             onClick={() => {
-              if (templateScopeTab === "single") {
-                setEditingSingleTemplate(null);
-                setIsSingleEditorOpen(true);
-              } else {
-                setEditingFullSetTemplate(null);
-                setIsFullSetEditorOpen(true);
-              }
+              setEditingSingleTemplate(null);
+              setIsSingleEditorOpen(true);
             }}
             style={{
               background: "#238636",
@@ -154,9 +99,31 @@ export default function KonfiguracjePage() {
             }}
           >
             <Plus size={15} />
-            <span>
-              {templateScopeTab === "single" ? "+ Nowy Szablon Pojedynczej Listy" : "+ Nowy Szablon Zestawu List"}
-            </span>
+            <span>Nowy Szablon Listy</span>
+          </button>
+        )}
+
+        {activeTab === "listy-pytan" && (
+          <button
+            type="button"
+            onClick={() => setCreateQuestionListTrigger(true)}
+            style={{
+              background: "#238636",
+              border: "none",
+              borderRadius: 6,
+              color: "#fff",
+              fontSize: 12,
+              fontWeight: 700,
+              padding: "8px 16px",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              boxShadow: "0 2px 8px rgba(35, 134, 54, 0.4)",
+            }}
+          >
+            <Plus size={15} />
+            <span>Nowa Lista Pytań</span>
           </button>
         )}
       </div>
@@ -196,6 +163,28 @@ export default function KonfiguracjePage() {
 
         <button
           type="button"
+          onClick={() => setActiveTab("listy-pytan")}
+          style={{
+            background: activeTab === "listy-pytan" ? "rgba(59, 130, 246, 0.15)" : "transparent",
+            border: "none",
+            borderBottom: activeTab === "listy-pytan" ? "2px solid #3b82f6" : "2px solid transparent",
+            borderRadius: "6px 6px 0 0",
+            color: activeTab === "listy-pytan" ? "#60a5fa" : "#8b949e",
+            fontSize: 12,
+            fontWeight: 700,
+            padding: "8px 14px",
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+          }}
+        >
+          <HelpCircle size={14} />
+          <span>Listy pytań ({questionLists.length})</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab("dostawcy")}
           style={{
             background: activeTab === "dostawcy" ? "rgba(59, 130, 246, 0.15)" : "transparent",
@@ -220,50 +209,26 @@ export default function KonfiguracjePage() {
       {/* Tab Content: Szablony Checklist */}
       {activeTab === "szablony-checklist" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {/* Scope Sub-tabs (Single List vs Full Set) */}
+          {/* Header Bar: Single List Templates + Search */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#161b22", padding: "6px 12px", borderRadius: 8, border: "1px solid #30363d" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <button
-                type="button"
-                onClick={() => setTemplateScopeTab("single")}
+              <div
                 style={{
-                  background: templateScopeTab === "single" ? "#21262d" : "transparent",
-                  border: templateScopeTab === "single" ? "1px solid #30363d" : "1px solid transparent",
+                  background: "#21262d",
+                  border: "1px solid #30363d",
                   borderRadius: 6,
-                  color: templateScopeTab === "single" ? "#f0f6fc" : "#8b949e",
+                  color: "#f0f6fc",
                   fontSize: 12,
                   fontWeight: 700,
                   padding: "6px 12px",
-                  cursor: "pointer",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 6,
                 }}
               >
-                <LayoutGrid size={14} style={{ color: templateScopeTab === "single" ? "#ec4899" : "#8b949e" }} />
+                <LayoutGrid size={14} style={{ color: "#ec4899" }} />
                 <span>Szablony pojedynczych list ({singleTemplates.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setTemplateScopeTab("full_set")}
-                style={{
-                  background: templateScopeTab === "full_set" ? "#21262d" : "transparent",
-                  border: templateScopeTab === "full_set" ? "1px solid #30363d" : "1px solid transparent",
-                  borderRadius: 6,
-                  color: templateScopeTab === "full_set" ? "#f0f6fc" : "#8b949e",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: "6px 12px",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <Layers size={14} style={{ color: templateScopeTab === "full_set" ? "#3b82f6" : "#8b949e" }} />
-                <span>Zestawy 3 list ({fullSetTemplates.length})</span>
-              </button>
+              </div>
             </div>
 
             {/* Search Input */}
@@ -289,7 +254,6 @@ export default function KonfiguracjePage() {
           </div>
 
           {/* VIEW: Single List Templates */}
-          {templateScopeTab === "single" && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
               {filteredTemplates.map((t) => {
                 const listData = t.singleList ?? t.lists?.[0] ?? { title: "Brak", color: "#3b82f6", items: [] };
@@ -300,7 +264,7 @@ export default function KonfiguracjePage() {
                     key={t._id}
                     style={{
                       background: "#161b22",
-                      border: t.defaultSlotQuote || t.defaultSlotOrder ? "1px solid rgba(236, 72, 153, 0.4)" : "1px solid #30363d",
+                      border: "1px solid #30363d",
                       borderRadius: 8,
                       padding: 14,
                       display: "flex",
@@ -351,78 +315,28 @@ export default function KonfiguracjePage() {
                         </div>
                       </div>
 
-                      {/* Default Slot Assignment Controls */}
-                      <div style={{ display: "flex", flexDirection: "column", gap: 6, background: "#0d1117", padding: 8, borderRadius: 6, border: "1px solid #21262d", marginBottom: 10 }}>
-                        {/* Wyceny slots */}
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 10 }}>
-                          <span style={{ color: "#8b949e", fontWeight: 600 }}>Domyślny dla Wycen:</span>
-                          <div style={{ display: "flex", gap: 4 }}>
-                            {(["slot1", "slot2", "slot3"] as const).map((s, idx) => {
-                              const active = t.defaultSlotQuote === s;
-                              return (
-                                <button
-                                  key={s}
-                                  type="button"
-                                  onClick={() => void handleToggleDefaultSlot(t._id, "quote", s, t.defaultSlotQuote)}
-                                  style={{
-                                    background: active ? "rgba(245, 158, 11, 0.2)" : "rgba(255,255,255,0.03)",
-                                    border: active ? "1px solid #fbbf24" : "1px solid #30363d",
-                                    borderRadius: 4,
-                                    color: active ? "#fbbf24" : "#8b949e",
-                                    fontSize: 9,
-                                    fontWeight: 700,
-                                    padding: "2px 5px",
-                                    cursor: "pointer",
-                                  }}
-                                  title={`Ustaw jako domyślny dla Slota ${idx + 1} w Wycenach`}
-                                >
-                                  {active ? `★ Slot ${idx + 1}` : `Slot ${idx + 1}`}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Zlecenia slots */}
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 10 }}>
-                          <span style={{ color: "#8b949e", fontWeight: 600 }}>Domyślny dla Zleceń:</span>
-                          <div style={{ display: "flex", gap: 4 }}>
-                            {(["slot1", "slot2", "slot3"] as const).map((s, idx) => {
-                              const active = t.defaultSlotOrder === s;
-                              return (
-                                <button
-                                  key={s}
-                                  type="button"
-                                  onClick={() => void handleToggleDefaultSlot(t._id, "order", s, t.defaultSlotOrder)}
-                                  style={{
-                                    background: active ? "rgba(16, 185, 129, 0.2)" : "rgba(255,255,255,0.03)",
-                                    border: active ? "1px solid #34d399" : "1px solid #30363d",
-                                    borderRadius: 4,
-                                    color: active ? "#34d399" : "#8b949e",
-                                    fontSize: 9,
-                                    fontWeight: 700,
-                                    padding: "2px 5px",
-                                    cursor: "pointer",
-                                  }}
-                                  title={`Ustaw jako domyślny dla Slota ${idx + 1} w Zleceniach`}
-                                >
-                                  {active ? `★ Slot ${idx + 1}` : `Slot ${idx + 1}`}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-
                       {/* Items Preview */}
                       <div style={{ display: "flex", flexDirection: "column", gap: 4, background: "#0d1117", padding: 8, borderRadius: 6, border: "1px solid #21262d", maxHeight: 120, overflowY: "auto" }}>
                         {listData.items && listData.items.length > 0 ? (
-                          listData.items.map((item: any, idx: number) => (
-                            <div key={item.id || idx} style={{ fontSize: 11, color: "#c9d1d9", display: "flex", alignItems: "center", gap: 6 }}>
-                              <span style={{ color: listData.color }}>•</span>
-                              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
-                            </div>
-                          ))
+                          listData.items.map((item: any, idx: number) => {
+                            const level = item.level ?? 0;
+                            return (
+                              <div
+                                key={item.id || idx}
+                                style={{
+                                  fontSize: 11,
+                                  color: "#c9d1d9",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  marginLeft: level * 12,
+                                }}
+                              >
+                                <span style={{ color: listData.color }}>{level > 0 ? "↳" : "•"}</span>
+                                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+                              </div>
+                            );
+                          })
                         ) : (
                           <div style={{ fontSize: 10, color: "#8b949e", fontStyle: "italic" }}>Brak punktów w szablonie</div>
                         )}
@@ -437,148 +351,19 @@ export default function KonfiguracjePage() {
                 );
               })}
             </div>
-          )}
-
-          {/* VIEW: Full 3-List Set Templates */}
-          {templateScopeTab === "full_set" && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
-              {filteredTemplates.map((t) => {
-                const listsCount = t.lists.length;
-                const totalItemsCount = t.lists.reduce((acc, l) => acc + l.items.length, 0);
-
-                return (
-                  <div
-                    key={t._id}
-                    style={{
-                      background: "#161b22",
-                      border: t.isDefaultQuote || t.isDefaultOrder ? "1px solid rgba(59, 130, 246, 0.4)" : "1px solid #30363d",
-                      borderRadius: 8,
-                      padding: 14,
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
-                        <h2 style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
-                          {t.name}
-                        </h2>
-
-                        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingFullSetTemplate({ id: t._id, name: t.name, lists: t.lists as CustomList[] });
-                              setIsFullSetEditorOpen(true);
-                            }}
-                            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid #30363d", borderRadius: 4, color: "#c9d1d9", cursor: "pointer", padding: "3px 6px" }}
-                            title="Edytuj zestaw szablonu"
-                          >
-                            <Edit3 size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingTemplate({ id: t._id, name: t.name })}
-                            style={{ background: "rgba(248, 81, 73, 0.1)", border: "1px solid rgba(248, 81, 73, 0.3)", borderRadius: 4, color: "#f85149", cursor: "pointer", padding: "3px 6px" }}
-                            title="Usuń szablon"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Default Badges & Toggles */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleDefaultFullSet(t._id, "quote", Boolean(t.isDefaultQuote))}
-                          style={{
-                            background: t.isDefaultQuote ? "rgba(245, 158, 11, 0.15)" : "rgba(255,255,255,0.03)",
-                            border: t.isDefaultQuote ? "1px solid rgba(245, 158, 11, 0.4)" : "1px dashed rgba(255,255,255,0.12)",
-                            borderRadius: 4,
-                            color: t.isDefaultQuote ? "#fbbf24" : "#8b949e",
-                            fontSize: 10,
-                            fontWeight: 600,
-                            padding: "2px 6px",
-                            cursor: "pointer",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                          }}
-                          title="Kliknij, aby zmienić domyślność dla Wycen"
-                        >
-                          <Star size={11} fill={t.isDefaultQuote ? "#fbbf24" : "none"} />
-                          <span>Domyślny Wyceny</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleDefaultFullSet(t._id, "order", Boolean(t.isDefaultOrder))}
-                          style={{
-                            background: t.isDefaultOrder ? "rgba(16, 185, 129, 0.15)" : "rgba(255,255,255,0.03)",
-                            border: t.isDefaultOrder ? "1px solid rgba(16, 185, 129, 0.4)" : "1px dashed rgba(255,255,255,0.12)",
-                            borderRadius: 4,
-                            color: t.isDefaultOrder ? "#34d399" : "#8b949e",
-                            fontSize: 10,
-                            fontWeight: 600,
-                            padding: "2px 6px",
-                            cursor: "pointer",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                          }}
-                          title="Kliknij, aby zmienić domyślność dla Zleceń"
-                        >
-                          <Star size={11} fill={t.isDefaultOrder ? "#34d399" : "none"} />
-                          <span>Domyślny Zlecenia</span>
-                        </button>
-                      </div>
-
-                      {/* Lists structure preview */}
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, background: "#0d1117", padding: 8, borderRadius: 6, border: "1px solid #21262d" }}>
-                        {t.lists.map((l: any, lIdx: number) => (
-                          <div key={l.id || lIdx} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                            <div style={{ fontSize: 10, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              <span style={{ width: 6, height: 6, borderRadius: "50%", background: l.color ?? "#3b82f6", flexShrink: 0 }} />
-                              <span>{l.title}</span>
-                            </div>
-                            <div style={{ fontSize: 9, color: "#8b949e" }}>
-                              {l.items?.length ?? 0} punkty
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: 10, color: "#8b949e", borderTop: "1px solid #21262d", paddingTop: 8 }}>
-                      Łącznie: <strong>{totalItemsCount}</strong> punktów w <strong>{listsCount}</strong> listach
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
 
           {filteredTemplates.length === 0 && (
             <div style={{ textAlign: "center", padding: "40px 20px", background: "#161b22", borderRadius: 8, border: "1px solid #30363d" }}>
               <CheckSquare size={32} style={{ color: "#484f58", marginBottom: 8 }} />
               <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
-                Brak szablonów w tej kategroii ({templateScopeTab === "single" ? "pojedyncze listy" : "zestawy 3 list"})
+                Brak szablonów pojedynczych list
               </div>
               <p style={{ fontSize: 12, color: "#8b949e", margin: "4px 0 12px 0" }}>Stwórz nowy szablon przyciskiem poniżej.</p>
               <button
                 type="button"
                 onClick={() => {
-                  if (templateScopeTab === "single") {
-                    setEditingSingleTemplate(null);
-                    setIsSingleEditorOpen(true);
-                  } else {
-                    setEditingFullSetTemplate(null);
-                    setIsFullSetEditorOpen(true);
-                  }
+                  setEditingSingleTemplate(null);
+                  setIsSingleEditorOpen(true);
                 }}
                 style={{
                   background: "#238636",
@@ -598,17 +383,16 @@ export default function KonfiguracjePage() {
         </div>
       )}
 
-      {/* Tab: Dostawcy */}
-      {activeTab === "dostawcy" && <SuppliersTab />}
-
-      {/* Full Set Template Editor Modal */}
-      {isFullSetEditorOpen && (
-        <TemplateEditorModal
-          initialData={editingFullSetTemplate}
-          onClose={() => setIsFullSetEditorOpen(false)}
-          onSuccess={() => setIsFullSetEditorOpen(false)}
+      {/* Tab: Listy pytań */}
+      {activeTab === "listy-pytan" && (
+        <QuestionListsTab
+          createTrigger={createQuestionListTrigger}
+          onCreateTriggerHandled={() => setCreateQuestionListTrigger(false)}
         />
       )}
+
+      {/* Tab: Dostawcy */}
+      {activeTab === "dostawcy" && <SuppliersTab />}
 
       {/* Single Template Editor Modal */}
       {isSingleEditorOpen && (

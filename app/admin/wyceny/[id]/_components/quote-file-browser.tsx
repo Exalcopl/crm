@@ -32,6 +32,7 @@ type PreviewState = {
   blobUrl: string | null;
   error: string | null;
   loading: boolean;
+  previewable: boolean;
 };
 
 type QuoteShape = {
@@ -138,14 +139,14 @@ function FolderSvg({ open }: { open?: boolean }) {
   );
 }
 
-function FileSvg({ name, mimeType }: { name: string; mimeType: string }) {
+function FileSvg({ name, mimeType, size = 14 }: { name: string; mimeType: string; size?: number }) {
   const isPdfFile = isPdf(name) || mimeType === "application/pdf";
   const isImg = isImage(name) || mimeType.startsWith("image/");
   const color = isPdfFile ? "#ef4444" : isImg ? "#10b981" : "#6b7280";
   return (
     <svg
-      width="14"
-      height="14"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       style={{ flexShrink: 0 }}
       fill={color}
@@ -162,6 +163,8 @@ interface FileRowProps {
   item: DriveItem;
   depth: number;
   archived?: boolean;
+  selectableAll?: boolean;
+  selected?: boolean;
   onPreview: () => void;
   onDelete: () => void;
   confirming: boolean;
@@ -174,6 +177,8 @@ function FileRow({
   item,
   depth,
   archived,
+  selectableAll = false,
+  selected = false,
   onPreview,
   onDelete,
   confirming,
@@ -181,22 +186,30 @@ function FileRow({
   onConfirmCancel,
   deleting,
 }: FileRowProps) {
-  const previewable = canPreviewFile(item.name, item.mimeType);
+  const clickable = selectableAll || canPreviewFile(item.name, item.mimeType);
   const indent = depth * 16;
 
   return (
     <div
-      className="flex items-center gap-1.5 py-[3px] pr-1 rounded group hover:bg-muted/50 text-sm"
-      style={{ paddingLeft: `${8 + indent}px` }}
+      className="flex items-center gap-1.5 py-[4px] pr-1.5 rounded group hover:bg-muted/50 text-sm transition-colors"
+      style={{
+        paddingLeft: `${8 + indent}px`,
+        background: selected ? "rgba(59, 130, 246, 0.14)" : undefined,
+        borderLeft: selected ? "2px solid #3b82f6" : "2px solid transparent",
+      }}
     >
-      <span style={{ width: 14, flexShrink: 0 }} />
+      <span style={{ width: 12, flexShrink: 0 }} />
       <FileSvg name={item.name} mimeType={item.mimeType} />
 
-      {previewable ? (
+      {clickable ? (
         <button
           type="button"
           onClick={onPreview}
           className="truncate text-left hover:underline flex-1 min-w-0"
+          style={{
+            color: selected ? "#60a5fa" : undefined,
+            fontWeight: selected ? 600 : undefined,
+          }}
           title={item.name}
         >
           {item.name}
@@ -210,13 +223,15 @@ function FileRow({
       <span className="text-xs text-muted-foreground whitespace-nowrap opacity-0 group-hover:opacity-100">
         {formatFileSize(item.size)}
       </span>
-      <span className="text-xs text-muted-foreground whitespace-nowrap opacity-0 group-hover:opacity-100">
-        {fmtDate(item.lastModifiedDateTime)}
-      </span>
+      {!selectableAll && (
+        <span className="text-xs text-muted-foreground whitespace-nowrap opacity-0 group-hover:opacity-100">
+          {fmtDate(item.lastModifiedDateTime)}
+        </span>
+      )}
 
       {!archived && (
         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-          {previewable && (
+          {clickable && !selectableAll && (
             <button
               type="button"
               title="Podgląd"
@@ -270,8 +285,11 @@ interface FolderNodeProps {
   item: DriveItem;
   depth: number;
   archived?: boolean;
+  selectableAll?: boolean;
+  selectedFileId?: string | null;
   actions: Actions;
   onPreview: (item: DriveItem) => void;
+  onDeletedFile?: (fileId: string) => void;
   onDeleteSelf: () => void;
 }
 
@@ -280,8 +298,11 @@ function FolderNode({
   item,
   depth,
   archived,
+  selectableAll = false,
+  selectedFileId,
   actions,
   onPreview,
+  onDeletedFile,
   onDeleteSelf,
 }: FolderNodeProps) {
   const [expanded, setExpanded] = useState(false);
@@ -384,6 +405,7 @@ function FolderNode({
     setDeletingId(childId);
     try {
       await actions.deleteItem({ quoteId, itemId: childId });
+      onDeletedFile?.(childId);
       await loadContents();
     } catch (e) {
       console.error("[folder-node] deleteChild:", e);
@@ -411,7 +433,7 @@ function FolderNode({
     <div>
       {/* ── Folder header row ── */}
       <div
-        className="flex items-center gap-1 py-[3px] pr-1 rounded group hover:bg-muted/50 text-sm"
+        className="flex items-center gap-1 py-[4px] pr-1 rounded group hover:bg-muted/50 text-sm"
         style={{ paddingLeft: `${8 + indent}px` }}
       >
         <button
@@ -583,8 +605,11 @@ function FolderNode({
                   item={child}
                   depth={depth + 1}
                   archived={archived}
+                  selectableAll={selectableAll}
+                  selectedFileId={selectedFileId}
                   actions={actions}
                   onPreview={onPreview}
+                  onDeletedFile={onDeletedFile}
                   onDeleteSelf={() => void loadContents()}
                 />
               ) : (
@@ -593,6 +618,8 @@ function FolderNode({
                   item={child}
                   depth={depth + 1}
                   archived={archived}
+                  selectableAll={selectableAll}
+                  selected={selectedFileId === child.id}
                   onPreview={() => onPreview(child)}
                   onDelete={() => void handleDeleteChild(child.id)}
                   confirming={confirmingDeleteId === child.id}
@@ -635,9 +662,13 @@ function FolderNode({
 export function QuoteFileBrowser({
   quote,
   archived,
+  layout = "sidebar",
+  topSlot,
 }: {
   quote: QuoteShape;
   archived?: boolean;
+  layout?: "sidebar" | "split";
+  topSlot?: React.ReactNode;
 }) {
   const [rootItems, setRootItems] = useState<DriveItem[] | null>(null);
   const [rootLoading, setRootLoading] = useState(false);
@@ -646,6 +677,7 @@ export function QuoteFileBrowser({
   >(null);
   const [rootDeletingId, setRootDeletingId] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const listContents = useAction(api.sharepoint.listFolderContents);
   const uploadSession = useAction(api.sharepoint.createUploadSessionInFolder);
@@ -664,6 +696,8 @@ export function QuoteFileBrowser({
   const hasFolder =
     quote.sharepoint?.status === "created" &&
     !!quote.sharepoint.subfolderItemId;
+
+  const isSplit = layout === "split";
 
   const loadRoot = useCallback(async () => {
     if (!hasFolder) return;
@@ -690,9 +724,29 @@ export function QuoteFileBrowser({
   }, [preview?.blobUrl]);
 
   async function openPreview(item: DriveItem) {
-    if (!canPreviewFile(item.name, item.mimeType)) return;
+    const previewable = canPreviewFile(item.name, item.mimeType);
+    if (!isSplit && !previewable) return;
+
     if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);
-    setPreview({ item, blobUrl: null, error: null, loading: true });
+
+    if (!previewable) {
+      setPreview({
+        item,
+        blobUrl: null,
+        error: null,
+        loading: false,
+        previewable: false,
+      });
+      return;
+    }
+
+    setPreview({
+      item,
+      blobUrl: null,
+      error: null,
+      loading: true,
+      previewable: true,
+    });
     try {
       const { base64, contentType } = await getFileContent({
         quoteId: quote._id,
@@ -704,6 +758,7 @@ export function QuoteFileBrowser({
         blobUrl: URL.createObjectURL(blob),
         error: null,
         loading: false,
+        previewable: true,
       });
     } catch (e) {
       setPreview({
@@ -711,6 +766,7 @@ export function QuoteFileBrowser({
         blobUrl: null,
         error: e instanceof Error ? e.message : "Błąd podglądu",
         loading: false,
+        previewable: true,
       });
     }
   }
@@ -720,10 +776,48 @@ export function QuoteFileBrowser({
     setPreview(null);
   }
 
+  async function handleDownload(item: DriveItem, existingBlobUrl: string | null) {
+    if (existingBlobUrl) {
+      const a = document.createElement("a");
+      a.href = existingBlobUrl;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return;
+    }
+
+    setDownloading(true);
+    try {
+      const { base64, contentType } = await getFileContent({
+        quoteId: quote._id,
+        fileId: item.id,
+      });
+      const blob = b64ToBlob(base64, contentType);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = item.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setPreview((prev) =>
+        prev && prev.item.id === item.id
+          ? { ...prev, error: e instanceof Error ? e.message : "Nie udało się pobrać pliku" }
+          : prev,
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   async function handleDeleteRootFile(itemId: string) {
     setRootDeletingId(itemId);
     try {
       await deleteItem({ quoteId: quote._id, itemId });
+      if (preview?.item.id === itemId) closePreview();
       await loadRoot();
     } catch (e) {
       console.error("[file-browser] deleteRootFile:", e);
@@ -734,6 +828,45 @@ export function QuoteFileBrowser({
   }
 
   if (!hasFolder) {
+    if (isSplit) {
+      return (
+        <div className="quote-files-split">
+          <div className="quote-files-left-col">
+            {topSlot}
+            <section className="quote-files-tree-pane">
+              <header className="quote-detail-section-head">
+                <div className="quote-detail-section-title">
+                  <span className="quote-detail-section-icon">
+                    <I.paperclip s={14} />
+                  </span>
+                  <span>Pliki</span>
+                </div>
+              </header>
+              <div className="quote-files-tree-body">
+                <div className="quote-detail-files-no-folder">
+                  <I.paperclip s={20} />
+                  <div className="quote-detail-files-no-folder-title">
+                    Brak folderu SharePoint
+                  </div>
+                  <div className="quote-detail-files-no-folder-hint">
+                    Folder zostanie utworzony automatycznie.
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+          <section className="quote-files-preview-pane">
+            <div className="quote-files-preview-body">
+              <div className="quote-files-preview-placeholder">
+                <I.paperclip s={22} />
+                <div style={{ fontSize: 13 }}>Oczekiwanie na folder SharePoint…</div>
+              </div>
+            </div>
+          </section>
+        </div>
+      );
+    }
+
     return (
       <section className="quote-detail-section">
         <header className="quote-detail-section-head">
@@ -764,6 +897,257 @@ export function QuoteFileBrowser({
   const rootFiles = rootItems?.filter((i) => !i.isFolder) ?? [];
   const totalCount = rootItems?.length ?? 0;
 
+  const treeContent = (
+    <>
+      {rootLoading && rootItems === null && (
+        <div className="text-sm text-muted-foreground px-2 py-2">
+          Ładowanie…
+        </div>
+      )}
+
+      {!rootLoading && rootItems !== null && rootItems.length === 0 && (
+        <div className="text-sm text-muted-foreground px-2 py-2">
+          Brak plików i folderów
+        </div>
+      )}
+
+      {rootItems !== null && rootItems.length > 0 && (
+        <div className="py-1">
+          {rootFiles.map((item) => (
+            <FileRow
+              key={item.id}
+              item={item}
+              depth={0}
+              archived={archived}
+              selectableAll={isSplit}
+              selected={isSplit && preview?.item.id === item.id}
+              onPreview={() => void openPreview(item)}
+              onDelete={() => void handleDeleteRootFile(item.id)}
+              confirming={rootConfirmingDeleteId === item.id}
+              onConfirmStart={() => setRootConfirmingDeleteId(item.id)}
+              onConfirmCancel={() => setRootConfirmingDeleteId(null)}
+              deleting={rootDeletingId === item.id}
+            />
+          ))}
+
+          {folders.map((item) => (
+            <FolderNode
+              key={item.id}
+              quoteId={quote._id}
+              item={item}
+              depth={0}
+              archived={archived}
+              selectableAll={isSplit}
+              selectedFileId={isSplit ? preview?.item.id ?? null : null}
+              actions={actions}
+              onPreview={openPreview}
+              onDeletedFile={(deletedId) => {
+                if (preview?.item.id === deletedId) closePreview();
+              }}
+              onDeleteSelf={() => void loadRoot()}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  // ─── Layout 2-kolumnowy (zakładka Pliki w wycenie — bez modala) ─────────────
+  if (isSplit) {
+    return (
+      <div className="quote-files-split">
+        {/* Kolumna lewa: Customowy Ribbon + Drzewo plików */}
+        <div className="quote-files-left-col">
+          {topSlot}
+          <section className="quote-files-tree-pane">
+            <header className="quote-detail-section-head">
+              <div className="quote-detail-section-title">
+                <span className="quote-detail-section-icon">
+                  <I.paperclip s={14} />
+                </span>
+                <span>Pliki</span>
+                {totalCount > 0 && (
+                  <span className="quote-files-count">{totalCount}</span>
+                )}
+              </div>
+              <div className="quote-detail-section-action">
+                <button
+                  type="button"
+                  className="quote-detail-files-refresh"
+                  onClick={() => void loadRoot()}
+                  disabled={rootLoading}
+                  title="Odśwież"
+                >
+                  <I.refresh s={14} />
+                </button>
+              </div>
+            </header>
+            <div className="quote-files-tree-body">{treeContent}</div>
+          </section>
+        </div>
+
+        {/* Kolumna prawa: Wbudowany podgląd pliku */}
+        <section className="quote-files-preview-pane">
+          {!preview ? (
+            <div className="quote-files-preview-body">
+              <div className="quote-files-preview-placeholder">
+                <span
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid var(--border-subtle)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "var(--text-muted)",
+                  }}
+                >
+                  <I.doc s={20} />
+                </span>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+                  Wybierz plik do podglądu
+                </div>
+                <div style={{ fontSize: 12.5, maxWidth: 340, lineHeight: 1.45 }}>
+                  Kliknij dowolny plik w drzewie folderów po lewej stronie, aby wyświetlić go w tym miejscu.
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <header className="quote-files-preview-head">
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <FileSvg name={preview.item.name} mimeType={preview.item.mimeType} size={18} />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: "var(--text-primary)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                      title={preview.item.name}
+                    >
+                      {preview.item.name}
+                    </div>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      {formatFileSize(preview.item.size)}
+                      {preview.item.lastModifiedDateTime
+                        ? ` · ${fmtDate(preview.item.lastModifiedDateTime)}`
+                        : ""}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                  {preview.blobUrl && (
+                    <a
+                      href={preview.blobUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="fluent-btn fluent-btn-ghost"
+                      style={{ fontSize: 11.5, padding: "4px 10px", textDecoration: "none" }}
+                    >
+                      Otwórz w nowej karcie
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="fluent-btn fluent-btn-ghost"
+                    style={{ fontSize: 11.5, padding: "4px 10px", display: "inline-flex", alignItems: "center", gap: 5 }}
+                    disabled={downloading}
+                    onClick={() => void handleDownload(preview.item, preview.blobUrl)}
+                  >
+                    <I.download s={13} />
+                    <span>{downloading ? "Pobieranie…" : "Pobierz"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="quote-detail-files-refresh"
+                    onClick={closePreview}
+                    title="Zamknij podgląd"
+                  >
+                    <I.x s={14} />
+                  </button>
+                </div>
+              </header>
+
+              <div className="quote-files-preview-body">
+                {preview.loading && (
+                  <div className="quote-files-preview-placeholder">
+                    <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                      Ładowanie podglądu pliku…
+                    </div>
+                  </div>
+                )}
+
+                {preview.error && (
+                  <div className="quote-files-preview-placeholder">
+                    <div style={{ fontSize: 13, color: "#f85149", fontWeight: 600 }}>
+                      {preview.error}
+                    </div>
+                  </div>
+                )}
+
+                {!preview.loading && !preview.error && !preview.previewable && (
+                  <div className="quote-files-preview-placeholder">
+                    <FileSvg name={preview.item.name} mimeType={preview.item.mimeType} size={36} />
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+                      {preview.item.name}
+                    </div>
+                    <div style={{ fontSize: 12.5, maxWidth: 360 }}>
+                      Ten format pliku nie obsługuje podglądu w przeglądarce. Możesz pobrać plik na dysk.
+                    </div>
+                    <button
+                      type="button"
+                      className="fluent-btn fluent-btn-primary"
+                      style={{ marginTop: 4, display: "inline-flex", alignItems: "center", gap: 6 }}
+                      disabled={downloading}
+                      onClick={() => void handleDownload(preview.item, null)}
+                    >
+                      <I.download s={14} />
+                      <span>{downloading ? "Pobieranie…" : "Pobierz plik"}</span>
+                    </button>
+                  </div>
+                )}
+
+                {preview.blobUrl &&
+                  (isPdf(preview.item.name) ||
+                    preview.item.mimeType === "application/pdf") && (
+                    <iframe
+                      src={preview.blobUrl}
+                      className="quote-files-preview-iframe"
+                      title={preview.item.name}
+                    />
+                  )}
+
+                {preview.blobUrl &&
+                  (isImage(preview.item.name) ||
+                    preview.item.mimeType.startsWith("image/")) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={preview.blobUrl}
+                      alt={preview.item.name}
+                      style={{
+                        maxWidth: "100%",
+                        maxHeight: "100%",
+                        objectFit: "contain",
+                        padding: 16,
+                      }}
+                    />
+                  )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  // ─── Layout boczny (np. w widoku zlecenia) ──────────────────────────────────
   return (
     <section className="quote-detail-section">
       <header className="quote-detail-section-head">
@@ -789,55 +1173,8 @@ export function QuoteFileBrowser({
         </div>
       </header>
 
-      <div className="quote-detail-section-body">
-        {rootLoading && rootItems === null && (
-          <div className="text-sm text-muted-foreground px-2 py-2">
-            Ładowanie…
-          </div>
-        )}
+      <div className="quote-detail-section-body">{treeContent}</div>
 
-        {!rootLoading && rootItems !== null && rootItems.length === 0 && (
-          <div className="text-sm text-muted-foreground px-2 py-2">
-            Brak plików i folderów
-          </div>
-        )}
-
-        {rootItems !== null && rootItems.length > 0 && (
-          <div className="py-1">
-            {/* Root-level files (sprzed struktury) */}
-            {rootFiles.map((item) => (
-              <FileRow
-                key={item.id}
-                item={item}
-                depth={0}
-                archived={archived}
-                onPreview={() => void openPreview(item)}
-                onDelete={() => void handleDeleteRootFile(item.id)}
-                confirming={rootConfirmingDeleteId === item.id}
-                onConfirmStart={() => setRootConfirmingDeleteId(item.id)}
-                onConfirmCancel={() => setRootConfirmingDeleteId(null)}
-                deleting={rootDeletingId === item.id}
-              />
-            ))}
-
-            {/* Folder tree */}
-            {folders.map((item) => (
-              <FolderNode
-                key={item.id}
-                quoteId={quote._id}
-                item={item}
-                depth={0}
-                archived={archived}
-                actions={actions}
-                onPreview={openPreview}
-                onDeleteSelf={() => void loadRoot()}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Preview drawer */}
       {preview && (
         <>
           <div className="pdf-drawer-overlay" onClick={closePreview} />

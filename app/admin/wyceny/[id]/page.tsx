@@ -23,7 +23,6 @@ import {
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
 import { OwnerNamesProvider, useOwnerName } from "../../_lib/owner-names";
 import { InvestmentModal } from "./_components/investment-section";
-import { TasksKanban } from "./_components/tasks-kanban";
 import { QuoteValueSummary } from "./_components/quote-value-summary";
 import { HelperQuestionsView, countAnsweredQuestions } from "./_components/helper-questions";
 import { QuoteFileBrowser } from "./_components/quote-file-browser";
@@ -32,11 +31,12 @@ import { QuoteConfigurator } from "./_components/quote-configurator";
 import { QuoteNotesFeed } from "./_components/quote-notes-feed";
 import { CustomChecklistsHeader, type CustomList } from "../../_components/CustomChecklistsHeader";
 
-type DetailTab = "szczegoly" | "pozycje" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
+type DetailTab = "szczegoly" | "pozycje" | "pliki" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
 
 const TABS: { id: DetailTab; label: string; icon: React.ReactNode }[] = [
   { id: "szczegoly", label: "Szczegóły", icon: <I.doc s={22} /> },
   { id: "pozycje", label: "Wycena", icon: <I.box s={22} /> },
+  { id: "pliki", label: "Pliki", icon: <I.paperclip s={22} /> },
 ];
 
 export default function QuoteDetailPage({
@@ -63,6 +63,7 @@ export default function QuoteDetailPage({
   const createOrder = useMutation(api.orders.create);
 
   const [activeTab, setActiveTab] = useState<DetailTab>("szczegoly");
+  const [notesOpen, setNotesOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
   const [confirmOrderOpen, setConfirmOrderOpen] = useState(false);
@@ -168,25 +169,36 @@ export default function QuoteDetailPage({
 
   return (
     <>
-      <QuoteDetailRibbon
-        onBack={() => router.push(isArchived ? "/admin/archiwum" : "/admin/wyceny")}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        onDelete={() => setConfirmDeleteOpen(true)}
-        onArchive={toggleArchive}
-        quote={quote}
-        archived={isArchived}
-        order={order}
-        acceptedVersion={acceptedVersion}
-        onCreateOrder={() => setConfirmOrderOpen(true)}
-      />
-      <main className="fluent-content">
+      {activeTab !== "pliki" && (
+        <QuoteDetailRibbon
+          onBack={() => router.push(isArchived ? "/admin/archiwum" : "/admin/wyceny")}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          notesOpen={notesOpen}
+          onOpenNotes={() => setNotesOpen(true)}
+          onDelete={() => setConfirmDeleteOpen(true)}
+          onArchive={toggleArchive}
+          quote={quote}
+          archived={isArchived}
+          order={order}
+          acceptedVersion={acceptedVersion}
+          onCreateOrder={() => setConfirmOrderOpen(true)}
+        />
+      )}
+      <main
+        className="fluent-content"
+        style={activeTab === "pliki" ? { padding: "12px 16px", overflow: "hidden" } : undefined}
+      >
         <QuoteDetailMain
           quote={quote}
           activeTab={activeTab}
           onTabChange={setActiveTab}
+          onBack={() => router.push(isArchived ? "/admin/archiwum" : "/admin/wyceny")}
           archived={isArchived}
           onRestore={toggleArchive}
+          notesOpen={notesOpen}
+          onOpenNotes={() => setNotesOpen(true)}
+          onCloseNotes={() => setNotesOpen(false)}
         />
       </main>
       {confirmDeleteOpen && (
@@ -420,6 +432,8 @@ function QuoteDetailRibbon({
   onBack,
   activeTab,
   onTabChange,
+  notesOpen,
+  onOpenNotes,
   onDelete,
   onArchive,
   quote,
@@ -432,6 +446,8 @@ function QuoteDetailRibbon({
   onBack: () => void;
   activeTab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
+  notesOpen?: boolean;
+  onOpenNotes?: () => void;
   onDelete: () => void;
   onArchive: () => void;
   quote?: Quote | null;
@@ -443,7 +459,11 @@ function QuoteDetailRibbon({
 }) {
   const router = useRouter();
   const answersData = useQuery(
-    api.quoteAnswers.listByQuote,
+    api.quoteQuestionAnswers.listByQuote,
+    quote ? { quoteId: quote._id } : "skip"
+  );
+  const notesList = useQuery(
+    api.quoteNotes.list,
     quote ? { quoteId: quote._id } : "skip"
   );
   const questionStats = useMemo(() => {
@@ -457,6 +477,9 @@ function QuoteDetailRibbon({
     questionStats && questionStats.total > 0
       ? `Pytania (${questionStats.answered}/${questionStats.total})`
       : "Pytania";
+  const notesCount =
+    (notesList?.length ?? 0) + (quote?.investment?.notes?.trim() ? 1 : 0);
+  const notesLabel = notesCount > 0 ? `Notatki (${notesCount})` : "Notatki";
 
   return (
     <div className="fluent-ribbon">
@@ -480,6 +503,13 @@ function QuoteDetailRibbon({
           active={activeTab === "pytania"}
           disabled={disabled}
           onClick={() => onTabChange("pytania")}
+        />
+        <RibbonBtn
+          icon={<I.edit s={22} />}
+          label={notesLabel}
+          active={notesOpen}
+          disabled={disabled}
+          onClick={onOpenNotes}
         />
       </RibbonGroup>
       {quote && order && (
@@ -608,70 +638,280 @@ function QuoteLocationNoteCard({
   );
 }
 
-function QuoteDetailMain({
+function QuoteNotesModal({
+  quote,
+  archived,
+  onClose,
+  onOpenInvestmentModal,
+}: {
+  quote: Quote;
+  archived: boolean;
+  onClose: () => void;
+  onOpenInvestmentModal: () => void;
+}) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  return (
+    <div
+      className="fluent-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Notatki do wyceny"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="fluent-modal">
+        <header className="fluent-modal-head">
+          <div className="fluent-modal-title">
+            <span className="fluent-modal-title-icon">
+              <I.edit s={15} sw={2} />
+            </span>
+            <span>Notatki</span>
+          </div>
+          <button
+            type="button"
+            className="fluent-modal-close"
+            onClick={onClose}
+            aria-label="Zamknij"
+          >
+            ×
+          </button>
+        </header>
+        <div className="fluent-modal-body">
+          <QuoteLocationNoteCard
+            investment={quote.investment}
+            onOpenModal={() => {
+              onClose();
+              onOpenInvestmentModal();
+            }}
+          />
+          <QuoteNotesFeed quoteId={quote._id} archived={archived} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuoteFilesSideRibbon({
   quote,
   activeTab,
   onTabChange,
-  archived,
-  onRestore,
+  onBack,
+  notesOpen,
+  onOpenNotes,
 }: {
   quote: Quote;
   activeTab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
+  onBack: () => void;
+  notesOpen: boolean;
+  onOpenNotes: () => void;
+}) {
+  const answersData = useQuery(api.quoteQuestionAnswers.listByQuote, {
+    quoteId: quote._id,
+  });
+
+  const questionStats = useMemo(() => {
+    if (!answersData) return null;
+    return countAnsweredQuestions(
+      answersData.groups as any,
+      (answersData.answers ?? {}) as any,
+    );
+  }, [answersData]);
+
+  const spUrl =
+    quote.sharepoint?.status === "created" ? quote.sharepoint.webUrl : undefined;
+
+  return (
+    <div className="quote-files-side-ribbon" role="navigation" aria-label="Nawigacja wyceny">
+      <div className="quote-files-side-ribbon-grid">
+        <button
+          type="button"
+          className="quote-files-side-ribbon-btn"
+          onClick={onBack}
+          title="Wróć do listy"
+        >
+          <I.arrowLeft s={17} />
+          <span>Wróć</span>
+        </button>
+
+        <button
+          type="button"
+          className={`quote-files-side-ribbon-btn${activeTab === "szczegoly" ? " active" : ""}`}
+          onClick={() => onTabChange("szczegoly")}
+        >
+          <I.doc s={17} />
+          <span>Szczegóły</span>
+        </button>
+
+        <button
+          type="button"
+          className={`quote-files-side-ribbon-btn${activeTab === "pozycje" ? " active" : ""}`}
+          onClick={() => onTabChange("pozycje")}
+        >
+          <I.box s={17} />
+          <span>Wycena</span>
+        </button>
+
+        <button
+          type="button"
+          className={`quote-files-side-ribbon-btn${activeTab === "pliki" ? " active" : ""}`}
+          onClick={() => onTabChange("pliki")}
+        >
+          <I.paperclip s={17} />
+          <span>Pliki</span>
+        </button>
+
+        <button
+          type="button"
+          className={`quote-files-side-ribbon-btn${activeTab === "pytania" ? " active" : ""}`}
+          onClick={() => onTabChange("pytania")}
+        >
+          <I.help s={17} />
+          <span>
+            {questionStats && questionStats.total > 0
+              ? `Pyt. (${questionStats.answered}/${questionStats.total})`
+              : "Pytania"}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={`quote-files-side-ribbon-btn${notesOpen ? " active" : ""}`}
+          onClick={onOpenNotes}
+        >
+          <I.edit s={17} />
+          <span>Notatki</span>
+        </button>
+      </div>
+
+      <div className="quote-files-side-ribbon-meta">
+        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+          <strong style={{ color: "var(--text-primary)", fontFamily: "var(--mono)", fontSize: 11 }}>
+            {quote.id}
+          </strong>
+          <span style={{ opacity: 0.4 }}>·</span>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {quote.contact.name}
+          </span>
+        </div>
+
+        {spUrl && (
+          <a
+            href={spUrl}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              color: "#60a5fa",
+              fontSize: 11,
+              textDecoration: "none",
+              flexShrink: 0,
+            }}
+            title="Otwórz folder SharePoint"
+          >
+            <I.link s={12} />
+            <span>SharePoint</span>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function QuoteDetailMain({
+  quote,
+  activeTab,
+  onTabChange,
+  onBack,
+  archived,
+  onRestore,
+  notesOpen,
+  onOpenNotes,
+  onCloseNotes,
+}: {
+  quote: Quote;
+  activeTab: DetailTab;
+  onTabChange: (tab: DetailTab) => void;
+  onBack: () => void;
   archived: boolean;
   onRestore: () => void;
+  notesOpen: boolean;
+  onOpenNotes: () => void;
+  onCloseNotes: () => void;
 }) {
   const [isInvestmentOpen, setIsInvestmentOpen] = useState(false);
 
   return (
     <OwnerNamesProvider quotes={[quote]}>
       <div className="quote-detail">
-        {archived && <ArchivedBanner onRestore={onRestore} />}
-        <QuoteDetailHeader
-          quote={quote}
-          archived={archived}
-          onOpenInvestmentModal={() => setIsInvestmentOpen(true)}
-        />
-        {activeTab === "szczegoly" ? (
-          <div className="quote-detail-grid-customizable">
-            {/* Kolumna 1: Pliki */}
-            <div className="quote-widget-item quote-widget-span-1">
-              <QuoteFileBrowser quote={quote} archived={archived} />
-            </div>
-
-            {/* Kolumny 2-3 (środek): Notatki */}
-            <div className="quote-widget-item quote-widget-span-2">
-              <Section title="Notatki" icon={<I.doc s={14} />}>
-                <QuoteLocationNoteCard
-                  investment={quote.investment}
-                  onOpenModal={() => setIsInvestmentOpen(true)}
-                />
-                <QuoteNotesFeed quoteId={quote._id} archived={archived} />
-              </Section>
-            </div>
-
-            {/* Kolumna 4: Zadania */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div className="quote-widget-item">
-                <TasksKanban quote={quote} archived={archived} />
-              </div>
-            </div>
+        {archived && activeTab !== "pliki" && <ArchivedBanner onRestore={onRestore} />}
+        {activeTab !== "pliki" && (
+          <QuoteDetailHeader
+            quote={quote}
+            archived={archived}
+            onOpenInvestmentModal={() => setIsInvestmentOpen(true)}
+            hideChecklists={activeTab === "pytania"}
+          />
+        )}
+        {activeTab === "pytania" ? (
+          <div style={{ flex: 1, width: "100%", minWidth: 0 }}>
+            <HelperQuestionsView
+              quoteId={quote._id}
+              archived={archived}
+              onGoToDetails={() => onTabChange("szczegoly")}
+            />
           </div>
-        ) : (
+        ) : activeTab === "pliki" ? (
+          <div className="quote-detail-main">
+            <QuoteFileBrowser
+              quote={quote}
+              archived={archived}
+              layout="split"
+              topSlot={
+                <QuoteFilesSideRibbon
+                  quote={quote}
+                  activeTab={activeTab}
+                  onTabChange={onTabChange}
+                  onBack={onBack}
+                  notesOpen={notesOpen}
+                  onOpenNotes={onOpenNotes}
+                />
+              }
+            />
+          </div>
+        ) : activeTab === "szczegoly" ? null : (
           <div className="quote-detail-main">
             {activeTab === "pozycje" && <TabPozycje quote={quote} archived={archived} />}
-            {activeTab === "pytania" && (
-              <HelperQuestionsView
-                quoteId={quote._id}
-                onGoToDetails={() => onTabChange("szczegoly")}
-              />
-            )}
             {activeTab === "pomiary" && <TabPomiary quote={quote} />}
             {activeTab === "aktywnosc" && <TabAktywnosc quote={quote} />}
             {activeTab === "powiazane" && <TabPowiazane />}
           </div>
         )}
       </div>
+
+      {notesOpen && (
+        <QuoteNotesModal
+          quote={quote}
+          archived={archived}
+          onClose={onCloseNotes}
+          onOpenInvestmentModal={() => setIsInvestmentOpen(true)}
+        />
+      )}
 
       {isInvestmentOpen && (
         <InvestmentModal
@@ -894,10 +1134,12 @@ function QuoteDetailHeader({
   quote,
   archived,
   onOpenInvestmentModal,
+  hideChecklists = false,
 }: {
   quote: Quote;
   archived: boolean;
   onOpenInvestmentModal?: () => void;
+  hideChecklists?: boolean;
 }) {
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const setStatusMutation = useMutation(api.quotes.setStatus);
@@ -1233,7 +1475,7 @@ function QuoteDetailHeader({
         onStatusChange={handleStatusChange}
         isCompact={true}
       />
-      <QuoteHeaderChecklists quote={quote} archived={archived} />
+      {!hideChecklists && <QuoteHeaderChecklists quote={quote} archived={archived} />}
       {isInvestmentOpen && (
         <InvestmentModal
           quote={quote}

@@ -5,7 +5,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { COLOR_PALETTE, type CustomList, type ChecklistItem } from "../../_components/CustomChecklistsHeader";
-import { CheckSquare, Plus, Trash2, X, Palette, Check } from "lucide-react";
+import { CheckSquare, Plus, Trash2, X, Palette, Check, IndentIncrease, IndentDecrease } from "lucide-react";
 import { toast } from "sonner";
 
 interface SingleTemplateEditorModalProps {
@@ -70,6 +70,16 @@ export function SingleTemplateEditorModal({
     );
   }
 
+  function handleChangeItemLevel(itemId: string, delta: -1 | 1) {
+    setItems((prev) =>
+      prev.map((i) => {
+        if (i.id !== itemId) return i;
+        const nextLevel = Math.max(0, Math.min(3, (i.level ?? 0) + delta));
+        return { ...i, level: nextLevel };
+      })
+    );
+  }
+
   async function handleSave() {
     const cleanName = name.trim();
     if (!cleanName) {
@@ -79,11 +89,18 @@ export function SingleTemplateEditorModal({
 
     const cleanTitle = listTitle.trim() || "Lista weryfikacyjna";
 
+    const cleanItems = items.map((i) => ({
+      id: i.id,
+      label: i.label,
+      checked: i.checked,
+      ...(i.level && i.level > 0 ? { level: i.level } : {}),
+    }));
+
     const singleList: CustomList = {
       id: existingList.id || `list_${Date.now()}`,
       title: cleanTitle,
       color: listColor,
-      items,
+      items: cleanItems,
     };
 
     try {
@@ -342,54 +359,110 @@ export function SingleTemplateEditorModal({
                   Brak punktów w tej liście. Wpisz treść wyżej i kliknij Dodaj.
                 </div>
               ) : (
-                items.map((item, idx) => (
-                  <div
-                    key={item.id || idx}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      background: "#161b22",
-                      border: "1px solid #30363d",
-                      borderRadius: 4,
-                      padding: "6px 8px",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={() => handleToggleItem(item.id)}
-                      style={{ cursor: "pointer" }}
-                    />
-                    <input
-                      type="text"
-                      value={item.label}
-                      onChange={(e) => handleItemLabelChange(item.id, e.target.value)}
+                items.map((item, idx) => {
+                  const level = item.level ?? 0;
+                  return (
+                    <div
+                      key={item.id || idx}
                       style={{
-                        flex: 1,
-                        background: "transparent",
-                        border: "none",
-                        fontSize: 12,
-                        color: "#f0f6fc",
-                        outline: "none",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        marginLeft: level * 18,
+                        background: level > 0 ? "rgba(255,255,255,0.03)" : "#161b22",
+                        border: "1px solid #30363d",
+                        borderLeft: level > 0 ? `3px solid ${listColor}cc` : "1px solid #30363d",
+                        borderRadius: 4,
+                        padding: "6px 8px",
+                        transition: "margin-left 0.15s ease",
                       }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveItem(item.id)}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "#8b949e",
-                        cursor: "pointer",
-                        padding: 2,
-                      }}
-                      title="Usuń punkt"
                     >
-                      <Trash2 size={13} style={{ color: "#f85149" }} />
-                    </button>
-                  </div>
-                ))
+                      {level > 0 && (
+                        <span
+                          style={{ color: listColor, fontSize: 11, fontWeight: 700, flexShrink: 0, opacity: 0.85 }}
+                          title={`Podzadanie (Poziom ${level})`}
+                        >
+                          ↳
+                        </span>
+                      )}
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={() => handleToggleItem(item.id)}
+                        style={{ cursor: "pointer" }}
+                      />
+                      <input
+                        type="text"
+                        value={item.label}
+                        onChange={(e) => handleItemLabelChange(item.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Tab") {
+                            e.preventDefault();
+                            handleChangeItemLevel(item.id, e.shiftKey ? -1 : 1);
+                          }
+                        }}
+                        style={{
+                          flex: 1,
+                          background: "transparent",
+                          border: "none",
+                          fontSize: 12,
+                          fontWeight: level > 0 ? 500 : 600,
+                          color: "#f0f6fc",
+                          outline: "none",
+                        }}
+                      />
+                      <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleChangeItemLevel(item.id, -1)}
+                          disabled={level === 0}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: level === 0 ? "#30363d" : "#8b949e",
+                            cursor: level === 0 ? "default" : "pointer",
+                            padding: 3,
+                            display: "flex",
+                          }}
+                          title="Zmniejsz wcięcie (Shift+Tab)"
+                        >
+                          <IndentDecrease size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChangeItemLevel(item.id, 1)}
+                          disabled={level >= 3}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: level >= 3 ? "#30363d" : "#8b949e",
+                            cursor: level >= 3 ? "default" : "pointer",
+                            padding: 3,
+                            display: "flex",
+                          }}
+                          title="Zagnieźdź jako podzadanie (Tab)"
+                        >
+                          <IndentIncrease size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(item.id)}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            color: "#8b949e",
+                            cursor: "pointer",
+                            padding: 3,
+                            display: "flex",
+                          }}
+                          title="Usuń punkt"
+                        >
+                          <Trash2 size={13} style={{ color: "#f85149" }} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
