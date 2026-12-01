@@ -152,7 +152,7 @@ export default function NowaWycenaPage() {
       setStreet(data.street || "");
       setPostalCity(data.postalCity || "");
     } catch (err: any) {
-      setNipError(err.message || "Błąd pobierania");
+      setNipError(typeof err?.data === "string" ? err.data : err?.message || "Błąd pobierania");
     } finally {
       setNipLoading(false);
     }
