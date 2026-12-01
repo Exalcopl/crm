@@ -684,6 +684,28 @@ export const restore = mutation({
   },
 });
 
+export const setHideInGantt = mutation({
+  args: { id: v.id("orders"), hideInGantt: v.boolean() },
+  handler: async (ctx, { id, hideInGantt }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Brak autoryzacji");
+
+    await ctx.db.patch(id, { hideInGantt });
+
+    const user = await ctx.db.get(userId);
+    await ctx.db.insert("orderActivity", {
+      orderId: id,
+      type: "order_status_updated",
+      title: hideInGantt
+        ? "Ukryto zlecenie w harmonogramie"
+        : "Przywrócono zlecenie do harmonogramu",
+      authorId: userId,
+      authorName: user?.name || "System",
+      createdAt: Date.now(),
+    });
+  },
+});
+
 export const remove = mutation({
   args: { id: v.id("orders") },
   handler: async (ctx, { id }) => {

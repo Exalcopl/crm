@@ -6,7 +6,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../../_lib/icons";
-import { CheckSquare, Square, Package, Factory } from "lucide-react";
+import { CheckSquare, Square, Package, Factory, Eye, EyeOff } from "lucide-react";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -1437,6 +1437,7 @@ export default function OrderDetailPage({
   const archiveOrder = useMutation(api.orders.archive);
   const restoreOrder = useMutation(api.orders.restore);
   const removeOrder = useMutation(api.orders.remove);
+  const setHideInGantt = useMutation(api.orders.setHideInGantt);
 
   const [updating, setUpdating] = useState(false);
   const [isInvestmentOpen, setIsInvestmentOpen] = useState(false);
@@ -1512,6 +1513,21 @@ export default function OrderDetailPage({
     }
   }
 
+  async function toggleHideInGantt() {
+    if (!order) return;
+    const nextValue = !order.hideInGantt;
+    try {
+      await setHideInGantt({ id: order._id, hideInGantt: nextValue });
+      toast.success(
+        nextValue
+          ? "Zlecenie ukryto w harmonogramie"
+          : "Zlecenie przywrócono do harmonogramu"
+      );
+    } catch (e: any) {
+      toast.error(e.message || "Błąd podczas zmiany widoczności w harmonogramie");
+    }
+  }
+
   const currentStatus = order.status as OrderStatus;
   const config = STATUS_CONFIG[currentStatus] ?? {
     label: currentStatus,
@@ -1584,6 +1600,12 @@ export default function OrderDetailPage({
             label="Otwórz folder"
             disabled={!order.sharepoint?.webUrl}
             onClick={() => order.sharepoint?.webUrl && window.open(order.sharepoint.webUrl, "_blank")}
+          />
+          <RibbonBtn
+            icon={order.hideInGantt ? <EyeOff size={22} /> : <Eye size={22} />}
+            label={order.hideInGantt ? "Ukryte w harm." : "Widoczne w harm."}
+            active={Boolean(order.hideInGantt)}
+            onClick={toggleHideInGantt}
           />
           <RibbonBtn
             icon={order.archived ? <I.arrowLeft s={22} /> : <I.archive s={22} />}

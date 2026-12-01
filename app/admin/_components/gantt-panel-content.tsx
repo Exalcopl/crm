@@ -102,10 +102,10 @@ export function GanttPanelContent({
   // Gantt per zlecenie — otwierany po kliknięciu w wiersz
   const [preProdOrder, setPreProdOrder] = useState<{ id: Id<"orders">; orderNumber: string; clientName: string } | null>(null);
 
-  // Filter orders by selected statuses and resolve projectTypes from quote/order in a robust way
+  // Filter orders by selected statuses (excluding hidden) and resolve projectTypes from quote/order in a robust way
   const productionOrders = useMemo(() => {
     return orders
-      .filter((o) => selectedStatuses.includes(o.status))
+      .filter((o) => o.hideInGantt !== true && selectedStatuses.includes(o.status))
       .map((o) => {
         const q = o.quoteId ? quotesMap.get(o.quoteId) : undefined;
         

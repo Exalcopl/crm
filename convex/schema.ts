@@ -576,6 +576,7 @@ export default defineSchema({
     ),
     checklists: v.optional(v.any()),
     archived: v.optional(v.boolean()),
+    hideInGantt: v.optional(v.boolean()),
     partnerId: v.optional(v.id("partners")),
     createdAt: v.number(),
   })

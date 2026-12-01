@@ -512,3 +512,39 @@ export const testUpdatePickupDate = mutation({
     }
   }
 });
+
+export const testHideInGantt = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const createdAt = Date.now();
+    const orderId = await ctx.db.insert("orders", {
+      orderNumber: `TEST-GANTT-HIDE-${createdAt}`,
+      status: "produkcja",
+      valueNetto: 100,
+      valueVat: 23,
+      valueBrutto: 123,
+      vatRate: 23,
+      items: [],
+      clientName: "Test Hide In Gantt",
+      createdAt,
+    });
+
+    try {
+      await ctx.db.patch(orderId, { hideInGantt: true });
+      const hiddenOrder = await ctx.db.get(orderId);
+      if (!hiddenOrder || hiddenOrder.hideInGantt !== true) {
+        throw new Error("Expected hideInGantt to be true");
+      }
+
+      await ctx.db.patch(orderId, { hideInGantt: false });
+      const visibleOrder = await ctx.db.get(orderId);
+      if (!visibleOrder || visibleOrder.hideInGantt !== false) {
+        throw new Error("Expected hideInGantt to be false");
+      }
+
+      return "testHideInGantt passed!";
+    } finally {
+      await ctx.db.delete(orderId);
+    }
+  },
+});
