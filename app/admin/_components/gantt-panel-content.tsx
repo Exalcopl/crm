@@ -434,72 +434,6 @@ export function GanttPanelContent({
     }
   }
 
-  // Calculate daily load (capacity)
-  const dayCapacity: Record<string, number> = {};
-  for (const day of days) {
-    let count = 0;
-    for (const order of productionOrders) {
-      const dates = localDates[order._id] || (order.productionStartDate && order.productionEndDate ? { start: order.productionStartDate, end: order.productionEndDate } : null);
-      if (dates && day.dateStr >= dates.start && day.dateStr <= dates.end) {
-        count++;
-      }
-    }
-    dayCapacity[day.dateStr] = count;
-  }
-
-  const getCapacityColor = (count: number) => {
-    if (count >= 5) return { bg: "rgba(239, 68, 68, 0.12)", text: "#f85149", badge: "#ef4444", label: "Przeciążenie" };
-    if (count >= 3) return { bg: "rgba(245, 158, 11, 0.1)", text: "#f59e0b", badge: "#f59e0b", label: "Wysokie" };
-    if (count >= 1) return { bg: "rgba(63, 185, 80, 0.08)", text: "#3fb950", badge: "#3fb950", label: "Niskie" };
-    return { bg: "transparent", text: "#8b949e", badge: "transparent", label: "Pusto" };
-  };
-
-  // Helper to calculate maximum concurrency for an order's range
-  const getMaxConcurrency = (startStr: string, endStr: string) => {
-    let maxCount = 0;
-    const startD = new Date(startStr + "T00:00:00");
-    const endD = new Date(endStr + "T00:00:00");
-    const tempD = new Date(startD);
-    while (tempD <= endD) {
-      const dateStr = tempD.toISOString().split("T")[0];
-      let count = 0;
-      for (const o of productionOrders) {
-        const oDates = localDates[o._id] || (o.productionStartDate && o.productionEndDate ? { start: o.productionStartDate, end: o.productionEndDate } : null);
-        if (oDates && dateStr >= oDates.start && dateStr <= oDates.end) {
-          count++;
-        }
-      }
-      if (count > maxCount) {
-        maxCount = count;
-      }
-      tempD.setDate(tempD.getDate() + 1);
-    }
-    return maxCount;
-  };
-
-  // Helper to calculate maximum concurrency for assembly range
-  const getMaxAssemblyConcurrency = (startStr: string, endStr: string) => {
-    let maxCount = 0;
-    const startD = new Date(startStr + "T00:00:00");
-    const endD = new Date(endStr + "T00:00:00");
-    const tempD = new Date(startD);
-    while (tempD <= endD) {
-      const dateStr = tempD.toISOString().split("T")[0];
-      let count = 0;
-      for (const o of productionOrders) {
-        const aDates = localAssemblyDates[o._id] || (o.assemblyStartDate && o.assemblyEndDate ? { start: o.assemblyStartDate, end: o.assemblyEndDate } : null);
-        if (aDates && dateStr >= aDates.start && dateStr <= aDates.end) {
-          count++;
-        }
-      }
-      if (count > maxCount) {
-        maxCount = count;
-      }
-      tempD.setDate(tempD.getDate() + 1);
-    }
-    return maxCount;
-  };
-
   // Filter orders by search term and selected project types
   const filteredOrders = productionOrders.filter((o) => {
     const q = search.toLowerCase();
@@ -909,11 +843,11 @@ export function GanttPanelContent({
                 <span>Zlecenie / Klient</span>
                 <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 9.5, fontWeight: 500, textTransform: "none", letterSpacing: 0 }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#059669", display: "inline-block" }} />
+                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#ea580c", display: "inline-block" }} />
                     Produkcja
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#ea580c", display: "inline-block" }} />
+                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#059669", display: "inline-block" }} />
                     Montaż
                   </span>
                 </span>
@@ -1182,8 +1116,8 @@ export function GanttPanelContent({
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {[
                         { id: "all", label: "Wszystkie" },
-                        { id: "production", label: "Produkcja", color: "#059669" },
-                        { id: "assembly", label: "Montaż", color: "#ea580c" },
+                        { id: "production", label: "Produkcja", color: "#ea580c" },
+                        { id: "assembly", label: "Montaż", color: "#059669" },
                       ].map((chip) => {
                         const isActive = barMode === chip.id;
                         return (
@@ -1344,14 +1278,14 @@ export function GanttPanelContent({
                       </>
                     )}
                     {/* Prod indicator */}
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, color: prodDates ? "#34d399" : "#475569", fontWeight: 600, whiteSpace: "nowrap" }}>
-                      <span style={{ width: 6, height: 6, borderRadius: 1, background: prodDates ? "#059669" : "#374151", display: "inline-block" }} />
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, color: prodDates ? "#fb923c" : "#475569", fontWeight: 600, whiteSpace: "nowrap" }}>
+                      <span style={{ width: 6, height: 6, borderRadius: 1, background: prodDates ? "#ea580c" : "#374151", display: "inline-block" }} />
                       {prodDates ? `${getDaysDiff(prodDates.start, prodDates.end) + 1}d prod.` : "brak prod."}
                     </span>
                     <span style={{ color: "#30363d", fontSize: 10 }}>·</span>
                     {/* Assembly indicator */}
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, color: asmDates ? "#fb923c" : "#475569", fontWeight: 600, whiteSpace: "nowrap" }}>
-                      <span style={{ width: 6, height: 6, borderRadius: 1, background: asmDates ? "#ea580c" : "#374151", display: "inline-block" }} />
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, color: asmDates ? "#34d399" : "#475569", fontWeight: 600, whiteSpace: "nowrap" }}>
+                      <span style={{ width: 6, height: 6, borderRadius: 1, background: asmDates ? "#059669" : "#374151", display: "inline-block" }} />
                       {asmDates ? `${getDaysDiff(asmDates.start, asmDates.end) + 1}d mont.` : "brak mont."}
                     </span>
                     {/* Actions */}
@@ -1361,9 +1295,9 @@ export function GanttPanelContent({
                           type="button"
                           title="Zaplanuj produkcję i montaż"
                           onClick={(e) => { e.stopPropagation(); handleScheduleDefault(order._id); }}
-                          style={{ background: "#064e3b", border: "1px solid #059669", borderRadius: 3, padding: "1px 6px", cursor: "pointer", color: "#6ee7b7", fontSize: 9, fontWeight: 600 }}
-                          onMouseEnter={(e) => { e.currentTarget.style.background = "#059669"; e.currentTarget.style.color = "#fff"; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.background = "#064e3b"; e.currentTarget.style.color = "#6ee7b7"; }}
+                          style={{ background: "#431407", border: "1px solid #ea580c", borderRadius: 3, padding: "1px 6px", cursor: "pointer", color: "#ffedd5", fontSize: 9, fontWeight: 600 }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = "#ea580c"; e.currentTarget.style.color = "#fff"; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = "#431407"; e.currentTarget.style.color = "#ffedd5"; }}
                         >
                           + Zaplanuj
                         </button>
@@ -1374,9 +1308,9 @@ export function GanttPanelContent({
                               type="button"
                               title="Dodaj termin montażu"
                               onClick={(e) => { e.stopPropagation(); handleAddAssemblyDefault(order._id); }}
-                              style={{ background: "#431407", border: "1px solid #ea580c", borderRadius: 3, padding: "1px 6px", cursor: "pointer", color: "#ffedd5", fontSize: 9, fontWeight: 600 }}
-                              onMouseEnter={(e) => { e.currentTarget.style.background = "#ea580c"; e.currentTarget.style.color = "#fff"; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.background = "#431407"; e.currentTarget.style.color = "#ffedd5"; }}
+                              style={{ background: "#064e3b", border: "1px solid #059669", borderRadius: 3, padding: "1px 6px", cursor: "pointer", color: "#6ee7b7", fontSize: 9, fontWeight: 600 }}
+                              onMouseEnter={(e) => { e.currentTarget.style.background = "#059669"; e.currentTarget.style.color = "#fff"; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.background = "#064e3b"; e.currentTarget.style.color = "#6ee7b7"; }}
                             >
                               + Montaż
                             </button>
@@ -1451,9 +1385,7 @@ export function GanttPanelContent({
 
               {/* Row 2: Days Header */}
               <div style={{ display: "flex", height: 32 }}>
-                {days.map((day) => {
-                  const loadCount = dayCapacity[day.dateStr] || 0;
-                  return (
+                {days.map((day) => (
                     <div
                       key={day.dateStr}
                       style={{
@@ -1468,13 +1400,12 @@ export function GanttPanelContent({
                         color: day.isToday ? "#38bdf8" : day.isWeekend ? "#475569" : "#94a3b8",
                         position: "relative"
                       }}
-                      title={`${day.dateStr}: ${loadCount} ${loadCount === 1 ? "zlecenie" : loadCount < 5 ? "zlecenia" : "zleceń"} w produkcji`}
+                      title={day.dateStr}
                     >
                       <span style={{ fontSize: 9, textTransform: "uppercase", fontWeight: day.isToday ? 700 : 500 }}>{day.label}</span>
                       <span style={{ fontSize: 12, fontWeight: day.isToday ? 700 : 500 }}>{day.dayNum}</span>
                     </div>
-                  );
-                })}
+                ))}
               </div>
             </div>
 
@@ -1540,51 +1471,31 @@ export function GanttPanelContent({
                 const prodDates = localDates[order._id];
                 const asmDates = localAssemblyDates[order._id];
 
-                // Production bar
+                // Production bar (fixed orange)
                 let prodBarLeft = 0;
                 let prodBarWidth = 0;
                 let hasProdBar = false;
-                let maxConcurrency = 1;
                 if (prodDates) {
                   prodBarLeft = getDaysDiff(timelineStart, prodDates.start) * dayWidth;
                   prodBarWidth = (getDaysDiff(prodDates.start, prodDates.end) + 1) * dayWidth;
                   hasProdBar = true;
-                  maxConcurrency = getMaxConcurrency(prodDates.start, prodDates.end);
                 }
 
-                // Dynamic capacity color logic for production card
-                let prodGradient = "linear-gradient(135deg, #10b981 0%, #059669 100%)"; // Green (Optymalne: 1-2)
-                let prodShadow = "0 2px 6px rgba(16, 185, 129, 0.25)";
-                if (maxConcurrency >= 5) {
-                  prodGradient = "linear-gradient(135deg, #f85149 0%, #da3633 100%)"; // Red (Przeciążenie: 5+)
-                  prodShadow = "0 2px 6px rgba(248, 81, 73, 0.35)";
-                } else if (maxConcurrency >= 3) {
-                  prodGradient = "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)"; // Orange (Wysokie: 3-4)
-                  prodShadow = "0 2px 6px rgba(245, 158, 11, 0.3)";
-                }
+                const prodGradient = "linear-gradient(135deg, #f97316 0%, #ea580c 100%)";
+                const prodShadow = "0 2px 6px rgba(234, 88, 12, 0.3)";
 
-                // Assembly bar
+                // Assembly bar (fixed green)
                 let asmBarLeft = 0;
                 let asmBarWidth = 0;
                 let hasAsmBar = false;
-                let maxAsmConcurrency = 1;
                 if (asmDates) {
                   asmBarLeft = getDaysDiff(timelineStart, asmDates.start) * dayWidth;
                   asmBarWidth = (getDaysDiff(asmDates.start, asmDates.end) + 1) * dayWidth;
                   hasAsmBar = true;
-                  maxAsmConcurrency = getMaxAssemblyConcurrency(asmDates.start, asmDates.end);
                 }
 
-                // Dynamic capacity color logic for assembly card (Thresholds: 1=Green, 2=Orange, 3+=Red)
-                let asmGradient = "linear-gradient(135deg, #10b981 0%, #059669 100%)"; // Green (1 montaż)
-                let asmShadow = "0 2px 6px rgba(16, 185, 129, 0.25)";
-                if (maxAsmConcurrency >= 3) {
-                  asmGradient = "linear-gradient(135deg, #f85149 0%, #da3633 100%)"; // Red (3+ montaży)
-                  asmShadow = "0 2px 6px rgba(248, 81, 73, 0.35)";
-                } else if (maxAsmConcurrency >= 2) {
-                  asmGradient = "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)"; // Orange (2 montaże)
-                  asmShadow = "0 2px 6px rgba(245, 158, 11, 0.3)";
-                }
+                const asmGradient = "linear-gradient(135deg, #10b981 0%, #059669 100%)";
+                const asmShadow = "0 2px 6px rgba(16, 185, 129, 0.25)";
 
                 const showProdBar = hasProdBar && (barMode === "all" || barMode === "production");
                 const showAsmBar = hasAsmBar && (barMode === "all" || barMode === "assembly");
@@ -1645,7 +1556,7 @@ export function GanttPanelContent({
                           top: connectorCenterY - 1,
                           width: asmBarLeft - prodEndX,
                           height: 2,
-                          borderBottom: "2px dashed #ea580c",
+                          borderBottom: "2px dashed #10b981",
                           opacity: 0.7,
                           pointerEvents: "none",
                           zIndex: 1,
@@ -1863,12 +1774,12 @@ export function GanttPanelContent({
                   gap: 4,
                   color: hoveredType === "production" ? "#ffffff" : "#8b949e",
                   fontWeight: hoveredType === "production" ? 700 : 400,
-                  background: hoveredType === "production" ? "rgba(16, 185, 129, 0.12)" : "transparent",
+                  background: hoveredType === "production" ? "rgba(249, 115, 22, 0.14)" : "transparent",
                   padding: hoveredType === "production" ? "2px 6px" : "0",
                   borderRadius: 4,
                 }}>
-                  <Calendar size={11} style={{ color: hoveredType === "production" ? "#10b981" : "#8b949e" }} />
-                  <span>Produkcja: <strong style={{ color: hoveredType === "production" ? "#10b981" : "#f0f6fc", fontWeight: 700 }}>{formatTooltipDate(dates.start)} – {formatTooltipDate(dates.end)}</strong></span>
+                  <Calendar size={11} style={{ color: hoveredType === "production" ? "#fb923c" : "#8b949e" }} />
+                  <span>Produkcja: <strong style={{ color: hoveredType === "production" ? "#fb923c" : "#f0f6fc", fontWeight: 700 }}>{formatTooltipDate(dates.start)} – {formatTooltipDate(dates.end)}</strong></span>
                 </div>
               )}
               {hoveredOrder.deliveryDate && (() => {
@@ -1908,14 +1819,14 @@ export function GanttPanelContent({
                     display: "flex",
                     alignItems: "center",
                     gap: 4,
-                    color: isSelected ? "#ffffff" : "#8b5cf6",
+                    color: isSelected ? "#ffffff" : "#34d399",
                     fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? "rgba(139, 92, 246, 0.18)" : "transparent",
+                    background: isSelected ? "rgba(16, 185, 129, 0.16)" : "transparent",
                     padding: isSelected ? "2px 6px" : "0",
                     borderRadius: 4,
                   }}>
-                    <Calendar size={11} style={{ color: isSelected ? "#a78bfa" : "#8b5cf6" }} />
-                    <span>Montaż: <strong style={{ color: isSelected ? "#c084fc" : "#a78bfa", fontWeight: 700 }}>{formatTooltipDate(aDates.start)} – {formatTooltipDate(aDates.end)}</strong></span>
+                    <Calendar size={11} style={{ color: isSelected ? "#34d399" : "#10b981" }} />
+                    <span>Montaż: <strong style={{ color: isSelected ? "#6ee7b7" : "#34d399", fontWeight: 700 }}>{formatTooltipDate(aDates.start)} – {formatTooltipDate(aDates.end)}</strong></span>
                   </div>
                 );
               })()}
