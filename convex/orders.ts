@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { generateCode } from "./quotes";
@@ -82,140 +83,155 @@ export const getByQuote = query({
   },
 });
 
+export async function convertQuoteToOrderCore(
+  ctx: MutationCtx,
+  args: {
+    quoteId: Id<"quotes">;
+    quoteVersionId?: Id<"quoteVersions">;
+  },
+  userId: Id<"users"> | null,
+): Promise<Id<"orders">> {
+  const user = userId ? await ctx.db.get(userId) : null;
+
+  // Sprawdź czy już istnieje zlecenie dla tej wyceny
+  const existing = await ctx.db
+    .query("orders")
+    .withIndex("by_quote", (q) => q.eq("quoteId", args.quoteId))
+    .first();
+  if (existing) {
+    throw new Error("Zlecenie dla tej wyceny już istnieje.");
+  }
+
+  const quote = await ctx.db.get(args.quoteId);
+  if (!quote) throw new Error("Wycena nie istnieje.");
+
+  let version;
+  if (args.quoteVersionId) {
+    version = await ctx.db.get(args.quoteVersionId);
+    if (!version) throw new Error("Wersja wyceny nie istnieje.");
+  }
+
+  const orderNumber = quote.code;
+
+  // Pobranie wpisów z feedu notatek wyceny (quoteNotes)
+  const quoteNotes = await ctx.db
+    .query("quoteNotes")
+    .withIndex("by_quote", (q) => q.eq("quoteId", args.quoteId))
+    .collect();
+
+  const allTemplates = await ctx.db.query("checklistTemplates").collect();
+  const defaultOrderTpl = allTemplates.find((t) => Boolean(t.isDefaultOrder));
+  const initialOrderChecklists = defaultOrderTpl ? defaultOrderTpl.lists : [];
+
+  const quoteItems = quote.items && quote.items.length > 0 ? quote.items : undefined;
+  const effectiveItems = quoteItems ?? (version ? version.items : []);
+  const effectiveVatRate = quote.vatRate ?? (version ? version.vatRate : 23);
+  const computedNetto =
+    effectiveItems.length > 0
+      ? Number(
+          effectiveItems
+            .reduce((sum, it) => sum + (it.valueNetto ?? 0), 0)
+            .toFixed(2),
+        )
+      : version
+        ? version.valueNetto
+        : (quote.value || 0);
+  const computedVat = Number(
+    ((computedNetto * effectiveVatRate) / 100).toFixed(2),
+  );
+  const computedBrutto = Number((computedNetto + computedVat).toFixed(2));
+
+  const orderId = await ctx.db.insert("orders", {
+    quoteId: args.quoteId,
+    quoteVersionId: args.quoteVersionId,
+    orderNumber,
+    status: "nowe",
+    clientId: quote.clientId,
+    projectType: quote.projectType,
+    investment: quote.investment || undefined,
+    checklists: initialOrderChecklists,
+    notes: undefined,
+    valueNetto: computedNetto,
+    valueVat: computedVat,
+    valueBrutto: computedBrutto,
+    vatRate: effectiveVatRate,
+    items: effectiveItems,
+    clientName: quote.contact.name,
+    clientEmail: quote.contact.email,
+    clientPhone: quote.contact.phone,
+    deadline: quote.deadline,
+    productionEndDate: quote.deadline,
+    ownerId: quote.ownerId || undefined,
+    customLabel: quote.customLabel || undefined,
+    createdAt: Date.now(),
+  });
+
+  await triggerNotification(ctx, {
+    type: "new_order",
+    title: `Nowe zlecenie ${orderNumber}`,
+    message: `Utworzono zlecenie dla klienta: ${quote.contact.name}`,
+    link: `/admin/zlecenia/${orderId}`,
+    entityId: orderId,
+  });
+
+  // Przeniesienie notatek z feedu wyceny (quoteNotes) jako osobne wpisy w orderNotes
+  if (quoteNotes.length > 0) {
+    quoteNotes.sort((a, b) => a.createdAt - b.createdAt);
+    for (const n of quoteNotes) {
+      await ctx.db.insert("orderNotes", {
+        orderId,
+        text: n.text,
+        authorId: n.authorId,
+        authorName: n.authorName,
+        createdAt: n.createdAt,
+      });
+    }
+  }
+
+  // Jeśli istnieje główna notatka z wyceny (quote.notes), również dodaj ją jako wpis
+  if (quote.notes && quote.notes.trim()) {
+    await ctx.db.insert("orderNotes", {
+      orderId,
+      text: quote.notes.trim(),
+      authorId: quote.ownerId || null,
+      authorName: "Notatka z wyceny",
+      createdAt: quote._creationTime,
+    });
+  }
+
+  // Aktualizacja statusu wyceny na "Zrobione" oraz automatyczna archiwizacja
+  await ctx.db.patch(args.quoteId, { status: "Zrobione", archived: true });
+
+  // Zapisz aktywność w historii wyceny
+  if (args.quoteId) {
+    await ctx.db.insert("quoteActivity", {
+      quoteId: args.quoteId,
+      type: "order_created",
+      title: "Utworzono zlecenie",
+      detail: `Utworzono zlecenie o numerze ${orderNumber} i przeniesiono wycenę do archiwum`,
+      authorId: userId,
+      authorName: user?.name || "System",
+      createdAt: Date.now(),
+    });
+  }
+
+  return orderId;
+}
+
 export const create = mutation({
   args: {
     quoteId: v.id("quotes"),
     quoteVersionId: v.optional(v.id("quoteVersions")),
   },
   handler: async (ctx, args) => {
+    if (true as boolean) {
+      throw new Error("Ręczne utworzenie zlecenia w tym miejscu nie jest możliwe.");
+    }
+
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 
-    const user = await ctx.db.get(userId);
-
-    // Sprawdź czy już istnieje zlecenie dla tej wyceny
-    const existing = await ctx.db
-      .query("orders")
-      .withIndex("by_quote", (q) => q.eq("quoteId", args.quoteId))
-      .first();
-    if (existing) {
-      throw new Error("Zlecenie dla tej wyceny już istnieje.");
-    }
-
-    const quote = await ctx.db.get(args.quoteId);
-    if (!quote) throw new Error("Wycena nie istnieje.");
-
-    let version;
-    if (args.quoteVersionId) {
-      version = await ctx.db.get(args.quoteVersionId);
-      if (!version) throw new Error("Wersja wyceny nie istnieje.");
-    }
-
-    const orderNumber = quote.code;
-
-    // Pobranie wpisów z feedu notatek wyceny (quoteNotes)
-    const quoteNotes = await ctx.db
-      .query("quoteNotes")
-      .withIndex("by_quote", (q) => q.eq("quoteId", args.quoteId))
-      .collect();
-
-    const allTemplates = await ctx.db.query("checklistTemplates").collect();
-    const defaultOrderTpl = allTemplates.find((t) => Boolean(t.isDefaultOrder));
-    const initialOrderChecklists = defaultOrderTpl ? defaultOrderTpl.lists : [];
-
-    const quoteItems = quote.items && quote.items.length > 0 ? quote.items : undefined;
-    const effectiveItems = quoteItems ?? (version ? version.items : []);
-    const effectiveVatRate = quote.vatRate ?? (version ? version.vatRate : 23);
-    const computedNetto =
-      effectiveItems.length > 0
-        ? Number(
-            effectiveItems
-              .reduce((sum, it) => sum + (it.valueNetto ?? 0), 0)
-              .toFixed(2),
-          )
-        : version
-          ? version.valueNetto
-          : (quote.value || 0);
-    const computedVat = Number(
-      ((computedNetto * effectiveVatRate) / 100).toFixed(2),
-    );
-    const computedBrutto = Number((computedNetto + computedVat).toFixed(2));
-
-    const orderId = await ctx.db.insert("orders", {
-      quoteId: args.quoteId,
-      quoteVersionId: args.quoteVersionId,
-      orderNumber,
-      status: "nowe",
-      clientId: quote.clientId,
-      investment: quote.investment || undefined,
-      checklists: initialOrderChecklists,
-      notes: undefined,
-      valueNetto: computedNetto,
-      valueVat: computedVat,
-      valueBrutto: computedBrutto,
-      vatRate: effectiveVatRate,
-      items: effectiveItems,
-      clientName: quote.contact.name,
-      clientEmail: quote.contact.email,
-      clientPhone: quote.contact.phone,
-      deadline: quote.deadline,
-      productionEndDate: quote.deadline,
-      ownerId: quote.ownerId || undefined,
-      customLabel: quote.customLabel || undefined,
-      createdAt: Date.now(),
-    });
-
-    await triggerNotification(ctx, {
-      type: "new_order",
-      title: `Nowe zlecenie ${orderNumber}`,
-      message: `Utworzono zlecenie dla klienta: ${quote.contact.name}`,
-      link: `/admin/zlecenia/${orderId}`,
-      entityId: orderId,
-    });
-
-
-    // Przeniesienie notatek z feedu wyceny (quoteNotes) jako osobne wpisy w orderNotes
-    if (quoteNotes.length > 0) {
-      quoteNotes.sort((a, b) => a.createdAt - b.createdAt);
-      for (const n of quoteNotes) {
-        await ctx.db.insert("orderNotes", {
-          orderId,
-          text: n.text,
-          authorId: n.authorId,
-          authorName: n.authorName,
-          createdAt: n.createdAt,
-        });
-      }
-    }
-
-    // Jeśli istnieje główna notatka z wyceny (quote.notes), również dodaj ją jako wpis
-    if (quote.notes && quote.notes.trim()) {
-      await ctx.db.insert("orderNotes", {
-        orderId,
-        text: quote.notes.trim(),
-        authorId: quote.ownerId || null,
-        authorName: "Notatka z wyceny",
-        createdAt: quote._creationTime,
-      });
-    }
-
-    // Aktualizacja statusu wyceny na "Zrobione"
-    await ctx.db.patch(args.quoteId, { status: "Zrobione" });
-
-    // Zapisz aktywność w historii wyceny
-    if (args.quoteId) {
-      await ctx.db.insert("quoteActivity", {
-        quoteId: args.quoteId,
-        type: "order_created",
-        title: "Utworzono zlecenie",
-        detail: `Utworzono zlecenie o numerze ${orderNumber}`,
-        authorId: userId,
-        authorName: user?.name || "System",
-        createdAt: Date.now(),
-      });
-    }
-
-    return orderId;
+    return await convertQuoteToOrderCore(ctx, args, userId);
   },
 });
 
@@ -414,6 +430,10 @@ export const createStandalone = mutation({
     initialNotes: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args): Promise<Id<"orders">> => {
+    if (true as boolean) {
+      throw new Error("Ręczne utworzenie zlecenia w tym miejscu nie jest możliwe.");
+    }
+
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "convex/react";
+import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -45,6 +46,7 @@ import {
 import { QuoteListView } from "../_components/quote-list";
 import { UserFilterBar } from "../_components/user-filter-bar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
+import { CreationBlockedModal } from "../_components/creation-blocked-modal";
 
 type WycenyViewMode = "kanban" | "lista";
 
@@ -110,6 +112,9 @@ function WycenyView({
   const convexQuotes = useQuery(api.quotes.list) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const setStatusMutation = useMutation(api.quotes.setStatus);
+  const archiveQuoteMutation = useMutation(api.quotes.archive);
+  const restoreQuoteMutation = useMutation(api.quotes.restore);
+  const [archivingId, setArchivingId] = useState<Id<"quotes"> | null>(null);
   const [localQuotes, setLocalQuotes] = useState<Quote[]>([]);
   const isDraggingRef = useRef(false);
 
@@ -147,6 +152,34 @@ function WycenyView({
     void setStatusMutation({ id, status });
   }
 
+  async function handleArchiveQuote(quote: Quote) {
+    setArchivingId(quote._id);
+    try {
+      await archiveQuoteMutation({ id: quote._id });
+      const label = quote.customLabel || quote.id;
+      toast.success(`Zarchiwizowano wycenę ${label}`, {
+        action: {
+          label: "Cofnij",
+          onClick: () => {
+            void restoreQuoteMutation({ id: quote._id })
+              .then(() => toast.success("Przywrócono wycenę z archiwum"))
+              .catch((err: unknown) =>
+                toast.error(
+                  err instanceof Error ? err.message : "Nie udało się przywrócić wyceny",
+                ),
+              );
+          },
+        },
+      });
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Nie udało się zarchiwizować wyceny",
+      );
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
   return (
     <OwnerNamesProvider quotes={localQuotes}>
       <ProjectTypeFilterStrip allTypes={projectTypes} value={filter} counts={counts} onChange={setFilter} />
@@ -172,11 +205,18 @@ function WycenyView({
           setQuotes={setLocalQuotes}
           filteredQuotes={finalFilteredQuotes}
           onStatusChange={handleStatusChange}
+          onArchive={handleArchiveQuote}
+          archivingId={archivingId}
           onDragStart={() => { isDraggingRef.current = true; }}
           onDragEnd={() => { isDraggingRef.current = false; }}
         />
       ) : (
-        <QuoteListView quotes={finalFilteredQuotes} groupByStatus={groupByStatus} />
+        <QuoteListView
+          quotes={finalFilteredQuotes}
+          groupByStatus={groupByStatus}
+          onArchive={handleArchiveQuote}
+          archivingId={archivingId}
+        />
       )}
     </OwnerNamesProvider>
   );
@@ -187,6 +227,8 @@ function WycenyKanbanBoard({
   setQuotes,
   filteredQuotes,
   onStatusChange,
+  onArchive,
+  archivingId,
   onDragStart,
   onDragEnd,
 }: {
@@ -194,6 +236,8 @@ function WycenyKanbanBoard({
   setQuotes: (updater: Quote[] | ((prev: Quote[]) => Quote[])) => void;
   filteredQuotes: Quote[];
   onStatusChange: (id: Id<"quotes">, status: QuoteStatus) => void;
+  onArchive: (quote: Quote) => void;
+  archivingId: Id<"quotes"> | null;
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
@@ -315,6 +359,8 @@ function WycenyKanbanBoard({
             status={status}
             color={QUOTE_STATUS_COLORS[status]}
             quotes={byStatus[status]}
+            onArchive={onArchive}
+            archivingId={archivingId}
           />
         ))}
       </div>
@@ -329,10 +375,14 @@ function KanbanColumn({
   status,
   color,
   quotes,
+  onArchive,
+  archivingId,
 }: {
   status: QuoteStatus;
   color: string;
   quotes: Quote[];
+  onArchive: (quote: Quote) => void;
+  archivingId: Id<"quotes"> | null;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   const ids = quotes.map((q) => q.id);
@@ -347,7 +397,12 @@ function KanbanColumn({
           className={`kanban-column-body${isOver ? " is-over" : ""}`}
         >
           {quotes.map((q) => (
-            <SortableKanbanCard key={q.id} quote={q} />
+            <SortableKanbanCard
+              key={q.id}
+              quote={q}
+              onArchive={onArchive}
+              isArchiving={archivingId === q._id}
+            />
           ))}
         </div>
       </SortableContext>
@@ -355,7 +410,15 @@ function KanbanColumn({
   );
 }
 
-function SortableKanbanCard({ quote }: { quote: Quote }) {
+function SortableKanbanCard({
+  quote,
+  onArchive,
+  isArchiving,
+}: {
+  quote: Quote;
+  onArchive: (quote: Quote) => void;
+  isArchiving: boolean;
+}) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: quote.id });
@@ -385,7 +448,7 @@ function SortableKanbanCard({ quote }: { quote: Quote }) {
         }
       }}
     >
-      <KanbanCardContent quote={quote} />
+      <KanbanCardContent quote={quote} onArchive={onArchive} isArchiving={isArchiving} />
     </div>
   );
 }
@@ -398,7 +461,17 @@ function KanbanCardView({ quote, overlay }: { quote: Quote; overlay?: boolean })
   );
 }
 
-function KanbanCardContent({ quote, overlay }: { quote: Quote; overlay?: boolean }) {
+function KanbanCardContent({
+  quote,
+  overlay,
+  onArchive,
+  isArchiving,
+}: {
+  quote: Quote;
+  overlay?: boolean;
+  onArchive?: (quote: Quote) => void;
+  isArchiving?: boolean;
+}) {
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const primaryType = quote.projectType[0];
   const primaryStyle = primaryType ? getProjectTypeStyle(projectTypes, primaryType) : null;
@@ -477,6 +550,22 @@ function KanbanCardContent({ quote, overlay }: { quote: Quote; overlay?: boolean
           {formatDeadline(quote.deadline)}
         </span>
       </div>
+      {quote.status === "Zrobione" && !overlay && onArchive && (
+        <button
+          type="button"
+          className="kanban-card-archive-btn"
+          disabled={isArchiving}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onArchive(quote);
+          }}
+          title="Przenieś wycenę do archiwum"
+        >
+          <I.archive s={12} />
+          {isArchiving ? "Archiwizowanie..." : "Archiwizuj"}
+        </button>
+      )}
     </>
   );
 }
@@ -485,6 +574,7 @@ export default function WycenyPage() {
   const router = useRouter();
   const [wycenyView, setWycenyView] = useState<WycenyViewMode>("kanban");
   const [groupByStatus, setGroupByStatus] = useState<boolean>(true);
+  const [blockedOpen, setBlockedOpen] = useState(false);
 
   return (
     <>
@@ -493,12 +583,18 @@ export default function WycenyPage() {
         onViewChange={setWycenyView}
         groupByStatus={groupByStatus}
         onToggleGroupByStatus={() => setGroupByStatus((prev) => !prev)}
-        onNewQuote={() => router.push("/admin/wyceny/nowa")}
+        onNewQuote={() => setBlockedOpen(true)}
         onArchive={() => router.push("/admin/archiwum")}
       />
       <main className="fluent-content">
         <WycenyView view={wycenyView} groupByStatus={groupByStatus} />
       </main>
+      {blockedOpen && (
+        <CreationBlockedModal
+          kind="quote"
+          onClose={() => setBlockedOpen(false)}
+        />
+      )}
     </>
   );
 }

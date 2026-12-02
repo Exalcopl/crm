@@ -1339,6 +1339,20 @@
   min-width: 980px;
 }
 
+.quote-list--with-actions .quote-list-header,
+.quote-list--with-actions .quote-list-row {
+  grid-template-columns:
+    minmax(160px, 1.1fr)
+    minmax(150px, 1fr)
+    minmax(180px, 1.4fr)
+    minmax(150px, 175px)
+    minmax(110px, 130px)
+    minmax(110px, 130px)
+    64px
+    115px;
+  min-width: 1095px;
+}
+
 .quote-list-header {
   height: 40px;
   background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);

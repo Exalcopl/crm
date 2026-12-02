@@ -30,6 +30,7 @@ import { QuoteFileBrowser } from "./_components/quote-file-browser";
 import { QuoteVersionsManager } from "./_components/quote-versions-manager";
 import { QuoteConfigurator } from "./_components/quote-configurator";
 import { QuoteNotesFeed } from "./_components/quote-notes-feed";
+import { CreationBlockedModal } from "../../_components/creation-blocked-modal";
 
 type DetailTab = "szczegoly" | "pozycje" | "pliki" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
 
@@ -218,14 +219,10 @@ export default function QuoteDetailPage({
           onConfirm={() => void confirmArchive()}
         />
       )}
-      {confirmOrderOpen && (acceptedVersion || quote.value != null) && (
-        <ConfirmOrderModal
-          quoteId={quote.id}
-          clientName={quote.contact.name}
-          orderValue={acceptedVersion?.valueNetto ?? quote.value ?? 0}
-          onCancel={() => setConfirmOrderOpen(false)}
-          onConfirm={() => void confirmCreateOrder()}
-          isLoading={isCreatingOrder}
+      {confirmOrderOpen && (
+        <CreationBlockedModal
+          kind="order"
+          onClose={() => setConfirmOrderOpen(false)}
         />
       )}
     </>
@@ -529,7 +526,7 @@ function QuoteDetailRibbon({
           <RibbonBtn
             icon={<I.box s={22} />}
             label="Stwórz zlecenie"
-            disabled={disabled || (!acceptedVersion && quote.value == null)}
+            disabled={disabled}
             onClick={onCreateOrder}
           />
         )}

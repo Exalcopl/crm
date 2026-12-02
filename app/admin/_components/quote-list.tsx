@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "../_lib/icons";
 import {
   getProjectTypeStyle,
@@ -34,10 +35,14 @@ export function QuoteListView({
   quotes,
   emptyLabel = "Brak wycen pasujących do filtra.",
   groupByStatus = false,
+  onArchive,
+  archivingId,
 }: {
   quotes: Quote[];
   emptyLabel?: string;
   groupByStatus?: boolean;
+  onArchive?: (quote: Quote) => void;
+  archivingId?: Id<"quotes"> | null;
 }) {
   const [sort, setSort] = useState<SortState>({ column: "deadline", dir: "asc" });
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -109,7 +114,11 @@ export function QuoteListView({
   }, [quotes, sort]);
 
   return (
-    <div className="quote-list" role="table" aria-label="Lista wycen">
+    <div
+      className={`quote-list${onArchive ? " quote-list--with-actions" : ""}`}
+      role="table"
+      aria-label="Lista wycen"
+    >
       <div className="quote-list-header" role="row">
         <SortHeader label="ID" column="id" sort={sort} onSort={toggleSort} />
         <SortHeader label="Klient" column="client" sort={sort} onSort={toggleSort} />
@@ -130,6 +139,11 @@ export function QuoteListView({
           onSort={toggleSort}
           align="center"
         />
+        {onArchive && (
+          <div className="quote-list-header-cell align-right" role="columnheader">
+            Akcje
+          </div>
+        )}
       </div>
       <div className="quote-list-body">
         {sortedQuotes.length === 0 ? (
@@ -181,7 +195,13 @@ export function QuoteListView({
                     <div className="quote-list-group-empty">Brak wycen w tym statusie</div>
                   ) : (
                     groupQuotes.map((q) => (
-                      <QuoteListRow key={q.id} quote={q} projectTypes={projectTypes} />
+                      <QuoteListRow
+                        key={q.id}
+                        quote={q}
+                        projectTypes={projectTypes}
+                        onArchive={onArchive}
+                        isArchiving={archivingId === q._id}
+                      />
                     ))
                   )
                 )}
@@ -189,7 +209,15 @@ export function QuoteListView({
             );
           })
         ) : (
-          sortedQuotes.map((q) => <QuoteListRow key={q.id} quote={q} projectTypes={projectTypes} />)
+          sortedQuotes.map((q) => (
+            <QuoteListRow
+              key={q.id}
+              quote={q}
+              projectTypes={projectTypes}
+              onArchive={onArchive}
+              isArchiving={archivingId === q._id}
+            />
+          ))
         )}
       </div>
     </div>
@@ -231,9 +259,13 @@ function SortHeader({
 function QuoteListRow({
   quote,
   projectTypes,
+  onArchive,
+  isArchiving,
 }: {
   quote: Quote;
   projectTypes: Array<{ name: string; color: string }>;
+  onArchive?: (quote: Quote) => void;
+  isArchiving?: boolean;
 }) {
   const router = useRouter();
   const statusColor = QUOTE_STATUS_COLORS[quote.status];
@@ -357,6 +389,26 @@ function QuoteListRow({
           {ownerInitials(ownerName)}
         </span>
       </div>
+      {onArchive && (
+        <div
+          className="quote-list-cell align-right"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {quote.status === "Zrobione" && (
+            <button
+              type="button"
+              className="kanban-card-archive-btn"
+              style={{ marginTop: 0, width: "auto", padding: "4px 8px", whiteSpace: "nowrap" }}
+              disabled={isArchiving}
+              onClick={() => onArchive(quote)}
+              title="Przenieś wycenę do archiwum"
+            >
+              <I.archive s={12} />
+              {isArchiving ? "Archiwizowanie..." : "Archiwizuj"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

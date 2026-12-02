@@ -40,6 +40,7 @@ import {
   type ProjectTypeFilter,
 } from "../_components/project-type-filter";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
+import { CreationBlockedModal } from "../_components/creation-blocked-modal";
 
 type ZleceniaViewMode = "kanban" | "lista";
 type OrderStatus = "nowe" | "akceptacja" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
@@ -60,9 +61,11 @@ function formatCurrency(val: number) {
 function ZleceniaRibbon({
   view,
   onViewChange,
+  onNewOrder,
 }: {
   view: ZleceniaViewMode;
   onViewChange: (v: ZleceniaViewMode) => void;
+  onNewOrder: () => void;
 }) {
   const router = useRouter();
   return (
@@ -71,9 +74,7 @@ function ZleceniaRibbon({
         <RibbonBtn
           icon={<I.plus s={22} />}
           label="Nowe zlecenie"
-          onClick={() => {
-            router.push("/admin/zlecenia/nowe");
-          }}
+          onClick={onNewOrder}
         />
         <RibbonBtn
           icon={<I.archive s={22} />}
@@ -99,6 +100,7 @@ function ZleceniaRibbon({
 
 export default function ZleceniaPage() {
   const [view, setView] = useState<ZleceniaViewMode>("kanban");
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const convexOrders = useQuery(api.orders.list) ?? [];
   const quotes = useQuery(api.quotes.list) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
@@ -188,7 +190,13 @@ export default function ZleceniaPage() {
 
   return (
     <>
-      <ZleceniaRibbon view={view} onViewChange={setView} />
+      <ZleceniaRibbon view={view} onViewChange={setView} onNewOrder={() => setBlockedOpen(true)} />
+      {blockedOpen && (
+        <CreationBlockedModal
+          kind="order"
+          onClose={() => setBlockedOpen(false)}
+        />
+      )}
       <ProjectTypeFilterStrip allTypes={projectTypes} value={filter} counts={counts} onChange={setFilter} />
       <main className="fluent-content" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
 
