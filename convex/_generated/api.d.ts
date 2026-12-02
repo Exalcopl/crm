@@ -64,6 +64,7 @@ import type * as testing_gantt_calendar from "../testing_gantt_calendar.js";
 import type * as testing_it_tickets from "../testing_it_tickets.js";
 import type * as testing_notifications from "../testing_notifications.js";
 import type * as testing_ocr_normalize from "../testing_ocr_normalize.js";
+import type * as testing_order_stage_dates from "../testing_order_stage_dates.js";
 import type * as testing_orders from "../testing_orders.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_question_lists from "../testing_question_lists.js";
@@ -141,6 +142,7 @@ declare const fullApi: ApiFromModules<{
   testing_it_tickets: typeof testing_it_tickets;
   testing_notifications: typeof testing_notifications;
   testing_ocr_normalize: typeof testing_ocr_normalize;
+  testing_order_stage_dates: typeof testing_order_stage_dates;
   testing_orders: typeof testing_orders;
   testing_partners: typeof testing_partners;
   testing_question_lists: typeof testing_question_lists;

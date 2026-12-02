@@ -58,12 +58,77 @@ function formatCurrency(val: number): string {
   return val.toLocaleString("pl-PL", { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + " zł";
 }
 
-interface DragState {
+type StageKind = "kompletacja" | "production" | "assembly" | "delivery";
+
+const STAGE_META: Record<
+  StageKind,
+  {
+    label: string;
+    shortLabel: string;
+    color: string;
+    border: string;
+    gradient: string;
+    shadow: string;
+    isSingleDay?: boolean;
+  }
+> = {
+  kompletacja: {
+    label: "Kompletacja",
+    shortLabel: "komp.",
+    color: "#a78bfa",
+    border: "#8b5cf6",
+    gradient: "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)",
+    shadow: "0 2px 6px rgba(124, 58, 237, 0.3)",
+  },
+  production: {
+    label: "Produkcja",
+    shortLabel: "prod.",
+    color: "#fb923c",
+    border: "#ea580c",
+    gradient: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
+    shadow: "0 2px 6px rgba(234, 88, 12, 0.3)",
+  },
+  assembly: {
+    label: "Montaż",
+    shortLabel: "mont.",
+    color: "#34d399",
+    border: "#059669",
+    gradient: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+    shadow: "0 2px 6px rgba(16, 185, 129, 0.25)",
+  },
+  delivery: {
+    label: "Odbiór",
+    shortLabel: "odb.",
+    color: "#38bdf8",
+    border: "#0284c7",
+    gradient: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)",
+    shadow: "0 2px 6px rgba(14, 165, 233, 0.3)",
+    isSingleDay: true,
+  },
+};
+
+function formatShortDayMonth(dateStr: string): string {
+  if (!dateStr) return "";
+  const [, m, d] = dateStr.split("-");
+  return `${d}.${m}`;
+}
+
+interface StageDragState {
+  stage: StageKind;
   type: "move" | "resize-start" | "resize-end";
   orderId: Id<"orders">;
   startX: number;
   initialStart: string;
   initialEnd: string;
+}
+
+interface AxisPlanState {
+  orderId: Id<"orders">;
+  orderLabel: string;
+  stage: StageKind;
+  anchorDate: string | null;
+  hoverDate: string | null;
+  isDragging: boolean;
 }
 
 export function GanttPanelContent({
@@ -153,7 +218,7 @@ export function GanttPanelContent({
   const [search, setSearch] = useState("");
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedClients, setSelectedClients] = useState<string[]>([]);
-  const [barMode, setBarMode] = useState<"all" | "production" | "assembly">("all");
+  const [barMode, setBarMode] = useState<"all" | StageKind>("all");
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [clientQuery, setClientQuery] = useState("");
 
@@ -176,7 +241,7 @@ export function GanttPanelContent({
 
   const [hoveredOrder, setHoveredOrder] = useState<any | null>(null);
   const activeGroupId: string | null = pinnedGroupId ?? hoveredRowGroupId ?? hoveredOrder?.groupId ?? null;
-  const [hoveredType, setHoveredType] = useState<"production" | "assembly" | "delivery" | null>(null);
+  const [hoveredType, setHoveredType] = useState<StageKind | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{
     x: number;
     y: number;
@@ -224,7 +289,7 @@ export function GanttPanelContent({
     };
   }, [isFilterOpen]);
 
-  const openBarTooltip = (rect: DOMRect, order: any, type: "production" | "assembly" | "delivery") => {
+  const openBarTooltip = (rect: DOMRect, order: any, type: StageKind) => {
     if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     const viewportMargin = 12;
     const estimatedWidth = 300;
@@ -383,47 +448,60 @@ export function GanttPanelContent({
     };
   }, [isPanning]);
 
-  const [drag, setDrag] = useState<DragState | null>(null);
+  const [stageDrag, setStageDrag] = useState<StageDragState | null>(null);
+  const [mutatingStage, setMutatingStage] = useState<{ orderId: Id<"orders">; stage: StageKind } | null>(null);
+
+  const [localKompletacjaDates, setLocalKompletacjaDates] = useState<Record<string, { start: string; end: string }>>({});
   const [localDates, setLocalDates] = useState<Record<string, { start: string; end: string }>>({});
-  const [isMutatingId, setIsMutatingId] = useState<Id<"orders"> | null>(null);
-
-  const [dragAssembly, setDragAssembly] = useState<DragState | null>(null);
   const [localAssemblyDates, setLocalAssemblyDates] = useState<Record<string, { start: string; end: string }>>({});
-  const [isMutatingAssemblyId, setIsMutatingAssemblyId] = useState<Id<"orders"> | null>(null);
+  const [localDeliveryDates, setLocalDeliveryDates] = useState<Record<string, string>>({});
 
-  // Sync DB production dates to local drag state
-  useEffect(() => {
-    const dates: Record<string, { start: string; end: string }> = {};
-    for (const order of productionOrders) {
-      const isUserInteracting = (drag && drag.orderId === order._id) || (isMutatingId === order._id);
-      if (isUserInteracting && localDates[order._id]) {
-        dates[order._id] = localDates[order._id];
-      } else if (order.productionStartDate && order.productionEndDate) {
-        dates[order._id] = {
-          start: order.productionStartDate,
-          end: order.productionEndDate,
-        };
-      }
-    }
-    setLocalDates(dates);
-  }, [orders, drag, isMutatingId]);
+  const [planMenu, setPlanMenu] = useState<{ orderId: Id<"orders">; x: number; y: number } | null>(null);
+  const planMenuRef = useRef<HTMLDivElement>(null);
+  const [axisPlan, setAxisPlan] = useState<AxisPlanState | null>(null);
 
-  // Sync DB assembly dates to local drag state
+  // Sync DB stage dates to local drag states
   useEffect(() => {
+    const kDates: Record<string, { start: string; end: string }> = {};
+    const pDates: Record<string, { start: string; end: string }> = {};
     const aDates: Record<string, { start: string; end: string }> = {};
+    const dDates: Record<string, string> = {};
+
     for (const order of productionOrders) {
-      const isUserInteracting = (dragAssembly && dragAssembly.orderId === order._id) || (isMutatingAssemblyId === order._id);
-      if (isUserInteracting && localAssemblyDates[order._id]) {
+      const isInteracting = (stage: StageKind) =>
+        (stageDrag?.orderId === order._id && stageDrag.stage === stage) ||
+        (mutatingStage?.orderId === order._id && mutatingStage.stage === stage);
+
+      if (isInteracting("kompletacja") && localKompletacjaDates[order._id]) {
+        kDates[order._id] = localKompletacjaDates[order._id];
+      } else if (order.kompletacjaStartDate && order.kompletacjaEndDate) {
+        kDates[order._id] = { start: order.kompletacjaStartDate, end: order.kompletacjaEndDate };
+      }
+
+      if (isInteracting("production") && localDates[order._id]) {
+        pDates[order._id] = localDates[order._id];
+      } else if (order.productionStartDate && order.productionEndDate) {
+        pDates[order._id] = { start: order.productionStartDate, end: order.productionEndDate };
+      }
+
+      if (isInteracting("assembly") && localAssemblyDates[order._id]) {
         aDates[order._id] = localAssemblyDates[order._id];
       } else if (order.assemblyStartDate && order.assemblyEndDate) {
-        aDates[order._id] = {
-          start: order.assemblyStartDate,
-          end: order.assemblyEndDate,
-        };
+        aDates[order._id] = { start: order.assemblyStartDate, end: order.assemblyEndDate };
+      }
+
+      if (isInteracting("delivery") && localDeliveryDates[order._id]) {
+        dDates[order._id] = localDeliveryDates[order._id];
+      } else if (order.deliveryDate) {
+        dDates[order._id] = order.deliveryDate;
       }
     }
+
+    setLocalKompletacjaDates(kDates);
+    setLocalDates(pDates);
     setLocalAssemblyDates(aDates);
-  }, [orders, dragAssembly, isMutatingAssemblyId]);
+    setLocalDeliveryDates(dDates);
+  }, [orders, stageDrag, mutatingStage]);
 
   // Generate timeline days (past buffer + future window)
   const days: { dateStr: string; label: string; dayNum: number; isWeekend: boolean; isToday: boolean }[] = [];
@@ -483,24 +561,42 @@ export function GanttPanelContent({
     return true;
   });
 
-  const getEffectiveProdDate = (o: { productionStartDate?: string; productionEndDate?: string }): string | null =>
-    o.productionStartDate || o.productionEndDate || null;
-
   const compareByNearestProductionDate = (
     a: typeof filteredOrders[0],
     b: typeof filteredOrders[0],
+    useOrderNumberFallback = true,
   ): number => {
-    const aDate = getEffectiveProdDate(a);
-    const bDate = getEffectiveProdDate(b);
-    if (aDate && !bDate) return -1;
-    if (!aDate && bDate) return 1;
-    if (aDate && bDate && aDate !== bDate) {
-      return aDate.localeCompare(bDate);
+    const aStart = a.productionStartDate || a.productionEndDate || null;
+    const aEnd = a.productionEndDate || a.productionStartDate || null;
+    const bStart = b.productionStartDate || b.productionEndDate || null;
+    const bEnd = b.productionEndDate || b.productionStartDate || null;
+
+    const getBucket = (end: string | null): number => {
+      if (!end) return 2; // Brak daty produkcji -> na sam dół
+      return end >= todayStr ? 0 : 1; // 0: trwa lub w przyszłości, 1: zakończona w przeszłości
+    };
+
+    const aBucket = getBucket(aEnd);
+    const bBucket = getBucket(bEnd);
+    if (aBucket !== bBucket) return aBucket - bBucket;
+
+    if (aBucket === 0 && aEnd && bEnd && aStart && bStart) {
+      // Grupa 0: trwające dziś (effStart === todayStr) przed startującymi w przyszłości
+      const aEffStart = aStart > todayStr ? aStart : todayStr;
+      const bEffStart = bStart > todayStr ? bStart : todayStr;
+      if (aEffStart !== bEffStart) return aEffStart.localeCompare(bEffStart);
+      if (aEnd !== bEnd) return aEnd.localeCompare(bEnd);
+      if (aStart !== bStart) return aStart.localeCompare(bStart);
+    } else if (aBucket === 1 && aEnd && bEnd) {
+      // Grupa 1: zakończone w przeszłości — od najświeżej zakończonych do najstarszych
+      if (aEnd !== bEnd) return bEnd.localeCompare(aEnd);
+      if (aStart && bStart && aStart !== bStart) return bStart.localeCompare(aStart);
     }
-    return a.orderNumber.localeCompare(b.orderNumber);
+
+    return useOrderNumberFallback ? a.orderNumber.localeCompare(b.orderNumber) : 0;
   };
 
-  // Group orders by clientName and sort orders within each client by nearest production date
+  // Group orders by clientName and sort orders within each client by nearest upcoming production date
   const grouped: Record<string, typeof filteredOrders> = {};
   for (const o of filteredOrders) {
     if (!grouped[o.clientName]) {
@@ -509,16 +605,15 @@ export function GanttPanelContent({
     grouped[o.clientName].push(o);
   }
   for (const clientName of Object.keys(grouped)) {
-    grouped[clientName].sort(compareByNearestProductionDate);
+    grouped[clientName].sort((a, b) => compareByNearestProductionDate(a, b, true));
   }
 
   const sortedClients = Object.keys(grouped).sort((a, b) => {
-    const aMinDate = grouped[a][0] ? getEffectiveProdDate(grouped[a][0]) : null;
-    const bMinDate = grouped[b][0] ? getEffectiveProdDate(grouped[b][0]) : null;
-    if (aMinDate && !bMinDate) return -1;
-    if (!aMinDate && bMinDate) return 1;
-    if (aMinDate && bMinDate && aMinDate !== bMinDate) {
-      return aMinDate.localeCompare(bMinDate);
+    const firstA = grouped[a][0];
+    const firstB = grouped[b][0];
+    if (firstA && firstB) {
+      const cmp = compareByNearestProductionDate(firstA, firstB, false);
+      if (cmp !== 0) return cmp;
     }
     return a.localeCompare(b, "pl");
   });
@@ -560,212 +655,271 @@ export function GanttPanelContent({
     centerTimelineOn(addDays(todayStr, -5));
   };
 
-  // Schedule default ranges for unplanned orders
-  const handleScheduleDefault = async (orderId: Id<"orders">) => {
-    const start = todayStr;
-    const end = addDays(start, 3); // 3 days default duration
-    const delivery = addWorkingDays(end, 2); // Automatically +2 working days!
-    const asmStart = delivery; // Assembly starts on delivery/pickup day
-    const asmEnd = addDays(asmStart, 2); // 3 days default assembly duration
-    try {
-      await updateDates({ 
-        id: orderId, 
-        productionStartDate: start, 
-        productionEndDate: end,
-        deliveryDate: delivery,
-        assemblyStartDate: asmStart,
-        assemblyEndDate: asmEnd,
-      });
-      toast.success("Zaplanowano produkcję, odbiór oraz montaż");
-    } catch (e) {
-      toast.error("Błąd planowania zlecenia");
-    }
-  };
+  // Close planMenu on outside click or Escape; cancel axisPlan on Escape
+  useEffect(() => {
+    if (!planMenu && !axisPlan) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (planMenu && planMenuRef.current && !planMenuRef.current.contains(e.target as Node)) {
+        setPlanMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (planMenu) setPlanMenu(null);
+        if (axisPlan) setAxisPlan(null);
+      }
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [planMenu, axisPlan]);
 
-  // Add default assembly dates to an order
-  const handleAddAssemblyDefault = async (orderId: Id<"orders">) => {
-    const order = productionOrders.find((o) => o._id === orderId);
-    const prodDates = localDates[orderId];
-    const delivery = prodDates?.end ? addWorkingDays(prodDates.end, 2) : order?.deliveryDate || todayStr;
-    const asmStart = delivery;
-    const asmEnd = addDays(asmStart, 2);
-    try {
-      await updateDates({
-        id: orderId,
-        assemblyStartDate: asmStart,
-        assemblyEndDate: asmEnd,
-      });
-      toast.success("Dodano termin montażu");
-    } catch (err) {
-      toast.error("Błąd dodawania terminu montażu");
-    }
-  };
-
-  // Remove assembly dates
-  const handleRemoveAssemblyDates = async (e: React.MouseEvent, orderId: Id<"orders">) => {
-    e.stopPropagation();
-    try {
-      await updateDates({
-        id: orderId,
-        assemblyStartDate: null,
-        assemblyEndDate: null,
-      });
-      toast.success("Usunięto termin montażu");
-      setHoveredOrder(null);
-      setTooltipPos(null);
-    } catch (err) {
-      toast.error("Błąd usuwania terminu montażu");
-    }
-  };
-
-  // Remove production dates (unplan order)
-  const handleRemoveDates = async (e: React.MouseEvent, orderId: Id<"orders">) => {
-    e.stopPropagation();
-    try {
-      await updateDates({ 
-        id: orderId, 
-        productionStartDate: null, 
-        productionEndDate: null,
-        deliveryDate: null // Clear delivery date as well!
-      });
-      toast.success("Usunięto terminy produkcji i odbioru");
-      setHoveredOrder(null);
-      setTooltipPos(null);
-    } catch (err) {
-      toast.error("Błąd usuwania terminu produkcji");
-    }
-  };
-  // Drag handlers
-  const handleMouseDown = (
-    e: React.MouseEvent,
-    type: "move" | "resize-start" | "resize-end",
-    orderId: Id<"orders">
+  const commitStageDates = async (
+    orderId: Id<"orders">,
+    stage: StageKind,
+    startStr: string,
+    endStr: string,
   ) => {
+    const s = startStr <= endStr ? startStr : endStr;
+    const e = startStr <= endStr ? endStr : startStr;
+    setMutatingStage({ orderId, stage });
+    try {
+      if (stage === "kompletacja") {
+        setLocalKompletacjaDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
+        await updateDates({ id: orderId, kompletacjaStartDate: s, kompletacjaEndDate: e });
+      } else if (stage === "production") {
+        setLocalDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
+        await updateDates({ id: orderId, productionStartDate: s, productionEndDate: e });
+      } else if (stage === "assembly") {
+        setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
+        await updateDates({ id: orderId, assemblyStartDate: s, assemblyEndDate: e });
+      } else {
+        setLocalDeliveryDates((prev) => ({ ...prev, [orderId]: s }));
+        await updateDates({ id: orderId, deliveryDate: s });
+      }
+      toast.success(`Zaplanowano: ${STAGE_META[stage].label}`);
+    } catch {
+      toast.error(`Błąd zapisu terminu (${STAGE_META[stage].label})`);
+    } finally {
+      setMutatingStage(null);
+    }
+  };
+
+  // Global mouseup for axis drag-to-paint
+  useEffect(() => {
+    if (!axisPlan || !axisPlan.isDragging) return;
+    const onMouseUp = () => {
+      if (axisPlan.anchorDate && axisPlan.hoverDate && axisPlan.hoverDate !== axisPlan.anchorDate) {
+        const { orderId, stage, anchorDate, hoverDate } = axisPlan;
+        setAxisPlan(null);
+        void commitStageDates(orderId, stage, anchorDate, hoverDate);
+      } else {
+        // Single click & release on same day -> keep anchorDate active for 2nd click!
+        setAxisPlan((prev) => (prev ? { ...prev, isDragging: false } : null));
+      }
+    };
+    window.addEventListener("mouseup", onMouseUp);
+    return () => window.removeEventListener("mouseup", onMouseUp);
+  }, [axisPlan]);
+
+  const handleOpenPlanMenu = (e: React.MouseEvent, orderId: Id<"orders">) => {
+    e.stopPropagation();
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const menuW = 230;
+    const menuH = 210;
+    const x = Math.min(rect.left, window.innerWidth - menuW - 12);
+    const y = rect.bottom + 6 + menuH > window.innerHeight ? Math.max(12, rect.top - menuH - 6) : rect.bottom + 6;
+    setPlanMenu((prev) => (prev?.orderId === orderId ? null : { orderId, x, y }));
+  };
+
+  const handleSelectStageToPlan = (order: any, stage: StageKind) => {
+    setPlanMenu(null);
+    setHoveredOrder(null);
+    setTooltipPos(null);
+    setAxisPlan({
+      orderId: order._id,
+      orderLabel: order.customLabel || order.orderNumber,
+      stage,
+      anchorDate: null,
+      hoverDate: null,
+      isDragging: false,
+    });
+  };
+
+  const handleRemoveStageDates = async (
+    e: React.MouseEvent,
+    orderId: Id<"orders">,
+    stage: StageKind,
+  ) => {
+    e.stopPropagation();
+    try {
+      if (stage === "kompletacja") {
+        await updateDates({ id: orderId, kompletacjaStartDate: null, kompletacjaEndDate: null });
+      } else if (stage === "production") {
+        await updateDates({ id: orderId, productionStartDate: null, productionEndDate: null });
+      } else if (stage === "assembly") {
+        await updateDates({ id: orderId, assemblyStartDate: null, assemblyEndDate: null });
+      } else {
+        await updateDates({ id: orderId, deliveryDate: null });
+      }
+      toast.success(`Usunięto termin: ${STAGE_META[stage].label}`);
+      setHoveredOrder(null);
+      setTooltipPos(null);
+    } catch {
+      toast.error(`Błąd usuwania terminu (${STAGE_META[stage].label})`);
+    }
+  };
+
+  // Unified bar drag/resize handler for all 4 stages
+  const handleStageBarMouseDown = (
+    e: React.MouseEvent,
+    stage: StageKind,
+    type: "move" | "resize-start" | "resize-end",
+    orderId: Id<"orders">,
+  ) => {
+    if (axisPlan) return;
     e.preventDefault();
     e.stopPropagation();
-    const dates = localDates[orderId];
-    if (!dates) return;
 
-    setDrag({
-      type,
+    let range: { start: string; end: string } | undefined;
+    if (stage === "kompletacja") range = localKompletacjaDates[orderId];
+    else if (stage === "production") range = localDates[orderId];
+    else if (stage === "assembly") range = localAssemblyDates[orderId];
+    else if (localDeliveryDates[orderId]) {
+      range = { start: localDeliveryDates[orderId], end: localDeliveryDates[orderId] };
+    }
+    if (!range) return;
+
+    setStageDrag({
+      stage,
+      type: stage === "delivery" ? "move" : type,
       orderId,
       startX: e.clientX,
-      initialStart: dates.start,
-      initialEnd: dates.end,
+      initialStart: range.start,
+      initialEnd: range.end,
     });
   };
 
   useEffect(() => {
-    if (!drag) return;
-
-    const dayWidth = 48;
+    if (!stageDrag) return;
 
     const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - drag.startX;
+      const deltaX = e.clientX - stageDrag.startX;
       const deltaDays = Math.round(deltaX / dayWidth);
 
-      let newStart = drag.initialStart;
-      let newEnd = drag.initialEnd;
+      let newStart = stageDrag.initialStart;
+      let newEnd = stageDrag.initialEnd;
 
-      if (drag.type === "move") {
-        newStart = addDays(drag.initialStart, deltaDays);
-        newEnd = addDays(drag.initialEnd, deltaDays);
-      } else if (drag.type === "resize-start") {
-        newStart = addDays(drag.initialStart, deltaDays);
-        if (newStart > drag.initialEnd) {
-          newStart = drag.initialEnd;
-        }
-      } else if (drag.type === "resize-end") {
-        newEnd = addDays(drag.initialEnd, deltaDays);
-        if (newEnd < drag.initialStart) {
-          newEnd = drag.initialStart;
-        }
+      if (stageDrag.type === "move") {
+        newStart = addDays(stageDrag.initialStart, deltaDays);
+        newEnd = addDays(stageDrag.initialEnd, deltaDays);
+      } else if (stageDrag.type === "resize-start") {
+        newStart = addDays(stageDrag.initialStart, deltaDays);
+        if (newStart > stageDrag.initialEnd) newStart = stageDrag.initialEnd;
+      } else if (stageDrag.type === "resize-end") {
+        newEnd = addDays(stageDrag.initialEnd, deltaDays);
+        if (newEnd < stageDrag.initialStart) newEnd = stageDrag.initialStart;
       }
 
-      const current = localDates[drag.orderId];
-      if (current && current.start === newStart && current.end === newEnd) {
-        return;
+      if (stageDrag.stage === "kompletacja") {
+        setLocalKompletacjaDates((prev) =>
+          prev[stageDrag.orderId]?.start === newStart && prev[stageDrag.orderId]?.end === newEnd
+            ? prev
+            : { ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } },
+        );
+      } else if (stageDrag.stage === "production") {
+        setLocalDates((prev) =>
+          prev[stageDrag.orderId]?.start === newStart && prev[stageDrag.orderId]?.end === newEnd
+            ? prev
+            : { ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } },
+        );
+      } else if (stageDrag.stage === "assembly") {
+        setLocalAssemblyDates((prev) =>
+          prev[stageDrag.orderId]?.start === newStart && prev[stageDrag.orderId]?.end === newEnd
+            ? prev
+            : { ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } },
+        );
+      } else {
+        setLocalDeliveryDates((prev) =>
+          prev[stageDrag.orderId] === newStart ? prev : { ...prev, [stageDrag.orderId]: newStart },
+        );
       }
-
-      const dates = { ...localDates };
-      dates[drag.orderId] = { start: newStart, end: newEnd };
-      setLocalDates(dates);
     };
 
-    const handleMouseUp = async (e: MouseEvent) => {
-      const finalDates = localDates[drag.orderId];
-      const mutatingId = drag.orderId;
-      setIsMutatingId(mutatingId);
-      setDrag(null);
+    const handleMouseUp = async () => {
+      const { stage, orderId, initialStart, initialEnd } = stageDrag;
+      let finalStart = initialStart;
+      let finalEnd = initialEnd;
+      if (stage === "kompletacja" && localKompletacjaDates[orderId]) {
+        finalStart = localKompletacjaDates[orderId].start;
+        finalEnd = localKompletacjaDates[orderId].end;
+      } else if (stage === "production" && localDates[orderId]) {
+        finalStart = localDates[orderId].start;
+        finalEnd = localDates[orderId].end;
+      } else if (stage === "assembly" && localAssemblyDates[orderId]) {
+        finalStart = localAssemblyDates[orderId].start;
+        finalEnd = localAssemblyDates[orderId].end;
+      } else if (stage === "delivery" && localDeliveryDates[orderId]) {
+        finalStart = localDeliveryDates[orderId];
+        finalEnd = localDeliveryDates[orderId];
+      }
+
+      setMutatingStage({ orderId, stage });
+      setStageDrag(null);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
 
-      if (finalDates && (finalDates.start !== drag.initialStart || finalDates.end !== drag.initialEnd)) {
+      if (finalStart !== initialStart || finalEnd !== initialEnd) {
         try {
-          // Auto-compute deliveryDate as +2 working days from the new production end
-          const newDelivery = addWorkingDays(finalDates.end, 2);
-          const order = productionOrders.find((o) => o._id === mutatingId);
-          const existingAsmStart = order?.assemblyStartDate;
-          const existingAsmEnd = order?.assemblyEndDate;
-
-          // If assembly dates don't exist yet, auto-schedule assembly right after delivery
-          const newAsmStart = existingAsmStart || newDelivery;
-          const newAsmEnd = existingAsmEnd || addDays(newAsmStart, 2);
-
-          await updateDates({
-            id: mutatingId,
-            productionStartDate: finalDates.start,
-            productionEndDate: finalDates.end,
-            deliveryDate: newDelivery,
-            assemblyStartDate: newAsmStart,
-            assemblyEndDate: newAsmEnd,
-          });
-          toast.success("Zaktualizowano termin produkcji, odbioru i montażu");
-        } catch (err) {
-          // Revert to initial dates on failure
-          setLocalDates(prev => ({
-            ...prev,
-            [mutatingId]: { start: drag.initialStart, end: drag.initialEnd }
-          }));
-          toast.error("Błąd aktualizacji terminu produkcji");
+          if (stage === "kompletacja") {
+            await updateDates({ id: orderId, kompletacjaStartDate: finalStart, kompletacjaEndDate: finalEnd });
+          } else if (stage === "production") {
+            await updateDates({ id: orderId, productionStartDate: finalStart, productionEndDate: finalEnd });
+          } else if (stage === "assembly") {
+            await updateDates({ id: orderId, assemblyStartDate: finalStart, assemblyEndDate: finalEnd });
+          } else {
+            await updateDates({ id: orderId, deliveryDate: finalStart });
+          }
+          toast.success(`Zaktualizowano termin: ${STAGE_META[stage].label}`);
+        } catch {
+          if (stage === "kompletacja") {
+            setLocalKompletacjaDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
+          } else if (stage === "production") {
+            setLocalDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
+          } else if (stage === "assembly") {
+            setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
+          } else {
+            setLocalDeliveryDates((prev) => ({ ...prev, [orderId]: initialStart }));
+          }
+          toast.error(`Błąd aktualizacji terminu (${STAGE_META[stage].label})`);
         } finally {
-          setIsMutatingId(null);
+          setMutatingStage(null);
         }
       } else {
-        setIsMutatingId(null);
+        setMutatingStage(null);
       }
     };
 
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
-
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [drag, localDates, updateDates, isMutatingId]);
-
-  // Assembly drag handler
-  const handleAssemblyMouseDown = (
-    e: React.MouseEvent,
-    type: "move" | "resize-start" | "resize-end",
-    orderId: Id<"orders">
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const aDates = localAssemblyDates[orderId];
-    if (!aDates) return;
-    setDragAssembly({
-      type,
-      orderId,
-      startX: e.clientX,
-      initialStart: aDates.start,
-      initialEnd: aDates.end,
-    });
-  };
+  }, [
+    stageDrag,
+    localKompletacjaDates,
+    localDates,
+    localAssemblyDates,
+    localDeliveryDates,
+    updateDates,
+  ]);
 
   const handleTimelinePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || drag || dragAssembly) return;
+    if (e.button !== 0 || stageDrag || axisPlan) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-gantt-interactive="true"], button, a, input, select')) {
       return;
@@ -786,70 +940,6 @@ export function GanttPanelContent({
     setIsPanning(true);
   };
 
-  useEffect(() => {
-    if (!dragAssembly) return;
-    const dayWidth = 48;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - dragAssembly.startX;
-      const deltaDays = Math.round(deltaX / dayWidth);
-      let newStart = dragAssembly.initialStart;
-      let newEnd = dragAssembly.initialEnd;
-
-      if (dragAssembly.type === "move") {
-        newStart = addDays(dragAssembly.initialStart, deltaDays);
-        newEnd = addDays(dragAssembly.initialEnd, deltaDays);
-      } else if (dragAssembly.type === "resize-start") {
-        newStart = addDays(dragAssembly.initialStart, deltaDays);
-        if (newStart > dragAssembly.initialEnd) newStart = dragAssembly.initialEnd;
-      } else if (dragAssembly.type === "resize-end") {
-        newEnd = addDays(dragAssembly.initialEnd, deltaDays);
-        if (newEnd < dragAssembly.initialStart) newEnd = dragAssembly.initialStart;
-      }
-
-      const current = localAssemblyDates[dragAssembly.orderId];
-      if (current && current.start === newStart && current.end === newEnd) return;
-      setLocalAssemblyDates(prev => ({ ...prev, [dragAssembly.orderId]: { start: newStart, end: newEnd } }));
-    };
-
-    const handleMouseUp = async () => {
-      const finalDates = localAssemblyDates[dragAssembly.orderId];
-      const mutatingId = dragAssembly.orderId;
-      setIsMutatingAssemblyId(mutatingId);
-      setDragAssembly(null);
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-
-      if (finalDates && (finalDates.start !== dragAssembly.initialStart || finalDates.end !== dragAssembly.initialEnd)) {
-        try {
-          await updateDates({
-            id: mutatingId,
-            assemblyStartDate: finalDates.start,
-            assemblyEndDate: finalDates.end,
-          });
-          toast.success("Zaktualizowano termin montażu");
-        } catch (err) {
-          setLocalAssemblyDates(prev => ({
-            ...prev,
-            [mutatingId]: { start: dragAssembly.initialStart, end: dragAssembly.initialEnd },
-          }));
-          toast.error("Błąd aktualizacji terminu montażu");
-        } finally {
-          setIsMutatingAssemblyId(null);
-        }
-      } else {
-        setIsMutatingAssemblyId(null);
-      }
-    };
-
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [dragAssembly, localAssemblyDates, updateDates, isMutatingAssemblyId]);
-
   // Layout parameters
   const leftColWidth = 320;
   const rowHeight = 58; // single row with two stacked bars
@@ -857,6 +947,65 @@ export function GanttPanelContent({
   return (
     <>
     <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "#0d1117", color: "#c9d1d9" }}>
+      {/* Active Axis-Planning Banner */}
+      {axisPlan && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            padding: "8px 16px",
+            background: "#161b22",
+            borderBottom: `2px solid ${STAGE_META[axisPlan.stage].border}`,
+            zIndex: 30,
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12.5, minWidth: 0 }}>
+            <span
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: "50%",
+                background: STAGE_META[axisPlan.stage].border,
+                boxShadow: `0 0 8px ${STAGE_META[axisPlan.stage].border}`,
+                flexShrink: 0,
+              }}
+            />
+            <span style={{ fontWeight: 700, color: "#f0f6fc", whiteSpace: "nowrap" }}>
+              Planowanie: {STAGE_META[axisPlan.stage].label}
+            </span>
+            <span style={{ color: "#8b949e", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              dla <strong style={{ color: "#c9d1d9" }}>{axisPlan.orderLabel}</strong> —{" "}
+              {axisPlan.stage === "delivery"
+                ? "kliknij dzień odbioru na podświetlonym wierszu osi czasu."
+                : !axisPlan.anchorDate
+                  ? "kliknij dzień rozpoczęcia (lub przeciągnij myszką po dniach) na podświetlonym wierszu."
+                  : `start: ${formatShortDayMonth(axisPlan.anchorDate)} — kliknij dzień zakończenia na osi.`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAxisPlan(null)}
+            style={{
+              background: "#21262d",
+              border: "1px solid #30363d",
+              borderRadius: 6,
+              color: "#f0f6fc",
+              padding: "4px 10px",
+              fontSize: 11.5,
+              fontWeight: 600,
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+          >
+            Anuluj (Esc)
+          </button>
+        </div>
+      )}
+
       {/* Main Content Area */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         
@@ -1168,7 +1317,9 @@ export function GanttPanelContent({
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {[
                         { id: "all", label: "Wszystkie" },
+                        { id: "kompletacja", label: "Kompletacja", color: "#7c3aed" },
                         { id: "production", label: "Produkcja", color: "#ea580c" },
+                        { id: "delivery", label: "Odbiór", color: "#0284c7" },
                         { id: "assembly", label: "Montaż", color: "#059669" },
                       ].map((chip) => {
                         const isActive = barMode === chip.id;
@@ -1240,9 +1391,14 @@ export function GanttPanelContent({
 
               const order = row.order!;
               const customLabel = order.customLabel;
+              const kompDates = localKompletacjaDates[order._id];
               const prodDates = localDates[order._id];
               const asmDates = localAssemblyDates[order._id];
-              const isPlanned = !!prodDates;
+              const delivDate = localDeliveryDates[order._id];
+              const earliestStageDate =
+                kompDates?.start || prodDates?.start || delivDate || asmDates?.start || null;
+              const isAxisTarget = axisPlan?.orderId === order._id;
+              const isAxisOther = Boolean(axisPlan && axisPlan.orderId !== order._id);
               const isGroupHighlighted = Boolean(order.groupId && activeGroupId === order.groupId);
               const isGroupDimmed = Boolean(activeGroupId && order.groupId !== activeGroupId);
               const groupSiblings = order.groupId ? groupSiblingsMap.get(order.groupId) ?? [] : [];
@@ -1252,13 +1408,21 @@ export function GanttPanelContent({
                   style={{
                     height: rowHeight,
                     borderBottom: "1px solid #21262d",
-                    borderLeft: isGroupHighlighted ? "3px solid #58a6ff" : "3px solid transparent",
+                    borderLeft: isAxisTarget
+                      ? `3px solid ${STAGE_META[axisPlan!.stage].border}`
+                      : isGroupHighlighted
+                        ? "3px solid #58a6ff"
+                        : "3px solid transparent",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "center",
-                    padding: "0 12px 0 17px",
-                    background: isGroupHighlighted ? "rgba(56, 139, 253, 0.14)" : "#0d1117",
-                    opacity: isGroupDimmed ? 0.55 : 1,
+                    padding: "0 10px 0 15px",
+                    background: isAxisTarget
+                      ? "rgba(56, 189, 248, 0.1)"
+                      : isGroupHighlighted
+                        ? "rgba(56, 139, 253, 0.14)"
+                        : "#0d1117",
+                    opacity: isAxisOther ? 0.4 : isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
                     transition: "background 0.15s, opacity 0.15s, border-color 0.15s",
                     gap: 4,
@@ -1266,11 +1430,11 @@ export function GanttPanelContent({
                   onClick={() => setPreProdOrder({ id: order._id, orderNumber: order.orderNumber, clientName: order.clientName })}
                   onMouseEnter={(e) => {
                     if (order.groupId) setHoveredRowGroupId(order.groupId);
-                    if (!isGroupHighlighted) e.currentTarget.style.background = "#161b22";
+                    if (!isGroupHighlighted && !isAxisTarget) e.currentTarget.style.background = "#161b22";
                   }}
                   onMouseLeave={(e) => {
                     if (order.groupId) setHoveredRowGroupId((prev) => (prev === order.groupId ? null : prev));
-                    if (!isGroupHighlighted) e.currentTarget.style.background = "#0d1117";
+                    if (!isGroupHighlighted && !isAxisTarget) e.currentTarget.style.background = "#0d1117";
                   }}
                 >
                   {/* Top line: custom label (primary) or order number + group badge + CTA */}
@@ -1386,55 +1550,79 @@ export function GanttPanelContent({
                         <span style={{ color: "#30363d", fontSize: 10 }}>·</span>
                       </>
                     )}
-                    {/* Prod indicator */}
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, color: prodDates ? "#fb923c" : "#475569", fontWeight: 600, whiteSpace: "nowrap" }}>
-                      <span style={{ width: 6, height: 6, borderRadius: 1, background: prodDates ? "#ea580c" : "#374151", display: "inline-block" }} />
-                      {prodDates ? `${getDaysDiff(prodDates.start, prodDates.end) + 1}d prod.` : "brak prod."}
-                    </span>
-                    <span style={{ color: "#30363d", fontSize: 10 }}>·</span>
-                    {/* Assembly indicator */}
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 9, color: asmDates ? "#34d399" : "#475569", fontWeight: 600, whiteSpace: "nowrap" }}>
-                      <span style={{ width: 6, height: 6, borderRadius: 1, background: asmDates ? "#059669" : "#374151", display: "inline-block" }} />
-                      {asmDates ? `${getDaysDiff(asmDates.start, asmDates.end) + 1}d mont.` : "brak mont."}
-                    </span>
+                    {/* Compact stage dots */}
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 5, overflow: "hidden" }}>
+                      {kompDates && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.kompletacja.color, fontWeight: 600, whiteSpace: "nowrap" }}>
+                          <span style={{ width: 5, height: 5, borderRadius: 1, background: STAGE_META.kompletacja.border }} />
+                          {getDaysDiff(kompDates.start, kompDates.end) + 1}d kmp
+                        </span>
+                      )}
+                      {prodDates && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.production.color, fontWeight: 600, whiteSpace: "nowrap" }}>
+                          <span style={{ width: 5, height: 5, borderRadius: 1, background: STAGE_META.production.border }} />
+                          {getDaysDiff(prodDates.start, prodDates.end) + 1}d prd
+                        </span>
+                      )}
+                      {delivDate && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.delivery.color, fontWeight: 600, whiteSpace: "nowrap" }}>
+                          <span style={{ width: 5, height: 5, borderRadius: "50%", background: STAGE_META.delivery.border }} />
+                          odb
+                        </span>
+                      )}
+                      {asmDates && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.assembly.color, fontWeight: 600, whiteSpace: "nowrap" }}>
+                          <span style={{ width: 5, height: 5, borderRadius: 1, background: STAGE_META.assembly.border }} />
+                          {getDaysDiff(asmDates.start, asmDates.end) + 1}d mnt
+                        </span>
+                      )}
+                      {!earliestStageDate && (
+                        <span style={{ fontSize: 9, color: "#475569", fontWeight: 500, whiteSpace: "nowrap" }}>
+                          niezaplanowane
+                        </span>
+                      )}
+                    </div>
                     {/* Actions */}
-                    <div style={{ marginLeft: "auto", display: "flex", gap: 3, alignItems: "center" }}>
-                      {!isPlanned ? (
+                    <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        title="Wybierz etap do zaplanowania na osi czasu"
+                        onClick={(e) => handleOpenPlanMenu(e, order._id)}
+                        style={{
+                          background: planMenu?.orderId === order._id || isAxisTarget ? "#ea580c" : "#431407",
+                          border: "1px solid #ea580c",
+                          borderRadius: 3,
+                          padding: "1px 6px",
+                          cursor: "pointer",
+                          color: planMenu?.orderId === order._id || isAxisTarget ? "#fff" : "#ffedd5",
+                          fontSize: 9,
+                          fontWeight: 600,
+                          whiteSpace: "nowrap",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = "#ea580c";
+                          e.currentTarget.style.color = "#fff";
+                        }}
+                        onMouseLeave={(e) => {
+                          if (planMenu?.orderId !== order._id && !isAxisTarget) {
+                            e.currentTarget.style.background = "#431407";
+                            e.currentTarget.style.color = "#ffedd5";
+                          }
+                        }}
+                      >
+                        + Zaplanuj
+                      </button>
+                      {earliestStageDate && (
                         <button
                           type="button"
-                          title="Zaplanuj produkcję i montaż"
-                          onClick={(e) => { e.stopPropagation(); handleScheduleDefault(order._id); }}
-                          style={{ background: "#431407", border: "1px solid #ea580c", borderRadius: 3, padding: "1px 6px", cursor: "pointer", color: "#ffedd5", fontSize: 9, fontWeight: 600 }}
-                          onMouseEnter={(e) => { e.currentTarget.style.background = "#ea580c"; e.currentTarget.style.color = "#fff"; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.background = "#431407"; e.currentTarget.style.color = "#ffedd5"; }}
+                          title="Pokaż na osi"
+                          onClick={(e) => { e.stopPropagation(); centerTimelineOn(addDays(earliestStageDate, -5)); }}
+                          style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: 10, padding: "1px 3px", color: "#475569", fontWeight: 600 }}
+                          onMouseEnter={(ev) => (ev.currentTarget.style.color = "#38bdf8")}
+                          onMouseLeave={(ev) => (ev.currentTarget.style.color = "#475569")}
                         >
-                          + Zaplanuj
+                          Pokaż
                         </button>
-                      ) : (
-                        <>
-                          {!asmDates && (
-                            <button
-                              type="button"
-                              title="Dodaj termin montażu"
-                              onClick={(e) => { e.stopPropagation(); handleAddAssemblyDefault(order._id); }}
-                              style={{ background: "#064e3b", border: "1px solid #059669", borderRadius: 3, padding: "1px 6px", cursor: "pointer", color: "#6ee7b7", fontSize: 9, fontWeight: 600 }}
-                              onMouseEnter={(e) => { e.currentTarget.style.background = "#059669"; e.currentTarget.style.color = "#fff"; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.background = "#064e3b"; e.currentTarget.style.color = "#6ee7b7"; }}
-                            >
-                              + Montaż
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            title="Centruj na produkcji"
-                            onClick={(e) => { e.stopPropagation(); centerTimelineOn(addDays(prodDates.start, -5)); }}
-                            style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: 10, padding: "1px 4px", color: "#475569", fontWeight: 600 }}
-                            onMouseEnter={(ev) => (ev.currentTarget.style.color = "#38bdf8")}
-                            onMouseLeave={(ev) => (ev.currentTarget.style.color = "#475569")}
-                          >
-                            Pokaż
-                          </button>
-                        </>
                       )}
                     </div>
                   </div>
@@ -1577,57 +1765,158 @@ export function GanttPanelContent({
                 }
 
                 const order = row.order!;
+                const kompDates = localKompletacjaDates[order._id];
                 const prodDates = localDates[order._id];
                 const asmDates = localAssemblyDates[order._id];
+                const delivDate = localDeliveryDates[order._id];
 
-                // Production bar (fixed orange)
-                let prodBarLeft = 0;
-                let prodBarWidth = 0;
-                let hasProdBar = false;
-                if (prodDates) {
-                  prodBarLeft = getDaysDiff(timelineStart, prodDates.start) * dayWidth;
-                  prodBarWidth = (getDaysDiff(prodDates.start, prodDates.end) + 1) * dayWidth;
-                  hasProdBar = true;
+                const isAxisTarget = axisPlan?.orderId === order._id;
+                const isAxisOther = Boolean(axisPlan && axisPlan.orderId !== order._id);
+
+                // Collect visible stage bars for this order
+                type VisibleBar = {
+                  stage: StageKind;
+                  start: string;
+                  end: string;
+                  left: number;
+                  width: number;
+                  lane: number;
+                };
+                const rawBars: Omit<VisibleBar, "lane">[] = [];
+                if (kompDates && (barMode === "all" || barMode === "kompletacja")) {
+                  rawBars.push({
+                    stage: "kompletacja",
+                    start: kompDates.start,
+                    end: kompDates.end,
+                    left: getDaysDiff(timelineStart, kompDates.start) * dayWidth,
+                    width: (getDaysDiff(kompDates.start, kompDates.end) + 1) * dayWidth,
+                  });
+                }
+                if (prodDates && (barMode === "all" || barMode === "production")) {
+                  rawBars.push({
+                    stage: "production",
+                    start: prodDates.start,
+                    end: prodDates.end,
+                    left: getDaysDiff(timelineStart, prodDates.start) * dayWidth,
+                    width: (getDaysDiff(prodDates.start, prodDates.end) + 1) * dayWidth,
+                  });
+                }
+                if (delivDate && (barMode === "all" || barMode === "delivery")) {
+                  rawBars.push({
+                    stage: "delivery",
+                    start: delivDate,
+                    end: delivDate,
+                    left: getDaysDiff(timelineStart, delivDate) * dayWidth,
+                    width: dayWidth,
+                  });
+                }
+                if (asmDates && (barMode === "all" || barMode === "assembly")) {
+                  rawBars.push({
+                    stage: "assembly",
+                    start: asmDates.start,
+                    end: asmDates.end,
+                    left: getDaysDiff(timelineStart, asmDates.start) * dayWidth,
+                    width: (getDaysDiff(asmDates.start, asmDates.end) + 1) * dayWidth,
+                  });
                 }
 
-                const prodGradient = "linear-gradient(135deg, #f97316 0%, #ea580c 100%)";
-                const prodShadow = "0 2px 6px rgba(234, 88, 12, 0.3)";
+                // Sort chronologically first, then assign vertical lanes only where dates actually overlap
+                const sortedRawBars = [...rawBars].sort((a, b) =>
+                  a.start !== b.start ? a.start.localeCompare(b.start) : a.end.localeCompare(b.end),
+                );
 
-                // Assembly bar (fixed green)
-                let asmBarLeft = 0;
-                let asmBarWidth = 0;
-                let hasAsmBar = false;
-                if (asmDates) {
-                  asmBarLeft = getDaysDiff(timelineStart, asmDates.start) * dayWidth;
-                  asmBarWidth = (getDaysDiff(asmDates.start, asmDates.end) + 1) * dayWidth;
-                  hasAsmBar = true;
+                // Group into connected overlap clusters so non-overlapping bars always stay dead-center!
+                const visibleBars: Array<VisibleBar & { clusterLanes: number }> = [];
+                let clusterStartIdx = 0;
+                while (clusterStartIdx < sortedRawBars.length) {
+                  let clusterMaxEnd = sortedRawBars[clusterStartIdx].end;
+                  let clusterEndIdx = clusterStartIdx + 1;
+                  while (
+                    clusterEndIdx < sortedRawBars.length &&
+                    sortedRawBars[clusterEndIdx].start <= clusterMaxEnd
+                  ) {
+                    if (sortedRawBars[clusterEndIdx].end > clusterMaxEnd) {
+                      clusterMaxEnd = sortedRawBars[clusterEndIdx].end;
+                    }
+                    clusterEndIdx++;
+                  }
+
+                  const clusterSlice = sortedRawBars.slice(clusterStartIdx, clusterEndIdx);
+                  const clusterLaneEnds: string[] = [];
+                  const assigned = clusterSlice.map((b) => {
+                    let laneIdx = clusterLaneEnds.findIndex((lastEnd) => lastEnd < b.start);
+                    if (laneIdx === -1) {
+                      laneIdx = clusterLaneEnds.length;
+                      clusterLaneEnds.push(b.end);
+                    } else {
+                      clusterLaneEnds[laneIdx] = b.end;
+                    }
+                    return { ...b, lane: laneIdx };
+                  });
+
+                  const clusterLanes = Math.max(1, clusterLaneEnds.length);
+                  for (const item of assigned) {
+                    visibleBars.push({ ...item, clusterLanes });
+                  }
+                  clusterStartIdx = clusterEndIdx;
                 }
 
-                const asmGradient = "linear-gradient(135deg, #10b981 0%, #059669 100%)";
-                const asmShadow = "0 2px 6px rgba(16, 185, 129, 0.25)";
+                const getBarGeometry = (lane: number, clusterLanes: number) => {
+                  if (clusterLanes === 1) {
+                    const height = 26;
+                    return { top: Math.round((rowHeight - height) / 2), height, fontSize: 10, radius: 4 };
+                  }
+                  if (clusterLanes === 2) {
+                    const height = 20;
+                    const gap = 4;
+                    const totalH = 2 * height + gap;
+                    const startTop = Math.round((rowHeight - totalH) / 2);
+                    return { top: startTop + lane * (height + gap), height, fontSize: 9.5, radius: 3 };
+                  }
+                  const gap = 2;
+                  const height = Math.max(11, Math.floor((rowHeight - 6 - (clusterLanes - 1) * gap) / clusterLanes));
+                  const totalH = clusterLanes * height + (clusterLanes - 1) * gap;
+                  const startTop = Math.round((rowHeight - totalH) / 2);
+                  return { top: startTop + lane * (height + gap), height, fontSize: 8.5, radius: 3 };
+                };
 
-                const showProdBar = hasProdBar && (barMode === "all" || barMode === "production");
-                const showAsmBar = hasAsmBar && (barMode === "all" || barMode === "assembly");
+                // Connectors between consecutive non-overlapping bars/clusters when barMode === "all"
+                const connectors: Array<{ left: number; width: number; top: number; color: string }> = [];
+                if (barMode === "all" && visibleBars.length > 1) {
+                  const centerTop = Math.round(rowHeight / 2) - 1;
+                  for (let i = 0; i < visibleBars.length - 1; i++) {
+                    const curr = visibleBars[i];
+                    const next = visibleBars[i + 1];
+                    const endX = curr.left + curr.width;
+                    if (next.left > endX) {
+                      connectors.push({
+                        left: endX,
+                        width: next.left - endX,
+                        top: centerTop,
+                        color: STAGE_META[next.stage].border,
+                      });
+                    }
+                  }
+                }
 
-                const barsOverlap =
-                  barMode === "all" &&
-                  showProdBar &&
-                  showAsmBar &&
-                  !!prodDates &&
-                  !!asmDates &&
-                  asmDates.start <= prodDates.end &&
-                  asmDates.end >= prodDates.start;
-
-                const PROD_TOP = barsOverlap ? 4 : 16;
-                const PROD_H = barsOverlap ? 22 : 26;
-                const ASM_TOP = barsOverlap ? 32 : 16;
-                const ASM_H = barsOverlap ? 20 : 26;
-
-                // Connector between Production end and Assembly start
-                const prodEndX = prodBarLeft + prodBarWidth;
-                const showAssemblyConnector =
-                  barMode === "all" && showProdBar && showAsmBar && !barsOverlap && asmBarLeft > prodEndX;
-                const connectorCenterY = ASM_TOP + ASM_H / 2;
+                // Live preview ("ghost bar") when axisPlan targets this row
+                let ghostPreview: { left: number; width: number; label: string; stage: StageKind } | null = null;
+                if (isAxisTarget && axisPlan && (axisPlan.anchorDate || axisPlan.hoverDate)) {
+                  const d1 = axisPlan.anchorDate ?? axisPlan.hoverDate!;
+                  const d2 = axisPlan.stage === "delivery" ? d1 : (axisPlan.hoverDate ?? d1);
+                  const pStart = d1 <= d2 ? d1 : d2;
+                  const pEnd = d1 <= d2 ? d2 : d1;
+                  const daysCount = getDaysDiff(pStart, pEnd) + 1;
+                  ghostPreview = {
+                    stage: axisPlan.stage,
+                    left: getDaysDiff(timelineStart, pStart) * dayWidth,
+                    width: daysCount * dayWidth,
+                    label:
+                      axisPlan.stage === "delivery"
+                        ? `Odbiór: ${formatShortDayMonth(pStart)}`
+                        : `${STAGE_META[axisPlan.stage].label}: ${formatShortDayMonth(pStart)} – ${formatShortDayMonth(pEnd)} (${daysCount}d)`,
+                  };
+                }
 
                 return (
                   <div
@@ -1635,159 +1924,239 @@ export function GanttPanelContent({
                     style={{
                       height: rowHeight,
                       borderBottom: "1px solid #21262d",
+                      boxShadow: isAxisTarget
+                        ? `inset 0 0 0 1px ${STAGE_META[axisPlan!.stage].border}`
+                        : undefined,
                       display: "flex",
                       position: "relative",
-                      background: "#0d1117",
+                      background: isAxisTarget ? "rgba(56, 189, 248, 0.05)" : "#0d1117",
+                      opacity: isAxisOther ? 0.35 : 1,
                       overflow: "hidden",
+                      transition: "opacity 0.15s, background 0.15s",
                     }}
                   >
-                    {/* Background day columns */}
+                    {/* Background day columns (interactive when axisPlan targets this row) */}
                     {days.map((day) => (
                       <div
                         key={day.dateStr}
+                        data-gantt-interactive={isAxisTarget ? "true" : undefined}
+                        onMouseEnter={
+                          isAxisTarget
+                            ? () =>
+                                setAxisPlan((prev) =>
+                                  prev && prev.orderId === order._id
+                                    ? { ...prev, hoverDate: day.dateStr }
+                                    : prev,
+                                )
+                            : undefined
+                        }
+                        onMouseDown={
+                          isAxisTarget
+                            ? (e) => {
+                                if (e.button !== 0 || !axisPlan) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (axisPlan.stage === "delivery") {
+                                  const { orderId, stage } = axisPlan;
+                                  setAxisPlan(null);
+                                  void commitStageDates(orderId, stage, day.dateStr, day.dateStr);
+                                  return;
+                                }
+                                if (!axisPlan.anchorDate) {
+                                  setAxisPlan({
+                                    ...axisPlan,
+                                    anchorDate: day.dateStr,
+                                    hoverDate: day.dateStr,
+                                    isDragging: true,
+                                  });
+                                } else {
+                                  const { orderId, stage, anchorDate } = axisPlan;
+                                  setAxisPlan(null);
+                                  void commitStageDates(orderId, stage, anchorDate, day.dateStr);
+                                }
+                              }
+                            : undefined
+                        }
                         style={{
                           width: dayWidth,
                           height: "100%",
                           flexShrink: 0,
                           borderRight: day.isWeekend ? "1px solid #21262d" : "1px solid #161b22",
                           background: day.isWeekend ? "rgba(255,255,255,0.015)" : "transparent",
-                          pointerEvents: "none",
+                          cursor: isAxisTarget ? "crosshair" : undefined,
+                          pointerEvents: isAxisTarget ? "auto" : "none",
                         }}
                       />
                     ))}
 
-                    {/* Connector line between Production end and Assembly start */}
-                    {showAssemblyConnector && (
+                    {/* Connectors between consecutive stages */}
+                    {connectors.map((conn, cIdx) => (
                       <div
+                        key={`conn-${cIdx}`}
                         style={{
                           position: "absolute",
-                          left: prodEndX,
-                          top: connectorCenterY - 1,
-                          width: asmBarLeft - prodEndX,
+                          left: conn.left,
+                          top: conn.top,
+                          width: conn.width,
                           height: 2,
-                          borderBottom: "2px dashed #10b981",
+                          borderBottom: `2px dashed ${conn.color}`,
                           opacity: 0.7,
                           pointerEvents: "none",
                           zIndex: 1,
                         }}
                       />
-                    )}
+                    ))}
 
-                    {/* Production bar */}
-                    {showProdBar && (
+                    {/* Stage bars (Kompletacja, Produkcja, Odbiór, Montaż) */}
+                    {visibleBars.map((bar) => {
+                      const meta = STAGE_META[bar.stage];
+                      const geom = getBarGeometry(bar.lane, bar.clusterLanes);
+                      const isDraggingThis =
+                        stageDrag?.orderId === order._id && stageDrag.stage === bar.stage;
+                      const isMutatingThis =
+                        mutatingStage?.orderId === order._id && mutatingStage.stage === bar.stage;
+                      const isSingle = Boolean(meta.isSingleDay);
+
+                      return (
+                        <div
+                          key={`bar-${bar.stage}`}
+                          data-gantt-interactive="true"
+                          style={{
+                            position: "absolute",
+                            left: bar.left,
+                            width: bar.width,
+                            height: geom.height,
+                            top: geom.top,
+                            borderRadius: geom.radius,
+                            background: meta.gradient,
+                            boxShadow:
+                              order.groupId && activeGroupId === order.groupId
+                                ? "0 0 0 2px #58a6ff, 0 0 14px rgba(88, 166, 255, 0.55)"
+                                : meta.shadow,
+                            opacity:
+                              isAxisTarget && axisPlan?.stage === bar.stage
+                                ? 0.25
+                                : activeGroupId && order.groupId !== activeGroupId
+                                  ? 0.35
+                                  : 1,
+                            display: "flex",
+                            alignItems: "center",
+                            padding: isSingle ? "0 4px" : "0 7px",
+                            color: "white",
+                            fontSize: geom.fontSize,
+                            fontWeight: 600,
+                            cursor: isAxisTarget ? "crosshair" : "grab",
+                            pointerEvents: isAxisTarget ? "none" : "auto",
+                            userSelect: "none",
+                            zIndex: order.groupId && activeGroupId === order.groupId ? 5 : 2,
+                            transition: isDraggingThis
+                              ? "none"
+                              : "left 0.1s, width 0.1s, opacity 0.15s, box-shadow 0.15s",
+                            overflow: "hidden",
+                          }}
+                          onMouseDown={(e) => handleStageBarMouseDown(e, bar.stage, "move", order._id)}
+                          onMouseEnter={(e) => {
+                            if (!axisPlan) {
+                              openBarTooltip(e.currentTarget.getBoundingClientRect(), order, bar.stage);
+                            }
+                          }}
+                          onMouseLeave={() => {
+                            closeTimeoutRef.current = setTimeout(() => {
+                              setHoveredOrder(null);
+                              setHoveredType(null);
+                              setTooltipPos(null);
+                            }, 250);
+                          }}
+                        >
+                          {!isSingle && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                left: 0,
+                                top: 0,
+                                bottom: 0,
+                                width: 6,
+                                cursor: "ew-resize",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                              onMouseDown={(e) => {
+                                e.stopPropagation();
+                                handleStageBarMouseDown(e, bar.stage, "resize-start", order._id);
+                              }}
+                            >
+                              <div style={{ width: 2, height: 8, background: "rgba(255,255,255,0.4)", borderRadius: 1 }} />
+                            </div>
+                          )}
+                          <span
+                            style={{
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                              flex: 1,
+                              textAlign: "center",
+                              pointerEvents: "none",
+                            }}
+                          >
+                            {isMutatingThis
+                              ? "⏳"
+                              : isSingle
+                                ? "🚚 Odb."
+                                : order.customLabel || order.orderNumber}
+                          </span>
+                          {!isSingle && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                right: 0,
+                                top: 0,
+                                bottom: 0,
+                                width: 6,
+                                cursor: "ew-resize",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                              onMouseDown={(e) => {
+                                e.stopPropagation();
+                                handleStageBarMouseDown(e, bar.stage, "resize-end", order._id);
+                              }}
+                            >
+                              <div style={{ width: 2, height: 8, background: "rgba(255,255,255,0.4)", borderRadius: 1 }} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {/* Ghost preview bar during axis date selection */}
+                    {ghostPreview && (
                       <div
-                        data-gantt-interactive="true"
                         style={{
                           position: "absolute",
-                          left: prodBarLeft,
-                          width: prodBarWidth,
-                          height: PROD_H,
-                          top: PROD_TOP,
-                          borderRadius: 4,
-                          background: prodGradient,
-                          boxShadow:
-                            order.groupId && activeGroupId === order.groupId
-                              ? "0 0 0 2px #58a6ff, 0 0 14px rgba(88, 166, 255, 0.55)"
-                              : prodShadow,
-                          opacity: activeGroupId && order.groupId !== activeGroupId ? 0.35 : 1,
+                          left: ghostPreview.left,
+                          width: ghostPreview.width,
+                          top: 14,
+                          height: 30,
+                          borderRadius: 5,
+                          background: STAGE_META[ghostPreview.stage].gradient,
+                          border: "2px dashed #ffffff",
+                          boxShadow: `0 0 14px ${STAGE_META[ghostPreview.stage].border}`,
+                          opacity: 0.9,
                           display: "flex",
                           alignItems: "center",
+                          justifyContent: "center",
                           padding: "0 8px",
-                          color: "white",
-                          fontSize: 10,
-                          fontWeight: 600,
-                          cursor: "grab",
-                          userSelect: "none",
-                          zIndex: order.groupId && activeGroupId === order.groupId ? 5 : 2,
-                          transition: drag?.orderId === order._id ? "none" : "left 0.1s, width 0.1s, opacity 0.15s, box-shadow 0.15s",
-                          overflow: "hidden",
-                        }}
-                        onMouseDown={(e) => handleMouseDown(e, "move", order._id)}
-                        onMouseEnter={(e) => {
-                          openBarTooltip(e.currentTarget.getBoundingClientRect(), order, "production");
-                        }}
-                        onMouseLeave={() => {
-                          closeTimeoutRef.current = setTimeout(() => {
-                            setHoveredOrder(null); setHoveredType(null); setTooltipPos(null);
-                          }, 250);
+                          color: "#ffffff",
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          pointerEvents: "none",
+                          zIndex: 8,
+                          whiteSpace: "nowrap",
                         }}
                       >
-                        {/* Resize left */}
-                        <div
-                          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 6, cursor: "ew-resize", display: "flex", alignItems: "center", justifyContent: "center" }}
-                          onMouseDown={(e) => { e.stopPropagation(); handleMouseDown(e, "resize-start", order._id); }}
-                        >
-                          <div style={{ width: 2, height: 10, background: "rgba(255,255,255,0.4)", borderRadius: 1 }} />
-                        </div>
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, textAlign: "center", pointerEvents: "none", fontSize: 10 }}>
-                          {isMutatingId === order._id ? "⏳" : (order.customLabel || `${order.orderNumber} · ${order.clientName}`)}
-                        </span>
-                        {/* Resize right */}
-                        <div
-                          style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 6, cursor: "ew-resize", display: "flex", alignItems: "center", justifyContent: "center" }}
-                          onMouseDown={(e) => { e.stopPropagation(); handleMouseDown(e, "resize-end", order._id); }}
-                        >
-                          <div style={{ width: 2, height: 10, background: "rgba(255,255,255,0.4)", borderRadius: 1 }} />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Assembly bar */}
-                    {showAsmBar && (
-                      <div
-                        data-gantt-interactive="true"
-                        style={{
-                          position: "absolute",
-                          left: asmBarLeft,
-                          width: asmBarWidth,
-                          height: ASM_H,
-                          top: ASM_TOP,
-                          borderRadius: barsOverlap ? 3 : 4,
-                          background: asmGradient,
-                          boxShadow:
-                            order.groupId && activeGroupId === order.groupId
-                              ? "0 0 0 2px #58a6ff, 0 0 14px rgba(88, 166, 255, 0.55)"
-                              : asmShadow,
-                          opacity: activeGroupId && order.groupId !== activeGroupId ? 0.35 : 1,
-                          display: "flex",
-                          alignItems: "center",
-                          padding: barsOverlap ? "0 6px" : "0 8px",
-                          color: "white",
-                          fontSize: barsOverlap ? 9 : 10,
-                          fontWeight: 600,
-                          cursor: "grab",
-                          userSelect: "none",
-                          zIndex: order.groupId && activeGroupId === order.groupId ? 5 : 2,
-                          transition: dragAssembly?.orderId === order._id ? "none" : "left 0.1s, width 0.1s, opacity 0.15s, box-shadow 0.15s",
-                          overflow: "hidden",
-                        }}
-                        onMouseDown={(e) => handleAssemblyMouseDown(e, "move", order._id)}
-                        onMouseEnter={(e) => {
-                          openBarTooltip(e.currentTarget.getBoundingClientRect(), order, "assembly");
-                        }}
-                        onMouseLeave={() => {
-                          closeTimeoutRef.current = setTimeout(() => {
-                            setHoveredOrder(null); setHoveredType(null); setTooltipPos(null);
-                          }, 250);
-                        }}
-                      >
-                        {/* Resize left */}
-                        <div
-                          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 5, cursor: "ew-resize", display: "flex", alignItems: "center", justifyContent: "center" }}
-                          onMouseDown={(e) => { e.stopPropagation(); handleAssemblyMouseDown(e, "resize-start", order._id); }}
-                        >
-                          <div style={{ width: 2, height: 8, background: "rgba(255,255,255,0.4)", borderRadius: 1 }} />
-                        </div>
-                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, textAlign: "center", pointerEvents: "none" }}>
-                          {isMutatingAssemblyId === order._id ? "⏳" : (order.customLabel || order.orderNumber)}
-                        </span>
-                        {/* Resize right */}
-                        <div
-                          style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 5, cursor: "ew-resize", display: "flex", alignItems: "center", justifyContent: "center" }}
-                          onMouseDown={(e) => { e.stopPropagation(); handleAssemblyMouseDown(e, "resize-end", order._id); }}
-                        >
-                          <div style={{ width: 2, height: 8, background: "rgba(255,255,255,0.4)", borderRadius: 1 }} />
-                        </div>
+                        {ghostPreview.label}
                       </div>
                     )}
                   </div>
@@ -1884,6 +2253,30 @@ export function GanttPanelContent({
 
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <div>Klient: <strong style={{ color: "#f0f6fc" }}>{hoveredOrder.clientName}</strong></div>
+              {(() => {
+                const kDates =
+                  localKompletacjaDates[hoveredOrder._id] ||
+                  (hoveredOrder.kompletacjaStartDate && hoveredOrder.kompletacjaEndDate
+                    ? { start: hoveredOrder.kompletacjaStartDate, end: hoveredOrder.kompletacjaEndDate }
+                    : null);
+                if (!kDates) return null;
+                const isSelected = hoveredType === "kompletacja";
+                return (
+                  <div style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    color: isSelected ? "#ffffff" : "#c4b5fd",
+                    fontWeight: isSelected ? 700 : 400,
+                    background: isSelected ? "rgba(139, 92, 246, 0.18)" : "transparent",
+                    padding: isSelected ? "2px 6px" : "0",
+                    borderRadius: 4,
+                  }}>
+                    <Calendar size={11} style={{ color: "#a78bfa" }} />
+                    <span>Kompletacja: <strong style={{ color: "#c4b5fd", fontWeight: 700 }}>{formatTooltipDate(kDates.start)} – {formatTooltipDate(kDates.end)}</strong></span>
+                  </div>
+                );
+              })()}
               {dates.start && dates.end && (
                 <div style={{
                   display: "flex",
@@ -1899,30 +2292,23 @@ export function GanttPanelContent({
                   <span>Produkcja: <strong style={{ color: hoveredType === "production" ? "#fb923c" : "#f0f6fc", fontWeight: 700 }}>{formatTooltipDate(dates.start)} – {formatTooltipDate(dates.end)}</strong></span>
                 </div>
               )}
-              {hoveredOrder.deliveryDate && (() => {
-                const diff = dates.end ? getDaysDiff(dates.end, hoveredOrder.deliveryDate) : -999;
-                const isWarning = dates.end && (diff > 2 || diff < 0);
-                const color = isWarning ? "#ef4444" : "#10b981";
+              {(localDeliveryDates[hoveredOrder._id] || hoveredOrder.deliveryDate) && (() => {
+                const effDelivery = localDeliveryDates[hoveredOrder._id] || hoveredOrder.deliveryDate;
                 const isSelected = hoveredType === "delivery";
                 return (
                   <div style={{
                     display: "flex",
                     alignItems: "center",
                     gap: 4,
-                    color: isSelected ? "#ffffff" : "#8b949e",
+                    color: isSelected ? "#ffffff" : "#7dd3fc",
                     fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? (isWarning ? "rgba(239, 68, 68, 0.18)" : "rgba(16, 185, 129, 0.18)") : "transparent",
+                    background: isSelected ? "rgba(14, 165, 233, 0.18)" : "transparent",
                     padding: isSelected ? "2px 6px" : "0",
                     borderRadius: 4,
                   }}>
-                    <Truck size={11} style={{ color }} />
+                    <Truck size={11} style={{ color: "#38bdf8" }} />
                     <span>
-                      Odbiór produkcji: <strong style={{ color, fontWeight: 700 }}>{formatTooltipDate(hoveredOrder.deliveryDate)}</strong>
-                      {dates.end && (
-                        <span style={{ fontSize: 10, color: isWarning ? "#ff7b72" : "#8b949e", marginLeft: 4 }}>
-                          ({diff >= 0 ? `+${diff}` : diff} dni)
-                        </span>
-                      )}
+                      Odbiór: <strong style={{ color: "#38bdf8", fontWeight: 700 }}>{formatTooltipDate(effDelivery)}</strong>
                     </span>
                   </div>
                 );
@@ -2005,109 +2391,165 @@ export function GanttPanelContent({
               </div>
             )}
 
-            {/* Remove or add date buttons depending on hovered card */}
-            <div style={{ borderTop: "1px solid #21262d", paddingTop: 8, marginTop: 2, display: "flex", flexDirection: "column", gap: 4 }}>
-              {hoveredType === "assembly" ? (
+            {/* Remove hovered stage date or jump to axis planning */}
+            {hoveredType && (
+              <div style={{ borderTop: "1px solid #21262d", paddingTop: 8, marginTop: 2, display: "flex", flexDirection: "column", gap: 5 }}>
                 <button
                   type="button"
-                  onClick={(e) => handleRemoveAssemblyDates(e, hoveredOrder._id)}
+                  onClick={() => handleSelectStageToPlan(hoveredOrder, hoveredType)}
                   style={{
                     width: "100%",
-                    background: "rgba(249, 115, 22, 0.1)",
-                    color: "#fb923c",
-                    border: "1px solid rgba(249, 115, 22, 0.3)",
+                    background: "rgba(56, 139, 253, 0.12)",
+                    color: "#79c0ff",
+                    border: "1px solid rgba(56, 139, 253, 0.3)",
                     borderRadius: 4,
                     padding: "5px 10px",
                     fontSize: 11,
                     fontWeight: 600,
                     cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    transition: "all 0.2s"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "#f97316";
-                    e.currentTarget.style.color = "#ffffff";
-                    e.currentTarget.style.borderColor = "transparent";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(249, 115, 22, 0.1)";
-                    e.currentTarget.style.color = "#fb923c";
-                    e.currentTarget.style.borderColor = "rgba(249, 115, 22, 0.3)";
                   }}
                 >
-                  ✕ Usuń termin montażu
+                  ✎ Wyznacz nowy termin na osi ({STAGE_META[hoveredType].label})
                 </button>
-              ) : (
                 <button
                   type="button"
-                  onClick={(e) => handleRemoveDates(e, hoveredOrder._id)}
+                  onClick={(e) => handleRemoveStageDates(e, hoveredOrder._id, hoveredType)}
                   style={{
                     width: "100%",
                     background: "rgba(248, 81, 73, 0.1)",
                     color: "#f85149",
-                    border: "1px solid rgba(248, 81, 73, 0.2)",
+                    border: "1px solid rgba(248, 81, 73, 0.25)",
                     borderRadius: 4,
                     padding: "5px 10px",
                     fontSize: 11,
                     fontWeight: 600,
                     cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    transition: "all 0.2s"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "#f85149";
-                    e.currentTarget.style.color = "#ffffff";
-                    e.currentTarget.style.borderColor = "transparent";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(248, 81, 73, 0.1)";
-                    e.currentTarget.style.color = "#f85149";
-                    e.currentTarget.style.borderColor = "rgba(248, 81, 73, 0.2)";
                   }}
                 >
-                  ✕ Usuń termin produkcji
+                  ✕ Usuń termin ({STAGE_META[hoveredType].label})
                 </button>
-              )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
-              {/* If assembly dates are missing for this order, provide a quick button to add assembly */}
-              {!localAssemblyDates[hoveredOrder._id] && (
+      {/* "+ Zaplanuj" Stage Picker Popover */}
+      {planMenu && (() => {
+        const targetOrder = productionOrders.find((o) => o._id === planMenu.orderId);
+        if (!targetOrder) return null;
+        const kD = localKompletacjaDates[targetOrder._id];
+        const pD = localDates[targetOrder._id];
+        const aD = localAssemblyDates[targetOrder._id];
+        const dD = localDeliveryDates[targetOrder._id];
+
+        const stageRows: Array<{ stage: StageKind; sub: string | null }> = [
+          {
+            stage: "kompletacja",
+            sub: kD ? `${formatShortDayMonth(kD.start)} – ${formatShortDayMonth(kD.end)}` : null,
+          },
+          {
+            stage: "production",
+            sub: pD ? `${formatShortDayMonth(pD.start)} – ${formatShortDayMonth(pD.end)}` : null,
+          },
+          {
+            stage: "assembly",
+            sub: aD ? `${formatShortDayMonth(aD.start)} – ${formatShortDayMonth(aD.end)}` : null,
+          },
+          {
+            stage: "delivery",
+            sub: dD ? formatShortDayMonth(dD) : null,
+          },
+        ];
+
+        return (
+          <div
+            ref={planMenuRef}
+            style={{
+              position: "fixed",
+              left: planMenu.x,
+              top: planMenu.y,
+              width: 230,
+              background: "#161b22",
+              border: "1px solid #30363d",
+              borderRadius: 8,
+              padding: 6,
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.65)",
+              zIndex: 1100,
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
+            }}
+          >
+            <div
+              style={{
+                padding: "4px 8px 6px",
+                fontSize: 10.5,
+                fontWeight: 700,
+                color: "#8b949e",
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+                borderBottom: "1px solid #21262d",
+                marginBottom: 2,
+              }}
+            >
+              Wybierz etap do zaplanowania na osi
+            </div>
+            {stageRows.map(({ stage, sub }) => {
+              const meta = STAGE_META[stage];
+              return (
                 <button
+                  key={stage}
                   type="button"
-                  onClick={() => handleAddAssemblyDefault(hoveredOrder._id)}
+                  onClick={() => handleSelectStageToPlan(targetOrder, stage)}
                   style={{
                     width: "100%",
-                    background: "#431407",
-                    color: "#ffedd5",
-                    border: "1px solid #ea580c",
-                    borderRadius: 4,
-                    padding: "4px 10px",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "center",
-                    gap: 4,
+                    justifyContent: "space-between",
+                    gap: 8,
+                    padding: "7px 8px",
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: 6,
+                    color: "#f0f6fc",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    textAlign: "left",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "#ea580c";
-                    e.currentTarget.style.color = "#ffffff";
+                    e.currentTarget.style.background = "#21262d";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "#431407";
-                    e.currentTarget.style.color = "#ffedd5";
+                    e.currentTarget.style.background = "transparent";
                   }}
                 >
-                  + Dodaj termin montażu
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <span
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: meta.isSingleDay ? "50%" : 2,
+                        background: meta.border,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span>{meta.label}</span>
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 500,
+                      fontFamily: sub ? "var(--mono)" : "inherit",
+                      color: sub ? meta.color : "#6e7681",
+                    }}
+                  >
+                    {sub ?? "wskaż na osi →"}
+                  </span>
                 </button>
-              )}
-            </div>
+              );
+            })}
           </div>
         );
       })()}

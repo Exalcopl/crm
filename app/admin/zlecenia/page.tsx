@@ -57,17 +57,44 @@ function formatCurrency(val: number) {
   return val.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
 }
 
+function localTodayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function compareOrdersByProductionDate(
   a: { productionStartDate?: string; productionEndDate?: string; _creationTime?: number },
   b: { productionStartDate?: string; productionEndDate?: string; _creationTime?: number },
+  todayStr: string,
 ): number {
-  const aDate = a.productionStartDate || a.productionEndDate || null;
-  const bDate = b.productionStartDate || b.productionEndDate || null;
-  if (aDate && !bDate) return -1;
-  if (!aDate && bDate) return 1;
-  if (aDate && bDate && aDate !== bDate) {
-    return aDate.localeCompare(bDate);
+  const aStart = a.productionStartDate || a.productionEndDate || null;
+  const aEnd = a.productionEndDate || a.productionStartDate || null;
+  const bStart = b.productionStartDate || b.productionEndDate || null;
+  const bEnd = b.productionEndDate || b.productionStartDate || null;
+
+  const getBucket = (end: string | null): number => {
+    if (!end) return 2;
+    return end >= todayStr ? 0 : 1;
+  };
+
+  const aBucket = getBucket(aEnd);
+  const bBucket = getBucket(bEnd);
+  if (aBucket !== bBucket) return aBucket - bBucket;
+
+  if (aBucket === 0 && aEnd && bEnd && aStart && bStart) {
+    const aEffStart = aStart > todayStr ? aStart : todayStr;
+    const bEffStart = bStart > todayStr ? bStart : todayStr;
+    if (aEffStart !== bEffStart) return aEffStart.localeCompare(bEffStart);
+    if (aEnd !== bEnd) return aEnd.localeCompare(bEnd);
+    if (aStart !== bStart) return aStart.localeCompare(bStart);
+  } else if (aBucket === 1 && aEnd && bEnd) {
+    if (aEnd !== bEnd) return bEnd.localeCompare(aEnd);
+    if (aStart && bStart && aStart !== bStart) return bStart.localeCompare(aStart);
   }
+
   return (b._creationTime ?? 0) - (a._creationTime ?? 0);
 }
 
@@ -129,7 +156,10 @@ export default function ZleceniaPage() {
 
   useEffect(() => {
     if (!isDraggingRef.current) {
-      setLocalOrders([...convexOrders].sort(compareOrdersByProductionDate));
+      const todayStr = localTodayIso();
+      setLocalOrders(
+        [...convexOrders].sort((a, b) => compareOrdersByProductionDate(a, b, todayStr)),
+      );
     }
   }, [convexOrders]);
 

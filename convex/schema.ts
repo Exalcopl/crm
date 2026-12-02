@@ -611,6 +611,8 @@ export default defineSchema({
     clientEmail: v.optional(v.string()),
     clientPhone: v.optional(v.string()),
     deadline: v.optional(v.string()), // Termin realizacji w formacie YYYY-MM-DD
+    kompletacjaStartDate: v.optional(v.string()), // Data rozpoczęcia kompletacji YYYY-MM-DD
+    kompletacjaEndDate: v.optional(v.string()),   // Data zakończenia kompletacji YYYY-MM-DD
     productionStartDate: v.optional(v.string()), // Data rozpoczęcia produkcji YYYY-MM-DD
     productionEndDate: v.optional(v.string()),   // Data zakończenia produkcji YYYY-MM-DD
     assemblyStartDate: v.optional(v.string()),   // Data rozpoczęcia montażu YYYY-MM-DD

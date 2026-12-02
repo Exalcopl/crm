@@ -553,10 +553,117 @@ export const _markSharepointFailed = internalMutation({
   },
 });
 
+export async function updateOrderDatesCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    deadline?: string | null;
+    kompletacjaStartDate?: string | null;
+    kompletacjaEndDate?: string | null;
+    productionStartDate?: string | null;
+    productionEndDate?: string | null;
+    assemblyStartDate?: string | null;
+    assemblyEndDate?: string | null;
+    deliveryDate?: string | null;
+    acceptanceDate?: string | null;
+  },
+  userId: Id<"users"> | null,
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  const changes: string[] = [];
+  const labels: Record<string, string> = {
+    deadline: "Termin realizacji",
+    kompletacjaStartDate: "Początek kompletacji",
+    kompletacjaEndDate: "Koniec kompletacji",
+    productionStartDate: "Początek produkcji",
+    productionEndDate: "Koniec produkcji",
+    assemblyStartDate: "Początek montażu",
+    assemblyEndDate: "Koniec montażu",
+    deliveryDate: "Data odbioru",
+    acceptanceDate: "Data akceptacji",
+  };
+
+  type DateField =
+    | "deadline"
+    | "kompletacjaStartDate"
+    | "kompletacjaEndDate"
+    | "productionStartDate"
+    | "productionEndDate"
+    | "assemblyStartDate"
+    | "assemblyEndDate"
+    | "deliveryDate"
+    | "acceptanceDate";
+
+  const applyField = (field: DateField, newValue: string | null | undefined) => {
+    if (newValue === undefined) return;
+    const prevValue = order[field];
+    const label = labels[field];
+
+    if (newValue === null) {
+      if (prevValue) {
+        changes.push(`Usunięto ${label.toLowerCase()} (poprzednio: ${prevValue})`);
+      }
+      delete order[field];
+    } else {
+      if (prevValue) {
+        if (prevValue !== newValue) {
+          changes.push(`Zmieniono ${label.toLowerCase()} z ${prevValue} na ${newValue}`);
+        }
+      } else {
+        changes.push(`Ustawiono ${label.toLowerCase()} na ${newValue}`);
+      }
+      order[field] = newValue;
+    }
+  };
+
+  applyField("deadline", args.deadline);
+  applyField("kompletacjaStartDate", args.kompletacjaStartDate);
+  applyField("kompletacjaEndDate", args.kompletacjaEndDate);
+  applyField("productionStartDate", args.productionStartDate);
+  applyField("productionEndDate", args.productionEndDate);
+  applyField("assemblyStartDate", args.assemblyStartDate);
+  applyField("assemblyEndDate", args.assemblyEndDate);
+  applyField("deliveryDate", args.deliveryDate);
+  applyField("acceptanceDate", args.acceptanceDate);
+
+  await ctx.db.replace(args.id, order);
+
+  if (order.partnerId) {
+    const partner = await ctx.db.get(order.partnerId);
+    if (partner?.webhookUrl && partner.isActive) {
+      await ctx.scheduler.runAfter(0, internal.webhooks.triggerPartnerWebhook, {
+        partnerId: partner._id,
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        oldStatus: order.status || "nowe",
+        newStatus: order.status || "nowe",
+        deliveryDate: order.deliveryDate || order.acceptanceDate || undefined,
+      });
+    }
+  }
+
+  if (changes.length > 0) {
+    const user = userId ? await ctx.db.get(userId) : null;
+    await ctx.db.insert("orderActivity", {
+      orderId: args.id,
+      type: "order_dates_updated",
+      title: "Aktualizacja terminów zlecenia",
+      detail: changes.join(", "),
+      authorId: userId,
+      authorName: user?.name || "Nieznany użytkownik",
+      createdAt: Date.now(),
+    });
+  }
+}
+
 export const updateDates = mutation({
   args: {
     id: v.id("orders"),
     deadline: v.optional(v.union(v.string(), v.null())),
+    kompletacjaStartDate: v.optional(v.union(v.string(), v.null())),
+    kompletacjaEndDate: v.optional(v.union(v.string(), v.null())),
     productionStartDate: v.optional(v.union(v.string(), v.null())),
     productionEndDate: v.optional(v.union(v.string(), v.null())),
     assemblyStartDate: v.optional(v.union(v.string(), v.null())),
@@ -567,108 +674,7 @@ export const updateDates = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
-    const order = await ctx.db.get(args.id);
-    if (!order) throw new Error("Zlecenie nie istnieje.");
-
-    const changes: string[] = [];
-    const labels: Record<string, string> = {
-      deadline: "Termin realizacji",
-      productionStartDate: "Początek produkcji",
-      productionEndDate: "Koniec produkcji",
-      assemblyStartDate: "Początek montażu",
-      assemblyEndDate: "Koniec montażu",
-      deliveryDate: "Data odbioru",
-      acceptanceDate: "Data akceptacji",
-    };
-
-    const processChange = (
-      field: "deadline" | "productionStartDate" | "productionEndDate" | "assemblyStartDate" | "assemblyEndDate" | "deliveryDate" | "acceptanceDate",
-      newValue: string | null | undefined
-    ) => {
-      if (newValue === undefined) return;
-      const prevValue = order[field];
-      const label = labels[field];
-
-      if (newValue === null) {
-        if (prevValue) {
-          changes.push(`Usunięto ${label.toLowerCase()} (poprzednio: ${prevValue})`);
-        }
-      } else {
-        if (prevValue) {
-          if (prevValue !== newValue) {
-            changes.push(`Zmieniono ${label.toLowerCase()} z ${prevValue} na ${newValue}`);
-          }
-        } else {
-          changes.push(`Ustawiono ${label.toLowerCase()} na ${newValue}`);
-        }
-      }
-    };
-
-    processChange("deadline", args.deadline);
-    processChange("productionStartDate", args.productionStartDate);
-    processChange("productionEndDate", args.productionEndDate);
-    processChange("assemblyStartDate", args.assemblyStartDate);
-    processChange("assemblyEndDate", args.assemblyEndDate);
-    processChange("deliveryDate", args.deliveryDate);
-    processChange("acceptanceDate", args.acceptanceDate);
-
-    if (args.deadline !== undefined) {
-      if (args.deadline === null) delete order.deadline;
-      else order.deadline = args.deadline;
-    }
-    if (args.productionStartDate !== undefined) {
-      if (args.productionStartDate === null) delete order.productionStartDate;
-      else order.productionStartDate = args.productionStartDate;
-    }
-    if (args.productionEndDate !== undefined) {
-      if (args.productionEndDate === null) delete order.productionEndDate;
-      else order.productionEndDate = args.productionEndDate;
-    }
-    if (args.assemblyStartDate !== undefined) {
-      if (args.assemblyStartDate === null) delete order.assemblyStartDate;
-      else order.assemblyStartDate = args.assemblyStartDate;
-    }
-    if (args.assemblyEndDate !== undefined) {
-      if (args.assemblyEndDate === null) delete order.assemblyEndDate;
-      else order.assemblyEndDate = args.assemblyEndDate;
-    }
-    if (args.deliveryDate !== undefined) {
-      if (args.deliveryDate === null) delete order.deliveryDate;
-      else order.deliveryDate = args.deliveryDate;
-    }
-    if (args.acceptanceDate !== undefined) {
-      if (args.acceptanceDate === null) delete order.acceptanceDate;
-      else order.acceptanceDate = args.acceptanceDate;
-    }
-
-    await ctx.db.replace(args.id, order);
-
-    if (order.partnerId) {
-      const partner = await ctx.db.get(order.partnerId);
-      if (partner?.webhookUrl && partner.isActive) {
-        await ctx.scheduler.runAfter(0, internal.webhooks.triggerPartnerWebhook, {
-          partnerId: partner._id,
-          orderId: order._id,
-          orderNumber: order.orderNumber,
-          oldStatus: order.status || "nowe",
-          newStatus: order.status || "nowe",
-          deliveryDate: order.deliveryDate || order.acceptanceDate || undefined,
-        });
-      }
-    }
-
-    if (changes.length > 0) {
-      const user = await ctx.db.get(userId);
-      await ctx.db.insert("orderActivity", {
-        orderId: args.id,
-        type: "order_dates_updated",
-        title: "Aktualizacja terminów zlecenia",
-        detail: changes.join(", "),
-        authorId: userId,
-        authorName: user?.name || "Nieznany użytkownik",
-        createdAt: Date.now(),
-      });
-    }
+    await updateOrderDatesCore(ctx, args, userId);
   },
 });
 
