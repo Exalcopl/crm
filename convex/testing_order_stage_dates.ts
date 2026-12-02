@@ -82,6 +82,36 @@ export const _runStageDatesTest = internalMutation({
         throw new Error(`Nieprawidłowy zapis etapów: ${JSON.stringify(saved)}`);
       }
 
+      // 1b. Przesuń jednocześnie wybrane 3 etapy (+2 dni: kompletacja, produkcja, odbiór) bez naruszania pozostałych
+      await updateOrderDatesCore(
+        ctx,
+        {
+          id: orderId,
+          kompletacjaStartDate: "2026-12-05",
+          kompletacjaEndDate: "2026-12-07",
+          productionStartDate: "2026-12-09",
+          productionEndDate: "2026-12-12",
+          deliveryDate: "2026-12-15",
+        },
+        null,
+      );
+
+      const afterMultiShift = await ctx.db.get(orderId);
+      if (
+        !afterMultiShift ||
+        afterMultiShift.kompletacjaStartDate !== "2026-12-05" ||
+        afterMultiShift.kompletacjaEndDate !== "2026-12-07" ||
+        afterMultiShift.productionStartDate !== "2026-12-09" ||
+        afterMultiShift.productionEndDate !== "2026-12-12" ||
+        afterMultiShift.deliveryDate !== "2026-12-15" ||
+        afterMultiShift.readyForReleaseStartDate !== "2026-12-11" ||
+        afterMultiShift.readyForReleaseEndDate !== "2026-12-12" ||
+        afterMultiShift.assemblyStartDate !== "2026-12-14" ||
+        afterMultiShift.assemblyEndDate !== "2026-12-16"
+      ) {
+        throw new Error(`Błąd jednoczesnego przesunięcia wielu etapów: ${JSON.stringify(afterMultiShift)}`);
+      }
+
       // 2. Wyczyść kompletację, gotowe do wydania i odbiór bez naruszania produkcji i montażu
       await updateOrderDatesCore(
         ctx,
@@ -104,7 +134,7 @@ export const _runStageDatesTest = internalMutation({
         afterClear.readyForReleaseStartDate !== undefined ||
         afterClear.readyForReleaseEndDate !== undefined ||
         afterClear.deliveryDate !== undefined ||
-        afterClear.productionStartDate !== "2026-12-07" ||
+        afterClear.productionStartDate !== "2026-12-09" ||
         afterClear.assemblyStartDate !== "2026-12-14"
       ) {
         throw new Error(`Błąd przy czyszczeniu etapów: ${JSON.stringify(afterClear)}`);

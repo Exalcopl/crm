@@ -9,24 +9,22 @@ import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search,
 import { useMemo } from "react";
 import { OrderPreProdGantt } from "./order-pre-prod-gantt";
 import { KanbanCustomLabel } from "./kanban-custom-label";
-
-// Local date formatting – uses date components to avoid UTC timezone shift.
-// toISOString() converts local midnight → UTC, which in UTC+2 gives the previous day.
-function localDateStr(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
+import {
+  localDateStr,
+  addDays,
+  getDaysDiff,
+  shiftStageRanges,
+  buildUpdateDatesPayload,
+  toggleStageSelectionList,
+  computeShiftRangeSelection,
+  formatShiftDeltaPl,
+  type StageKind,
+  type DateRange,
+  type StageRangesMap,
+} from "./gantt-stage-utils";
 
 function formatDateStr(date: Date): string {
   return localDateStr(date);
-}
-
-function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr + "T00:00:00");
-  d.setDate(d.getDate() + days);
-  return localDateStr(d);
 }
 
 function addWorkingDays(dateStr: string, days: number): string {
@@ -42,12 +40,6 @@ function addWorkingDays(dateStr: string, days: number): string {
   return localDateStr(d);
 }
 
-function getDaysDiff(startStr: string, endStr: string): number {
-  const s = new Date(startStr + "T00:00:00");
-  const e = new Date(endStr + "T00:00:00");
-  return Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
-}
-
 function formatTooltipDate(dateStr: string): string {
   if (!dateStr) return "—";
   const dateObj = new Date(dateStr + "T00:00:00");
@@ -57,8 +49,6 @@ function formatTooltipDate(dateStr: string): string {
 function formatCurrency(val: number): string {
   return val.toLocaleString("pl-PL", { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + " zł";
 }
-
-type StageKind = "kompletacja" | "production" | "readyForRelease" | "assembly" | "delivery";
 
 const STAGE_META: Record<
   StageKind,
@@ -187,14 +177,21 @@ function setBodyDragStyle(cursor: string): () => void {
 }
 
 interface StageDragState {
-  stage: StageKind;
+  primaryStage: StageKind;
   type: "move" | "resize-start" | "resize-end";
   orderId: Id<"orders">;
   startX: number;
+  startY: number;
   startScrollLeft: number;
   startTimelineStart: string;
-  initialStart: string;
-  initialEnd: string;
+  initialRanges: StageRangesMap;
+  shiftKey: boolean;
+}
+
+interface StageSelectionState {
+  orderId: Id<"orders">;
+  stages: StageKind[];
+  lastClickedStage: StageKind | null;
 }
 
 interface AxisPlanState {
@@ -426,7 +423,7 @@ export function GanttPanelContent({
 
   const lastShiftRef = useRef<number>(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const panStateRef = useRef<{ startX: number; initialScrollLeft: number } | null>(null);
+  const panStateRef = useRef<{ startX: number; startY: number; initialScrollLeft: number; hasMoved: boolean } | null>(null);
   const isAdjustingTimelineRef = useRef(false);
   const pendingScrollRef = useRef<
     | { type: "absolute"; scrollLeft: number }
@@ -491,6 +488,12 @@ export function GanttPanelContent({
     }
   };
 
+  const [stageDrag, setStageDrag] = useState<StageDragState | null>(null);
+  const stageDragPreviewRef = useRef<{ deltaDays: number; ranges: StageRangesMap } | null>(null);
+  const [stageDragDeltaDays, setStageDragDeltaDays] = useState(0);
+  const [mutatingStages, setMutatingStages] = useState<{ orderId: Id<"orders">; stages: StageKind[] } | null>(null);
+  const [stageSelection, setStageSelection] = useState<StageSelectionState | null>(null);
+
   // Drag-to-pan timeline horizontally when dragging on empty timeline area
   useEffect(() => {
     if (!isPanning) return;
@@ -505,13 +508,21 @@ export function GanttPanelContent({
       const pan = panStateRef.current;
       if (!container || !pan) return;
       const dx = e.clientX - pan.startX;
+      const dy = e.clientY - pan.startY;
+      if (!pan.hasMoved && Math.hypot(dx, dy) >= 4) {
+        pan.hasMoved = true;
+      }
       container.scrollLeft = pan.initialScrollLeft - dx;
       checkTimelineEdges();
     };
 
     const stopPanning = () => {
+      const wasClick = panStateRef.current && !panStateRef.current.hasMoved;
       panStateRef.current = null;
       setIsPanning(false);
+      if (wasClick) {
+        setStageSelection(null);
+      }
     };
 
     window.addEventListener("mousemove", handlePanMove);
@@ -527,15 +538,55 @@ export function GanttPanelContent({
     };
   }, [isPanning]);
 
-  const [stageDrag, setStageDrag] = useState<StageDragState | null>(null);
-  const stageDragPreviewRef = useRef<{ start: string; end: string } | null>(null);
-  const [mutatingStage, setMutatingStage] = useState<{ orderId: Id<"orders">; stage: StageKind } | null>(null);
-
-  const [localKompletacjaDates, setLocalKompletacjaDates] = useState<Record<string, { start: string; end: string }>>({});
-  const [localDates, setLocalDates] = useState<Record<string, { start: string; end: string }>>({});
-  const [localReadyDates, setLocalReadyDates] = useState<Record<string, { start: string; end: string }>>({});
-  const [localAssemblyDates, setLocalAssemblyDates] = useState<Record<string, { start: string; end: string }>>({});
+  const [localKompletacjaDates, setLocalKompletacjaDates] = useState<Record<string, DateRange>>({});
+  const [localDates, setLocalDates] = useState<Record<string, DateRange>>({});
+  const [localReadyDates, setLocalReadyDates] = useState<Record<string, DateRange>>({});
+  const [localAssemblyDates, setLocalAssemblyDates] = useState<Record<string, DateRange>>({});
   const [localDeliveryDates, setLocalDeliveryDates] = useState<Record<string, string>>({});
+
+  const getOrderStageRange = (orderId: Id<"orders">, stage: StageKind): DateRange | undefined => {
+    if (stage === "kompletacja") return localKompletacjaDates[orderId];
+    if (stage === "production") return localDates[orderId];
+    if (stage === "readyForRelease") return localReadyDates[orderId];
+    if (stage === "assembly") return localAssemblyDates[orderId];
+    const deliv = localDeliveryDates[orderId];
+    return deliv ? { start: deliv, end: deliv } : undefined;
+  };
+
+  const applyStageRangesToLocal = (orderId: Id<"orders">, ranges: StageRangesMap) => {
+    if (ranges.kompletacja) {
+      const val = ranges.kompletacja;
+      setLocalKompletacjaDates((prev) => ({ ...prev, [orderId]: val }));
+    }
+    if (ranges.production) {
+      const val = ranges.production;
+      setLocalDates((prev) => ({ ...prev, [orderId]: val }));
+    }
+    if (ranges.readyForRelease) {
+      const val = ranges.readyForRelease;
+      setLocalReadyDates((prev) => ({ ...prev, [orderId]: val }));
+    }
+    if (ranges.assembly) {
+      const val = ranges.assembly;
+      setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: val }));
+    }
+    if (ranges.delivery) {
+      const val = ranges.delivery.start;
+      setLocalDeliveryDates((prev) => ({ ...prev, [orderId]: val }));
+    }
+  };
+
+  const getOrderedVisibleStagesForOrder = (orderId: Id<"orders">): StageKind[] => {
+    const stages: Array<{ stage: StageKind; start: string; end: string }> = [];
+    const candidateStages: StageKind[] = ["kompletacja", "production", "readyForRelease", "delivery", "assembly"];
+    for (const s of candidateStages) {
+      if (barMode !== "all" && barMode !== s) continue;
+      const r = getOrderStageRange(orderId, s);
+      if (r) stages.push({ stage: s, start: r.start, end: r.end });
+    }
+    stages.sort((a, b) => (a.start !== b.start ? a.start.localeCompare(b.start) : a.end.localeCompare(b.end)));
+    return stages.map((s) => s.stage);
+  };
 
   const [planMenu, setPlanMenu] = useState<{ orderId: Id<"orders">; x: number; y: number } | null>(null);
   const planMenuRef = useRef<HTMLDivElement>(null);
@@ -549,16 +600,16 @@ export function GanttPanelContent({
 
   // Sync DB stage dates to local drag states
   useEffect(() => {
-    const kDates: Record<string, { start: string; end: string }> = {};
-    const pDates: Record<string, { start: string; end: string }> = {};
-    const rDates: Record<string, { start: string; end: string }> = {};
-    const aDates: Record<string, { start: string; end: string }> = {};
+    const kDates: Record<string, DateRange> = {};
+    const pDates: Record<string, DateRange> = {};
+    const rDates: Record<string, DateRange> = {};
+    const aDates: Record<string, DateRange> = {};
     const dDates: Record<string, string> = {};
 
     for (const order of productionOrders) {
       const isInteracting = (stage: StageKind) =>
-        (stageDrag?.orderId === order._id && stageDrag.stage === stage) ||
-        (mutatingStage?.orderId === order._id && mutatingStage.stage === stage);
+        (stageDrag?.orderId === order._id && Boolean(stageDrag.initialRanges[stage])) ||
+        (mutatingStages?.orderId === order._id && mutatingStages.stages.includes(stage));
 
       if (isInteracting("kompletacja") && localKompletacjaDates[order._id]) {
         kDates[order._id] = localKompletacjaDates[order._id];
@@ -596,7 +647,7 @@ export function GanttPanelContent({
     setLocalReadyDates(rDates);
     setLocalAssemblyDates(aDates);
     setLocalDeliveryDates(dDates);
-  }, [orders, stageDrag, mutatingStage]);
+  }, [orders, stageDrag, mutatingStages]);
 
   // Generate timeline days (past buffer + future window)
   const days: { dateStr: string; label: string; dayNum: number; isWeekend: boolean; isToday: boolean }[] = [];
@@ -655,6 +706,23 @@ export function GanttPanelContent({
 
     return true;
   });
+
+  const activeStageSelection: StageSelectionState | null = (() => {
+    if (!stageSelection || axisPlan) return null;
+    if (stageDrag || mutatingStages) return stageSelection;
+    if (!filteredOrders.some((o) => o._id === stageSelection.orderId)) return null;
+    const visibleStages = getOrderedVisibleStagesForOrder(stageSelection.orderId);
+    const validStages = stageSelection.stages.filter((s) => visibleStages.includes(s));
+    if (validStages.length === 0) return null;
+    return {
+      orderId: stageSelection.orderId,
+      stages: validStages,
+      lastClickedStage:
+        stageSelection.lastClickedStage && validStages.includes(stageSelection.lastClickedStage)
+          ? stageSelection.lastClickedStage
+          : validStages[validStages.length - 1],
+    };
+  })();
 
   const compareByNearestProductionDate = (
     a: typeof filteredOrders[0],
@@ -750,9 +818,9 @@ export function GanttPanelContent({
     centerTimelineOn(addDays(todayStr, -5));
   };
 
-  // Close planMenu on outside click or Escape; cancel axisPlan on Escape
+  // Close planMenu on outside click or Escape; cancel axisPlan / stageSelection on Escape
   useEffect(() => {
-    if (!planMenu && !axisPlan) return;
+    if (!planMenu && !axisPlan && !stageSelection) return;
     const onMouseDown = (e: MouseEvent) => {
       if (planMenu && planMenuRef.current && !planMenuRef.current.contains(e.target as Node)) {
         setPlanMenu(null);
@@ -762,6 +830,7 @@ export function GanttPanelContent({
       if (e.key === "Escape") {
         if (planMenu) setPlanMenu(null);
         if (axisPlan) setAxisPlan(null);
+        if (stageSelection) setStageSelection(null);
       }
     };
     document.addEventListener("mousedown", onMouseDown);
@@ -770,7 +839,7 @@ export function GanttPanelContent({
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [planMenu, axisPlan]);
+  }, [planMenu, axisPlan, stageSelection]);
 
   const commitStageDates = async (
     orderId: Id<"orders">,
@@ -780,29 +849,18 @@ export function GanttPanelContent({
   ) => {
     const s = startStr <= endStr ? startStr : endStr;
     const e = startStr <= endStr ? endStr : startStr;
-    setMutatingStage({ orderId, stage });
+    const nextRanges: StageRangesMap = {
+      [stage]: stage === "delivery" ? { start: s, end: s } : { start: s, end: e },
+    };
+    setMutatingStages({ orderId, stages: [stage] });
     try {
-      if (stage === "kompletacja") {
-        setLocalKompletacjaDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
-        await updateDates({ id: orderId, kompletacjaStartDate: s, kompletacjaEndDate: e });
-      } else if (stage === "production") {
-        setLocalDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
-        await updateDates({ id: orderId, productionStartDate: s, productionEndDate: e });
-      } else if (stage === "readyForRelease") {
-        setLocalReadyDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
-        await updateDates({ id: orderId, readyForReleaseStartDate: s, readyForReleaseEndDate: e });
-      } else if (stage === "assembly") {
-        setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
-        await updateDates({ id: orderId, assemblyStartDate: s, assemblyEndDate: e });
-      } else {
-        setLocalDeliveryDates((prev) => ({ ...prev, [orderId]: s }));
-        await updateDates({ id: orderId, deliveryDate: s });
-      }
+      applyStageRangesToLocal(orderId, nextRanges);
+      await updateDates(buildUpdateDatesPayload(orderId, nextRanges));
       toast.success(`Zaplanowano: ${STAGE_META[stage].label}`);
     } catch {
       toast.error(`Błąd zapisu terminu (${STAGE_META[stage].label})`);
     } finally {
-      setMutatingStage(null);
+      setMutatingStages(null);
     }
   };
 
@@ -922,6 +980,7 @@ export function GanttPanelContent({
 
   const handleSelectStageToPlan = (order: any, stage: StageKind) => {
     setPlanMenu(null);
+    setStageSelection(null);
     setHoveredOrder(null);
     setTooltipPos(null);
     setAxisPlan({
@@ -952,6 +1011,11 @@ export function GanttPanelContent({
       } else {
         await updateDates({ id: orderId, deliveryDate: null });
       }
+      setStageSelection((prev) => {
+        if (!prev || prev.orderId !== orderId) return prev;
+        const nextStages = prev.stages.filter((s) => s !== stage);
+        return nextStages.length === 0 ? null : { ...prev, stages: nextStages };
+      });
       toast.success(`Usunięto termin: ${STAGE_META[stage].label}`);
       setHoveredOrder(null);
       setTooltipPos(null);
@@ -960,14 +1024,34 @@ export function GanttPanelContent({
     }
   };
 
-  // Unified bar drag/resize handler for all 5 stages
+  const handleBarClickSelectRef = useRef<
+    (orderId: Id<"orders">, stage: StageKind, shiftKey: boolean) => void
+  >(() => {});
+  useEffect(() => {
+    handleBarClickSelectRef.current = (orderId, stage, shiftKey) => {
+      const orderedStages = getOrderedVisibleStagesForOrder(orderId);
+      setStageSelection((prev) => {
+        if (!prev || prev.orderId !== orderId) {
+          return { orderId, stages: [stage], lastClickedStage: stage };
+        }
+        const validPrevStages = prev.stages.filter((s) => orderedStages.includes(s));
+        const nextStages = shiftKey
+          ? computeShiftRangeSelection(orderedStages, prev.lastClickedStage, stage, validPrevStages)
+          : toggleStageSelectionList(validPrevStages, stage);
+        if (nextStages.length === 0) return null;
+        return { orderId, stages: nextStages, lastClickedStage: stage };
+      });
+    };
+  });
+
+  // Unified bar drag/resize handler for all 5 stages (supports multi-stage move when selected)
   const handleStageBarMouseDown = (
     e: React.MouseEvent,
     stage: StageKind,
     type: "move" | "resize-start" | "resize-end",
     orderId: Id<"orders">,
   ) => {
-    if (axisPlan) return;
+    if (axisPlan || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
 
@@ -976,26 +1060,39 @@ export function GanttPanelContent({
     setHoveredType(null);
     setTooltipPos(null);
 
-    let range: { start: string; end: string } | undefined;
-    if (stage === "kompletacja") range = localKompletacjaDates[orderId];
-    else if (stage === "production") range = localDates[orderId];
-    else if (stage === "readyForRelease") range = localReadyDates[orderId];
-    else if (stage === "assembly") range = localAssemblyDates[orderId];
-    else if (localDeliveryDates[orderId]) {
-      range = { start: localDeliveryDates[orderId], end: localDeliveryDates[orderId] };
-    }
-    if (!range) return;
+    const effectiveType = stage === "delivery" ? "move" : type;
+    const isPartOfSelection =
+      effectiveType === "move" &&
+      activeStageSelection?.orderId === orderId &&
+      activeStageSelection.stages.includes(stage);
 
-    stageDragPreviewRef.current = { start: range.start, end: range.end };
+    const initialRanges: StageRangesMap = {};
+    if (isPartOfSelection && activeStageSelection) {
+      for (const selectedStage of activeStageSelection.stages) {
+        const selectedRange = getOrderStageRange(orderId, selectedStage);
+        if (selectedRange) {
+          initialRanges[selectedStage] = selectedRange;
+        }
+      }
+    }
+    if (!initialRanges[stage]) {
+      const range = getOrderStageRange(orderId, stage);
+      if (!range) return;
+      initialRanges[stage] = range;
+    }
+
+    stageDragPreviewRef.current = { deltaDays: 0, ranges: initialRanges };
+    setStageDragDeltaDays(0);
     setStageDrag({
-      stage,
-      type: stage === "delivery" ? "move" : type,
+      primaryStage: stage,
+      type: effectiveType,
       orderId,
       startX: e.clientX,
+      startY: e.clientY,
       startScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
       startTimelineStart: timelineStartRef.current,
-      initialStart: range.start,
-      initialEnd: range.end,
+      initialRanges,
+      shiftKey: e.shiftKey,
     });
   };
 
@@ -1009,6 +1106,14 @@ export function GanttPanelContent({
     let lastFrameTime: number | null = null;
     const scrollRemainderRef = { current: 0 };
     let isDisposed = false;
+    let hasMoved = false;
+
+    const areRangesEqual = (a: StageRangesMap, b: StageRangesMap): boolean => {
+      const keysA = Object.keys(a) as StageKind[];
+      const keysB = Object.keys(b) as StageKind[];
+      if (keysA.length !== keysB.length) return false;
+      return keysA.every((k) => a[k]?.start === b[k]?.start && a[k]?.end === b[k]?.end);
+    };
 
     const applyStageDragAt = (clientX: number) => {
       const container = scrollContainerRef.current;
@@ -1016,39 +1121,36 @@ export function GanttPanelContent({
       const timelineShiftPx =
         getDaysDiff(stageDrag.startTimelineStart, timelineStartRef.current) * dayWidth;
       const deltaX = clientX - stageDrag.startX + scrollDelta + timelineShiftPx;
+      if (!hasMoved && Math.abs(deltaX) < 4) {
+        return;
+      }
       const deltaDays = Math.round(deltaX / dayWidth);
 
-      let newStart = stageDrag.initialStart;
-      let newEnd = stageDrag.initialEnd;
-
+      let nextRanges: StageRangesMap;
       if (stageDrag.type === "move") {
-        newStart = addDays(stageDrag.initialStart, deltaDays);
-        newEnd = addDays(stageDrag.initialEnd, deltaDays);
-      } else if (stageDrag.type === "resize-start") {
-        newStart = addDays(stageDrag.initialStart, deltaDays);
-        if (newStart > stageDrag.initialEnd) newStart = stageDrag.initialEnd;
-      } else if (stageDrag.type === "resize-end") {
-        newEnd = addDays(stageDrag.initialEnd, deltaDays);
-        if (newEnd < stageDrag.initialStart) newEnd = stageDrag.initialStart;
+        nextRanges = shiftStageRanges(stageDrag.initialRanges, deltaDays);
+      } else {
+        const primaryInitial = stageDrag.initialRanges[stageDrag.primaryStage];
+        if (!primaryInitial) return;
+        let newStart = primaryInitial.start;
+        let newEnd = primaryInitial.end;
+        if (stageDrag.type === "resize-start") {
+          newStart = addDays(primaryInitial.start, deltaDays);
+          if (newStart > primaryInitial.end) newStart = primaryInitial.end;
+        } else {
+          newEnd = addDays(primaryInitial.end, deltaDays);
+          if (newEnd < primaryInitial.start) newEnd = primaryInitial.start;
+        }
+        nextRanges = { [stageDrag.primaryStage]: { start: newStart, end: newEnd } };
       }
 
       const prevPreview = stageDragPreviewRef.current;
-      if (prevPreview?.start === newStart && prevPreview?.end === newEnd) {
+      if (prevPreview && areRangesEqual(prevPreview.ranges, nextRanges)) {
         return;
       }
-      stageDragPreviewRef.current = { start: newStart, end: newEnd };
-
-      if (stageDrag.stage === "kompletacja") {
-        setLocalKompletacjaDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
-      } else if (stageDrag.stage === "production") {
-        setLocalDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
-      } else if (stageDrag.stage === "readyForRelease") {
-        setLocalReadyDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
-      } else if (stageDrag.stage === "assembly") {
-        setLocalAssemblyDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
-      } else {
-        setLocalDeliveryDates((prev) => ({ ...prev, [stageDrag.orderId]: newStart }));
-      }
+      stageDragPreviewRef.current = { deltaDays, ranges: nextRanges };
+      setStageDragDeltaDays(deltaDays);
+      applyStageRangesToLocal(stageDrag.orderId, nextRanges);
     };
 
     const tickAutoScroll = (now: number) => {
@@ -1066,6 +1168,7 @@ export function GanttPanelContent({
           rect.right,
         );
         if (stepContainerEdgeScroll(container, speed, dt, scrollRemainderRef, checkTimelineEdges)) {
+          hasMoved = true;
           applyStageDragAt(pointerRef.clientX);
         }
       }
@@ -1076,23 +1179,27 @@ export function GanttPanelContent({
     rafId = window.requestAnimationFrame(tickAutoScroll);
 
     const handleMouseMove = (e: MouseEvent) => {
+      if (!hasMoved && Math.hypot(e.clientX - stageDrag.startX, e.clientY - stageDrag.startY) >= 4) {
+        hasMoved = true;
+      }
       pointerRef.clientX = e.clientX;
       applyStageDragAt(e.clientX);
     };
 
     const handleContainerScroll = () => {
+      hasMoved = true;
       applyStageDragAt(pointerRef.clientX);
     };
 
     const handleMouseUp = async () => {
-      const { stage, orderId, initialStart, initialEnd } = stageDrag;
-      const finalRange = stageDragPreviewRef.current ?? { start: initialStart, end: initialEnd };
-      const finalStart = finalRange.start;
-      const finalEnd = finalRange.end;
+      const { primaryStage, orderId, initialRanges, type, shiftKey } = stageDrag;
+      const preview = stageDragPreviewRef.current ?? { deltaDays: 0, ranges: initialRanges };
+      const finalRanges = preview.ranges;
+      const finalDeltaDays = preview.deltaDays;
 
       isDisposed = true;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      setMutatingStage({ orderId, stage });
+      setStageDragDeltaDays(0);
       setStageDrag(null);
       stageDragPreviewRef.current = null;
       window.removeEventListener("mousemove", handleMouseMove);
@@ -1100,38 +1207,39 @@ export function GanttPanelContent({
       window.removeEventListener("blur", handleMouseUp);
       scrollContainerRef.current?.removeEventListener("scroll", handleContainerScroll);
 
-      if (finalStart !== initialStart || finalEnd !== initialEnd) {
-        try {
-          if (stage === "kompletacja") {
-            await updateDates({ id: orderId, kompletacjaStartDate: finalStart, kompletacjaEndDate: finalEnd });
-          } else if (stage === "production") {
-            await updateDates({ id: orderId, productionStartDate: finalStart, productionEndDate: finalEnd });
-          } else if (stage === "readyForRelease") {
-            await updateDates({ id: orderId, readyForReleaseStartDate: finalStart, readyForReleaseEndDate: finalEnd });
-          } else if (stage === "assembly") {
-            await updateDates({ id: orderId, assemblyStartDate: finalStart, assemblyEndDate: finalEnd });
-          } else {
-            await updateDates({ id: orderId, deliveryDate: finalStart });
-          }
-          toast.success(`Zaktualizowano termin: ${STAGE_META[stage].label}`);
-        } catch {
-          if (stage === "kompletacja") {
-            setLocalKompletacjaDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
-          } else if (stage === "production") {
-            setLocalDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
-          } else if (stage === "readyForRelease") {
-            setLocalReadyDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
-          } else if (stage === "assembly") {
-            setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
-          } else {
-            setLocalDeliveryDates((prev) => ({ ...prev, [orderId]: initialStart }));
-          }
-          toast.error(`Błąd aktualizacji terminu (${STAGE_META[stage].label})`);
-        } finally {
-          setMutatingStage(null);
+      // Treat click without movement on a bar body as stage selection toggle
+      if (!hasMoved && type === "move") {
+        handleBarClickSelectRef.current(orderId, primaryStage, shiftKey);
+        return;
+      }
+
+      const changedStages = (Object.keys(finalRanges) as StageKind[]).filter((stageKey) => {
+        const prev = initialRanges[stageKey];
+        const next = finalRanges[stageKey];
+        return prev && next && (prev.start !== next.start || prev.end !== next.end);
+      });
+
+      if (changedStages.length === 0) {
+        return;
+      }
+
+      setMutatingStages({ orderId, stages: changedStages });
+      try {
+        await updateDates(buildUpdateDatesPayload(orderId, finalRanges));
+        if (changedStages.length === 1) {
+          toast.success(`Zaktualizowano termin: ${STAGE_META[changedStages[0]].label}`);
+        } else {
+          toast.success(`Przesunięto ${changedStages.length} etapy (${formatShiftDeltaPl(finalDeltaDays)})`);
         }
-      } else {
-        setMutatingStage(null);
+      } catch {
+        applyStageRangesToLocal(orderId, initialRanges);
+        if (changedStages.length === 1) {
+          toast.error(`Błąd aktualizacji terminu (${STAGE_META[changedStages[0]].label})`);
+        } else {
+          toast.error(`Błąd przesunięcia zaznaczonych etapów`);
+        }
+      } finally {
+        setMutatingStages(null);
       }
     };
 
@@ -1168,7 +1276,9 @@ export function GanttPanelContent({
 
     panStateRef.current = {
       startX: e.clientX,
+      startY: e.clientY,
       initialScrollLeft: container.scrollLeft,
+      hasMoved: false,
     };
     setIsPanning(true);
   };
@@ -1234,6 +1344,170 @@ export function GanttPanelContent({
           </button>
         </div>
       )}
+
+      {/* Active Multi-Stage Selection Banner */}
+      {activeStageSelection && (() => {
+        const selOrder = productionOrders.find((o) => o._id === activeStageSelection.orderId);
+        if (!selOrder) return null;
+        const allVisibleStages = getOrderedVisibleStagesForOrder(activeStageSelection.orderId);
+        const orderLabel = selOrder.customLabel || selOrder.orderNumber;
+        const isDraggingSelection =
+          stageDrag?.orderId === activeStageSelection.orderId && stageDrag.type === "move" && stageDragDeltaDays !== 0;
+
+        return (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              padding: "8px 16px",
+              background: "#161b22",
+              borderBottom: "2px solid #38bdf8",
+              zIndex: 30,
+              flexShrink: 0,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, minWidth: 0, flexWrap: "wrap" }}>
+              <span
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: "50%",
+                  background: "#38bdf8",
+                  boxShadow: "0 0 8px #38bdf8",
+                  flexShrink: 0,
+                }}
+              />
+              <span style={{ fontWeight: 700, color: "#f0f6fc", whiteSpace: "nowrap" }}>
+                Zaznaczone etapy ({activeStageSelection.stages.length}/{allVisibleStages.length})
+              </span>
+              <span style={{ color: "#8b949e", whiteSpace: "nowrap" }}>
+                dla <strong style={{ color: "#c9d1d9" }}>{orderLabel}</strong>:
+              </span>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                {activeStageSelection.stages.map((s) => {
+                  const meta = STAGE_META[s];
+                  return (
+                    <span
+                      key={s}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "2px 7px",
+                        borderRadius: 999,
+                        background: "#21262d",
+                        border: `1px solid ${meta.border}`,
+                        color: "#f0f6fc",
+                        fontSize: 11,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: meta.isSingleDay ? "50%" : 2,
+                          background: meta.border,
+                        }}
+                      />
+                      <span>{meta.label}</span>
+                      <button
+                        type="button"
+                        aria-label={`Odznacz etap ${meta.label}`}
+                        onClick={() =>
+                          setStageSelection((prev) => {
+                            if (!prev) return null;
+                            const next = prev.stages.filter((item) => item !== s);
+                            return next.length === 0 ? null : { ...prev, stages: next };
+                          })
+                        }
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "#8b949e",
+                          cursor: "pointer",
+                          padding: 0,
+                          display: "inline-flex",
+                          alignItems: "center",
+                        }}
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+              {isDraggingSelection ? (
+                <span
+                  style={{
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    background: "rgba(56, 189, 248, 0.2)",
+                    border: "1px solid rgba(56, 189, 248, 0.5)",
+                    color: "#7dd3fc",
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  Przesunięcie: {formatShiftDeltaPl(stageDragDeltaDays)}
+                </span>
+              ) : (
+                <span style={{ color: "#8b949e", fontSize: 11.5 }}>
+                  — kliknij kolejne etapy (lub Shift+klik dla zakresu) i przeciągnij dowolny zaznaczony pasek po osi.
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+              {activeStageSelection.stages.length < allVisibleStages.length && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStageSelection({
+                      orderId: activeStageSelection.orderId,
+                      stages: allVisibleStages,
+                      lastClickedStage: allVisibleStages[allVisibleStages.length - 1] ?? null,
+                    })
+                  }
+                  style={{
+                    background: "rgba(56, 189, 248, 0.14)",
+                    border: "1px solid rgba(56, 189, 248, 0.4)",
+                    borderRadius: 6,
+                    color: "#7dd3fc",
+                    padding: "4px 10px",
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Zaznacz wszystkie ({allVisibleStages.length})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setStageSelection(null)}
+                style={{
+                  background: "#21262d",
+                  border: "1px solid #30363d",
+                  borderRadius: 6,
+                  color: "#f0f6fc",
+                  padding: "4px 10px",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Odznacz (Esc)
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Main Content Area */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
@@ -1634,6 +1908,7 @@ export function GanttPanelContent({
                 kompDates?.start || prodDates?.start || readyDates?.start || delivDate || asmDates?.start || null;
               const isAxisTarget = axisPlan?.orderId === order._id;
               const isAxisOther = Boolean(axisPlan && axisPlan.orderId !== order._id);
+              const isSelectionTarget = activeStageSelection?.orderId === order._id;
               const isGroupHighlighted = Boolean(order.groupId && activeGroupId === order.groupId);
               const isGroupDimmed = Boolean(activeGroupId && order.groupId !== activeGroupId);
               const groupSiblings = order.groupId ? groupSiblingsMap.get(order.groupId) ?? [] : [];
@@ -1645,18 +1920,22 @@ export function GanttPanelContent({
                     borderBottom: "1px solid #21262d",
                     borderLeft: isAxisTarget
                       ? `3px solid ${STAGE_META[axisPlan!.stage].border}`
-                      : isGroupHighlighted
-                        ? "3px solid #58a6ff"
-                        : "3px solid transparent",
+                      : isSelectionTarget
+                        ? "3px solid #38bdf8"
+                        : isGroupHighlighted
+                          ? "3px solid #58a6ff"
+                          : "3px solid transparent",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "center",
                     padding: "0 10px 0 15px",
                     background: isAxisTarget
                       ? "rgba(56, 189, 248, 0.1)"
-                      : isGroupHighlighted
-                        ? "rgba(56, 139, 253, 0.14)"
-                        : "#0d1117",
+                      : isSelectionTarget
+                        ? "rgba(56, 189, 248, 0.07)"
+                        : isGroupHighlighted
+                          ? "rgba(56, 139, 253, 0.14)"
+                          : "#0d1117",
                     opacity: isAxisOther ? 0.4 : isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
                     transition: "background 0.15s, opacity 0.15s, border-color 0.15s",
@@ -1665,11 +1944,11 @@ export function GanttPanelContent({
                   onClick={() => setPreProdOrder({ id: order._id, orderNumber: order.orderNumber, clientName: order.clientName })}
                   onMouseEnter={(e) => {
                     if (order.groupId) setHoveredRowGroupId(order.groupId);
-                    if (!isGroupHighlighted && !isAxisTarget) e.currentTarget.style.background = "#161b22";
+                    if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "#161b22";
                   }}
                   onMouseLeave={(e) => {
                     if (order.groupId) setHoveredRowGroupId((prev) => (prev === order.groupId ? null : prev));
-                    if (!isGroupHighlighted && !isAxisTarget) e.currentTarget.style.background = "#0d1117";
+                    if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "#0d1117";
                   }}
                 >
                   {/* Top line: custom label (primary) or order number + group badge + CTA */}
@@ -1785,6 +2064,22 @@ export function GanttPanelContent({
                     )}
                     {/* Actions */}
                     <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
+                      {isSelectionTarget && activeStageSelection && (
+                        <span
+                          style={{
+                            padding: "1px 5px",
+                            borderRadius: 999,
+                            background: "rgba(56, 189, 248, 0.16)",
+                            border: "1px solid rgba(56, 189, 248, 0.45)",
+                            color: "#7dd3fc",
+                            fontSize: 9,
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {activeStageSelection.stages.length} zazn.
+                        </span>
+                      )}
                       <button
                         type="button"
                         title="Wybierz etap do zaplanowania na osi czasu"
@@ -1973,6 +2268,7 @@ export function GanttPanelContent({
 
                 const isAxisTarget = axisPlan?.orderId === order._id;
                 const isAxisOther = Boolean(axisPlan && axisPlan.orderId !== order._id);
+                const isSelectionTarget = activeStageSelection?.orderId === order._id;
 
                 // Collect visible stage bars for this order
                 type VisibleBar = {
@@ -2137,10 +2433,16 @@ export function GanttPanelContent({
                       borderBottom: "1px solid #21262d",
                       boxShadow: isAxisTarget
                         ? `inset 0 0 0 1px ${STAGE_META[axisPlan!.stage].border}`
-                        : undefined,
+                        : isSelectionTarget
+                          ? "inset 0 0 0 1px rgba(56, 189, 248, 0.35)"
+                          : undefined,
                       display: "flex",
                       position: "relative",
-                      background: isAxisTarget ? "rgba(56, 189, 248, 0.05)" : "#0d1117",
+                      background: isAxisTarget
+                        ? "rgba(56, 189, 248, 0.05)"
+                        : isSelectionTarget
+                          ? "rgba(56, 189, 248, 0.035)"
+                          : "#0d1117",
                       opacity: isAxisOther ? 0.35 : 1,
                       overflow: "hidden",
                       transition: "opacity 0.15s, background 0.15s",
@@ -2224,16 +2526,19 @@ export function GanttPanelContent({
                     {visibleBars.map((bar) => {
                       const meta = STAGE_META[bar.stage];
                       const geom = getBarGeometry(bar.lane, bar.clusterLanes);
+                      const isSelectedBar =
+                        isSelectionTarget && Boolean(activeStageSelection?.stages.includes(bar.stage));
                       const isDraggingThis =
-                        stageDrag?.orderId === order._id && stageDrag.stage === bar.stage;
+                        stageDrag?.orderId === order._id && Boolean(stageDrag.initialRanges[bar.stage]);
                       const isMutatingThis =
-                        mutatingStage?.orderId === order._id && mutatingStage.stage === bar.stage;
+                        mutatingStages?.orderId === order._id && mutatingStages.stages.includes(bar.stage);
                       const isSingle = Boolean(meta.isSingleDay);
 
                       return (
                         <div
                           key={`bar-${bar.stage}`}
                           data-gantt-interactive="true"
+                          aria-selected={isSelectedBar}
                           style={{
                             position: "absolute",
                             left: bar.left,
@@ -2242,8 +2547,9 @@ export function GanttPanelContent({
                             top: geom.top,
                             borderRadius: geom.radius,
                             background: meta.gradient,
-                            boxShadow:
-                              order.groupId && activeGroupId === order.groupId
+                            boxShadow: isSelectedBar
+                              ? "0 0 0 2px #ffffff, 0 0 12px rgba(56, 189, 248, 0.75)"
+                              : order.groupId && activeGroupId === order.groupId
                                 ? "0 0 0 2px #58a6ff, 0 0 14px rgba(88, 166, 255, 0.55)"
                                 : meta.shadow,
                             opacity:
@@ -2261,7 +2567,11 @@ export function GanttPanelContent({
                             cursor: isAxisTarget ? "crosshair" : "grab",
                             pointerEvents: isAxisTarget ? "none" : "auto",
                             userSelect: "none",
-                            zIndex: order.groupId && activeGroupId === order.groupId ? 5 : 2,
+                            zIndex: isSelectedBar
+                              ? 6
+                              : order.groupId && activeGroupId === order.groupId
+                                ? 5
+                                : 2,
                             transition: isDraggingThis
                               ? "none"
                               : "left 0.1s, width 0.1s, opacity 0.15s, box-shadow 0.15s",
@@ -2322,19 +2632,27 @@ export function GanttPanelContent({
                                 ODBIÓR
                               </span>
                             ) : bar.width < 130 ? (
-                              <span
-                                style={{
-                                  fontSize: 9.5,
-                                  fontWeight: 800,
-                                  letterSpacing: "0.03em",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                }}
-                              >
-                                {meta.label.toUpperCase()}
-                              </span>
+                              <>
+                                {isSelectedBar && bar.width >= 60 && (
+                                  <Check size={10} strokeWidth={3} style={{ flexShrink: 0 }} />
+                                )}
+                                <span
+                                  style={{
+                                    fontSize: 9.5,
+                                    fontWeight: 800,
+                                    letterSpacing: "0.03em",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                  }}
+                                >
+                                  {meta.label.toUpperCase()}
+                                </span>
+                              </>
                             ) : (
                               <>
+                                {isSelectedBar && (
+                                  <Check size={11} strokeWidth={3} style={{ flexShrink: 0 }} />
+                                )}
                                 <span
                                   style={{
                                     padding: "1px 5px",
