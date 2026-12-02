@@ -27,16 +27,14 @@ import { InvestmentModal } from "./_components/investment-section";
 import { QuoteValueSummary } from "./_components/quote-value-summary";
 import { HelperQuestionsView, countAnsweredQuestions } from "./_components/helper-questions";
 import { QuoteFileBrowser } from "./_components/quote-file-browser";
-import { QuoteVersionsManager } from "./_components/quote-versions-manager";
-import { QuoteConfigurator } from "./_components/quote-configurator";
+import { SharePointOcrModal } from "./_components/sharepoint-ocr-modal";
 import { QuoteNotesFeed } from "./_components/quote-notes-feed";
 import { CreationBlockedModal } from "../../_components/creation-blocked-modal";
 
-type DetailTab = "szczegoly" | "pozycje" | "pliki" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
+type DetailTab = "szczegoly" | "pliki" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
 
 const TABS: { id: DetailTab; label: string; icon: React.ReactNode }[] = [
   { id: "szczegoly", label: "Szczegóły", icon: <I.doc s={22} /> },
-  { id: "pozycje", label: "Wycena", icon: <I.box s={22} /> },
   { id: "pliki", label: "Pliki", icon: <I.paperclip s={22} /> },
 ];
 
@@ -756,15 +754,6 @@ function QuoteFilesSideRibbon({
 
         <button
           type="button"
-          className={`quote-files-side-ribbon-btn${activeTab === "pozycje" ? " active" : ""}`}
-          onClick={() => onTabChange("pozycje")}
-        >
-          <I.box s={17} />
-          <span>Wycena</span>
-        </button>
-
-        <button
-          type="button"
           className={`quote-files-side-ribbon-btn${activeTab === "pliki" ? " active" : ""}`}
           onClick={() => onTabChange("pliki")}
         >
@@ -860,6 +849,7 @@ function QuoteItemsManager({
   const sourceVatRate = quote.vatRate ?? acceptedVersion?.vatRate ?? 23;
 
   const [isEditing, setIsEditing] = useState(false);
+  const [ocrModalOpen, setOcrModalOpen] = useState(false);
   const [items, setItems] = useState<QuoteItem[]>(sourceItems);
   const [vatRate, setVatRate] = useState<number>(sourceVatRate);
   const [saving, setSaving] = useState(false);
@@ -931,6 +921,27 @@ function QuoteItemsManager({
     }
   }
 
+  async function handleApplyOcrItems(
+    ocrItems: QuoteItem[],
+    mode: "replace" | "append",
+  ) {
+    const base = mode === "append" ? sourceItems : [];
+    const merged: QuoteItem[] = [...base, ...ocrItems].map((item, idx) => ({
+      lp: idx + 1,
+      description: item.description.trim() || "Pozycja bez nazwy",
+      quantity: item.quantity != null ? Number(item.quantity) : null,
+      unit: item.unit ? item.unit.trim() : undefined,
+      priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
+      valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+    }));
+    await updateItems({ id: quote._id, items: merged, vatRate: sourceVatRate });
+    toast.success(
+      mode === "append" && base.length > 0
+        ? `Dopisano ${ocrItems.length} pozycji z OCR`
+        : `Zapisano ${ocrItems.length} pozycji z OCR`,
+    );
+  }
+
   const activeRows = isEditing ? items : sourceItems;
   const activeVat = isEditing ? vatRate : sourceVatRate;
 
@@ -986,14 +997,24 @@ function QuoteItemsManager({
 
         {!archived &&
           (!isEditing ? (
-            <button
-              type="button"
-              className="fluent-btn fluent-btn-sm"
-              onClick={() => setIsEditing(true)}
-              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-            >
-              <I.edit s={13} /> Edytuj pozycje
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="fluent-btn fluent-btn-primary fluent-btn-sm"
+                onClick={() => setOcrModalOpen(true)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <I.sparkles s={13} /> OCR z SharePoint
+              </button>
+              <button
+                type="button"
+                className="fluent-btn fluent-btn-sm"
+                onClick={() => setIsEditing(true)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <I.edit s={13} /> Edytuj pozycje
+              </button>
+            </div>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-muted)" }}>
@@ -1071,7 +1092,7 @@ function QuoteItemsManager({
                 <td colSpan={isEditing ? 7 : 6} style={{ textAlign: "center", padding: 28, color: "#8b949e", fontSize: 13 }}>
                   {isEditing
                     ? "Kliknij „+ Dodaj pozycję”, aby dodać pierwszy wiersz."
-                    : "Brak pozycji wyceny — dodaj pozycje ręcznie lub zaakceptuj ofertę w zakładce „Wycena”."}
+                    : "Brak pozycji wyceny — dodaj pozycje ręcznie lub wczytaj pliki z SharePointa przez OCR."}
                 </td>
               </tr>
             ) : (
@@ -1227,6 +1248,16 @@ function QuoteItemsManager({
           Brutto: <strong style={{ color: "#3fb950" }}>{formatPLN(totalBrutto)} PLN</strong>
         </div>
       </div>
+
+      {ocrModalOpen && (
+        <SharePointOcrModal
+          quote={quote}
+          existingItemsCount={sourceItems.length}
+          vatRate={sourceVatRate}
+          onClose={() => setOcrModalOpen(false)}
+          onApplyItems={handleApplyOcrItems}
+        />
+      )}
     </div>
   );
 }
@@ -1303,7 +1334,6 @@ function QuoteDetailMain({
           </div>
         ) : (
           <div className="quote-detail-main">
-            {activeTab === "pozycje" && <TabPozycje quote={quote} archived={archived} />}
             {activeTab === "pomiary" && <TabPomiary quote={quote} />}
             {activeTab === "aktywnosc" && <TabAktywnosc quote={quote} />}
             {activeTab === "powiazane" && <TabPowiazane />}
@@ -2229,55 +2259,6 @@ function TabSzczegoly({
       <Section title="Wartość oferty" icon={<I.pln s={14} />}>
         <QuoteValueSummary quoteId={quote._id} value={quote.value} />
       </Section>
-    </div>
-  );
-}
-
-function TabPozycje({ quote, archived }: { quote: Quote; archived: boolean }) {
-  const norm = quote.projectType.map((t) => t.toLowerCase());
-  const hasStolarka = norm.some((t) => t.includes("stolarka")) || quote.id.startsWith("ST-");
-  const hasPergola = norm.some((t) => t.includes("pergola"));
-  const hasZadaszenia = norm.some((t) => t.includes("zadasz"));
-
-  if (!hasStolarka && !hasPergola && !hasZadaszenia) {
-    return (
-      <div className="quote-detail-stack">
-        <Section title="Wycena" icon={<I.box s={14} />}>
-          <div className="quote-detail-empty">
-            <div className="quote-detail-empty-title">Wybierz typ projektu</div>
-            <div className="quote-detail-empty-text">
-              Ta wycena nie ma typu z konfiguratorem ani ze skanowaniem. Ustaw typ projektu w zakładce „Szczegóły”,
-              aby skonfigurować wycenę (Pergola / Zadaszenia) lub wczytać ofertę przez OCR (Stolarka aluminiowa).
-            </div>
-          </div>
-        </Section>
-      </div>
-    );
-  }
-
-  return (
-    <div className="quote-detail-stack">
-      {hasPergola && (
-        <QuoteConfigurator
-          quoteId={quote._id}
-          slug="pergola"
-          typeName="Pergola"
-          configuration={quote.configuration}
-          calculator={(quote as { calculator?: unknown }).calculator}
-          archived={archived}
-        />
-      )}
-      {hasZadaszenia && (
-        <QuoteConfigurator
-          quoteId={quote._id}
-          slug="zadaszenia"
-          typeName="Zadaszenia"
-          configuration={quote.configuration}
-          calculator={(quote as { calculator?: unknown }).calculator}
-          archived={archived}
-        />
-      )}
-      {hasStolarka && <QuoteVersionsManager quote={quote} archived={archived} />}
     </div>
   );
 }

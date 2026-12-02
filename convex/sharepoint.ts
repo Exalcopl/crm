@@ -893,8 +893,11 @@ export const runOcrForFile = action({
     fileItemId: v.string(),
     fileName: v.string(),
   },
-  handler: async (ctx, { quoteId, fileItemId, fileName }) => {
-    const quote = await ctx.runQuery(api.quotes.get, { id: quoteId });
+  handler: async (ctx, { quoteId, fileItemId, fileName }): Promise<Record<string, unknown>> => {
+    const quote = (await ctx.runQuery(api.quotes.get, { id: quoteId })) as {
+      sharepoint?: { driveId?: string };
+      vatRate?: number;
+    } | null;
     const sp = quote?.sharepoint;
     if (!sp?.driveId) throw new Error("Brak folderu SharePoint dla tej wyceny");
 
@@ -944,70 +947,25 @@ export const runOcrForFile = action({
     ];
 
 
-    const promptText = `Przeanalizuj ten dokument oferty/wyceny i wyodrębnij WSZYSTKIE dostępne dane.
+    const promptText = `Przeanalizuj ten dokument oferty/wyceny i wyodrębnij WYŁĄCZNIE listę pozycji z oferty.
 
-Zwróć TYLKO czysty JSON (bez znaczników markdown, bez \`\`\`json), w tej strukturze. Pola których nie znajdziesz ustaw na null. Nie pomijaj żadnych danych z dokumentu — wszystko co nie pasuje do standardowych pól umieść w "dodatkowe".
+Zasady:
+- Pomijaj dane firmy, odbiorcy, nagłówki dokumentu, warunki handlowe, uwagi oraz wiersze podsumowania (np. "Razem", "Suma netto", "Do zapłaty").
+- Wartości liczbowe (ilosc, cena_netto, wartosc_netto) zwracaj jako czyste liczby z kropką dziesiętną (bez spacji i symboli walut/jednostek), a jeśli danej wartości nie ma — ustaw null.
+- Zwróć TYLKO czysty JSON (bez znaczników markdown, bez \`\`\`json), w dokładnie tej strukturze:
 
 {
-  "dokument": {
-    "numer": "numer dokumentu lub null",
-    "data": "data dokumentu lub null",
-    "tytul": "tytuł/nazwa dokumentu lub null"
-  },
-  "dostawca": {
-    "nazwa": "nazwa firmy/dostawcy lub null",
-    "nip": "NIP lub null",
-    "adres": "adres lub null"
-  },
-  "odbiorca": {
-    "nazwa": "nazwa odbiorcy lub null",
-    "nip": "NIP lub null",
-    "adres": "adres lub null"
-  },
-  "zakres_oferty": {
-    "zawiera": ["lista zakresów np. konstrukcje, szkło, montaż, obróbki, malowanie — lub null"],
-    "systemy_aluminiowe": [
-      {
-        "producent": "nazwa producenta lub null",
-        "system": "nazwa/kod systemu lub null"
-      }
-    ],
-    "ilosc_pozycji": liczba_lub_null,
-    "ilosc_konstrukcji": liczba_lub_null,
-    "calkowita_powierzchnia_m2": liczba_lub_null,
-    "calkowity_obwod_m": liczba_lub_null,
-    "kolor_profili": "kolor profili lub null",
-    "kolor_okuc": "kolor okuć lub null",
-    "szyby_rodzaje": ["lista rodzajów szyb lub null"],
-    "statyka": {
-      "norma": "norma lub null",
-      "strefa": "strefa lub null",
-      "teren": "teren lub null",
-      "budynek_z": "wysokość budynku lub null",
-      "pk": "obciążenie pk lub null"
-    }
-  },
   "pozycje": [
     {
       "lp": 1,
       "opis": "opis pozycji",
-      "ilosc": "ilość lub null",
+      "ilosc": liczba_lub_null,
       "jednostka": "jednostka miary lub null",
-      "cena_netto": wartość_liczbowa_lub_null,
-      "wartosc_netto": wartość_liczbowa_lub_null
+      "cena_netto": wartosc_liczbowa_lub_null,
+      "wartosc_netto": wartosc_liczbowa_lub_null
     }
-  ],
-  "podsumowanie": {
-    "netto": wartość_liczbowa_lub_null,
-    "vat": wartość_liczbowa_lub_null,
-    "brutto": wartość_liczbowa_lub_null,
-    "waluta": "PLN"
-  },
-  "uwagi": "dodatkowe uwagi lub null",
-  "dodatkowe": {}
-}
-
-Pole "dodatkowe" wypełnij wszelkimi informacjami z dokumentu które nie zmieściły się w powyższych polach (np. warunki płatności, terminy realizacji, gwarancja, certyfikaty, warunki handlowe itp.).`;
+  ]
+}`;
 
     let rawText = "";
 
@@ -1239,23 +1197,39 @@ Pole "dodatkowe" wypełnij wszelkimi informacjami z dokumentu które nie zmieśc
 
     // Build structured quoteVersion entry
     const podsumowanie = ocrJson.podsumowanie ?? null;
-    const vatRate = 23; // default VAT rate for Stolarka Aluminiowa
-    const valueNetto = parseNumeric(podsumowanie?.netto) ?? 0;
-    const valueBrutto = parseNumeric(podsumowanie?.brutto) ?? valueNetto * (1 + vatRate / 100);
-    const valueVat = parseNumeric(podsumowanie?.vat) ?? (valueBrutto - valueNetto);
+    const vatRate = quote?.vatRate ?? 23;
 
     const items = Array.isArray(ocrJson.pozycje)
-      ? ocrJson.pozycje.map((p, idx) => ({
-          lp: parseNumeric(p.lp) ?? idx + 1,
-          description: p.opis != null ? String(p.opis) : "",
-          quantity: parseNumeric(p.ilosc),
-          unit: p.jednostka != null ? String(p.jednostka) : undefined,
-          priceNetto: parseNumeric(p.cena_netto),
-          valueNetto: parseNumeric(p.wartosc_netto),
-        }))
+      ? ocrJson.pozycje.map((p, idx) => {
+          const quantity = parseNumeric(p.ilosc);
+          const priceNetto = parseNumeric(p.cena_netto);
+          const parsedVal = parseNumeric(p.wartosc_netto);
+          const valueNetto =
+            parsedVal != null
+              ? parsedVal
+              : quantity != null && priceNetto != null
+                ? Number((quantity * priceNetto).toFixed(2))
+                : null;
+          return {
+            lp: parseNumeric(p.lp) ?? idx + 1,
+            description: p.opis != null ? String(p.opis).trim() : "",
+            quantity,
+            unit: p.jednostka != null && String(p.jednostka).trim() ? String(p.jednostka).trim() : undefined,
+            priceNetto,
+            valueNetto,
+          };
+        })
       : [];
 
-    // Extract additional structured data (supplier info, scope, etc.)
+    const itemsSumNetto = Number(
+      items.reduce((sum, it) => sum + (it.valueNetto ?? 0), 0).toFixed(2),
+    );
+    const valueNetto =
+      items.length > 0 ? itemsSumNetto : (parseNumeric(podsumowanie?.netto) ?? 0);
+    const valueVat = Number(((valueNetto * vatRate) / 100).toFixed(2));
+    const valueBrutto = Number((valueNetto + valueVat).toFixed(2));
+
+    // Extract additional structured data if present
     const { pozycje: _p, podsumowanie: _s, ...additionalData } = ocrJson;
 
     await ctx.runMutation(internal.quoteVersions._saveOcrVersion, {
@@ -1272,8 +1246,7 @@ Pole "dodatkowe" wypełnij wszelkimi informacjami z dokumentu które nie zmieśc
       additionalData,
     });
 
-
-    return ocrJson;
+    return { ...ocrJson, items, vatRate };
   },
 });
 
