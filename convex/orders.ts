@@ -562,6 +562,8 @@ export async function updateOrderDatesCore(
     kompletacjaEndDate?: string | null;
     productionStartDate?: string | null;
     productionEndDate?: string | null;
+    readyForReleaseStartDate?: string | null;
+    readyForReleaseEndDate?: string | null;
     assemblyStartDate?: string | null;
     assemblyEndDate?: string | null;
     deliveryDate?: string | null;
@@ -579,6 +581,8 @@ export async function updateOrderDatesCore(
     kompletacjaEndDate: "Koniec kompletacji",
     productionStartDate: "Początek produkcji",
     productionEndDate: "Koniec produkcji",
+    readyForReleaseStartDate: "Początek gotowości do wydania",
+    readyForReleaseEndDate: "Koniec gotowości do wydania",
     assemblyStartDate: "Początek montażu",
     assemblyEndDate: "Koniec montażu",
     deliveryDate: "Data odbioru",
@@ -591,6 +595,8 @@ export async function updateOrderDatesCore(
     | "kompletacjaEndDate"
     | "productionStartDate"
     | "productionEndDate"
+    | "readyForReleaseStartDate"
+    | "readyForReleaseEndDate"
     | "assemblyStartDate"
     | "assemblyEndDate"
     | "deliveryDate"
@@ -623,6 +629,8 @@ export async function updateOrderDatesCore(
   applyField("kompletacjaEndDate", args.kompletacjaEndDate);
   applyField("productionStartDate", args.productionStartDate);
   applyField("productionEndDate", args.productionEndDate);
+  applyField("readyForReleaseStartDate", args.readyForReleaseStartDate);
+  applyField("readyForReleaseEndDate", args.readyForReleaseEndDate);
   applyField("assemblyStartDate", args.assemblyStartDate);
   applyField("assemblyEndDate", args.assemblyEndDate);
   applyField("deliveryDate", args.deliveryDate);
@@ -666,6 +674,8 @@ export const updateDates = mutation({
     kompletacjaEndDate: v.optional(v.union(v.string(), v.null())),
     productionStartDate: v.optional(v.union(v.string(), v.null())),
     productionEndDate: v.optional(v.union(v.string(), v.null())),
+    readyForReleaseStartDate: v.optional(v.union(v.string(), v.null())),
+    readyForReleaseEndDate: v.optional(v.union(v.string(), v.null())),
     assemblyStartDate: v.optional(v.union(v.string(), v.null())),
     assemblyEndDate: v.optional(v.union(v.string(), v.null())),
     deliveryDate: v.optional(v.union(v.string(), v.null())),

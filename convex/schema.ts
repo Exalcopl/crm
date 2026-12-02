@@ -615,6 +615,8 @@ export default defineSchema({
     kompletacjaEndDate: v.optional(v.string()),   // Data zakończenia kompletacji YYYY-MM-DD
     productionStartDate: v.optional(v.string()), // Data rozpoczęcia produkcji YYYY-MM-DD
     productionEndDate: v.optional(v.string()),   // Data zakończenia produkcji YYYY-MM-DD
+    readyForReleaseStartDate: v.optional(v.string()), // Data rozpoczęcia „Gotowe do wydania” YYYY-MM-DD
+    readyForReleaseEndDate: v.optional(v.string()),   // Data zakończenia „Gotowe do wydania” YYYY-MM-DD
     assemblyStartDate: v.optional(v.string()),   // Data rozpoczęcia montażu YYYY-MM-DD
     assemblyEndDate: v.optional(v.string()),     // Data zakończenia montażu YYYY-MM-DD
     deliveryDate: v.optional(v.string()), // Data dostawy YYYY-MM-DD

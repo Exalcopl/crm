@@ -20,7 +20,7 @@ export const _runStageDatesTest = internalMutation({
     });
 
     try {
-      // 1. Zapisz wszystkie 4 etapy niezależnie
+      // 1. Zapisz wszystkie 5 etapów niezależnie
       await updateOrderDatesCore(
         ctx,
         {
@@ -43,7 +43,16 @@ export const _runStageDatesTest = internalMutation({
         ctx,
         {
           id: orderId,
-          deliveryDate: "2026-12-11",
+          readyForReleaseStartDate: "2026-12-11",
+          readyForReleaseEndDate: "2026-12-12",
+        },
+        null,
+      );
+      await updateOrderDatesCore(
+        ctx,
+        {
+          id: orderId,
+          deliveryDate: "2026-12-13",
         },
         null,
       );
@@ -64,20 +73,24 @@ export const _runStageDatesTest = internalMutation({
         saved.kompletacjaEndDate !== "2026-12-05" ||
         saved.productionStartDate !== "2026-12-07" ||
         saved.productionEndDate !== "2026-12-10" ||
-        saved.deliveryDate !== "2026-12-11" ||
+        saved.readyForReleaseStartDate !== "2026-12-11" ||
+        saved.readyForReleaseEndDate !== "2026-12-12" ||
+        saved.deliveryDate !== "2026-12-13" ||
         saved.assemblyStartDate !== "2026-12-14" ||
         saved.assemblyEndDate !== "2026-12-16"
       ) {
         throw new Error(`Nieprawidłowy zapis etapów: ${JSON.stringify(saved)}`);
       }
 
-      // 2. Wyczyść kompletację i odbiór bez naruszania produkcji i montażu
+      // 2. Wyczyść kompletację, gotowe do wydania i odbiór bez naruszania produkcji i montażu
       await updateOrderDatesCore(
         ctx,
         {
           id: orderId,
           kompletacjaStartDate: null,
           kompletacjaEndDate: null,
+          readyForReleaseStartDate: null,
+          readyForReleaseEndDate: null,
           deliveryDate: null,
         },
         null,
@@ -88,11 +101,27 @@ export const _runStageDatesTest = internalMutation({
         !afterClear ||
         afterClear.kompletacjaStartDate !== undefined ||
         afterClear.kompletacjaEndDate !== undefined ||
+        afterClear.readyForReleaseStartDate !== undefined ||
+        afterClear.readyForReleaseEndDate !== undefined ||
         afterClear.deliveryDate !== undefined ||
         afterClear.productionStartDate !== "2026-12-07" ||
         afterClear.assemblyStartDate !== "2026-12-14"
       ) {
         throw new Error(`Błąd przy czyszczeniu etapów: ${JSON.stringify(afterClear)}`);
+      }
+
+      // 3. Sprawdź, że w orderActivity powstał wpis z etykietą „gotowości do wydania”
+      const loggedActivities = await ctx.db
+        .query("orderActivity")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      const hasReadyActivity = loggedActivities.some(
+        (a) => typeof a.detail === "string" && a.detail.includes("gotowości do wydania"),
+      );
+      if (!hasReadyActivity) {
+        throw new Error(
+          `Brak wpisu orderActivity dla etapu gotowości do wydania: ${JSON.stringify(loggedActivities)}`,
+        );
       }
 
       return { ok: true };
@@ -109,10 +138,10 @@ export const _runStageDatesTest = internalMutation({
 
 export const runVerification = internalAction({
   args: {},
-  handler: async (ctx): Promise<{ ok: boolean; verified: { allFourStagesCrud: boolean } }> => {
+  handler: async (ctx): Promise<{ ok: boolean; verified: { allFiveStagesCrud: boolean } }> => {
     await ctx.runMutation(internal.testing_order_stage_dates._runStageDatesTest, {
       tag: String(Date.now()),
     });
-    return { ok: true, verified: { allFourStagesCrud: true } };
+    return { ok: true, verified: { allFiveStagesCrud: true } };
   },
 });

@@ -58,7 +58,7 @@ function formatCurrency(val: number): string {
   return val.toLocaleString("pl-PL", { minimumFractionDigits: 0, maximumFractionDigits: 0 }) + " zł";
 }
 
-type StageKind = "kompletacja" | "production" | "assembly" | "delivery";
+type StageKind = "kompletacja" | "production" | "readyForRelease" | "assembly" | "delivery";
 
 const STAGE_META: Record<
   StageKind,
@@ -90,6 +90,14 @@ const STAGE_META: Record<
     gradient: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
     shadow: "0 2px 6px rgba(234, 88, 12, 0.3)",
   },
+  readyForRelease: {
+    label: "Gotowe do wydania",
+    shortLabel: "got.",
+    color: "#2dd4bf",
+    border: "#0d9488",
+    gradient: "linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)",
+    shadow: "0 2px 6px rgba(20, 184, 166, 0.3)",
+  },
   assembly: {
     label: "Montaż",
     shortLabel: "mont.",
@@ -115,11 +123,76 @@ function formatShortDayMonth(dateStr: string): string {
   return `${d}.${m}`;
 }
 
+function getEdgeScrollSpeed(
+  clientX: number,
+  startX: number | null,
+  timelineLeft: number,
+  timelineRight: number,
+): number {
+  if (timelineRight <= timelineLeft) return 0;
+  const edgeZone = 64;
+  const maxSpeed = 1350; // px/s
+  const minSpeed = 160; // px/s
+
+  const rightTrigger = timelineRight - edgeZone;
+  if (
+    clientX > rightTrigger &&
+    (startX === null || clientX > startX + 4 || clientX > timelineRight - 16)
+  ) {
+    const depth = Math.min(1.6, (clientX - rightTrigger) / edgeZone);
+    return Math.min(maxSpeed, minSpeed + depth * 750);
+  }
+
+  const leftTrigger = timelineLeft + edgeZone;
+  if (
+    clientX < leftTrigger &&
+    (startX === null || clientX < startX - 4 || clientX < timelineLeft + 16)
+  ) {
+    const depth = Math.min(1.6, (leftTrigger - clientX) / edgeZone);
+    return -Math.min(maxSpeed, minSpeed + depth * 750);
+  }
+
+  return 0;
+}
+
+/** Advance horizontal scroll by `speed * dt` while preserving sub-pixel remainders. */
+function stepContainerEdgeScroll(
+  container: HTMLDivElement,
+  speed: number,
+  dt: number,
+  remainderRef: { current: number },
+  onEdgesCheck: () => void,
+): boolean {
+  if (speed === 0 || dt <= 0) return false;
+  const step = speed * dt + remainderRef.current;
+  const whole = Math.trunc(step);
+  remainderRef.current = step - whole;
+  if (whole === 0) return false;
+  const prevScrollLeft = container.scrollLeft;
+  container.scrollLeft += whole;
+  if (container.scrollLeft === prevScrollLeft) return false;
+  onEdgesCheck();
+  return true;
+}
+
+function setBodyDragStyle(cursor: string): () => void {
+  const prevCursor = document.body.style.cursor;
+  const prevUserSelect = document.body.style.userSelect;
+  document.body.style.cursor = cursor;
+  document.body.style.userSelect = "none";
+  return () => {
+    document.body.style.cursor = prevCursor;
+    document.body.style.userSelect = prevUserSelect;
+  };
+}
+
 interface StageDragState {
   stage: StageKind;
   type: "move" | "resize-start" | "resize-end";
   orderId: Id<"orders">;
   startX: number;
+  startScrollLeft: number;
+  startTimelineStart: string;
   initialStart: string;
   initialEnd: string;
 }
@@ -344,6 +417,8 @@ export function GanttPanelContent({
     }
   }, [hoveredOrder, hoveredType, tooltipPos]);
   const dayWidth = 48;
+  const leftColWidth = 320;
+  const rowHeight = 58; // single row with stacked bars
   const PAST_BUFFER_DAYS = 30;
   const TOTAL_TIMELINE_DAYS = 120;
   const EDGE_THRESHOLD_DAYS = 10;
@@ -366,6 +441,7 @@ export function GanttPanelContent({
     d.setDate(d.getDate() - (5 + PAST_BUFFER_DAYS));
     return formatDateStr(d);
   });
+  const timelineStartRef = useRef(timelineStart);
 
   // Clean up timer on unmount
   useEffect(() => {
@@ -386,6 +462,7 @@ export function GanttPanelContent({
       }
       pendingScrollRef.current = null;
     }
+    timelineStartRef.current = timelineStart;
     isAdjustingTimelineRef.current = false;
   }, [timelineStart]);
 
@@ -451,21 +528,30 @@ export function GanttPanelContent({
   }, [isPanning]);
 
   const [stageDrag, setStageDrag] = useState<StageDragState | null>(null);
+  const stageDragPreviewRef = useRef<{ start: string; end: string } | null>(null);
   const [mutatingStage, setMutatingStage] = useState<{ orderId: Id<"orders">; stage: StageKind } | null>(null);
 
   const [localKompletacjaDates, setLocalKompletacjaDates] = useState<Record<string, { start: string; end: string }>>({});
   const [localDates, setLocalDates] = useState<Record<string, { start: string; end: string }>>({});
+  const [localReadyDates, setLocalReadyDates] = useState<Record<string, { start: string; end: string }>>({});
   const [localAssemblyDates, setLocalAssemblyDates] = useState<Record<string, { start: string; end: string }>>({});
   const [localDeliveryDates, setLocalDeliveryDates] = useState<Record<string, string>>({});
 
   const [planMenu, setPlanMenu] = useState<{ orderId: Id<"orders">; x: number; y: number } | null>(null);
   const planMenuRef = useRef<HTMLDivElement>(null);
   const [axisPlan, setAxisPlan] = useState<AxisPlanState | null>(null);
+  const axisPlanRef = useRef<AxisPlanState | null>(null);
+  useEffect(() => {
+    axisPlanRef.current = axisPlan;
+  }, [axisPlan]);
+  const axisPointerRef = useRef<{ clientX: number; clientY: number }>({ clientX: 0, clientY: 0 });
+  const axisDragStartXRef = useRef<number | null>(null);
 
   // Sync DB stage dates to local drag states
   useEffect(() => {
     const kDates: Record<string, { start: string; end: string }> = {};
     const pDates: Record<string, { start: string; end: string }> = {};
+    const rDates: Record<string, { start: string; end: string }> = {};
     const aDates: Record<string, { start: string; end: string }> = {};
     const dDates: Record<string, string> = {};
 
@@ -486,6 +572,12 @@ export function GanttPanelContent({
         pDates[order._id] = { start: order.productionStartDate, end: order.productionEndDate };
       }
 
+      if (isInteracting("readyForRelease") && localReadyDates[order._id]) {
+        rDates[order._id] = localReadyDates[order._id];
+      } else if (order.readyForReleaseStartDate && order.readyForReleaseEndDate) {
+        rDates[order._id] = { start: order.readyForReleaseStartDate, end: order.readyForReleaseEndDate };
+      }
+
       if (isInteracting("assembly") && localAssemblyDates[order._id]) {
         aDates[order._id] = localAssemblyDates[order._id];
       } else if (order.assemblyStartDate && order.assemblyEndDate) {
@@ -501,6 +593,7 @@ export function GanttPanelContent({
 
     setLocalKompletacjaDates(kDates);
     setLocalDates(pDates);
+    setLocalReadyDates(rDates);
     setLocalAssemblyDates(aDates);
     setLocalDeliveryDates(dDates);
   }, [orders, stageDrag, mutatingStage]);
@@ -695,6 +788,9 @@ export function GanttPanelContent({
       } else if (stage === "production") {
         setLocalDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
         await updateDates({ id: orderId, productionStartDate: s, productionEndDate: e });
+      } else if (stage === "readyForRelease") {
+        setLocalReadyDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
+        await updateDates({ id: orderId, readyForReleaseStartDate: s, readyForReleaseEndDate: e });
       } else if (stage === "assembly") {
         setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: { start: s, end: e } }));
         await updateDates({ id: orderId, assemblyStartDate: s, assemblyEndDate: e });
@@ -727,11 +823,98 @@ export function GanttPanelContent({
     return () => window.removeEventListener("mouseup", onMouseUp);
   }, [axisPlan]);
 
+  // Auto-scroll timeline horizontally near edges while painting/selecting a range on the axis
+  const isAxisAutoScrollActive = Boolean(axisPlan && (axisPlan.isDragging || axisPlan.anchorDate));
+  useEffect(() => {
+    if (!isAxisAutoScrollActive) return;
+
+    const pointerRef = { ...axisPointerRef.current };
+    let rafId: number | null = null;
+    let lastFrameTime: number | null = null;
+    const scrollRemainderRef = { current: 0 };
+
+    const updateHoverDateAt = (clientX: number) => {
+      const current = axisPlanRef.current;
+      const container = scrollContainerRef.current;
+      if (!current || !container) return;
+      if (!current.isDragging && !current.anchorDate) return;
+
+      const rect = container.getBoundingClientRect();
+      const timelineLeft = rect.left + leftColWidth;
+      const timelineRight = rect.right;
+      if (timelineRight <= timelineLeft) return;
+
+      const clampedX = Math.max(timelineLeft, Math.min(timelineRight - 1, clientX));
+      const xInTimeline = clampedX - timelineLeft + container.scrollLeft;
+      const dayIdx = Math.max(0, Math.min(TOTAL_TIMELINE_DAYS - 1, Math.floor(xInTimeline / dayWidth)));
+      const dateStr = addDays(timelineStartRef.current, dayIdx);
+
+      if (current.hoverDate !== dateStr) {
+        setAxisPlan((prev) => (prev ? { ...prev, hoverDate: dateStr } : null));
+      }
+    };
+
+    const tick = (now: number) => {
+      const dt = lastFrameTime === null ? 0 : Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      const current = axisPlanRef.current;
+      const container = scrollContainerRef.current;
+      if (current && container) {
+        const rect = container.getBoundingClientRect();
+        const timelineLeft = rect.left + leftColWidth;
+        const canAutoScroll =
+          current.isDragging ||
+          (pointerRef.clientY >= rect.top &&
+            pointerRef.clientY <= rect.bottom &&
+            pointerRef.clientX >= timelineLeft);
+
+        if (canAutoScroll) {
+          const speed = getEdgeScrollSpeed(
+            pointerRef.clientX,
+            current.isDragging ? axisDragStartXRef.current : null,
+            timelineLeft,
+            rect.right,
+          );
+          if (stepContainerEdgeScroll(container, speed, dt, scrollRemainderRef, checkTimelineEdges)) {
+            updateHoverDateAt(pointerRef.clientX);
+          }
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    const onMouseMove = (e: MouseEvent) => {
+      axisPointerRef.current = { clientX: e.clientX, clientY: e.clientY };
+      pointerRef.clientX = e.clientX;
+      pointerRef.clientY = e.clientY;
+      if (axisPlanRef.current?.isDragging) {
+        updateHoverDateAt(e.clientX);
+      }
+    };
+
+    const onScroll = () => {
+      updateHoverDateAt(pointerRef.clientX);
+    };
+
+    const containerEl = scrollContainerRef.current;
+    window.addEventListener("mousemove", onMouseMove);
+    containerEl?.addEventListener("scroll", onScroll);
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("mousemove", onMouseMove);
+      containerEl?.removeEventListener("scroll", onScroll);
+    };
+  }, [isAxisAutoScrollActive]);
+
   const handleOpenPlanMenu = (e: React.MouseEvent, orderId: Id<"orders">) => {
     e.stopPropagation();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const menuW = 230;
-    const menuH = 210;
+    const menuH = 250;
     const x = Math.min(rect.left, window.innerWidth - menuW - 12);
     const y = rect.bottom + 6 + menuH > window.innerHeight ? Math.max(12, rect.top - menuH - 6) : rect.bottom + 6;
     setPlanMenu((prev) => (prev?.orderId === orderId ? null : { orderId, x, y }));
@@ -762,6 +945,8 @@ export function GanttPanelContent({
         await updateDates({ id: orderId, kompletacjaStartDate: null, kompletacjaEndDate: null });
       } else if (stage === "production") {
         await updateDates({ id: orderId, productionStartDate: null, productionEndDate: null });
+      } else if (stage === "readyForRelease") {
+        await updateDates({ id: orderId, readyForReleaseStartDate: null, readyForReleaseEndDate: null });
       } else if (stage === "assembly") {
         await updateDates({ id: orderId, assemblyStartDate: null, assemblyEndDate: null });
       } else {
@@ -775,7 +960,7 @@ export function GanttPanelContent({
     }
   };
 
-  // Unified bar drag/resize handler for all 4 stages
+  // Unified bar drag/resize handler for all 5 stages
   const handleStageBarMouseDown = (
     e: React.MouseEvent,
     stage: StageKind,
@@ -786,20 +971,29 @@ export function GanttPanelContent({
     e.preventDefault();
     e.stopPropagation();
 
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    setHoveredOrder(null);
+    setHoveredType(null);
+    setTooltipPos(null);
+
     let range: { start: string; end: string } | undefined;
     if (stage === "kompletacja") range = localKompletacjaDates[orderId];
     else if (stage === "production") range = localDates[orderId];
+    else if (stage === "readyForRelease") range = localReadyDates[orderId];
     else if (stage === "assembly") range = localAssemblyDates[orderId];
     else if (localDeliveryDates[orderId]) {
       range = { start: localDeliveryDates[orderId], end: localDeliveryDates[orderId] };
     }
     if (!range) return;
 
+    stageDragPreviewRef.current = { start: range.start, end: range.end };
     setStageDrag({
       stage,
       type: stage === "delivery" ? "move" : type,
       orderId,
       startX: e.clientX,
+      startScrollLeft: scrollContainerRef.current?.scrollLeft ?? 0,
+      startTimelineStart: timelineStartRef.current,
       initialStart: range.start,
       initialEnd: range.end,
     });
@@ -808,8 +1002,20 @@ export function GanttPanelContent({
   useEffect(() => {
     if (!stageDrag) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - stageDrag.startX;
+    const restoreBodyStyle = setBodyDragStyle(stageDrag.type === "move" ? "grabbing" : "ew-resize");
+
+    const pointerRef = { clientX: stageDrag.startX };
+    let rafId: number | null = null;
+    let lastFrameTime: number | null = null;
+    const scrollRemainderRef = { current: 0 };
+    let isDisposed = false;
+
+    const applyStageDragAt = (clientX: number) => {
+      const container = scrollContainerRef.current;
+      const scrollDelta = container ? container.scrollLeft - stageDrag.startScrollLeft : 0;
+      const timelineShiftPx =
+        getDaysDiff(stageDrag.startTimelineStart, timelineStartRef.current) * dayWidth;
+      const deltaX = clientX - stageDrag.startX + scrollDelta + timelineShiftPx;
       const deltaDays = Math.round(deltaX / dayWidth);
 
       let newStart = stageDrag.initialStart;
@@ -826,53 +1032,73 @@ export function GanttPanelContent({
         if (newEnd < stageDrag.initialStart) newEnd = stageDrag.initialStart;
       }
 
-      if (stageDrag.stage === "kompletacja") {
-        setLocalKompletacjaDates((prev) =>
-          prev[stageDrag.orderId]?.start === newStart && prev[stageDrag.orderId]?.end === newEnd
-            ? prev
-            : { ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } },
-        );
-      } else if (stageDrag.stage === "production") {
-        setLocalDates((prev) =>
-          prev[stageDrag.orderId]?.start === newStart && prev[stageDrag.orderId]?.end === newEnd
-            ? prev
-            : { ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } },
-        );
-      } else if (stageDrag.stage === "assembly") {
-        setLocalAssemblyDates((prev) =>
-          prev[stageDrag.orderId]?.start === newStart && prev[stageDrag.orderId]?.end === newEnd
-            ? prev
-            : { ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } },
-        );
-      } else {
-        setLocalDeliveryDates((prev) =>
-          prev[stageDrag.orderId] === newStart ? prev : { ...prev, [stageDrag.orderId]: newStart },
-        );
+      const prevPreview = stageDragPreviewRef.current;
+      if (prevPreview?.start === newStart && prevPreview?.end === newEnd) {
+        return;
       }
+      stageDragPreviewRef.current = { start: newStart, end: newEnd };
+
+      if (stageDrag.stage === "kompletacja") {
+        setLocalKompletacjaDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
+      } else if (stageDrag.stage === "production") {
+        setLocalDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
+      } else if (stageDrag.stage === "readyForRelease") {
+        setLocalReadyDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
+      } else if (stageDrag.stage === "assembly") {
+        setLocalAssemblyDates((prev) => ({ ...prev, [stageDrag.orderId]: { start: newStart, end: newEnd } }));
+      } else {
+        setLocalDeliveryDates((prev) => ({ ...prev, [stageDrag.orderId]: newStart }));
+      }
+    };
+
+    const tickAutoScroll = (now: number) => {
+      if (isDisposed) return;
+      const dt = lastFrameTime === null ? 0 : Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      const container = scrollContainerRef.current;
+      if (container) {
+        const rect = container.getBoundingClientRect();
+        const speed = getEdgeScrollSpeed(
+          pointerRef.clientX,
+          stageDrag.startX,
+          rect.left + leftColWidth,
+          rect.right,
+        );
+        if (stepContainerEdgeScroll(container, speed, dt, scrollRemainderRef, checkTimelineEdges)) {
+          applyStageDragAt(pointerRef.clientX);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tickAutoScroll);
+    };
+
+    rafId = window.requestAnimationFrame(tickAutoScroll);
+
+    const handleMouseMove = (e: MouseEvent) => {
+      pointerRef.clientX = e.clientX;
+      applyStageDragAt(e.clientX);
+    };
+
+    const handleContainerScroll = () => {
+      applyStageDragAt(pointerRef.clientX);
     };
 
     const handleMouseUp = async () => {
       const { stage, orderId, initialStart, initialEnd } = stageDrag;
-      let finalStart = initialStart;
-      let finalEnd = initialEnd;
-      if (stage === "kompletacja" && localKompletacjaDates[orderId]) {
-        finalStart = localKompletacjaDates[orderId].start;
-        finalEnd = localKompletacjaDates[orderId].end;
-      } else if (stage === "production" && localDates[orderId]) {
-        finalStart = localDates[orderId].start;
-        finalEnd = localDates[orderId].end;
-      } else if (stage === "assembly" && localAssemblyDates[orderId]) {
-        finalStart = localAssemblyDates[orderId].start;
-        finalEnd = localAssemblyDates[orderId].end;
-      } else if (stage === "delivery" && localDeliveryDates[orderId]) {
-        finalStart = localDeliveryDates[orderId];
-        finalEnd = localDeliveryDates[orderId];
-      }
+      const finalRange = stageDragPreviewRef.current ?? { start: initialStart, end: initialEnd };
+      const finalStart = finalRange.start;
+      const finalEnd = finalRange.end;
 
+      isDisposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       setMutatingStage({ orderId, stage });
       setStageDrag(null);
+      stageDragPreviewRef.current = null;
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("blur", handleMouseUp);
+      scrollContainerRef.current?.removeEventListener("scroll", handleContainerScroll);
 
       if (finalStart !== initialStart || finalEnd !== initialEnd) {
         try {
@@ -880,6 +1106,8 @@ export function GanttPanelContent({
             await updateDates({ id: orderId, kompletacjaStartDate: finalStart, kompletacjaEndDate: finalEnd });
           } else if (stage === "production") {
             await updateDates({ id: orderId, productionStartDate: finalStart, productionEndDate: finalEnd });
+          } else if (stage === "readyForRelease") {
+            await updateDates({ id: orderId, readyForReleaseStartDate: finalStart, readyForReleaseEndDate: finalEnd });
           } else if (stage === "assembly") {
             await updateDates({ id: orderId, assemblyStartDate: finalStart, assemblyEndDate: finalEnd });
           } else {
@@ -891,6 +1119,8 @@ export function GanttPanelContent({
             setLocalKompletacjaDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
           } else if (stage === "production") {
             setLocalDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
+          } else if (stage === "readyForRelease") {
+            setLocalReadyDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
           } else if (stage === "assembly") {
             setLocalAssemblyDates((prev) => ({ ...prev, [orderId]: { start: initialStart, end: initialEnd } }));
           } else {
@@ -905,20 +1135,21 @@ export function GanttPanelContent({
       }
     };
 
+    const containerEl = scrollContainerRef.current;
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("blur", handleMouseUp);
+    containerEl?.addEventListener("scroll", handleContainerScroll);
     return () => {
+      isDisposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      restoreBodyStyle();
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("blur", handleMouseUp);
+      containerEl?.removeEventListener("scroll", handleContainerScroll);
     };
-  }, [
-    stageDrag,
-    localKompletacjaDates,
-    localDates,
-    localAssemblyDates,
-    localDeliveryDates,
-    updateDates,
-  ]);
+  }, [stageDrag, updateDates]);
 
   const handleTimelinePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || stageDrag || axisPlan) return;
@@ -941,10 +1172,6 @@ export function GanttPanelContent({
     };
     setIsPanning(true);
   };
-
-  // Layout parameters
-  const leftColWidth = 320;
-  const rowHeight = 58; // single row with two stacked bars
 
   return (
     <>
@@ -1048,6 +1275,10 @@ export function GanttPanelContent({
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <span style={{ width: 7, height: 7, borderRadius: 2, background: "#ea580c", display: "inline-block" }} />
                     Produkcja
+                  </span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#0d9488", display: "inline-block" }} />
+                    Gotowe do wydania
                   </span>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <span style={{ width: 7, height: 7, borderRadius: 2, background: "#059669", display: "inline-block" }} />
@@ -1321,6 +1552,7 @@ export function GanttPanelContent({
                         { id: "all", label: "Wszystkie" },
                         { id: "kompletacja", label: "Kompletacja", color: "#ca8a04" },
                         { id: "production", label: "Produkcja", color: "#ea580c" },
+                        { id: "readyForRelease", label: "Gotowe do wydania", color: "#0d9488" },
                         { id: "delivery", label: "Odbiór", color: "#0284c7" },
                         { id: "assembly", label: "Montaż", color: "#059669" },
                       ].map((chip) => {
@@ -1396,9 +1628,10 @@ export function GanttPanelContent({
               const kompDates = localKompletacjaDates[order._id];
               const prodDates = localDates[order._id];
               const asmDates = localAssemblyDates[order._id];
+              const readyDates = localReadyDates[order._id];
               const delivDate = localDeliveryDates[order._id];
               const earliestStageDate =
-                kompDates?.start || prodDates?.start || delivDate || asmDates?.start || null;
+                kompDates?.start || prodDates?.start || readyDates?.start || delivDate || asmDates?.start || null;
               const isAxisTarget = axisPlan?.orderId === order._id;
               const isAxisOther = Boolean(axisPlan && axisPlan.orderId !== order._id);
               const isGroupHighlighted = Boolean(order.groupId && activeGroupId === order.groupId);
@@ -1769,6 +2002,16 @@ export function GanttPanelContent({
                     width: (getDaysDiff(prodDates.start, prodDates.end) + 1) * dayWidth,
                   });
                 }
+                const readyDates = localReadyDates[order._id];
+                if (readyDates && (barMode === "all" || barMode === "readyForRelease")) {
+                  rawBars.push({
+                    stage: "readyForRelease",
+                    start: readyDates.start,
+                    end: readyDates.end,
+                    left: getDaysDiff(timelineStart, readyDates.start) * dayWidth,
+                    width: (getDaysDiff(readyDates.start, readyDates.end) + 1) * dayWidth,
+                  });
+                }
                 if (delivDate && (barMode === "all" || barMode === "delivery")) {
                   rawBars.push({
                     stage: "delivery",
@@ -1931,6 +2174,8 @@ export function GanttPanelContent({
                                   return;
                                 }
                                 if (!axisPlan.anchorDate) {
+                                  axisPointerRef.current = { clientX: e.clientX, clientY: e.clientY };
+                                  axisDragStartXRef.current = e.clientX;
                                   setAxisPlan({
                                     ...axisPlan,
                                     anchorDate: day.dateStr,
@@ -2024,7 +2269,7 @@ export function GanttPanelContent({
                           }}
                           onMouseDown={(e) => handleStageBarMouseDown(e, bar.stage, "move", order._id)}
                           onMouseEnter={(e) => {
-                            if (!axisPlan) {
+                            if (!axisPlan && !stageDrag) {
                               openBarTooltip(e.currentTarget.getBoundingClientRect(), order, bar.stage);
                             }
                           }}
@@ -2304,6 +2549,30 @@ export function GanttPanelContent({
                   <span>Produkcja: <strong style={{ color: hoveredType === "production" ? "#fb923c" : "#f0f6fc", fontWeight: 700 }}>{formatTooltipDate(dates.start)} – {formatTooltipDate(dates.end)}</strong></span>
                 </div>
               )}
+              {(() => {
+                const rDates =
+                  localReadyDates[hoveredOrder._id] ||
+                  (hoveredOrder.readyForReleaseStartDate && hoveredOrder.readyForReleaseEndDate
+                    ? { start: hoveredOrder.readyForReleaseStartDate, end: hoveredOrder.readyForReleaseEndDate }
+                    : null);
+                if (!rDates) return null;
+                const isSelected = hoveredType === "readyForRelease";
+                return (
+                  <div style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    color: isSelected ? "#ffffff" : "#5eead4",
+                    fontWeight: isSelected ? 700 : 400,
+                    background: isSelected ? "rgba(20, 184, 166, 0.18)" : "transparent",
+                    padding: isSelected ? "2px 6px" : "0",
+                    borderRadius: 4,
+                  }}>
+                    <Calendar size={11} style={{ color: "#2dd4bf" }} />
+                    <span>Gotowe do wydania: <strong style={{ color: "#2dd4bf", fontWeight: 700 }}>{formatTooltipDate(rDates.start)} – {formatTooltipDate(rDates.end)}</strong></span>
+                  </div>
+                );
+              })()}
               {(localDeliveryDates[hoveredOrder._id] || hoveredOrder.deliveryDate) && (() => {
                 const effDelivery = localDeliveryDates[hoveredOrder._id] || hoveredOrder.deliveryDate;
                 const isSelected = hoveredType === "delivery";
@@ -2452,6 +2721,7 @@ export function GanttPanelContent({
         if (!targetOrder) return null;
         const kD = localKompletacjaDates[targetOrder._id];
         const pD = localDates[targetOrder._id];
+        const rD = localReadyDates[targetOrder._id];
         const aD = localAssemblyDates[targetOrder._id];
         const dD = localDeliveryDates[targetOrder._id];
 
@@ -2463,6 +2733,10 @@ export function GanttPanelContent({
           {
             stage: "production",
             sub: pD ? `${formatShortDayMonth(pD.start)} – ${formatShortDayMonth(pD.end)}` : null,
+          },
+          {
+            stage: "readyForRelease",
+            sub: rD ? `${formatShortDayMonth(rD.start)} – ${formatShortDayMonth(rD.end)}` : null,
           },
           {
             stage: "assembly",
