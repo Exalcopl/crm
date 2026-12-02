@@ -483,7 +483,24 @@ export function GanttPanelContent({
     return true;
   });
 
-  // Group orders by clientName
+  const getEffectiveProdDate = (o: { productionStartDate?: string; productionEndDate?: string }): string | null =>
+    o.productionStartDate || o.productionEndDate || null;
+
+  const compareByNearestProductionDate = (
+    a: typeof filteredOrders[0],
+    b: typeof filteredOrders[0],
+  ): number => {
+    const aDate = getEffectiveProdDate(a);
+    const bDate = getEffectiveProdDate(b);
+    if (aDate && !bDate) return -1;
+    if (!aDate && bDate) return 1;
+    if (aDate && bDate && aDate !== bDate) {
+      return aDate.localeCompare(bDate);
+    }
+    return a.orderNumber.localeCompare(b.orderNumber);
+  };
+
+  // Group orders by clientName and sort orders within each client by nearest production date
   const grouped: Record<string, typeof filteredOrders> = {};
   for (const o of filteredOrders) {
     if (!grouped[o.clientName]) {
@@ -491,8 +508,20 @@ export function GanttPanelContent({
     }
     grouped[o.clientName].push(o);
   }
+  for (const clientName of Object.keys(grouped)) {
+    grouped[clientName].sort(compareByNearestProductionDate);
+  }
 
-  const sortedClients = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
+  const sortedClients = Object.keys(grouped).sort((a, b) => {
+    const aMinDate = grouped[a][0] ? getEffectiveProdDate(grouped[a][0]) : null;
+    const bMinDate = grouped[b][0] ? getEffectiveProdDate(grouped[b][0]) : null;
+    if (aMinDate && !bMinDate) return -1;
+    if (!aMinDate && bMinDate) return 1;
+    if (aMinDate && bMinDate && aMinDate !== bMinDate) {
+      return aMinDate.localeCompare(bMinDate);
+    }
+    return a.localeCompare(b, "pl");
+  });
 
   interface RowItem {
     type: "client" | "order";
@@ -503,7 +532,7 @@ export function GanttPanelContent({
 
   const rows: RowItem[] = [];
   for (const clientName of sortedClients) {
-    const clientOrders = grouped[clientName].sort((a, b) => a.orderNumber.localeCompare(b.orderNumber));
+    const clientOrders = grouped[clientName];
     rows.push({ type: "client", clientName, orderCount: clientOrders.length });
     for (const order of clientOrders) {
       rows.push({ type: "order", order });

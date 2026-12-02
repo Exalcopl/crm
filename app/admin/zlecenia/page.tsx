@@ -57,6 +57,20 @@ function formatCurrency(val: number) {
   return val.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
 }
 
+function compareOrdersByProductionDate(
+  a: { productionStartDate?: string; productionEndDate?: string; _creationTime?: number },
+  b: { productionStartDate?: string; productionEndDate?: string; _creationTime?: number },
+): number {
+  const aDate = a.productionStartDate || a.productionEndDate || null;
+  const bDate = b.productionStartDate || b.productionEndDate || null;
+  if (aDate && !bDate) return -1;
+  if (!aDate && bDate) return 1;
+  if (aDate && bDate && aDate !== bDate) {
+    return aDate.localeCompare(bDate);
+  }
+  return (b._creationTime ?? 0) - (a._creationTime ?? 0);
+}
+
 function ZleceniaRibbon({
   view,
   onViewChange,
@@ -114,7 +128,9 @@ export default function ZleceniaPage() {
   const isDraggingRef = useRef(false);
 
   useEffect(() => {
-    if (!isDraggingRef.current) setLocalOrders(convexOrders);
+    if (!isDraggingRef.current) {
+      setLocalOrders([...convexOrders].sort(compareOrdersByProductionDate));
+    }
   }, [convexOrders]);
 
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
