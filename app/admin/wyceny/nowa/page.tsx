@@ -130,7 +130,7 @@ export default function NowaWycenaPage() {
   // ─── Typy projektu (multi-select) ───────────────────────────────────────────
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [groupName, setGroupName] = useState("");
-  const [customLabelsByType, setCustomLabelsByType] = useState<Record<string, string>>({});
+  const [customLabel, setCustomLabel] = useState("");
 
   // ─── Wycena ──────────────────────────────────────────────────────────────────
   const [status, setStatus] = useState<QuoteStatus>("Do zrobienia");
@@ -262,7 +262,7 @@ export default function NowaWycenaPage() {
         groupName: selectedTypes.length > 1 ? groupName.trim() || undefined : undefined,
         entries: selectedTypes.map((t) => ({
           projectType: t,
-          customLabel: customLabelsByType[t]?.trim() || undefined,
+          customLabel: customLabel.trim() || undefined,
         })),
         investment: (investmentAddress.trim() || investmentNotes.trim())
           ? {
@@ -497,58 +497,49 @@ export default function NowaWycenaPage() {
                   )}
 
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <span className="fluent-field-label" style={{ fontWeight: 600 }}>
-                      {selectedTypes.length > 1
-                        ? "Tekst własny dla każdej wyceny"
-                        : "Tekst własny (etykieta na Kanbanie i w szczegółach)"}
-                    </span>
-                    {selectedTypes.map((typeName) => {
-                      const s = getProjectTypeStyle(activeProjectTypes, typeName);
-                      return (
-                        <div
-                          key={typeName}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 10,
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          {selectedTypes.length > 1 && (
+                    <label className="fluent-field fluent-field-full">
+                      <span className="fluent-field-label" style={{ fontWeight: 600 }}>
+                        Tekst własny (etykieta na Kanbanie, w szczegółach i nazwie folderu)
+                      </span>
+                      <input
+                        className="fluent-input"
+                        type="text"
+                        value={customLabel}
+                        onChange={(e) => setCustomLabel(e.target.value)}
+                        placeholder="np. Budynek B / ul. Polna 12"
+                        style={{ borderLeft: "3px solid var(--accent-primary)" }}
+                      />
+                      <span className="fluent-field-hint">
+                        Do każdej utworzonej wyceny automatycznie zostanie dopisana końcówka <code>_TypProjektu</code>.
+                      </span>
+                    </label>
+
+                    {customLabel.trim() && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
+                        {selectedTypes.map((typeName) => {
+                          const s = getProjectTypeStyle(activeProjectTypes, typeName);
+                          const trimmed = customLabel.trim();
+                          const suffix = `_${typeName}`;
+                          const preview = trimmed.toLowerCase().endsWith(suffix.toLowerCase())
+                            ? trimmed
+                            : `${trimmed}${suffix}`;
+                          return (
                             <span
+                              key={typeName}
                               className="kanban-chip kanban-chip-type"
                               style={{
                                 background: s.bg,
                                 color: s.fg,
                                 borderColor: s.border,
-                                minWidth: 150,
-                                justifyContent: "flex-start",
                               }}
                             >
                               <span className="kanban-chip-dot" style={{ background: s.fg }} />
-                              {typeName}
+                              {preview}
                             </span>
-                          )}
-                          <input
-                            className="fluent-input"
-                            type="text"
-                            value={customLabelsByType[typeName] ?? ""}
-                            onChange={(e) =>
-                              setCustomLabelsByType((prev) => ({
-                                ...prev,
-                                [typeName]: e.target.value,
-                              }))
-                            }
-                            placeholder={`np. ${typeName} — opis / budynek`}
-                            style={{
-                              flex: 1,
-                              minWidth: 200,
-                              borderLeft: "3px solid var(--accent-primary)",
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

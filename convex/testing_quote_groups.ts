@@ -38,6 +38,12 @@ export const _runBatchAndConvert = internalMutation({
     if (batch.created[0].code === batch.created[1].code) {
       throw new Error("Kody wycen w grupie muszą być unikalne");
     }
+    if (batch.created[0].customLabel !== "Zadaszenie tarasu_Zadaszenia") {
+      throw new Error(`Oczekiwano końcówki _Zadaszenia, otrzymano: ${batch.created[0].customLabel}`);
+    }
+    if (batch.created[1].customLabel !== "Okna parter_Stolarka aluminiowa") {
+      throw new Error(`Oczekiwano końcówki _Stolarka aluminiowa, otrzymano: ${batch.created[1].customLabel}`);
+    }
 
     // 2. Sprawdź odczyt po indeksie by_group w quotes
     const groupedQuotes = await ctx.db

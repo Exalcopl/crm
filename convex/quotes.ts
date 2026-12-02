@@ -307,6 +307,19 @@ function generateGroupId(): string {
   return `GRP-${Date.now()}-${rand}`;
 }
 
+function appendProjectTypeSuffix(
+  rawLabel: string | undefined,
+  projectType: string,
+): string | undefined {
+  const trimmed = rawLabel?.trim();
+  if (!trimmed) return undefined;
+  const suffix = `_${projectType}`;
+  if (trimmed.toLowerCase().endsWith(suffix.toLowerCase())) {
+    return trimmed;
+  }
+  return `${trimmed}${suffix}`;
+}
+
 export async function createQuoteBatchCore(
   ctx: MutationCtx,
   args: {
@@ -363,8 +376,10 @@ export async function createQuoteBatchCore(
   const isMulti = args.entries.length > 1;
   const groupId = isMulti ? generateGroupId() : undefined;
   const trimmedGroupName = args.groupName?.trim();
+  const firstCustomLabel = args.entries[0]?.customLabel?.trim();
   const groupName = isMulti
     ? trimmedGroupName ||
+      firstCustomLabel ||
       args.investment?.address?.trim() ||
       args.contact.name.trim()
     : undefined;
@@ -389,7 +404,7 @@ export async function createQuoteBatchCore(
   for (const entry of args.entries) {
     const projectTypeArr = [entry.projectType];
     const code = await generateCode(ctx, projectTypeArr, createdAt);
-    const customLabel = entry.customLabel?.trim() || undefined;
+    const customLabel = appendProjectTypeSuffix(entry.customLabel, entry.projectType);
 
     const quoteId: Id<"quotes"> = await ctx.db.insert("quotes", {
       code,

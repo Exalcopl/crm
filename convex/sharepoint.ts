@@ -24,10 +24,13 @@ function buildQuoteSubfolderName(
   code: string,
   createdAt: number,
   clientName: string,
+  customLabel?: string,
 ): string {
   const date = new Date(createdAt);
   const dateStr = date.toISOString().split("T")[0];
-  return `${code}_${dateStr}_${sanitizeFolderName(clientName)}`;
+  const base = `${code}_${dateStr}_${sanitizeFolderName(clientName)}`;
+  const cleanLabel = customLabel?.trim() ? sanitizeFolderName(customLabel) : "";
+  return cleanLabel ? `${base}_${cleanLabel}` : base;
 }
 
 async function getGraphToken(
@@ -1462,6 +1465,7 @@ export const createFolderForQuote = internalAction({
       code: string;
       contact: { name: string };
       clientId?: Id<"clients">;
+      customLabel?: string;
       _creationTime: number;
     } | null;
 
@@ -1517,6 +1521,7 @@ export const createFolderForQuote = internalAction({
           quote.code,
           quote._creationTime,
           client && client.type === "business" ? client.name : quote.contact.name,
+          quote.customLabel,
         );
         const { id: quoteFolderId, webUrl: quoteWebUrl } = await ensureFolder(
           token,
@@ -1598,6 +1603,7 @@ export const createFolderForOrder = internalAction({
       orderNumber: string;
       clientName: string;
       clientId?: Id<"clients">;
+      customLabel?: string;
       createdAt: number;
     } | null;
 
@@ -1653,6 +1659,7 @@ export const createFolderForOrder = internalAction({
           order.orderNumber,
           order.createdAt,
           client && client.type === "business" ? client.name : order.clientName,
+          order.customLabel,
         );
         const { id: orderFolderId, webUrl: orderWebUrl } = await ensureFolder(
           token,
