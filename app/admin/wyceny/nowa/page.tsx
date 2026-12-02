@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useMutation, useAction, useConvex } from "convex/react";
+import { useQuery, useMutation, useAction } from "convex/react";
 import { APIProvider, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../../_lib/icons";
-import { FilePicker } from "@/app/_components/file-picker";
 import {
   getProjectTypeStyle,
   QUOTE_STATUSES,
@@ -33,38 +33,9 @@ function clientFromDoc(c: Doc<"clients">): Client {
   };
 }
 
-const DEADLINE_QUICK: { label: string; days: number }[] = [
-  { label: "Dziś", days: 0 },
-  { label: "+3 dni", days: 3 },
-  { label: "+7 dni", days: 7 },
-  { label: "+14 dni", days: 14 },
-  { label: "+30 dni", days: 30 },
-];
-
-function isoFromOffsetDays(days: number): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
 function trimOrUndefined(v: string): string | undefined {
   const t = v.trim();
   return t.length > 0 ? t : undefined;
-}
-
-function formatDeadlineLabel(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
-  const d = new Date(iso);
-  return d.toLocaleDateString("pl-PL", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 type RankedClient = { client: Client; count: number; saved: boolean };
@@ -73,9 +44,7 @@ type RankedClient = { client: Client; count: number; saved: boolean };
 
 export default function NowaWycenaPage() {
   const router = useRouter();
-  const convex = useConvex();
-  const createQuote = useMutation(api.quotes.create);
-  const createUploadSession = useAction(api.sharepoint.createUploadSession);
+  const createQuoteBatch = useMutation(api.quotes.createBatch);
   const convexQuotes = useQuery(api.quotes.list) ?? [];
   const activeProjectTypes = (useQuery(api.projectTypes.listActive) ?? []) as Array<{ _id: string; name: string; color: string }>;
   const convexClients = (useQuery(api.clients.list) ?? []) as Doc<"clients">[];
@@ -158,16 +127,15 @@ export default function NowaWycenaPage() {
     }
   }
 
-  // ─── Typ projektu ────────────────────────────────────────────────────────────
-  const [projectType, setProjectType] = useState<string | null>(null);
+  // ─── Typy projektu (multi-select) ───────────────────────────────────────────
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [groupName, setGroupName] = useState("");
+  const [customLabelsByType, setCustomLabelsByType] = useState<Record<string, string>>({});
 
   // ─── Wycena ──────────────────────────────────────────────────────────────────
   const [status, setStatus] = useState<QuoteStatus>("Do zrobienia");
-  const [valueText, setValueText] = useState("");
-  const [deadline, setDeadline] = useState(isoFromOffsetDays(7));
   const [ownerId, setOwnerId] = useState<Id<"users"> | null>(null);
-  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  
+
   // ─── Lokalizacja inwestycji ──────────────────────────────────────────────────
   const [investmentAddress, setInvestmentAddress] = useState("");
   const [investmentPlaceId, setInvestmentPlaceId] = useState<string | undefined>(undefined);
@@ -176,15 +144,14 @@ export default function NowaWycenaPage() {
   const [investmentNotes, setInvestmentNotes] = useState("");
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
 
-  const [customLabel, setCustomLabel] = useState("");
-
   const [touched, setTouched] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState<
-    | { kind: "idle" }
-    | { kind: "creating" }
-    | { kind: "waitingFolder" }
-    | { kind: "uploading"; done: number; total: number }
-  >({ kind: "idle" });
+  const [submitting, setSubmitting] = useState(false);
+
+  function toggleProjectType(typeName: string) {
+    setSelectedTypes((prev) =>
+      prev.includes(typeName) ? prev.filter((t) => t !== typeName) : [...prev, typeName],
+    );
+  }
 
   type MatchedClient = { _id: Id<"clients">; name: string } | null;
   const matchedClient =
@@ -221,7 +188,6 @@ export default function NowaWycenaPage() {
     setNip(c.nip ?? "");
     setContactPerson(c.contactPerson ?? "");
     setNipError(null);
-    setCustomLabel("");
   }
 
   function clearClient() {
@@ -240,7 +206,6 @@ export default function NowaWycenaPage() {
     setInvestmentLat(undefined);
     setInvestmentLng(undefined);
     setInvestmentNotes("");
-    setCustomLabel("");
   }
 
   function startNewClient(initialName?: string) {
@@ -260,53 +225,22 @@ export default function NowaWycenaPage() {
     setInvestmentLat(undefined);
     setInvestmentLng(undefined);
     setInvestmentNotes("");
-    setCustomLabel("");
   }
-
-  const parsedValue = useMemo(() => {
-    const t = valueText.trim().replace(/\s/g, "").replace(",", ".");
-    if (t === "") return null;
-    const n = Number(t);
-    return Number.isFinite(n) && n >= 0 ? n : NaN;
-  }, [valueText]);
 
   const nameValid = name.trim().length > 0;
   const ownerValid = ownerId !== null;
-  const deadlineValid = /^\d{4}-\d{2}-\d{2}$/.test(deadline);
-  const valueValid = parsedValue === null || Number.isFinite(parsedValue);
-  const projectTypeValid = projectType !== null;
+  const projectTypeValid = selectedTypes.length > 0;
   const nipValid = clientType === "individual" || nip.replace(/\D/g, "").length === 10;
-  const canSubmit = nameValid && ownerValid && deadlineValid && valueValid && projectTypeValid && nipValid;
+  const canSubmit = nameValid && ownerValid && projectTypeValid && nipValid;
 
   function handleCancel() {
     router.push("/admin/wyceny");
   }
 
-  async function waitForSharepointFolder(quoteId: Id<"quotes">) {
-    const deadline = Date.now() + 30_000;
-    while (Date.now() < deadline) {
-      const q = await convex.query(api.quotes.get, { id: quoteId });
-      if (q?.sharepoint?.status === "created") return true;
-      if (q?.sharepoint?.status === "failed") return false;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    return false;
-  }
-
-  async function uploadOne(quoteId: Id<"quotes">, file: File) {
-    const { uploadUrl } = await createUploadSession({ quoteId, fileName: file.name });
-    const headers: Record<string, string> = { "Content-Length": String(file.size) };
-    if (file.size > 0) {
-      headers["Content-Range"] = `bytes 0-${file.size - 1}/${file.size}`;
-    }
-    const res = await fetch(uploadUrl, { method: "PUT", headers, body: file });
-    if (!res.ok && res.status !== 201) throw new Error(`Upload ${res.status}`);
-  }
-
   async function submitForm() {
     setTouched(true);
     if (!canSubmit) return;
-    if (submitStatus.kind !== "idle") return;
+    if (submitting) return;
 
     const contact: ContactInfo = {
       name: name.trim(),
@@ -320,15 +254,16 @@ export default function NowaWycenaPage() {
     };
 
     try {
-      setSubmitStatus({ kind: "creating" });
-      const result = await createQuote({
+      setSubmitting(true);
+      const result = await createQuoteBatch({
         contact,
-        projectType: projectType ? [projectType] : [],
         status,
-        value: parsedValue === null ? null : (parsedValue as number),
-        deadline,
         ownerId,
-        customLabel: customLabel.trim() || undefined,
+        groupName: selectedTypes.length > 1 ? groupName.trim() || undefined : undefined,
+        entries: selectedTypes.map((t) => ({
+          projectType: t,
+          customLabel: customLabelsByType[t]?.trim() || undefined,
+        })),
         investment: (investmentAddress.trim() || investmentNotes.trim())
           ? {
               address: investmentAddress.trim() || undefined,
@@ -340,22 +275,46 @@ export default function NowaWycenaPage() {
           : undefined,
       });
 
-      if (pendingFiles.length > 0) {
-        setSubmitStatus({ kind: "waitingFolder" });
-        const ready = await waitForSharepointFolder(result._id);
-        if (ready) {
-          setSubmitStatus({ kind: "uploading", done: 0, total: pendingFiles.length });
-          for (let i = 0; i < pendingFiles.length; i++) {
-            try { await uploadOne(result._id, pendingFiles[i]); } catch (e) { console.error("[upload]", e); }
-            setSubmitStatus({ kind: "uploading", done: i + 1, total: pendingFiles.length });
-          }
-        }
+      if (result.created.length === 1) {
+        const single = result.created[0];
+        toast.success(`Utworzono wycenę ${single.code}`);
+        router.push("/admin/wyceny");
+      } else {
+        toast.success(
+          `Utworzono ${result.created.length} powiązanych wycen${result.groupName ? ` (${result.groupName})` : ""}`,
+          {
+            duration: 10000,
+            description: (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                {result.created.map((item) => (
+                  <button
+                    key={item._id}
+                    type="button"
+                    onClick={() => router.push(`/admin/wyceny/${encodeURIComponent(item.code)}`)}
+                    style={{
+                      padding: "2px 8px",
+                      borderRadius: 5,
+                      border: "1px solid rgba(88, 166, 255, 0.45)",
+                      background: "rgba(88, 166, 255, 0.14)",
+                      color: "#79c0ff",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {item.code} ({item.projectType})
+                  </button>
+                ))}
+              </div>
+            ),
+          },
+        );
+        router.push("/admin/wyceny");
       }
-
-      router.push(`/admin/wyceny/${encodeURIComponent(result.code)}`);
     } catch (err) {
       console.error("Błąd zapisu wyceny:", err);
-      setSubmitStatus({ kind: "idle" });
+      toast.error(err instanceof Error ? err.message : "Błąd podczas zapisywania wyceny");
+      setSubmitting(false);
     }
   }
 
@@ -385,13 +344,14 @@ export default function NowaWycenaPage() {
           <RibbonBtn
             icon={<I.save s={22} sw={2.2} />}
             label={
-              submitStatus.kind === "creating" ? "Zapisywanie…"
-              : submitStatus.kind === "waitingFolder" ? "Przygotowuję folder…"
-              : submitStatus.kind === "uploading" ? `Wysyłam ${submitStatus.done}/${submitStatus.total}`
-              : "Zapisz"
+              submitting
+                ? "Zapisywanie…"
+                : selectedTypes.length > 1
+                  ? `Zapisz (${selectedTypes.length})`
+                  : "Zapisz"
             }
             primary
-            disabled={submitStatus.kind !== "idle" || (touched && !canSubmit)}
+            disabled={submitting || (touched && !canSubmit)}
             onClick={submitForm}
           />
         </RibbonGroup>
@@ -406,7 +366,7 @@ export default function NowaWycenaPage() {
             <div>
               <h1 className="quote-new-v2-title">Nowa wycena</h1>
               <p className="quote-new-v2-subtitle">
-                Wybierz klienta, typ projektu i wypełnij konfigurację — wszystkie dane trafią do CRM.
+                Wybierz klienta oraz jeden lub kilka typów projektu — dla każdego typu powstanie osobna, powiązana wycena z własnym numerem i folderem SharePoint.
               </p>
             </div>
           </header>
@@ -462,42 +422,33 @@ export default function NowaWycenaPage() {
                   onCreateNew={() => startNewClient(clientQuery.trim())}
                 />
               )}
-              {((selectedClient && selectedClient.type === "business") || (showNewClientForm && clientType === "business")) && (
-                <div style={{ marginTop: "16px", paddingTop: "12px", borderTop: "1px dashed var(--border-subtle)" }}>
-                  <label className="fluent-field fluent-field-full">
-                    <span className="fluent-field-label" style={{ fontWeight: 600 }}>Tekst własny (wyróżnik B2B, np. inwestycja)</span>
-                    <input
-                      className="fluent-input"
-                      type="text"
-                      value={customLabel}
-                      onChange={(e) => setCustomLabel(e.target.value)}
-                      placeholder="np. Inwestycja przy ul. Polnej / Budynek B"
-                      style={{ borderLeft: "3px solid var(--accent-primary)" }}
-                    />
-                    <span className="fluent-field-hint">Ten tekst będzie widoczny na tablicy Kanban oraz w szczegółach obok ID wyceny.</span>
-                  </label>
-                </div>
-              )}
             </FormBox>
 
-            {/* ─── Typ projektu ───────────────────────────────────────────── */}
+            {/* ─── Typy projektu (multi-select) ───────────────────────────── */}
             <FormBox
-              title="Typ projektu"
+              title="Typy projektu"
               icon={<I.layers s={14} />}
               required
               span={8}
+              tag={
+                <span className="quote-new-v2-hint">
+                  {selectedTypes.length > 1
+                    ? `wybrano ${selectedTypes.length} — powstanie ${selectedTypes.length} powiązanych wycen`
+                    : "możesz zaznaczyć wiele"}
+                </span>
+              }
             >
               <div className="quote-new-v2-type-grid">
                 {activeProjectTypes.map((t) => {
                   const s = getProjectTypeStyle(activeProjectTypes, t.name);
-                  const active = projectType === t.name;
+                  const active = selectedTypes.includes(t.name);
                   return (
                     <button
                       type="button"
                       key={t._id}
                       className={`quote-new-v2-type${active ? " is-active" : ""}`}
                       style={active ? { background: s.bg, color: s.fg, borderColor: s.border } : undefined}
-                      onClick={() => setProjectType(active ? null : t.name)}
+                      onClick={() => toggleProjectType(t.name)}
                       aria-pressed={active}
                     >
                       <span className="quote-new-v2-type-dot" style={{ background: s.fg }} />
@@ -508,7 +459,98 @@ export default function NowaWycenaPage() {
                 })}
               </div>
               {touched && !projectTypeValid && (
-                <span className="fluent-field-error">Wybierz typ projektu.</span>
+                <span className="fluent-field-error">Wybierz co najmniej jeden typ projektu.</span>
+              )}
+
+              {selectedTypes.length > 0 && (
+                <div
+                  style={{
+                    marginTop: 16,
+                    paddingTop: 14,
+                    borderTop: "1px dashed var(--border-subtle)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 12,
+                  }}
+                >
+                  {selectedTypes.length > 1 && (
+                    <label className="fluent-field fluent-field-full">
+                      <span className="fluent-field-label" style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <I.link s={12} /> Nazwa grupy / inwestycji (wspólna dla {selectedTypes.length} wycen)
+                      </span>
+                      <input
+                        className="fluent-input"
+                        type="text"
+                        value={groupName}
+                        onChange={(e) => setGroupName(e.target.value)}
+                        placeholder={
+                          investmentAddress.trim() ||
+                          name.trim() ||
+                          "np. Inwestycja przy ul. Polnej / Dom Kowalskiego"
+                        }
+                        style={{ borderLeft: "3px solid #58a6ff" }}
+                      />
+                      <span className="fluent-field-hint">
+                        Jeśli zostawisz puste, nazwa grupy zostanie ustawiona automatycznie na podstawie adresu inwestycji lub nazwy klienta.
+                      </span>
+                    </label>
+                  )}
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <span className="fluent-field-label" style={{ fontWeight: 600 }}>
+                      {selectedTypes.length > 1
+                        ? "Tekst własny dla każdej wyceny"
+                        : "Tekst własny (etykieta na Kanbanie i w szczegółach)"}
+                    </span>
+                    {selectedTypes.map((typeName) => {
+                      const s = getProjectTypeStyle(activeProjectTypes, typeName);
+                      return (
+                        <div
+                          key={typeName}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 10,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          {selectedTypes.length > 1 && (
+                            <span
+                              className="kanban-chip kanban-chip-type"
+                              style={{
+                                background: s.bg,
+                                color: s.fg,
+                                borderColor: s.border,
+                                minWidth: 150,
+                                justifyContent: "flex-start",
+                              }}
+                            >
+                              <span className="kanban-chip-dot" style={{ background: s.fg }} />
+                              {typeName}
+                            </span>
+                          )}
+                          <input
+                            className="fluent-input"
+                            type="text"
+                            value={customLabelsByType[typeName] ?? ""}
+                            onChange={(e) =>
+                              setCustomLabelsByType((prev) => ({
+                                ...prev,
+                                [typeName]: e.target.value,
+                              }))
+                            }
+                            placeholder={`np. ${typeName} — opis / budynek`}
+                            style={{
+                              flex: 1,
+                              minWidth: 200,
+                              borderLeft: "3px solid var(--accent-primary)",
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
             </FormBox>
 
@@ -561,59 +603,6 @@ export default function NowaWycenaPage() {
                   );
                 })}
               </div>
-            </FormBox>
-
-            {/* ─── Termin oferty ──────────────────────────────────────────── */}
-            <FormBox
-              title="Termin oferty"
-              icon={<I.cal s={14} />}
-              required
-              span={6}
-              tag={deadlineValid ? <span className="quote-new-v2-hint">{formatDeadlineLabel(deadline)}</span> : null}
-            >
-              <div className="quote-new-v2-quickrow">
-                {DEADLINE_QUICK.map((q) => {
-                  const iso = isoFromOffsetDays(q.days);
-                  const active = deadline === iso;
-                  return (
-                    <button
-                      type="button"
-                      key={q.label}
-                      className={`quote-new-v2-quick${active ? " is-active" : ""}`}
-                      onClick={() => setDeadline(iso)}
-                    >
-                      {q.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <input
-                className="fluent-input"
-                type="date"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-              />
-              {touched && !deadlineValid && (
-                <span className="fluent-field-error">Wybierz datę.</span>
-              )}
-            </FormBox>
-
-            {/* ─── Wartość netto ──────────────────────────────────────────── */}
-            <FormBox title="Wartość netto" icon={<I.pln s={14} />} span={6} tag={<span className="quote-new-v2-hint">opcjonalnie</span>}>
-              <div className="quote-new-v2-money">
-                <input
-                  className="fluent-input quote-new-v2-money-input"
-                  type="text"
-                  inputMode="decimal"
-                  value={valueText}
-                  onChange={(e) => setValueText(e.target.value)}
-                  placeholder="0,00"
-                />
-                <span className="quote-new-v2-money-unit">PLN</span>
-              </div>
-              {touched && !valueValid && (
-                <span className="fluent-field-error">Podaj liczbę nieujemną.</span>
-              )}
             </FormBox>
 
             {/* ─── Lokalizacja inwestycji ──────────────────────────────────── */}
@@ -669,17 +658,6 @@ export default function NowaWycenaPage() {
                     />
                   </label>
                 </div>
-              )}
-            </FormBox>
-
-            {/* ─── Pliki ──────────────────────────────────────────────────── */}
-            <FormBox title="Pliki projektowe i zdjęcia" icon={<I.paperclip s={14} />} span={12} tag={<span className="quote-new-v2-hint">opcjonalnie</span>}>
-              <FilePicker files={pendingFiles} onChange={setPendingFiles} disabled={submitStatus.kind !== "idle"} />
-              {submitStatus.kind === "waitingFolder" && (
-                <span className="fluent-field-hint">Tworzymy folder na SharePoint, zaraz wgramy pliki…</span>
-              )}
-              {submitStatus.kind === "uploading" && (
-                <span className="fluent-field-hint">Wysyłanie plików: {submitStatus.done} / {submitStatus.total}</span>
               )}
             </FormBox>
 

@@ -294,6 +294,182 @@ export const create = mutation({
   },
 });
 
+function defaultQuoteDeadline(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 14);
+  return d.toISOString().slice(0, 10);
+}
+
+function generateGroupId(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `GRP-${Date.now()}-${rand}`;
+}
+
+export async function createQuoteBatchCore(
+  ctx: MutationCtx,
+  args: {
+    contact: {
+      name: string;
+      street?: string;
+      postalCity?: string;
+      phone?: string;
+      email?: string;
+      nip?: string;
+      clientType?: "individual" | "business";
+      contactPerson?: string;
+    };
+    status: "Do zrobienia" | "Kontakt z klientem" | "Pomiary i uzgodnienia" | "Zrobione";
+    ownerId: Id<"users"> | null;
+    investment?: {
+      address?: string;
+      placeId?: string;
+      lat?: number;
+      lng?: number;
+      notes?: string;
+    };
+    groupName?: string;
+    entries: Array<{
+      projectType: string;
+      customLabel?: string;
+    }>;
+  },
+  callerId: Id<"users"> | null,
+  options?: { skipSideEffects?: boolean },
+): Promise<{
+  groupId: string | null;
+  groupName: string | null;
+  created: Array<{
+    _id: Id<"quotes">;
+    code: string;
+    projectType: string;
+    customLabel?: string;
+  }>;
+}> {
+  if (args.entries.length === 0) {
+    throw new Error("Wybierz co najmniej jeden typ projektu.");
+  }
+
+  const createdAt = Date.now();
+  const deadline = defaultQuoteDeadline();
+  const clientId = await ctx.runMutation(internal.clients.getOrCreate, {
+    contact: args.contact,
+  });
+
+  const allTemplates = await ctx.db.query("checklistTemplates").collect();
+  const defaultQuoteTpl = allTemplates.find((t) => Boolean(t.isDefaultQuote));
+
+  const isMulti = args.entries.length > 1;
+  const groupId = isMulti ? generateGroupId() : undefined;
+  const trimmedGroupName = args.groupName?.trim();
+  const groupName = isMulti
+    ? trimmedGroupName ||
+      args.investment?.address?.trim() ||
+      args.contact.name.trim()
+    : undefined;
+
+  const normalizedInvestment = args.investment
+    ? {
+        address: args.investment.address?.trim() || undefined,
+        placeId: args.investment.placeId,
+        lat: args.investment.lat,
+        lng: args.investment.lng,
+        notes: args.investment.notes?.trim() || undefined,
+      }
+    : undefined;
+
+  const created: Array<{
+    _id: Id<"quotes">;
+    code: string;
+    projectType: string;
+    customLabel?: string;
+  }> = [];
+
+  for (const entry of args.entries) {
+    const projectTypeArr = [entry.projectType];
+    const code = await generateCode(ctx, projectTypeArr, createdAt);
+    const customLabel = entry.customLabel?.trim() || undefined;
+
+    const quoteId: Id<"quotes"> = await ctx.db.insert("quotes", {
+      code,
+      clientId,
+      contact: args.contact,
+      value: null,
+      status: args.status,
+      deadline,
+      projectType: projectTypeArr,
+      ownerId: args.ownerId,
+      groupId,
+      groupName,
+      archived: false,
+      source: "admin",
+      checklists: defaultQuoteTpl ? defaultQuoteTpl.lists : [],
+      customLabel,
+      investment: normalizedInvestment,
+    });
+
+    await createDefaultTasksForQuote(ctx, quoteId, projectTypeArr, callerId);
+
+    if (!options?.skipSideEffects) {
+      await ctx.scheduler.runAfter(0, internal.sharepoint.createFolderForQuote, {
+        quoteId,
+      });
+
+      await triggerNotification(ctx, {
+        type: "new_quote",
+        title: `Nowa wycena ${code}`,
+        message: `Utworzono nową wycenę (${entry.projectType}) dla: ${args.contact.name}`,
+        link: `/admin/wyceny/${code}`,
+        entityId: quoteId,
+      });
+    }
+
+    created.push({
+      _id: quoteId,
+      code,
+      projectType: entry.projectType,
+      customLabel,
+    });
+  }
+
+  return {
+    groupId: groupId ?? null,
+    groupName: groupName ?? null,
+    created,
+  };
+}
+
+export const createBatch = mutation({
+  args: {
+    contact: CONTACT_VALUE,
+    status: STATUS_VALUES,
+    ownerId: v.union(v.id("users"), v.null()),
+    investment: v.optional(
+      v.object({
+        address: v.optional(v.string()),
+        placeId: v.optional(v.string()),
+        lat: v.optional(v.number()),
+        lng: v.optional(v.number()),
+        notes: v.optional(v.string()),
+      }),
+    ),
+    groupName: v.optional(v.string()),
+    entries: v.array(
+      v.object({
+        projectType: PROJECT_TYPE_VALUE,
+        customLabel: v.optional(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    const callerId = await getAuthUserId(ctx);
+    if (!callerId) throw new Error("Brak autoryzacji");
+
+    return await createQuoteBatchCore(ctx, args, callerId);
+  },
+});
+
 const PUBLIC_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1h
 const PUBLIC_RATE_LIMIT_MAX = 3;
 const PUBLIC_UPLOAD_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24h

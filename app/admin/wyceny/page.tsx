@@ -259,6 +259,18 @@ function WycenyKanbanBoard({
     return map;
   }, [filteredQuotes]);
 
+  const groupMetaMap = useMemo(() => {
+    const map = new Map<string, { count: number; codes: string[] }>();
+    for (const q of quotes) {
+      if (!q.groupId) continue;
+      const entry = map.get(q.groupId) ?? { count: 0, codes: [] };
+      entry.count += 1;
+      entry.codes.push(q.id);
+      map.set(q.groupId, entry);
+    }
+    return map;
+  }, [quotes]);
+
   const activeQuote = activeId ? quotes.find((q) => q.id === activeId) ?? null : null;
 
   const findContainer = (id: string): QuoteStatus | undefined => {
@@ -358,13 +370,20 @@ function WycenyKanbanBoard({
             status={status}
             color={QUOTE_STATUS_COLORS[status]}
             quotes={byStatus[status]}
+            groupMetaMap={groupMetaMap}
             onArchive={onArchive}
             archivingId={archivingId}
           />
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(0.18, 0.67, 0.6, 1.22)" }}>
-        {activeQuote ? <KanbanCardView quote={activeQuote} overlay /> : null}
+        {activeQuote ? (
+          <KanbanCardView
+            quote={activeQuote}
+            groupInfo={activeQuote.groupId ? groupMetaMap.get(activeQuote.groupId) : undefined}
+            overlay
+          />
+        ) : null}
       </DragOverlay>
     </DndContext>
   );
@@ -374,12 +393,14 @@ function KanbanColumn({
   status,
   color,
   quotes,
+  groupMetaMap,
   onArchive,
   archivingId,
 }: {
   status: QuoteStatus;
   color: string;
   quotes: Quote[];
+  groupMetaMap: Map<string, { count: number; codes: string[] }>;
   onArchive: (quote: Quote) => void;
   archivingId: Id<"quotes"> | null;
 }) {
@@ -399,6 +420,7 @@ function KanbanColumn({
             <SortableKanbanCard
               key={q.id}
               quote={q}
+              groupInfo={q.groupId ? groupMetaMap.get(q.groupId) : undefined}
               onArchive={onArchive}
               isArchiving={archivingId === q._id}
             />
@@ -411,10 +433,12 @@ function KanbanColumn({
 
 function SortableKanbanCard({
   quote,
+  groupInfo,
   onArchive,
   isArchiving,
 }: {
   quote: Quote;
+  groupInfo?: { count: number; codes: string[] };
   onArchive: (quote: Quote) => void;
   isArchiving: boolean;
 }) {
@@ -447,26 +471,41 @@ function SortableKanbanCard({
         }
       }}
     >
-      <KanbanCardContent quote={quote} onArchive={onArchive} isArchiving={isArchiving} />
+      <KanbanCardContent
+        quote={quote}
+        groupInfo={groupInfo}
+        onArchive={onArchive}
+        isArchiving={isArchiving}
+      />
     </div>
   );
 }
 
-function KanbanCardView({ quote, overlay }: { quote: Quote; overlay?: boolean }) {
+function KanbanCardView({
+  quote,
+  groupInfo,
+  overlay,
+}: {
+  quote: Quote;
+  groupInfo?: { count: number; codes: string[] };
+  overlay?: boolean;
+}) {
   return (
     <div className={`kanban-card${overlay ? " is-overlay" : ""}`}>
-      <KanbanCardContent quote={quote} overlay={overlay} />
+      <KanbanCardContent quote={quote} groupInfo={groupInfo} overlay={overlay} />
     </div>
   );
 }
 
 function KanbanCardContent({
   quote,
+  groupInfo,
   overlay,
   onArchive,
   isArchiving,
 }: {
   quote: Quote;
+  groupInfo?: { count: number; codes: string[] };
   overlay?: boolean;
   onArchive?: (quote: Quote) => void;
   isArchiving?: boolean;
@@ -518,6 +557,37 @@ function KanbanCardContent({
       <div className={`kanban-card-client${customLabel ? " kanban-card-client--secondary" : ""}`}>
         {quote.contact.name}
       </div>
+      {quote.groupId && (
+        <div style={{ marginTop: 4, display: "flex", alignItems: "center" }}>
+          <span
+            title={`Powiązane wyceny (${groupInfo?.count ?? 1}): ${groupInfo?.codes.join(", ") ?? quote.id}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              maxWidth: "100%",
+              padding: "2px 7px",
+              borderRadius: 999,
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: "#79c0ff",
+              background: "rgba(56, 139, 253, 0.14)",
+              border: "1px solid rgba(56, 139, 253, 0.35)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <I.link s={10} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+              {quote.groupName || "Powiązane"}
+            </span>
+            {groupInfo && groupInfo.count > 1 && (
+              <span style={{ opacity: 0.85, flexShrink: 0 }}>({groupInfo.count})</span>
+            )}
+          </span>
+        </div>
+      )}
       <div className="kanban-card-footer">
         {hasValue ? (
           <div className="kanban-card-value">

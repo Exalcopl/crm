@@ -5,7 +5,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search, Calendar, Landmark, User, Clock, UserCheck, Coins, Truck, SlidersHorizontal, X } from "lucide-react";
+import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search, Calendar, Landmark, User, Clock, UserCheck, Coins, Truck, SlidersHorizontal, X, Link2 } from "lucide-react";
 import { useMemo } from "react";
 import { OrderPreProdGantt } from "./order-pre-prod-gantt";
 import { KanbanCustomLabel } from "./kanban-custom-label";
@@ -124,9 +124,31 @@ export function GanttPanelContent({
           ...o,
           projectType: resolvedTypes,
           customLabel: o.customLabel || q?.customLabel || "",
+          groupId: o.groupId || q?.groupId || undefined,
+          groupName: o.groupName || q?.groupName || undefined,
         };
       });
   }, [orders, quotesMap, selectedStatuses]);
+
+  const [pinnedGroupId, setPinnedGroupId] = useState<string | null>(null);
+  const [hoveredRowGroupId, setHoveredRowGroupId] = useState<string | null>(null);
+
+  const groupSiblingsMap = useMemo(() => {
+    const map = new Map<string, Array<{ _id: string; orderNumber: string; customLabel: string; projectType: string[]; status: string }>>();
+    for (const o of productionOrders) {
+      if (!o.groupId) continue;
+      const list = map.get(o.groupId) ?? [];
+      list.push({
+        _id: o._id,
+        orderNumber: o.orderNumber,
+        customLabel: o.customLabel,
+        projectType: o.projectType,
+        status: o.status,
+      });
+      map.set(o.groupId, list);
+    }
+    return map;
+  }, [productionOrders]);
 
   const [search, setSearch] = useState("");
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
@@ -153,6 +175,7 @@ export function GanttPanelContent({
   }, [availableClients, clientQuery]);
 
   const [hoveredOrder, setHoveredOrder] = useState<any | null>(null);
+  const activeGroupId: string | null = pinnedGroupId ?? hoveredRowGroupId ?? hoveredOrder?.groupId ?? null;
   const [hoveredType, setHoveredType] = useState<"production" | "assembly" | "delivery" | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{
     x: number;
@@ -1191,26 +1214,37 @@ export function GanttPanelContent({
               const prodDates = localDates[order._id];
               const asmDates = localAssemblyDates[order._id];
               const isPlanned = !!prodDates;
+              const isGroupHighlighted = Boolean(order.groupId && activeGroupId === order.groupId);
+              const isGroupDimmed = Boolean(activeGroupId && order.groupId !== activeGroupId);
+              const groupSiblings = order.groupId ? groupSiblingsMap.get(order.groupId) ?? [] : [];
               return (
                 <div
                   key={`left-${order._id}`}
                   style={{
                     height: rowHeight,
                     borderBottom: "1px solid #21262d",
+                    borderLeft: isGroupHighlighted ? "3px solid #58a6ff" : "3px solid transparent",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "center",
-                    padding: "0 12px 0 20px",
-                    background: "#0d1117",
+                    padding: "0 12px 0 17px",
+                    background: isGroupHighlighted ? "rgba(56, 139, 253, 0.14)" : "#0d1117",
+                    opacity: isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
-                    transition: "background 0.15s",
+                    transition: "background 0.15s, opacity 0.15s, border-color 0.15s",
                     gap: 4,
                   }}
                   onClick={() => setPreProdOrder({ id: order._id, orderNumber: order.orderNumber, clientName: order.clientName })}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "#161b22")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "#0d1117")}
+                  onMouseEnter={(e) => {
+                    if (order.groupId) setHoveredRowGroupId(order.groupId);
+                    if (!isGroupHighlighted) e.currentTarget.style.background = "#161b22";
+                  }}
+                  onMouseLeave={(e) => {
+                    if (order.groupId) setHoveredRowGroupId((prev) => (prev === order.groupId ? null : prev));
+                    if (!isGroupHighlighted) e.currentTarget.style.background = "#0d1117";
+                  }}
                 >
-                  {/* Top line: custom label (primary) or order number + CTA */}
+                  {/* Top line: custom label (primary) or order number + group badge + CTA */}
                   <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                     {customLabel ? (
                       <KanbanCustomLabel
@@ -1245,6 +1279,52 @@ export function GanttPanelContent({
                       >
                         #{order.orderNumber}
                       </span>
+                    )}
+                    {order.groupId && (
+                      <button
+                        type="button"
+                        title={
+                          pinnedGroupId === order.groupId
+                            ? `Odepnij podświetlenie grupy: ${order.groupName || "Powiązane"}`
+                            : `Podświetl powiązane zlecenia (${groupSiblings.length}): ${order.groupName || "Powiązane"}`
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPinnedGroupId((prev) => (prev === order.groupId ? null : order.groupId));
+                        }}
+                        style={{
+                          flexShrink: 0,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
+                          padding: "1px 6px",
+                          borderRadius: 999,
+                          fontSize: 9.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          maxWidth: 110,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          border:
+                            pinnedGroupId === order.groupId
+                              ? "1px solid #58a6ff"
+                              : "1px solid rgba(56, 139, 253, 0.4)",
+                          background:
+                            pinnedGroupId === order.groupId
+                              ? "rgba(56, 139, 253, 0.3)"
+                              : "rgba(56, 139, 253, 0.14)",
+                          color: "#79c0ff",
+                        }}
+                      >
+                        <Link2 size={10} style={{ flexShrink: 0 }} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {order.groupName || "Grupa"}
+                        </span>
+                        {groupSiblings.length > 1 && (
+                          <span style={{ opacity: 0.85, flexShrink: 0 }}>({groupSiblings.length})</span>
+                        )}
+                      </button>
                     )}
                     {/* CTA: open order detail */}
                     <button
@@ -1576,7 +1656,11 @@ export function GanttPanelContent({
                           top: PROD_TOP,
                           borderRadius: 4,
                           background: prodGradient,
-                          boxShadow: prodShadow,
+                          boxShadow:
+                            order.groupId && activeGroupId === order.groupId
+                              ? "0 0 0 2px #58a6ff, 0 0 14px rgba(88, 166, 255, 0.55)"
+                              : prodShadow,
+                          opacity: activeGroupId && order.groupId !== activeGroupId ? 0.35 : 1,
                           display: "flex",
                           alignItems: "center",
                           padding: "0 8px",
@@ -1585,8 +1669,8 @@ export function GanttPanelContent({
                           fontWeight: 600,
                           cursor: "grab",
                           userSelect: "none",
-                          zIndex: 2,
-                          transition: drag?.orderId === order._id ? "none" : "left 0.1s, width 0.1s",
+                          zIndex: order.groupId && activeGroupId === order.groupId ? 5 : 2,
+                          transition: drag?.orderId === order._id ? "none" : "left 0.1s, width 0.1s, opacity 0.15s, box-shadow 0.15s",
                           overflow: "hidden",
                         }}
                         onMouseDown={(e) => handleMouseDown(e, "move", order._id)}
@@ -1631,7 +1715,11 @@ export function GanttPanelContent({
                           top: ASM_TOP,
                           borderRadius: barsOverlap ? 3 : 4,
                           background: asmGradient,
-                          boxShadow: asmShadow,
+                          boxShadow:
+                            order.groupId && activeGroupId === order.groupId
+                              ? "0 0 0 2px #58a6ff, 0 0 14px rgba(88, 166, 255, 0.55)"
+                              : asmShadow,
+                          opacity: activeGroupId && order.groupId !== activeGroupId ? 0.35 : 1,
                           display: "flex",
                           alignItems: "center",
                           padding: barsOverlap ? "0 6px" : "0 8px",
@@ -1640,8 +1728,8 @@ export function GanttPanelContent({
                           fontWeight: 600,
                           cursor: "grab",
                           userSelect: "none",
-                          zIndex: 2,
-                          transition: dragAssembly?.orderId === order._id ? "none" : "left 0.1s, width 0.1s",
+                          zIndex: order.groupId && activeGroupId === order.groupId ? 5 : 2,
+                          transition: dragAssembly?.orderId === order._id ? "none" : "left 0.1s, width 0.1s, opacity 0.15s, box-shadow 0.15s",
                           overflow: "hidden",
                         }}
                         onMouseDown={(e) => handleAssemblyMouseDown(e, "move", order._id)}
@@ -1851,6 +1939,36 @@ export function GanttPanelContent({
                 ))}
               </div>
             )}
+
+            {hoveredOrder.groupId && (() => {
+              const siblings = (groupSiblingsMap.get(hoveredOrder.groupId) ?? []).filter(
+                (s) => s._id !== hoveredOrder._id,
+              );
+              return (
+                <div style={{ borderTop: "1px solid #21262d", paddingTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10.5, fontWeight: 600, color: "#79c0ff" }}>
+                    <Link2 size={11} />
+                    <span>Grupa: {hoveredOrder.groupName || "Powiązane zlecenia"}</span>
+                  </div>
+                  {siblings.length > 0 ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 16 }}>
+                      {siblings.map((sib) => (
+                        <div key={sib._id} style={{ fontSize: 10.5, color: "#c9d1d9", display: "flex", alignItems: "center", gap: 6 }}>
+                          <span style={{ fontFamily: "var(--mono)", color: "#8b949e" }}>{sib.orderNumber}</span>
+                          {sib.projectType.length > 0 && (
+                            <span style={{ color: "#8b949e" }}>· {sib.projectType.join(", ")}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 10, color: "#6e7681", paddingLeft: 16 }}>
+                      Brak innych powiązanych zleceń w tym filtrze
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {hoveredOrder.notes && (
               <div style={{ borderTop: "1px solid #21262d", paddingTop: 6, fontSize: 11, color: "#8b949e", fontStyle: "italic", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>

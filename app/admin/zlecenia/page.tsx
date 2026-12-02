@@ -797,6 +797,34 @@ function KanbanCardContent({
       <div className={`kanban-card-client${customLabel ? " kanban-card-client--secondary" : ""}`}>
         {order.clientName}
       </div>
+      {(order.groupId || quote?.groupId) && (
+        <div style={{ marginTop: 4, display: "flex", alignItems: "center" }}>
+          <span
+            title={`Grupa: ${order.groupName || quote?.groupName || "Powiązane zlecenia"}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              maxWidth: "100%",
+              padding: "2px 7px",
+              borderRadius: 999,
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: "#79c0ff",
+              background: "rgba(56, 139, 253, 0.14)",
+              border: "1px solid rgba(56, 139, 253, 0.35)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <I.link s={10} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+              {order.groupName || quote?.groupName || "Powiązane"}
+            </span>
+          </span>
+        </div>
+      )}
       {hasProgress && (
         <div className={`kanban-card-progress${isProgressComplete ? " is-complete" : ""}`}>
           <div className="kanban-card-progress-meta">

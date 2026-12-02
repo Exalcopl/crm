@@ -163,6 +163,8 @@ export async function convertQuoteToOrderCore(
     productionEndDate: quote.deadline,
     ownerId: quote.ownerId || undefined,
     customLabel: quote.customLabel || undefined,
+    groupId: quote.groupId || undefined,
+    groupName: quote.groupName || undefined,
     createdAt: Date.now(),
   });
 

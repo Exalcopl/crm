@@ -215,6 +215,8 @@ export default defineSchema({
     projectType: v.array(v.string()),
     ownerId: v.union(v.id("users"), v.null()),
     ownerLegacy: v.optional(v.string()),
+    groupId: v.optional(v.string()),
+    groupName: v.optional(v.string()),
     archived: v.optional(v.boolean()),
     source: v.optional(v.union(v.literal("admin"), v.literal("public"))),
     configuration: v.optional(v.any()),
@@ -261,7 +263,8 @@ export default defineSchema({
     .index("by_code", ["code"])
     .index("by_status", ["status"])
     .index("by_archived", ["archived"])
-    .index("by_client", ["clientId"]),
+    .index("by_client", ["clientId"])
+    .index("by_group", ["groupId"]),
 
   quoteCounters: defineTable({
     year: v.number(),
@@ -615,6 +618,8 @@ export default defineSchema({
     deliveryDate: v.optional(v.string()), // Data dostawy YYYY-MM-DD
     acceptanceDate: v.optional(v.string()), // Data akceptacji YYYY-MM-DD
     customLabel: v.optional(v.string()), // Tekst własny / wyróżnik B2B
+    groupId: v.optional(v.string()),
+    groupName: v.optional(v.string()),
     ownerId: v.optional(v.id("users")),
     notes: v.optional(v.string()),
     sharepoint: v.optional(
@@ -640,7 +645,8 @@ export default defineSchema({
     .index("by_client", ["clientId"])
     .index("by_orderNumber", ["orderNumber"])
     .index("by_archived", ["archived"])
-    .index("by_partner", ["partnerId"]),
+    .index("by_partner", ["partnerId"])
+    .index("by_group", ["groupId"]),
 
   checklistTemplates: defineTable({
     name: v.string(),

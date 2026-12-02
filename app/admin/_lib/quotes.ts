@@ -62,6 +62,8 @@ export type Quote = {
   ownerId: Id<"users"> | null;
   /** Legacy snapshot — wpisy sprzed migracji owner→ownerId. Tylko do odczytu. */
   ownerLegacy?: string;
+  groupId?: string;
+  groupName?: string;
   archived?: boolean;
   sharepoint?: SharepointInfo;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
