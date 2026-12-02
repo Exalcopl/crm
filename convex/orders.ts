@@ -159,8 +159,6 @@ export async function convertQuoteToOrderCore(
     clientName: quote.contact.name,
     clientEmail: quote.contact.email,
     clientPhone: quote.contact.phone,
-    deadline: quote.deadline,
-    productionEndDate: quote.deadline,
     ownerId: quote.ownerId || undefined,
     customLabel: quote.customLabel || undefined,
     groupId: quote.groupId || undefined,

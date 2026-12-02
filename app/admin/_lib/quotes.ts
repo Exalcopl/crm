@@ -57,7 +57,7 @@ export type Quote = {
   investment?: InvestmentInfo;
   value: number | null;
   status: QuoteStatus;
-  deadline: string;
+  deadline?: string;
   projectType: ProjectType[];
   ownerId: Id<"users"> | null;
   /** Legacy snapshot — wpisy sprzed migracji owner→ownerId. Tylko do odczytu. */

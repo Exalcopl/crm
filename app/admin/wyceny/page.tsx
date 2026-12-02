@@ -30,8 +30,6 @@ import {
   getProjectTypeStyle,
   QUOTE_STATUSES,
   QUOTE_STATUS_COLORS,
-  deadlineTone,
-  formatDeadline,
   ownerInitials,
   type Quote,
   type QuoteStatus,
@@ -513,7 +511,6 @@ function KanbanCardContent({
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const primaryType = quote.projectType[0];
   const primaryStyle = primaryType ? getProjectTypeStyle(projectTypes, primaryType) : null;
-  const tone = deadlineTone(quote.deadline);
   const hasValue = quote.value !== null;
   const ownerName = useOwnerName(quote);
   const customLabel = quote.customLabel;
@@ -614,10 +611,6 @@ function KanbanCardContent({
             <span className="kanban-card-value-empty-label">brak kwoty</span>
           </button>
         )}
-        <span className={`kanban-chip kanban-chip-deadline tone-${tone}`}>
-          <I.cal s={11} />
-          {formatDeadline(quote.deadline)}
-        </span>
       </div>
       {quote.status === "Zrobione" && !overlay && onArchive && (
         <button

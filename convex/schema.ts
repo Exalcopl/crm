@@ -211,7 +211,7 @@ export default defineSchema({
       v.literal("Pomiary i uzgodnienia"),
       v.literal("Zrobione"),
     ),
-    deadline: v.string(),
+    deadline: v.optional(v.string()),
     projectType: v.array(v.string()),
     ownerId: v.union(v.id("users"), v.null()),
     ownerLegacy: v.optional(v.string()),

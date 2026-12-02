@@ -57,6 +57,9 @@ export const _runBatchAndConvert = internalMutation({
       if (q.value !== null) {
         throw new Error("Nowa wycena z createBatch powinna mieć value === null");
       }
+      if (q.deadline !== undefined) {
+        throw new Error(`Nowa wycena nie powinna mieć terminu, otrzymano: ${q.deadline}`);
+      }
     }
 
     // 3. Niezależna konwersja obu wycen na zlecenia

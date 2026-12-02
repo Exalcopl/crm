@@ -1331,12 +1331,11 @@
     minmax(180px, 1.4fr)
     minmax(150px, 175px)
     minmax(110px, 130px)
-    minmax(110px, 130px)
     64px;
   align-items: center;
   gap: 14px;
   padding: 0 18px;
-  min-width: 980px;
+  min-width: 860px;
 }
 
 .quote-list--with-actions .quote-list-header,
@@ -1347,10 +1346,9 @@
     minmax(180px, 1.4fr)
     minmax(150px, 175px)
     minmax(110px, 130px)
-    minmax(110px, 130px)
     64px
     115px;
-  min-width: 1095px;
+  min-width: 975px;
 }
 
 .quote-list-header {

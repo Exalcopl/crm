@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { action, internalAction } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { normalizeOcrItems, type RawOcrPayload } from "./_lib/ocrNormalize";
 
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MS = [500, 1500, 4500];
@@ -950,12 +951,41 @@ export const runOcrForFile = action({
     ];
 
 
-    const promptText = `Przeanalizuj ten dokument oferty/wyceny i wyodrębnij WYŁĄCZNIE listę pozycji z oferty.
+    const promptText = `Jesteś ekspertem od analizy ofert handlowych (stolarka aluminiowa, zadaszenia, pergole, osłony okienne, ogrodzenia, montaż).
+Twoim zadaniem jest wyodrębnić z dokumentu WSZYSTKIE pozycje oferty, niezależnie od tego, jak są przedstawione.
 
-Zasady:
-- Pomijaj dane firmy, odbiorcy, nagłówki dokumentu, warunki handlowe, uwagi oraz wiersze podsumowania (np. "Razem", "Suma netto", "Do zapłaty").
-- Wartości liczbowe (ilosc, cena_netto, wartosc_netto) zwracaj jako czyste liczby z kropką dziesiętną (bez spacji i symboli walut/jednostek), a jeśli danej wartości nie ma — ustaw null.
-- Zwróć TYLKO czysty JSON (bez znaczników markdown, bez \`\`\`json), w dokładnie tej strukturze:
+GDZIE SZUKAĆ POZYCJI — dokument może mieć dowolną strukturę:
+- tabela z kolumnami (Lp., opis, ilość, j.m., cena, wartość),
+- lista wypunktowana lub numerowana (•, -, *, 1., a), I.),
+- akapity opisowe, w których każdy oferowany element / usługa to osobna pozycja,
+- zestawienia konstrukcji (np. "Okno O1 1200x1500 – 3 szt."), karty produktowe, rysunki z opisami,
+- pozycje rozłożone na wiele stron lub kontynuowane w kolejnych tabelach.
+Przeanalizuj CAŁY dokument, wszystkie strony.
+
+CO JEST POZYCJĄ:
+- każdy oferowany produkt, konstrukcja, element, materiał lub usługa (np. montaż, transport, demontaż, obróbki, projekt),
+- jeżeli pozycja ma podpunkty techniczne (wymiary, kolor, szyba, system, okucia), połącz je w jeden opis tej pozycji — NIE twórz z nich osobnych pozycji.
+
+CZEGO NIE TRAKTOWAĆ JAKO POZYCJI:
+- dane sprzedawcy i nabywcy, nagłówki, stopki, numer i data oferty,
+- warunki płatności, termin realizacji, gwarancja, ważność oferty, uwagi ogólne,
+- wiersze podsumowań ("Razem", "Suma", "Netto", "VAT", "Brutto", "Do zapłaty", "Rabat razem").
+
+ZASADY DANYCH:
+- "opis": pełny, zwięzły opis pozycji po polsku (nazwa + kluczowe parametry: wymiary, kolor, system), bez zbędnych powtórzeń.
+- "ilosc": liczba; jeśli brak ilości, a pozycja to pojedynczy element/usługa — wpisz 1.
+- "jednostka": np. "szt.", "kpl", "m2", "mb", "usł."; jeśli brak — null.
+- "cena_netto": cena jednostkowa NETTO; jeśli w dokumencie są tylko ceny brutto, przelicz na netto dzieląc przez (1 + stawka VAT) i podaj wynik.
+- "wartosc_netto": wartość NETTO pozycji (ilość × cena netto) albo wartość podana w dokumencie.
+- Liczby zwracaj jako czyste liczby z kropką dziesiętną (np. 12500.50), bez spacji, walut i jednostek.
+- Jeżeli danej wartości nie ma w dokumencie — ustaw null. NIE wymyślaj cen.
+- Rabat przypisany do konkretnej pozycji uwzględnij w jej cenie; rabat ogólny pomiń.
+- Warianty i opcje oznacz na początku opisu: "[Wariant A] ...", "[Opcja] ...".
+
+CENA CAŁOŚCIOWA:
+- Jeżeli pozycje NIE mają indywidualnych cen, a dokument podaje jedną cenę za całość, zwróć ją w polu "cena_calosciowa_netto" (netto, liczba). W przeciwnym razie ustaw null.
+
+Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
 
 {
   "pozycje": [
@@ -963,12 +993,15 @@ Zasady:
       "lp": 1,
       "opis": "opis pozycji",
       "ilosc": liczba_lub_null,
-      "jednostka": "jednostka miary lub null",
-      "cena_netto": wartosc_liczbowa_lub_null,
-      "wartosc_netto": wartosc_liczbowa_lub_null
+      "jednostka": "jednostka lub null",
+      "cena_netto": liczba_lub_null,
+      "wartosc_netto": liczba_lub_null
     }
-  ]
-}`;
+  ],
+  "cena_calosciowa_netto": liczba_lub_null
+}
+
+Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null}`;
 
     let rawText = "";
 
@@ -1007,6 +1040,8 @@ Zasady:
             ],
             generationConfig: {
               responseMimeType: "application/json",
+              temperature: 0,
+              maxOutputTokens: 16000,
             },
           }),
         });
@@ -1062,7 +1097,7 @@ Zasady:
           },
           body: JSON.stringify({
             model: modelName,
-            max_tokens: 4096,
+            max_tokens: modelName.includes("3-5-sonnet") ? 8192 : 16000,
             messages: [
               {
                 role: "user",
@@ -1167,28 +1202,7 @@ Zasady:
       return { raw };
     }
 
-    function parseNumeric(val: unknown): number | null {
-      if (typeof val === "number" && !isNaN(val)) return val;
-      if (val == null) return null;
-      const str = String(val)
-        .replace(/\s+/g, "")
-        .replace(/PLN|EUR|USD|zł|szt\.|szt|m2|kg|m/gi, "")
-        .replace(/,/g, ".");
-      const num = parseFloat(str);
-      return isNaN(num) ? null : num;
-    }
-
-    const ocrJson = cleanAndParseJson(rawText) as Record<string, unknown> & {
-      podsumowanie?: { netto?: unknown; vat?: unknown; brutto?: unknown; waluta?: string | null } | null;
-      pozycje?: Array<{
-        lp?: unknown;
-        opis?: unknown;
-        ilosc?: unknown;
-        jednostka?: unknown;
-        cena_netto?: unknown;
-        wartosc_netto?: unknown;
-      }> | null;
-    };
+    const ocrJson = cleanAndParseJson(rawText) as Record<string, unknown> & RawOcrPayload;
 
     // Save raw OCR result (legacy table kept for backward compat)
     await ctx.runMutation(internal.quoteOcr._saveResult, {
@@ -1199,41 +1213,19 @@ Zasady:
     });
 
     // Build structured quoteVersion entry
-    const podsumowanie = ocrJson.podsumowanie ?? null;
     const vatRate = quote?.vatRate ?? 23;
-
-    const items = Array.isArray(ocrJson.pozycje)
-      ? ocrJson.pozycje.map((p, idx) => {
-          const quantity = parseNumeric(p.ilosc);
-          const priceNetto = parseNumeric(p.cena_netto);
-          const parsedVal = parseNumeric(p.wartosc_netto);
-          const valueNetto =
-            parsedVal != null
-              ? parsedVal
-              : quantity != null && priceNetto != null
-                ? Number((quantity * priceNetto).toFixed(2))
-                : null;
-          return {
-            lp: parseNumeric(p.lp) ?? idx + 1,
-            description: p.opis != null ? String(p.opis).trim() : "",
-            quantity,
-            unit: p.jednostka != null && String(p.jednostka).trim() ? String(p.jednostka).trim() : undefined,
-            priceNetto,
-            valueNetto,
-          };
-        })
-      : [];
-
-    const itemsSumNetto = Number(
-      items.reduce((sum, it) => sum + (it.valueNetto ?? 0), 0).toFixed(2),
+    const { items, valueNetto, valueVat, valueBrutto } = normalizeOcrItems(
+      ocrJson,
+      vatRate,
     );
-    const valueNetto =
-      items.length > 0 ? itemsSumNetto : (parseNumeric(podsumowanie?.netto) ?? 0);
-    const valueVat = Number(((valueNetto * vatRate) / 100).toFixed(2));
-    const valueBrutto = Number((valueNetto + valueVat).toFixed(2));
 
     // Extract additional structured data if present
-    const { pozycje: _p, podsumowanie: _s, ...additionalData } = ocrJson;
+    const {
+      pozycje: _p,
+      podsumowanie: _s,
+      cena_calosciowa_netto: _c,
+      ...additionalData
+    } = ocrJson;
 
     await ctx.runMutation(internal.quoteVersions._saveOcrVersion, {
       quoteId,

@@ -10,8 +10,6 @@ import {
   getProjectTypeStyle,
   QUOTE_STATUSES,
   QUOTE_STATUS_COLORS,
-  deadlineTone,
-  formatDeadline,
   ownerInitials,
   type Quote,
 } from "../_lib/quotes";
@@ -27,7 +25,6 @@ type SortColumn =
   | "projectType"
   | "status"
   | "value"
-  | "deadline"
   | "owner";
 type SortState = { column: SortColumn; dir: "asc" | "desc" };
 
@@ -44,7 +41,7 @@ export function QuoteListView({
   onArchive?: (quote: Quote) => void;
   archivingId?: Id<"quotes"> | null;
 }) {
-  const [sort, setSort] = useState<SortState>({ column: "deadline", dir: "asc" });
+  const [sort, setSort] = useState<SortState>({ column: "id", dir: "desc" });
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const ownerMap = useOwnerNamesMap();
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
@@ -68,9 +65,6 @@ export function QuoteListView({
           break;
         case "value":
           cmp = (a.value ?? -Infinity) - (b.value ?? -Infinity);
-          break;
-        case "deadline":
-          cmp = a.deadline.localeCompare(b.deadline);
           break;
         case "owner":
           cmp = resolveOwnerName(a, ownerMap).localeCompare(
@@ -131,7 +125,6 @@ export function QuoteListView({
           onSort={toggleSort}
           align="right"
         />
-        <SortHeader label="Termin" column="deadline" sort={sort} onSort={toggleSort} />
         <SortHeader
           label="Opiekun"
           column="owner"
@@ -269,7 +262,6 @@ function QuoteListRow({
 }) {
   const router = useRouter();
   const statusColor = QUOTE_STATUS_COLORS[quote.status];
-  const tone = deadlineTone(quote.deadline);
   const hasValue = quote.value !== null;
   const ownerName = useOwnerName(quote);
   const go = () => router.push(`/admin/wyceny/${encodeURIComponent(quote.id)}`);
@@ -373,12 +365,6 @@ function QuoteListRow({
         ) : (
           <span className="quote-list-value-empty">— brak —</span>
         )}
-      </div>
-      <div className="quote-list-cell">
-        <span className={`kanban-chip kanban-chip-deadline tone-${tone}`}>
-          <I.cal s={11} />
-          {formatDeadline(quote.deadline)}
-        </span>
       </div>
       <div className="quote-list-cell quote-list-cell-owner align-center">
         <span

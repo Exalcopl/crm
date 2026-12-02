@@ -13,9 +13,6 @@ import {
   getProjectTypeStyle,
   QUOTE_STATUSES,
   QUOTE_STATUS_COLORS,
-  deadlineDaysFromToday,
-  deadlineTone,
-  formatDeadline,
   ownerInitials,
   type Quote,
   type QuoteItem,
@@ -1397,15 +1394,6 @@ function formatPLN(value: number): string {
   });
 }
 
-function deadlineRelative(iso: string): string {
-  const days = deadlineDaysFromToday(iso);
-  if (days === 0) return "dziś";
-  if (days === 1) return "jutro";
-  if (days === -1) return "wczoraj";
-  if (days > 0) return `za ${days} dni`;
-  return `${Math.abs(days)} dni temu`;
-}
-
 function SharepointRibbonBtn({
   quote,
   disabled,
@@ -1646,7 +1634,6 @@ function QuoteDetailHeader({
   }
 
   const hasValue = quote.value !== null && quote.value !== undefined;
-  const tone = deadlineTone(quote.deadline);
 
   return (
     <div className="quote-detail-header" style={{ padding: "12px 16px 10px", gap: 10 }}>
@@ -1873,14 +1860,6 @@ function QuoteDetailHeader({
                   )}
                 </div>
               )}
-            </div>
-          </div>
-          <div className="quote-detail-meta-divider" />
-          <div className="quote-detail-meta-item">
-            <div className="quote-detail-meta-label" style={{ fontSize: 10 }}>Termin</div>
-            <div className={`quote-detail-meta-value tone-${tone}`}>
-              <span className="quote-detail-meta-num" style={{ fontSize: 13 }}>{formatDeadline(quote.deadline)}</span>
-              <span className="quote-detail-meta-unit" style={{ fontSize: 10 }}>{deadlineRelative(quote.deadline)}</span>
             </div>
           </div>
           <div className="quote-detail-meta-divider" />
@@ -2182,7 +2161,6 @@ function QuoteInfoCard({ quote, archived }: { quote: Quote; archived: boolean })
 }
 
 function QuoteMetaCard({ quote, archived }: { quote: Quote; archived: boolean }) {
-  const tone = deadlineTone(quote.deadline);
   const hasValue = quote.value !== null;
   const ownerName = useOwnerName(quote);
 
@@ -2200,14 +2178,6 @@ function QuoteMetaCard({ quote, archived }: { quote: Quote; archived: boolean })
             ) : (
               <span className="quote-detail-meta-empty">— brak —</span>
             )}
-          </div>
-        </div>
-        <div style={{ borderTop: "1px solid var(--border-subtle)" }} />
-        <div className="quote-detail-meta-item">
-          <div className="quote-detail-meta-label">Termin</div>
-          <div className={`quote-detail-meta-value tone-${tone}`} style={{ borderBottom: "none", paddingBottom: 0 }}>
-            <span className="quote-detail-meta-num">{formatDeadline(quote.deadline)}</span>
-            <span className="quote-detail-meta-unit" style={{ marginLeft: "4px" }}>{deadlineRelative(quote.deadline)}</span>
           </div>
         </div>
         <div style={{ borderTop: "1px solid var(--border-subtle)" }} />

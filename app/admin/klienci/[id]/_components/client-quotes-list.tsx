@@ -8,8 +8,6 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "@/app/admin/_lib/icons";
 import {
   QUOTE_STATUS_COLORS,
-  deadlineTone,
-  formatDeadline,
   getProjectTypeStyle,
   type Quote,
 } from "@/app/admin/_lib/quotes";
@@ -142,11 +140,6 @@ export function ClientQuotesList({ clientId }: { clientId: Id<"clients"> }) {
                 ) : (
                   <span className="client-list-muted">—</span>
                 )}
-              </div>
-              <div
-                className={`client-detail-quotes-deadline tone-${deadlineTone(q.deadline)}`}
-              >
-                {formatDeadline(q.deadline)}
               </div>
             </Link>
           ))}

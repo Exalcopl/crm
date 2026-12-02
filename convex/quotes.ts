@@ -203,7 +203,7 @@ export const create = mutation({
     contact: CONTACT_VALUE,
     value: v.union(v.number(), v.null()),
     status: STATUS_VALUES,
-    deadline: v.string(),
+    deadline: v.optional(v.string()),
     projectType: v.array(PROJECT_TYPE_VALUE),
     ownerId: v.union(v.id("users"), v.null()),
     configuration: v.optional(v.any()),
@@ -224,7 +224,7 @@ export const create = mutation({
       contact: { name: string; street?: string; postalCity?: string; phone?: string; email?: string };
       value: number | null;
       status: string;
-      deadline: string;
+      deadline?: string;
       projectType: string[];
       ownerId: Id<"users"> | null;
       configuration?: unknown;
@@ -294,12 +294,6 @@ export const create = mutation({
   },
 });
 
-function defaultQuoteDeadline(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 14);
-  return d.toISOString().slice(0, 10);
-}
-
 function generateGroupId(): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
@@ -365,7 +359,6 @@ export async function createQuoteBatchCore(
   }
 
   const createdAt = Date.now();
-  const deadline = defaultQuoteDeadline();
   const clientId = await ctx.runMutation(internal.clients.getOrCreate, {
     contact: args.contact,
   });
@@ -412,7 +405,6 @@ export async function createQuoteBatchCore(
       contact: args.contact,
       value: null,
       status: args.status,
-      deadline,
       projectType: projectTypeArr,
       ownerId: args.ownerId,
       groupId,
@@ -572,10 +564,6 @@ export const createFromLead = internalMutation({
     const projectTypeArr = [args.projectType];
     const code = await generateCode(ctx, projectTypeArr, createdAt);
 
-    const deadlineDate = new Date();
-    deadlineDate.setDate(deadlineDate.getDate() + 14);
-    const deadline = deadlineDate.toISOString().slice(0, 10);
-
     const uploadToken = generateUploadToken();
 
     const quoteId: Id<"quotes"> = await ctx.db.insert("quotes", {
@@ -584,7 +572,6 @@ export const createFromLead = internalMutation({
       contact,
       value: null,
       status: "Do zrobienia",
-      deadline,
       projectType: projectTypeArr,
       ownerId: null,
       archived: false,
@@ -740,11 +727,7 @@ export const createPublic = mutation({
     const deadline =
       args.deadline && /^\d{4}-\d{2}-\d{2}$/.test(args.deadline)
         ? args.deadline
-        : (() => {
-            const d = new Date();
-            d.setDate(d.getDate() + 14);
-            return d.toISOString().slice(0, 10);
-          })();
+        : undefined;
 
     const uploadToken = generateUploadToken();
 
