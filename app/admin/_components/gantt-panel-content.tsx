@@ -69,16 +69,18 @@ const STAGE_META: Record<
     border: string;
     gradient: string;
     shadow: string;
+    barTextColor?: string;
     isSingleDay?: boolean;
   }
 > = {
   kompletacja: {
     label: "Kompletacja",
     shortLabel: "komp.",
-    color: "#a78bfa",
-    border: "#8b5cf6",
-    gradient: "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)",
-    shadow: "0 2px 6px rgba(124, 58, 237, 0.3)",
+    color: "#facc15",
+    border: "#eab308",
+    gradient: "linear-gradient(135deg, #facc15 0%, #eab308 100%)",
+    shadow: "0 2px 6px rgba(234, 179, 8, 0.35)",
+    barTextColor: "#111827",
   },
   production: {
     label: "Produkcja",
@@ -1317,7 +1319,7 @@ export function GanttPanelContent({
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {[
                         { id: "all", label: "Wszystkie" },
-                        { id: "kompletacja", label: "Kompletacja", color: "#7c3aed" },
+                        { id: "kompletacja", label: "Kompletacja", color: "#ca8a04" },
                         { id: "production", label: "Produkcja", color: "#ea580c" },
                         { id: "delivery", label: "Odbiór", color: "#0284c7" },
                         { id: "assembly", label: "Montaż", color: "#059669" },
@@ -1531,57 +1533,23 @@ export function GanttPanelContent({
                       ↗
                     </button>
                   </div>
-                  {/* Bottom line: subtle order number (when customLabel exists) + dates + actions */}
+                  {/* Bottom line: subtle order number (when customLabel exists) + actions */}
                   <div style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
                     {customLabel && (
-                      <>
-                        <span
-                          style={{
-                            fontFamily: "var(--mono)",
-                            fontSize: 9.5,
-                            fontWeight: 500,
-                            color: "#6e7681",
-                            whiteSpace: "nowrap",
-                            flexShrink: 0,
-                          }}
-                        >
-                          {order.orderNumber}
-                        </span>
-                        <span style={{ color: "#30363d", fontSize: 10 }}>·</span>
-                      </>
+                      <span
+                        style={{
+                          fontFamily: "var(--mono)",
+                          fontSize: 9.5,
+                          fontWeight: 500,
+                          color: "#6e7681",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {order.orderNumber}
+                      </span>
                     )}
-                    {/* Compact stage dots */}
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: 5, overflow: "hidden" }}>
-                      {kompDates && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.kompletacja.color, fontWeight: 600, whiteSpace: "nowrap" }}>
-                          <span style={{ width: 5, height: 5, borderRadius: 1, background: STAGE_META.kompletacja.border }} />
-                          {getDaysDiff(kompDates.start, kompDates.end) + 1}d kmp
-                        </span>
-                      )}
-                      {prodDates && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.production.color, fontWeight: 600, whiteSpace: "nowrap" }}>
-                          <span style={{ width: 5, height: 5, borderRadius: 1, background: STAGE_META.production.border }} />
-                          {getDaysDiff(prodDates.start, prodDates.end) + 1}d prd
-                        </span>
-                      )}
-                      {delivDate && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.delivery.color, fontWeight: 600, whiteSpace: "nowrap" }}>
-                          <span style={{ width: 5, height: 5, borderRadius: "50%", background: STAGE_META.delivery.border }} />
-                          odb
-                        </span>
-                      )}
-                      {asmDates && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 2.5, fontSize: 9, color: STAGE_META.assembly.color, fontWeight: 600, whiteSpace: "nowrap" }}>
-                          <span style={{ width: 5, height: 5, borderRadius: 1, background: STAGE_META.assembly.border }} />
-                          {getDaysDiff(asmDates.start, asmDates.end) + 1}d mnt
-                        </span>
-                      )}
-                      {!earliestStageDate && (
-                        <span style={{ fontSize: 9, color: "#475569", fontWeight: 500, whiteSpace: "nowrap" }}>
-                          niezaplanowane
-                        </span>
-                      )}
-                    </div>
                     {/* Actions */}
                     <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
                       <button
@@ -2042,9 +2010,9 @@ export function GanttPanelContent({
                             display: "flex",
                             alignItems: "center",
                             padding: isSingle ? "0 4px" : "0 7px",
-                            color: "white",
+                            color: meta.barTextColor || "white",
                             fontSize: geom.fontSize,
-                            fontWeight: 600,
+                            fontWeight: 700,
                             cursor: isAxisTarget ? "crosshair" : "grab",
                             pointerEvents: isAxisTarget ? "none" : "auto",
                             userSelect: "none",
@@ -2091,19 +2059,63 @@ export function GanttPanelContent({
                           )}
                           <span
                             style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              gap: 5,
                               overflow: "hidden",
-                              textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
                               flex: 1,
-                              textAlign: "center",
+                              minWidth: 0,
                               pointerEvents: "none",
                             }}
                           >
-                            {isMutatingThis
-                              ? "⏳"
-                              : isSingle
-                                ? "🚚 Odb."
-                                : order.customLabel || order.orderNumber}
+                            {isMutatingThis ? (
+                              "⏳"
+                            ) : isSingle ? (
+                              <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: "0.03em" }}>
+                                ODBIÓR
+                              </span>
+                            ) : bar.width < 130 ? (
+                              <span
+                                style={{
+                                  fontSize: 9.5,
+                                  fontWeight: 800,
+                                  letterSpacing: "0.03em",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                }}
+                              >
+                                {meta.label.toUpperCase()}
+                              </span>
+                            ) : (
+                              <>
+                                <span
+                                  style={{
+                                    padding: "1px 5px",
+                                    borderRadius: 3,
+                                    fontSize: 8.5,
+                                    fontWeight: 800,
+                                    letterSpacing: "0.04em",
+                                    background: meta.barTextColor
+                                      ? "rgba(0, 0, 0, 0.16)"
+                                      : "rgba(0, 0, 0, 0.28)",
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  {meta.label.toUpperCase()}
+                                </span>
+                                <span
+                                  style={{
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {order.customLabel || order.orderNumber}
+                                </span>
+                              </>
+                            )}
                           </span>
                           {!isSingle && (
                             <div
@@ -2148,7 +2160,7 @@ export function GanttPanelContent({
                           alignItems: "center",
                           justifyContent: "center",
                           padding: "0 8px",
-                          color: "#ffffff",
+                          color: STAGE_META[ghostPreview.stage].barTextColor || "#ffffff",
                           fontSize: 10.5,
                           fontWeight: 700,
                           pointerEvents: "none",
@@ -2266,14 +2278,14 @@ export function GanttPanelContent({
                     display: "flex",
                     alignItems: "center",
                     gap: 4,
-                    color: isSelected ? "#ffffff" : "#c4b5fd",
+                    color: isSelected ? "#ffffff" : "#fde047",
                     fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? "rgba(139, 92, 246, 0.18)" : "transparent",
+                    background: isSelected ? "rgba(234, 179, 8, 0.2)" : "transparent",
                     padding: isSelected ? "2px 6px" : "0",
                     borderRadius: 4,
                   }}>
-                    <Calendar size={11} style={{ color: "#a78bfa" }} />
-                    <span>Kompletacja: <strong style={{ color: "#c4b5fd", fontWeight: 700 }}>{formatTooltipDate(kDates.start)} – {formatTooltipDate(kDates.end)}</strong></span>
+                    <Calendar size={11} style={{ color: "#facc15" }} />
+                    <span>Kompletacja: <strong style={{ color: "#fde047", fontWeight: 700 }}>{formatTooltipDate(kDates.start)} – {formatTooltipDate(kDates.end)}</strong></span>
                   </div>
                 );
               })()}
