@@ -62,6 +62,7 @@ export type CustomList = {
   items: ChecklistItem[];
   startDate?: string;
   endDate?: string;
+  done?: boolean;
 };
 
 
@@ -654,7 +655,11 @@ export function CustomChecklistsHeader({
                   </span>
 
                   {(() => {
-                    const badge = getDeadlineBadge(list.startDate, list.endDate, totalCount > 0 && doneCount === totalCount);
+                    const badge = getDeadlineBadge(
+                      list.startDate,
+                      list.endDate,
+                      totalCount > 0 ? doneCount === totalCount : Boolean(list.done)
+                    );
                     if (!badge) return null;
                     return (
                       <span

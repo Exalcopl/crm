@@ -366,10 +366,20 @@ function OrderGanttChecklists({ orderId }: { orderId: Id<"orders"> }) {
       return items;
     }
 
+    // Wszystkie potomki (łącznie z zarchiwizowanymi) — ukończone zadania są auto-archiwizowane
+    // po 10 dniach, więc lista może być pusta mimo że wszystko zostało zrobione.
+    function allDescendants(parentId: Id<"orderPreProdSteps">): typeof steps {
+      const kids = steps.filter((s) => s.parentId === parentId);
+      return kids.flatMap((k) => [k, ...allDescendants(k._id)]);
+    }
+
     return roots.map((root, i) => {
       const items = buildTreeItems(root._id, 0);
+      const descendants = allDescendants(root._id);
+      const done = root.done || (descendants.length > 0 && descendants.every((d) => d.done));
 
       return {
+        done,
         id: root._id,
         title: root.title,
         color: COLOR_PALETTE[i % COLOR_PALETTE.length].hex,
