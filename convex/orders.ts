@@ -224,10 +224,6 @@ export const create = mutation({
     quoteVersionId: v.optional(v.id("quoteVersions")),
   },
   handler: async (ctx, args) => {
-    if (true as boolean) {
-      throw new Error("Ręczne utworzenie zlecenia w tym miejscu nie jest możliwe.");
-    }
-
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 
@@ -430,10 +426,6 @@ export const createStandalone = mutation({
     initialNotes: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args): Promise<Id<"orders">> => {
-    if (true as boolean) {
-      throw new Error("Ręczne utworzenie zlecenia w tym miejscu nie jest możliwe.");
-    }
-
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 

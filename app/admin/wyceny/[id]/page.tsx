@@ -29,7 +29,6 @@ import { HelperQuestionsView, countAnsweredQuestions } from "./_components/helpe
 import { QuoteFileBrowser } from "./_components/quote-file-browser";
 import { SharePointOcrModal } from "./_components/sharepoint-ocr-modal";
 import { QuoteNotesFeed } from "./_components/quote-notes-feed";
-import { CreationBlockedModal } from "../../_components/creation-blocked-modal";
 
 type DetailTab = "szczegoly" | "pliki" | "pytania" | "pomiary" | "aktywnosc" | "powiazane";
 
@@ -217,10 +216,14 @@ export default function QuoteDetailPage({
           onConfirm={() => void confirmArchive()}
         />
       )}
-      {confirmOrderOpen && (
-        <CreationBlockedModal
-          kind="order"
-          onClose={() => setConfirmOrderOpen(false)}
+      {confirmOrderOpen && (acceptedVersion || quote.value != null) && (
+        <ConfirmOrderModal
+          quoteId={quote.id}
+          clientName={quote.contact.name}
+          orderValue={acceptedVersion?.valueNetto ?? quote.value ?? 0}
+          onCancel={() => setConfirmOrderOpen(false)}
+          onConfirm={() => void confirmCreateOrder()}
+          isLoading={isCreatingOrder}
         />
       )}
     </>
@@ -524,7 +527,7 @@ function QuoteDetailRibbon({
           <RibbonBtn
             icon={<I.box s={22} />}
             label="Stwórz zlecenie"
-            disabled={disabled}
+            disabled={disabled || (!acceptedVersion && quote.value == null)}
             onClick={onCreateOrder}
           />
         )}

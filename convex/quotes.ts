@@ -238,12 +238,6 @@ export const create = mutation({
       customLabel?: string;
     },
   ): Promise<{ _id: Id<"quotes">; code: string }> => {
-    if (true as boolean) {
-      throw new Error(
-        "Ręczne utworzenie nowej szansy sprzedaży (wyceny) w tym miejscu nie jest możliwe.",
-      );
-    }
-
     const callerId = await getAuthUserId(ctx);
     if (!callerId) throw new Error("Brak autoryzacji");
 

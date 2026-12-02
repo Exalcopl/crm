@@ -46,7 +46,6 @@ import {
 import { QuoteListView } from "../_components/quote-list";
 import { UserFilterBar } from "../_components/user-filter-bar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
-import { CreationBlockedModal } from "../_components/creation-blocked-modal";
 
 type WycenyViewMode = "kanban" | "lista";
 
@@ -574,7 +573,6 @@ export default function WycenyPage() {
   const router = useRouter();
   const [wycenyView, setWycenyView] = useState<WycenyViewMode>("kanban");
   const [groupByStatus, setGroupByStatus] = useState<boolean>(true);
-  const [blockedOpen, setBlockedOpen] = useState(false);
 
   return (
     <>
@@ -583,18 +581,12 @@ export default function WycenyPage() {
         onViewChange={setWycenyView}
         groupByStatus={groupByStatus}
         onToggleGroupByStatus={() => setGroupByStatus((prev) => !prev)}
-        onNewQuote={() => setBlockedOpen(true)}
+        onNewQuote={() => router.push("/admin/wyceny/nowa")}
         onArchive={() => router.push("/admin/archiwum")}
       />
       <main className="fluent-content">
         <WycenyView view={wycenyView} groupByStatus={groupByStatus} />
       </main>
-      {blockedOpen && (
-        <CreationBlockedModal
-          kind="quote"
-          onClose={() => setBlockedOpen(false)}
-        />
-      )}
     </>
   );
 }
