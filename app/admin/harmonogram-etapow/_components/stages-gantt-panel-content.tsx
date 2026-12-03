@@ -721,7 +721,36 @@ export function StagesGanttPanelContent({
     activePhase: StageKind;
     rect: DOMRect;
   } | null>(null);
+  const [editingTooltipPhase, setEditingTooltipPhase] = useState<{
+    stageId: Id<"orderProductionStages">;
+    phase: StageKind;
+    start: string;
+    end: string;
+  } | null>(null);
+  const editingTooltipPhaseRef = useRef(editingTooltipPhase);
+  editingTooltipPhaseRef.current = editingTooltipPhase;
   const itemStageCloseTimeoutRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!editingTooltipPhase) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setEditingTooltipPhase(null);
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-item-stage-tooltip]")) {
+        setEditingTooltipPhase(null);
+        setHoveredItemStage(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [editingTooltipPhase]);
 
   const stagesByOrder = useMemo(() => {
     const map = new Map<string, typeof productionStages>();
@@ -3137,7 +3166,7 @@ export function StagesGanttPanelContent({
                               }
                             }}
                             onMouseEnter={(e) => {
-                              if (itemStageDrag || isPlanning) return;
+                              if (itemStageDrag || isPlanning || editingTooltipPhaseRef.current) return;
                               if (itemStageCloseTimeoutRef.current) {
                                 clearTimeout(itemStageCloseTimeoutRef.current);
                               }
@@ -3150,7 +3179,9 @@ export function StagesGanttPanelContent({
                             }}
                             onMouseLeave={() => {
                               itemStageCloseTimeoutRef.current = setTimeout(() => {
-                                setHoveredItemStage(null);
+                                if (!editingTooltipPhaseRef.current) {
+                                  setHoveredItemStage(null);
+                                }
                               }, 220);
                             }}
                             style={{
@@ -3858,18 +3889,23 @@ export function StagesGanttPanelContent({
 
         return (
           <div
+            data-item-stage-tooltip="1"
             onMouseEnter={() => {
               if (itemStageCloseTimeoutRef.current) {
                 clearTimeout(itemStageCloseTimeoutRef.current);
               }
             }}
-            onMouseLeave={() => setHoveredItemStage(null)}
+            onMouseLeave={() => {
+              if (!editingTooltipPhaseRef.current) {
+                setHoveredItemStage(null);
+              }
+            }}
             style={{
               position: "fixed",
               left,
               top,
               transform: placeAbove ? "translateY(-100%)" : undefined,
-              width: 340,
+              width: 360,
               maxWidth: "calc(100vw - 24px)",
               background: "#161b22",
               border: `1px solid ${STAGE_META[activePhase].border}`,
@@ -3894,50 +3930,196 @@ export function StagesGanttPanelContent({
                 const meta = STAGE_META[pk];
                 const r = phases[pk];
                 const isActive = pk === activePhase;
+                const isEditingThis =
+                  editingTooltipPhase?.stageId === stage._id &&
+                  editingTooltipPhase.phase === pk;
+
+                const saveEditedPhase = () => {
+                  if (!editingTooltipPhase) return;
+                  const s = editingTooltipPhase.start;
+                  const e = pk === "delivery" ? s : editingTooltipPhase.end || s;
+                  if (!s) {
+                    toast.error("Wybierz datę");
+                    return;
+                  }
+                  if (s > e) {
+                    toast.error("Data początkowa nie może być późniejsza niż końcowa");
+                    return;
+                  }
+                  const nextRange = { start: s, end: e };
+                  setLocalItemStagePhases((prev) => ({
+                    ...prev,
+                    [stage._id]: {
+                      ...(prev[stage._id] ?? {}),
+                      [pk]: nextRange,
+                    },
+                  }));
+                  setEditingTooltipPhase(null);
+                  setMutatingItemStageId(stage._id);
+                  const payload = buildUpdateDatesPayload(stage._id, { [pk]: nextRange });
+                  void updateItemStageDatesMut(payload)
+                    .then(() => toast.success(`Zapisano termin: ${meta.label}`))
+                    .catch((err) => toast.error(err instanceof Error ? err.message : "Błąd zapisu terminu"))
+                    .finally(() => setMutatingItemStageId(null));
+                };
+
                 return (
                   <div
                     key={pk}
                     style={{
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
+                      flexDirection: "column",
+                      gap: 4,
                       fontSize: 11,
-                      padding: "2px 4px",
+                      padding: "3px 5px",
                       borderRadius: 4,
-                      background: isActive ? "rgba(56, 139, 253, 0.14)" : "transparent",
+                      background: isEditingThis
+                        ? "rgba(56, 139, 253, 0.2)"
+                        : isActive
+                          ? "rgba(56, 139, 253, 0.14)"
+                          : "transparent",
                     }}
                   >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: isActive ? "#ffffff" : "#8b949e", fontWeight: isActive ? 700 : 500 }}>
-                      <span style={{ width: 7, height: 7, borderRadius: "50%", background: meta.color }} />
-                      {meta.label}
-                    </span>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <span style={{ color: r ? "#e6edf3" : "#6e7681", fontWeight: r ? 600 : 400 }}>
-                        {r
-                          ? pk === "delivery"
-                            ? formatTooltipDate(r.start)
-                            : `${formatTooltipDate(r.start)} – ${formatTooltipDate(r.end)}`
-                          : "—"}
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: isActive || isEditingThis ? "#ffffff" : "#8b949e", fontWeight: isActive || isEditingThis ? 700 : 500 }}>
+                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: meta.color }} />
+                        {meta.label}
                       </span>
-                      {r && (
+
+                      {!isEditingThis && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <button
+                            type="button"
+                            title="Kliknij, aby ustawić lub zmienić zakres dat"
+                            onClick={() => {
+                              const defaultStart = r?.start || todayStr;
+                              const defaultEnd = pk === "delivery" ? defaultStart : r?.end || addDays(defaultStart, 4);
+                              setEditingTooltipPhase({
+                                stageId: stage._id,
+                                phase: pk,
+                                start: defaultStart,
+                                end: defaultEnd,
+                              });
+                            }}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              padding: "1px 4px",
+                              borderRadius: 3,
+                              cursor: "pointer",
+                              color: r ? "#e6edf3" : "#58a6ff",
+                              fontWeight: r ? 600 : 500,
+                              fontSize: 11,
+                            }}
+                          >
+                            {r
+                              ? pk === "delivery"
+                                ? formatTooltipDate(r.start)
+                                : `${formatTooltipDate(r.start)} – ${formatTooltipDate(r.end)}`
+                              : "Ustaw"}
+                          </button>
+                          {r && (
+                            <button
+                              type="button"
+                              title={`Wyczyść ${meta.label}`}
+                              onClick={() => clearItemStagePhase(stage._id, pk)}
+                              style={{
+                                background: "transparent",
+                                border: "none",
+                                color: "#f85149",
+                                cursor: "pointer",
+                                fontSize: 12,
+                                lineHeight: 1,
+                                padding: "0 2px",
+                              }}
+                            >
+                              ×
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </div>
+
+                    {isEditingThis && editingTooltipPhase && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", paddingTop: 2 }}>
+                        <input
+                          type="date"
+                          value={editingTooltipPhase.start}
+                          onChange={(e) =>
+                            setEditingTooltipPhase((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    start: e.target.value,
+                                    end: pk === "delivery" ? e.target.value : prev.end < e.target.value ? e.target.value : prev.end,
+                                  }
+                                : null
+                            )
+                          }
+                          style={{
+                            background: "#0d1117",
+                            border: "1px solid #30363d",
+                            color: "#e6edf3",
+                            borderRadius: 4,
+                            padding: "2px 5px",
+                            fontSize: 11,
+                          }}
+                        />
+                        {pk !== "delivery" && (
+                          <>
+                            <span style={{ color: "#8b949e" }}>–</span>
+                            <input
+                              type="date"
+                              value={editingTooltipPhase.end}
+                              onChange={(e) =>
+                                setEditingTooltipPhase((prev) =>
+                                  prev ? { ...prev, end: e.target.value } : null
+                                )
+                              }
+                              style={{
+                                background: "#0d1117",
+                                border: "1px solid #30363d",
+                                color: "#e6edf3",
+                                borderRadius: 4,
+                                padding: "2px 5px",
+                                fontSize: 11,
+                              }}
+                            />
+                          </>
+                        )}
                         <button
                           type="button"
-                          title={`Wyczyść ${meta.label}`}
-                          onClick={() => clearItemStagePhase(stage._id, pk)}
+                          onClick={saveEditedPhase}
                           style={{
-                            background: "transparent",
-                            border: "none",
-                            color: "#f85149",
+                            padding: "2px 7px",
+                            borderRadius: 4,
+                            border: "1px solid #238636",
+                            background: "#238636",
+                            color: "#ffffff",
+                            fontSize: 10.5,
+                            fontWeight: 600,
                             cursor: "pointer",
-                            fontSize: 12,
-                            lineHeight: 1,
-                            padding: "0 2px",
                           }}
                         >
-                          ×
+                          Zapisz
                         </button>
-                      )}
-                    </span>
+                        <button
+                          type="button"
+                          onClick={() => setEditingTooltipPhase(null)}
+                          style={{
+                            padding: "2px 6px",
+                            borderRadius: 4,
+                            border: "1px solid #30363d",
+                            background: "#21262d",
+                            color: "#c9d1d9",
+                            fontSize: 10.5,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Anuluj
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
