@@ -9,6 +9,8 @@ import {
   unassignItemFromStageCore,
   updateOrderProductionStageDatesCore,
   updateOrderProductionStagePhaseDatesCore,
+  moveItemsToStageCore,
+  reorderOrderProductionStagesCore,
   removeOrderProductionStageCore,
 } from "./orderProductionStages";
 import { removeOrderItemCore } from "./orders";
@@ -163,11 +165,44 @@ export const _runOrderProductionStagesTest = internalMutation({
         throw new Error(`Etap 2 powinien mieć przenumerowane pozycje [1,2]: ${JSON.stringify(stage2?.itemLps)}`);
       }
 
-      // 5. Unassign item & remove stages
-      await unassignItemFromStageCore(ctx, { orderId, lp: 1 }, userId);
+      // 5. Move items between stages & backlog + reorder stages
+      await moveItemsToStageCore(
+        ctx,
+        { orderId, targetStageId: stage1Id, itemLps: [1, 2] },
+        userId
+      );
+      stage1 = await ctx.db.get(stage1Id);
       stage2 = await ctx.db.get(stage2Id);
-      if (JSON.stringify(stage2?.itemLps) !== "[2]") {
-        throw new Error(`Etap 2 powinien mieć tylko [2] po odpięciu Lp.1: ${JSON.stringify(stage2?.itemLps)}`);
+      if (JSON.stringify(stage1?.itemLps) !== "[1,2]" || JSON.stringify(stage2?.itemLps) !== "[]") {
+        throw new Error("moveItemsToStageCore powinien przenieść [1,2] do etapu 1.");
+      }
+
+      await moveItemsToStageCore(
+        ctx,
+        { orderId, targetStageId: null, itemLps: [1] },
+        userId
+      );
+      stage1 = await ctx.db.get(stage1Id);
+      if (JSON.stringify(stage1?.itemLps) !== "[2]") {
+        throw new Error("moveItemsToStageCore z null powinien przenieść pozycję 1 do backlogu.");
+      }
+
+      await reorderOrderProductionStagesCore(
+        ctx,
+        { orderId, orderedStageIds: [stage2Id, stage1Id] },
+        userId
+      );
+      stage1 = await ctx.db.get(stage1Id);
+      stage2 = await ctx.db.get(stage2Id);
+      if (stage2?.order !== 0 || stage1?.order !== 1) {
+        throw new Error("reorderOrderProductionStagesCore nie zaktualizował kolejności etapów.");
+      }
+
+      // 6. Unassign item & remove stages
+      await unassignItemFromStageCore(ctx, { orderId, lp: 2 }, userId);
+      stage1 = await ctx.db.get(stage1Id);
+      if (JSON.stringify(stage1?.itemLps) !== "[]") {
+        throw new Error(`Etap 1 powinien być pusty po odpięciu Lp.2: ${JSON.stringify(stage1?.itemLps)}`);
       }
 
       await removeOrderProductionStageCore(ctx, { id: stage1Id }, userId);

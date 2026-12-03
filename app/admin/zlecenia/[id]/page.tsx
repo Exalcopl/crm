@@ -7,7 +7,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../../_lib/icons";
 import { usePermissions } from "../../_lib/permissions";
-import { CheckSquare, Square, Package, Factory, Eye, EyeOff } from "lucide-react";
+import { CheckSquare, Square, Package, Factory, Eye, EyeOff, GripVertical, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Plus } from "lucide-react";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -872,16 +872,23 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
   const renameStageMut = useMutation(api.orderProductionStages.rename);
   const assignStageItemsMut = useMutation(api.orderProductionStages.assignItems);
   const unassignItemMut = useMutation(api.orderProductionStages.unassignItem);
+  const moveItemsMut = useMutation(api.orderProductionStages.moveItems);
+  const reorderStagesMut = useMutation(api.orderProductionStages.reorder);
   const removeStageMut = useMutation(api.orderProductionStages.remove);
 
   const [saving, setSaving] = useState(false);
   const [confirmDeleteLp, setConfirmDeleteLp] = useState<number | null>(null);
   const [deletingLp, setDeletingLp] = useState<number | null>(null);
 
-  // Stage grouping state (view mode)
+  // Stage grouping state (Jira Backlog view mode)
   const [selectedLps, setSelectedLps] = useState<number[]>([]);
   const [newStageName, setNewStageName] = useState("");
   const [creatingStage, setCreatingStage] = useState(false);
+  const [inlineCreateOpen, setInlineCreateOpen] = useState(false);
+  const [inlineStageName, setInlineStageName] = useState("");
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [draggedLps, setDraggedLps] = useState<number[]>([]);
+  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [editingStageId, setEditingStageId] = useState<Id<"orderProductionStages"> | null>(null);
   const [editingStageName, setEditingStageName] = useState("");
   const [confirmDeleteStageId, setConfirmDeleteStageId] = useState<Id<"orderProductionStages"> | null>(null);
@@ -986,6 +993,76 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     }
   }
 
+  async function handleMoveItems(
+    targetStageId: Id<"orderProductionStages"> | null,
+    lpsToMove: number[]
+  ) {
+    if (lpsToMove.length === 0) return;
+    try {
+      await moveItemsMut({ orderId, targetStageId, itemLps: lpsToMove });
+      if (targetStageId === null) {
+        toast.success(`Przeniesiono ${lpsToMove.length} poz. do Backlogu`);
+      } else {
+        const target = stages.find((s) => s._id === targetStageId);
+        toast.success(`Przeniesiono ${lpsToMove.length} poz. do „${target?.name ?? "etapu"}”`);
+      }
+      setSelectedLps((prev) => prev.filter((lp) => !lpsToMove.includes(lp)));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd przenoszenia pozycji");
+    }
+  }
+
+  async function handleMoveStageOrder(stageId: Id<"orderProductionStages">, dir: -1 | 1) {
+    const idx = stages.findIndex((s) => s._id === stageId);
+    const nextIdx = idx + dir;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= stages.length) return;
+    const nextOrder = [...stages];
+    const [moved] = nextOrder.splice(idx, 1);
+    nextOrder.splice(nextIdx, 0, moved);
+    try {
+      await reorderStagesMut({
+        orderId,
+        orderedStageIds: nextOrder.map((s) => s._id),
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd zmiany kolejności etapów");
+    }
+  }
+
+  async function handleCreateEmptyStage() {
+    const trimmed = inlineStageName.trim();
+    if (!trimmed) {
+      toast.error("Podaj nazwę etapu");
+      return;
+    }
+    setCreatingStage(true);
+    try {
+      await createStageMut({ orderId, name: trimmed, itemLps: selectedLps });
+      toast.success(`Utworzono etap „${trimmed}”`);
+      setInlineStageName("");
+      setInlineCreateOpen(false);
+      if (selectedLps.length > 0) setSelectedLps([]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd tworzenia etapu");
+    } finally {
+      setCreatingStage(false);
+    }
+  }
+
+  function toggleSection(key: string) {
+    setCollapsedSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  const backlogItems = useMemo(
+    () => items.filter((it) => !stageByLp.has(it.lp)),
+    [items, stageByLp]
+  );
+
+  const itemsByLp = useMemo(
+    () => new Map(items.map((it) => [it.lp, it])),
+    [items]
+  );
+
   async function handleDirectDeleteItem(lp: number) {
     if (!isSuperAdmin || deletingLp !== null) return;
     setDeletingLp(lp);
@@ -1077,21 +1154,245 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     ? Number((totalNetto + totalVat).toFixed(2))
     : (order.valueBrutto || 0);
 
+  function renderJiraItemRow(
+    row: OrderItem,
+    currentStageId: Id<"orderProductionStages"> | null
+  ) {
+    const isSelected = selectedLps.includes(row.lp);
+    const isDragging = draggedLps.includes(row.lp);
+    return (
+      <div
+        key={`jira-item-${row.lp}`}
+        draggable
+        onDragStart={(e) => {
+          const lpsToMove = isSelected ? selectedLps : [row.lp];
+          setDraggedLps(lpsToMove);
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", lpsToMove.join(","));
+        }}
+        onDragEnd={() => {
+          setDraggedLps([]);
+          setDropTargetKey(null);
+        }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "8px 12px",
+          borderBottom: "1px solid #21262d",
+          background: isSelected
+            ? "rgba(14, 165, 233, 0.1)"
+            : isDragging
+              ? "rgba(56, 139, 253, 0.06)"
+              : "#0d1117",
+          opacity: isDragging ? 0.55 : 1,
+          transition: "background 0.12s",
+          fontSize: 12.5,
+        }}
+      >
+        <span
+          title="Przeciągnij do etapu lub backlogu"
+          style={{
+            color: "#6e7681",
+            cursor: "grab",
+            display: "inline-flex",
+            alignItems: "center",
+            flexShrink: 0,
+          }}
+        >
+          <GripVertical size={14} />
+        </span>
+
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onChange={() => toggleSelectLp(row.lp)}
+          style={{ cursor: "pointer", flexShrink: 0 }}
+        />
+
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 600,
+            color: "#8b949e",
+            background: "#161b22",
+            border: "1px solid #30363d",
+            borderRadius: 4,
+            padding: "1px 6px",
+            minWidth: 38,
+            textAlign: "center",
+            flexShrink: 0,
+          }}
+        >
+          Lp. {row.lp}
+        </span>
+
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            color: "#e6edf3",
+            lineHeight: 1.35,
+            wordBreak: "break-word",
+          }}
+        >
+          {row.description}
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 14,
+            flexShrink: 0,
+            color: "#8b949e",
+            fontSize: 12,
+          }}
+        >
+          <span style={{ minWidth: 64, textAlign: "right", color: "#c9d1d9" }}>
+            {row.quantity ?? "—"} {row.unit ?? ""}
+          </span>
+          <span style={{ minWidth: 86, textAlign: "right" }}>
+            {row.priceNetto != null ? formatCurrency(row.priceNetto) : "—"}
+          </span>
+          <span style={{ minWidth: 96, textAlign: "right", fontWeight: 600, color: "#e6edf3" }}>
+            {formatCurrency(row.valueNetto || 0)}
+          </span>
+
+          {currentStageId ? (
+            <button
+              type="button"
+              onClick={() => void handleUnassignItem(row.lp)}
+              title="Przenieś do Backlogu"
+              style={{
+                padding: "2px 7px",
+                borderRadius: 4,
+                border: "1px solid #30363d",
+                background: "#161b22",
+                color: "#8b949e",
+                fontSize: 11,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              → Backlog
+            </button>
+          ) : stages.length > 0 ? (
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  void handleMoveItems(
+                    e.target.value as Id<"orderProductionStages">,
+                    [row.lp]
+                  );
+                }
+              }}
+              style={{
+                background: "#161b22",
+                border: "1px solid #30363d",
+                color: "#c9d1d9",
+                borderRadius: 4,
+                padding: "2px 6px",
+                fontSize: 11,
+                cursor: "pointer",
+              }}
+            >
+              <option value="">Przypisz do…</option>
+              {stages.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          {isSuperAdmin && (
+            confirmDeleteLp === row.lp ? (
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <button
+                  type="button"
+                  disabled={deletingLp === row.lp}
+                  onClick={() => void handleDirectDeleteItem(row.lp)}
+                  style={{
+                    padding: "2px 7px",
+                    borderRadius: 4,
+                    border: "1px solid rgba(248, 81, 73, 0.5)",
+                    background: "rgba(248, 81, 73, 0.18)",
+                    color: "#f85149",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: deletingLp === row.lp ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {deletingLp === row.lp ? "…" : "Usuń"}
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingLp === row.lp}
+                  onClick={() => setConfirmDeleteLp(null)}
+                  style={{
+                    padding: "2px 6px",
+                    borderRadius: 4,
+                    border: "1px solid #30363d",
+                    background: "#21262d",
+                    color: "#c9d1d9",
+                    fontSize: 11,
+                    cursor: "pointer",
+                  }}
+                >
+                  Anuluj
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ color: "#ffb4af" }}
+                onClick={() => setConfirmDeleteLp(row.lp)}
+                title="Usuń pozycję (Super Admin)"
+              >
+                <I.trash s={14} />
+              </button>
+            )
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="cal-card" style={{ padding: 0, overflow: "hidden" }}>
-      <div style={{ padding: "12px 16px", borderBottom: "1px solid #30363d", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: "#8b949e", textTransform: "uppercase" }}>
-          Pozycje zlecenia
+      <div style={{ padding: "12px 16px", borderBottom: "1px solid #30363d", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "#8b949e", textTransform: "uppercase" }}>
+            {isEditing ? "Edycja pozycji zlecenia" : "Planowanie etapów i backlog"}
+          </div>
+          {!isEditing && items.length > 0 && (
+            <span style={{ fontSize: 11, color: "#6e7681" }}>
+              ({items.length} poz. · {stages.length} {stages.length === 1 ? "etap" : "etapów"})
+            </span>
+          )}
         </div>
         {!isEditing ? (
-          <button
-            type="button"
-            className="fluent-btn fluent-btn-sm"
-            onClick={() => setIsEditing(true)}
-            style={{ display: "flex", alignItems: "center", gap: 6 }}
-          >
-            <I.edit s={13} /> Edytuj pozycje
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              type="button"
+              className="fluent-btn fluent-btn-sm"
+              onClick={() => setInlineCreateOpen((v) => !v)}
+              style={{ display: "flex", alignItems: "center", gap: 5, background: "#21262d", color: "#e6edf3" }}
+            >
+              <Plus size={13} /> Utwórz etap
+            </button>
+            <button
+              type="button"
+              className="fluent-btn fluent-btn-sm"
+              onClick={() => setIsEditing(true)}
+              style={{ display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <I.edit s={13} /> Edytuj pozycje
+            </button>
+          </div>
         ) : (
           <div style={{ display: "flex", gap: 8 }}>
             <button
@@ -1122,198 +1423,65 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
         )}
       </div>
 
-      {!isEditing && stages.length > 0 && (
+      {!isEditing && inlineCreateOpen && (
         <div
           style={{
             padding: "10px 16px",
             borderBottom: "1px solid #30363d",
-            background: "rgba(22, 27, 34, 0.7)",
+            background: "rgba(33, 38, 45, 0.65)",
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
             gap: 8,
           }}
         >
-          <span style={{ fontSize: 11, fontWeight: 600, color: "#8b949e", textTransform: "uppercase", marginRight: 4 }}>
-            Etapy produkcji ({stages.length}):
-          </span>
-          {stages.map((stage) => {
-            const isRenaming = editingStageId === stage._id;
-            const isConfirmingDelete = confirmDeleteStageId === stage._id;
-            const color = stage.color || "#0ea5e9";
-            return (
-              <div
-                key={stage._id}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "4px 8px",
-                  borderRadius: 6,
-                  border: `1px solid ${color}55`,
-                  background: `${color}14`,
-                  fontSize: 12,
-                  color: "#e6edf3",
-                }}
-              >
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: color,
-                    flexShrink: 0,
-                  }}
-                />
-                {isRenaming ? (
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <input
-                      type="text"
-                      value={editingStageName}
-                      onChange={(e) => setEditingStageName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void handleRenameStage(stage._id);
-                        if (e.key === "Escape") {
-                          setEditingStageId(null);
-                          setEditingStageName("");
-                        }
-                      }}
-                      autoFocus
-                      style={{
-                        width: 150,
-                        background: "#0d1117",
-                        border: "1px solid #30363d",
-                        color: "white",
-                        borderRadius: 4,
-                        padding: "2px 6px",
-                        fontSize: 12,
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleRenameStage(stage._id)}
-                      style={{
-                        padding: "2px 6px",
-                        borderRadius: 4,
-                        border: "1px solid #30363d",
-                        background: "#238636",
-                        color: "white",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
-                      OK
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingStageId(null);
-                        setEditingStageName("");
-                      }}
-                      style={{
-                        padding: "2px 6px",
-                        borderRadius: 4,
-                        border: "1px solid #30363d",
-                        background: "#21262d",
-                        color: "#c9d1d9",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
-                      Anuluj
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span style={{ fontWeight: 600 }}>{stage.name}</span>
-                    <span style={{ color: "#8b949e", fontSize: 11 }}>
-                      ({stage.itemLps.length} poz.)
-                    </span>
-                    {(() => {
-                      const plannedPhasesCount = [
-                        Boolean(stage.kompletacjaStartDate && stage.kompletacjaEndDate),
-                        Boolean((stage.productionStartDate && stage.productionEndDate) || (stage.startDate && stage.endDate)),
-                        Boolean(stage.readyForReleaseStartDate && stage.readyForReleaseEndDate),
-                        Boolean(stage.deliveryDate),
-                        Boolean(stage.assemblyStartDate && stage.assemblyEndDate),
-                      ].filter(Boolean).length;
-                      if (plannedPhasesCount === 0) return null;
-                      return (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            color: "#58a6ff",
-                            background: "rgba(56, 139, 253, 0.12)",
-                            padding: "1px 5px",
-                            borderRadius: 4,
-                          }}
-                        >
-                          {plannedPhasesCount}/5 faz
-                        </span>
-                      );
-                    })()}
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => {
-                        setEditingStageId(stage._id);
-                        setEditingStageName(stage.name);
-                      }}
-                      title="Zmień nazwę etapu"
-                      style={{ padding: 2, color: "#8b949e" }}
-                    >
-                      <I.edit s={12} />
-                    </button>
-                    {isConfirmingDelete ? (
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                        <button
-                          type="button"
-                          onClick={() => void handleRemoveStage(stage._id)}
-                          style={{
-                            padding: "1px 6px",
-                            borderRadius: 4,
-                            border: "1px solid rgba(248, 81, 73, 0.5)",
-                            background: "rgba(248, 81, 73, 0.18)",
-                            color: "#f85149",
-                            fontSize: 11,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                          }}
-                        >
-                          Usuń
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteStageId(null)}
-                          style={{
-                            padding: "1px 5px",
-                            borderRadius: 4,
-                            border: "1px solid #30363d",
-                            background: "#21262d",
-                            color: "#c9d1d9",
-                            fontSize: 11,
-                            cursor: "pointer",
-                          }}
-                        >
-                          Anuluj
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => setConfirmDeleteStageId(stage._id)}
-                        title="Usuń etap (pozycje pozostaną w zleceniu)"
-                        style={{ padding: 2, color: "#ffb4af" }}
-                      >
-                        <I.trash s={12} />
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
+          <input
+            type="text"
+            value={inlineStageName}
+            onChange={(e) => setInlineStageName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleCreateEmptyStage();
+              if (e.key === "Escape") {
+                setInlineCreateOpen(false);
+                setInlineStageName("");
+              }
+            }}
+            autoFocus
+            placeholder={
+              selectedLps.length > 0
+                ? `Nazwa etapu dla ${selectedLps.length} zaznaczonych pozycji...`
+                : "Nazwa nowego etapu (np. Etap 1 — Parter)"
+            }
+            style={{
+              minWidth: 260,
+              flex: 1,
+              maxWidth: 380,
+              background: "#0d1117",
+              border: "1px solid #30363d",
+              color: "white",
+              borderRadius: 4,
+              padding: "5px 9px",
+              fontSize: 12.5,
+            }}
+          />
+          <button
+            type="button"
+            className="fluent-btn fluent-btn-primary fluent-btn-sm"
+            disabled={creatingStage}
+            onClick={() => void handleCreateEmptyStage()}
+          >
+            {creatingStage ? "Tworzenie..." : "Utwórz etap"}
+          </button>
+          <button
+            type="button"
+            className="fluent-btn fluent-btn-ghost fluent-btn-sm"
+            onClick={() => {
+              setInlineCreateOpen(false);
+              setInlineStageName("");
+            }}
+          >
+            Anuluj
+          </button>
         </div>
       )}
 
@@ -1359,32 +1527,36 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
             {creatingStage ? "Tworzenie..." : `Utwórz etap z zaznaczonych (${selectedLps.length})`}
           </button>
 
-          {stages.length > 0 && (
-            <select
-              value=""
-              onChange={(e) => {
-                if (e.target.value) {
-                  void handleAddSelectedToStage(e.target.value as Id<"orderProductionStages">);
-                }
-              }}
-              style={{
-                background: "#21262d",
-                border: "1px solid #30363d",
-                color: "#c9d1d9",
-                borderRadius: 4,
-                padding: "4px 8px",
-                fontSize: 12,
-                cursor: "pointer",
-              }}
-            >
-              <option value="">Dodaj do istniejącego etapu...</option>
-              {stages.map((s) => (
-                <option key={s._id} value={s._id}>
-                  {s.name} ({s.itemLps.length} poz.)
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value === "__backlog__") {
+                void handleMoveItems(null, selectedLps);
+              } else if (e.target.value) {
+                void handleMoveItems(
+                  e.target.value as Id<"orderProductionStages">,
+                  selectedLps
+                );
+              }
+            }}
+            style={{
+              background: "#21262d",
+              border: "1px solid #30363d",
+              color: "#c9d1d9",
+              borderRadius: 4,
+              padding: "4px 8px",
+              fontSize: 12,
+              cursor: "pointer",
+            }}
+          >
+            <option value="">Przenieś zaznaczone do…</option>
+            {stages.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name} ({s.itemLps.length} poz.)
+              </option>
+            ))}
+            <option value="__backlog__">Backlog (Nieprzypisane)</option>
+          </select>
 
           <button
             type="button"
@@ -1396,6 +1568,462 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
         </div>
       )}
 
+      {!isEditing && (
+        <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, background: "#090d13" }}>
+          {/* Stage sections (Jira Sprints) */}
+          {stages.map((stage, stageIdx) => {
+            const color = stage.color || "#0ea5e9";
+            const isCollapsed = Boolean(collapsedSections[stage._id]);
+            const isDropTarget = dropTargetKey === stage._id;
+            const stageItems = stage.itemLps
+              .map((lp) => itemsByLp.get(lp))
+              .filter((it): it is OrderItem => Boolean(it));
+            const stageNetto = stageItems.reduce((sum, it) => sum + (it.valueNetto || 0), 0);
+            const isRenaming = editingStageId === stage._id;
+            const isConfirmingDelete = confirmDeleteStageId === stage._id;
+
+            const phaseIndicators = [
+              { label: "Kompletacja", short: "komp.", color: "#facc15", active: Boolean(stage.kompletacjaStartDate && stage.kompletacjaEndDate) },
+              { label: "Produkcja", short: "prod.", color: "#fb923c", active: Boolean((stage.productionStartDate && stage.productionEndDate) || (stage.startDate && stage.endDate)) },
+              { label: "Gotowe do wydania", short: "got.", color: "#2dd4bf", active: Boolean(stage.readyForReleaseStartDate && stage.readyForReleaseEndDate) },
+              { label: "Montaż", short: "mont.", color: "#34d399", active: Boolean(stage.assemblyStartDate && stage.assemblyEndDate) },
+              { label: "Odbiór", short: "odb.", color: "#38bdf8", active: Boolean(stage.deliveryDate) },
+            ];
+
+            return (
+              <div
+                key={stage._id}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dropTargetKey !== stage._id) setDropTargetKey(stage._id);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDropTargetKey(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropTargetKey(null);
+                  const lps =
+                    draggedLps.length > 0
+                      ? draggedLps
+                      : e.dataTransfer
+                          .getData("text/plain")
+                          .split(",")
+                          .map(Number)
+                          .filter((n) => !Number.isNaN(n));
+                  setDraggedLps([]);
+                  void handleMoveItems(stage._id, lps);
+                }}
+                style={{
+                  borderRadius: 8,
+                  border: isDropTarget
+                    ? `2px solid ${color}`
+                    : "1px solid #30363d",
+                  background: isDropTarget ? `${color}12` : "#161b22",
+                  overflow: "hidden",
+                  transition: "border-color 0.12s, background 0.12s",
+                }}
+              >
+                {/* Sprint-style header */}
+                <div
+                  style={{
+                    padding: "9px 12px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    background: "#161b22",
+                    borderBottom: isCollapsed ? "none" : "1px solid #21262d",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(stage._id)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#8b949e",
+                        cursor: "pointer",
+                        padding: 2,
+                        display: "inline-flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                    </button>
+                    <span
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: "50%",
+                        background: color,
+                        flexShrink: 0,
+                      }}
+                    />
+
+                    {isRenaming ? (
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <input
+                          type="text"
+                          value={editingStageName}
+                          onChange={(e) => setEditingStageName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void handleRenameStage(stage._id);
+                            if (e.key === "Escape") {
+                              setEditingStageId(null);
+                              setEditingStageName("");
+                            }
+                          }}
+                          autoFocus
+                          style={{
+                            width: 180,
+                            background: "#0d1117",
+                            border: "1px solid #30363d",
+                            color: "white",
+                            borderRadius: 4,
+                            padding: "2px 6px",
+                            fontSize: 12.5,
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleRenameStage(stage._id)}
+                          style={{
+                            padding: "2px 7px",
+                            borderRadius: 4,
+                            border: "1px solid #30363d",
+                            background: "#238636",
+                            color: "white",
+                            fontSize: 11,
+                            cursor: "pointer",
+                          }}
+                        >
+                          OK
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingStageId(null);
+                            setEditingStageName("");
+                          }}
+                          style={{
+                            padding: "2px 7px",
+                            borderRadius: 4,
+                            border: "1px solid #30363d",
+                            background: "#21262d",
+                            color: "#c9d1d9",
+                            fontSize: 11,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Anuluj
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <span style={{ fontWeight: 700, fontSize: 13.5, color: "#f0f6fc" }}>
+                          {stage.name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            color: "#8b949e",
+                            background: "#0d1117",
+                            border: "1px solid #30363d",
+                            borderRadius: 999,
+                            padding: "1px 8px",
+                          }}
+                        >
+                          {stageItems.length} poz.
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: "#c9d1d9" }}>
+                          {formatCurrency(stageNetto)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      {phaseIndicators.map((p) => (
+                        <span
+                          key={p.short}
+                          title={`${p.label}: ${p.active ? "zaplanowane" : "niezaplanowane"}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 3,
+                            fontSize: 10,
+                            color: p.active ? "#c9d1d9" : "#484f58",
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: "50%",
+                              background: p.active ? p.color : "#30363d",
+                            }}
+                          />
+                          {p.short}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                      <button
+                        type="button"
+                        disabled={stageIdx === 0}
+                        onClick={() => void handleMoveStageOrder(stage._id, -1)}
+                        title="Przesuń etap wyżej"
+                        className="icon-btn"
+                        style={{ padding: 3, color: stageIdx === 0 ? "#30363d" : "#8b949e" }}
+                      >
+                        <ArrowUp size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={stageIdx === stages.length - 1}
+                        onClick={() => void handleMoveStageOrder(stage._id, 1)}
+                        title="Przesuń etap niżej"
+                        className="icon-btn"
+                        style={{ padding: 3, color: stageIdx === stages.length - 1 ? "#30363d" : "#8b949e" }}
+                      >
+                        <ArrowDown size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => {
+                          setEditingStageId(stage._id);
+                          setEditingStageName(stage.name);
+                        }}
+                        title="Zmień nazwę etapu"
+                        style={{ padding: 3, color: "#8b949e" }}
+                      >
+                        <I.edit s={13} />
+                      </button>
+                      {isConfirmingDelete ? (
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveStage(stage._id)}
+                            style={{
+                              padding: "2px 7px",
+                              borderRadius: 4,
+                              border: "1px solid rgba(248, 81, 73, 0.5)",
+                              background: "rgba(248, 81, 73, 0.18)",
+                              color: "#f85149",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Usuń
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteStageId(null)}
+                            style={{
+                              padding: "2px 6px",
+                              borderRadius: 4,
+                              border: "1px solid #30363d",
+                              background: "#21262d",
+                              color: "#c9d1d9",
+                              fontSize: 11,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Anuluj
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => setConfirmDeleteStageId(stage._id)}
+                          title="Usuń etap (pozycje wrócą do Backlogu)"
+                          style={{ padding: 3, color: "#ffb4af" }}
+                        >
+                          <I.trash s={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stage items */}
+                {!isCollapsed && (
+                  <div>
+                    {stageItems.length === 0 ? (
+                      <div
+                        style={{
+                          padding: "16px 12px",
+                          textAlign: "center",
+                          color: "#6e7681",
+                          fontSize: 12,
+                          background: "#0d1117",
+                        }}
+                      >
+                        Przeciągnij tutaj pozycje z Backlogu lub innego etapu
+                      </div>
+                    ) : (
+                      stageItems.map((row) => renderJiraItemRow(row, stage._id))
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Backlog (Unassigned items) */}
+          {(() => {
+            const isCollapsed = Boolean(collapsedSections["__backlog__"]);
+            const isDropTarget = dropTargetKey === "__backlog__";
+            const backlogNetto = backlogItems.reduce((sum, it) => sum + (it.valueNetto || 0), 0);
+
+            return (
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dropTargetKey !== "__backlog__") setDropTargetKey("__backlog__");
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDropTargetKey(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropTargetKey(null);
+                  const lps =
+                    draggedLps.length > 0
+                      ? draggedLps
+                      : e.dataTransfer
+                          .getData("text/plain")
+                          .split(",")
+                          .map(Number)
+                          .filter((n) => !Number.isNaN(n));
+                  setDraggedLps([]);
+                  void handleMoveItems(null, lps);
+                }}
+                style={{
+                  borderRadius: 8,
+                  border: isDropTarget
+                    ? "2px dashed #58a6ff"
+                    : "1px dashed #30363d",
+                  background: isDropTarget ? "rgba(56, 139, 253, 0.08)" : "#11161d",
+                  overflow: "hidden",
+                  transition: "border-color 0.12s, background 0.12s",
+                }}
+              >
+                <div
+                  style={{
+                    padding: "9px 12px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    background: "#161b22",
+                    borderBottom: isCollapsed ? "none" : "1px solid #21262d",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => toggleSection("__backlog__")}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "#8b949e",
+                        cursor: "pointer",
+                        padding: 2,
+                        display: "inline-flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={
+                        backlogItems.length > 0 &&
+                        backlogItems.every((it) => selectedLps.includes(it.lp))
+                      }
+                      onChange={() => {
+                        const allSelected =
+                          backlogItems.length > 0 &&
+                          backlogItems.every((it) => selectedLps.includes(it.lp));
+                        if (allSelected) {
+                          const bSet = new Set(backlogItems.map((it) => it.lp));
+                          setSelectedLps((prev) => prev.filter((lp) => !bSet.has(lp)));
+                        } else {
+                          setSelectedLps((prev) =>
+                            Array.from(new Set([...prev, ...backlogItems.map((it) => it.lp)]))
+                          );
+                        }
+                      }}
+                      title="Zaznacz / odznacz cały Backlog"
+                      style={{ cursor: "pointer" }}
+                    />
+                    <span style={{ fontWeight: 700, fontSize: 13.5, color: "#c9d1d9" }}>
+                      Backlog (Nieprzypisane)
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: "#8b949e",
+                        background: "#0d1117",
+                        border: "1px solid #30363d",
+                        borderRadius: 999,
+                        padding: "1px 8px",
+                      }}
+                    >
+                      {backlogItems.length} poz.
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "#8b949e" }}>
+                      {formatCurrency(backlogNetto)}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="fluent-btn fluent-btn-sm"
+                    onClick={() => setInlineCreateOpen(true)}
+                    style={{ display: "flex", alignItems: "center", gap: 4, background: "#21262d", color: "#e6edf3" }}
+                  >
+                    <Plus size={12} /> Utwórz etap
+                  </button>
+                </div>
+
+                {!isCollapsed && (
+                  <div>
+                    {items.length === 0 ? (
+                      <div style={{ padding: 24, textAlign: "center", color: "#8b949e", fontSize: 12.5 }}>
+                        Brak pozycji zlecenia
+                      </div>
+                    ) : backlogItems.length === 0 ? (
+                      <div style={{ padding: "14px 12px", textAlign: "center", color: "#6e7681", fontSize: 12, background: "#0d1117" }}>
+                        Wszystkie pozycje zostały przypisane do etapów (przeciągnij tutaj, aby odpiąć)
+                      </div>
+                    ) : (
+                      backlogItems.map((row) => renderJiraItemRow(row, null))
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {isEditing && (
       <div style={{ overflowX: "auto" }}>
         <table className="qvm-items-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
@@ -1619,6 +2247,7 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           </tbody>
         </table>
       </div>
+      )}
 
       <div style={{ padding: 16, background: "#161b22", borderTop: "1px solid #30363d", display: "flex", justifyContent: "flex-end", gap: 24, fontSize: 13 }}>
         <div>Netto: <strong>{formatCurrency(totalNetto)}</strong></div>

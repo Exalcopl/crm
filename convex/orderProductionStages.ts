@@ -444,6 +444,88 @@ export const updateStageDates = mutation({
   },
 });
 
+export async function moveItemsToStageCore(
+  ctx: MutationCtx,
+  args: {
+    orderId: Id<"orders">;
+    targetStageId: Id<"orderProductionStages"> | null;
+    itemLps: number[];
+  },
+  userId: Id<"users">
+) {
+  const order = await ctx.db.get(args.orderId);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  const validLps = new Set((order.items ?? []).map((it) => it.lp));
+  const cleanLps = dedupeNumbers(args.itemLps.filter((lp) => validLps.has(lp)));
+  if (cleanLps.length === 0) return;
+
+  if (args.targetStageId === null) {
+    await detachItemsFromOtherStages(ctx, args.orderId, cleanLps);
+    await logStageActivity(
+      ctx,
+      args.orderId,
+      userId,
+      "production_stage_items_updated",
+      "Przeniesiono pozycje do backlogu",
+      `Przeniesiono ${cleanLps.length} poz. do nieprzypisanych (Backlog).`
+    );
+    return;
+  }
+
+  const targetStage = await ctx.db.get(args.targetStageId);
+  if (!targetStage || targetStage.orderId !== args.orderId) {
+    throw new Error("Docelowy etap nie istnieje lub należy do innego zlecenia.");
+  }
+
+  await detachItemsFromOtherStages(ctx, args.orderId, cleanLps, targetStage._id);
+  const merged = dedupeNumbers([...targetStage.itemLps, ...cleanLps]);
+  await ctx.db.patch(targetStage._id, { itemLps: merged });
+
+  await logStageActivity(
+    ctx,
+    args.orderId,
+    userId,
+    "production_stage_items_updated",
+    "Przeniesiono pozycje do etapu",
+    `Przeniesiono ${cleanLps.length} poz. do etapu „${targetStage.name}”.`
+  );
+}
+
+export async function reorderOrderProductionStagesCore(
+  ctx: MutationCtx,
+  args: {
+    orderId: Id<"orders">;
+    orderedStageIds: Id<"orderProductionStages">[];
+  },
+  userId: Id<"users">
+) {
+  const stages = await ctx.db
+    .query("orderProductionStages")
+    .withIndex("by_order", (q) => q.eq("orderId", args.orderId))
+    .collect();
+  const stageMap = new Map(stages.map((s) => [s._id, s]));
+
+  let orderIdx = 0;
+  for (const stageId of args.orderedStageIds) {
+    const stage = stageMap.get(stageId);
+    if (!stage) continue;
+    if (stage.order !== orderIdx) {
+      await ctx.db.patch(stageId, { order: orderIdx });
+    }
+    orderIdx++;
+  }
+
+  await logStageActivity(
+    ctx,
+    args.orderId,
+    userId,
+    "production_stage_reordered",
+    "Zmieniono kolejność etapów",
+    `Zaktualizowano kolejność etapów produkcji (${orderIdx}).`
+  );
+}
+
 export const remove = mutation({
   args: {
     id: v.id("orderProductionStages"),
@@ -452,5 +534,30 @@ export const remove = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return removeOrderProductionStageCore(ctx, args, userId);
+  },
+});
+
+export const moveItems = mutation({
+  args: {
+    orderId: v.id("orders"),
+    targetStageId: v.union(v.id("orderProductionStages"), v.null()),
+    itemLps: v.array(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return moveItemsToStageCore(ctx, args, userId);
+  },
+});
+
+export const reorder = mutation({
+  args: {
+    orderId: v.id("orders"),
+    orderedStageIds: v.array(v.id("orderProductionStages")),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return reorderOrderProductionStagesCore(ctx, args, userId);
   },
 });
