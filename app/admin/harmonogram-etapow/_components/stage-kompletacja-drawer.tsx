@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -81,13 +81,47 @@ export function StageKompletacjaDrawer({
   >({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
+  const [isVisible, setIsVisible] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const slideDurationMs = prefersReducedMotion ? 0 : 320;
+  const backdropDurationMs = prefersReducedMotion ? 0 : 260;
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      setIsVisible(true);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setIsVisible(false);
+    if (slideDurationMs === 0) {
+      onClose();
+      return;
+    }
+    closeTimerRef.current = setTimeout(() => {
+      onClose();
+    }, slideDurationMs);
+  }, [onClose, slideDurationMs]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [handleClose]);
 
   const stageOrderItems = useMemo(() => {
     const lpSet = new Set(stage.itemLps);
@@ -176,7 +210,7 @@ export function StageKompletacjaDrawer({
 
   return (
     <div
-      onClick={onClose}
+      onClick={handleClose}
       style={{
         position: "fixed",
         inset: 0,
@@ -185,6 +219,8 @@ export function StageKompletacjaDrawer({
         zIndex: 1400,
         display: "flex",
         justifyContent: "flex-end",
+        opacity: isVisible ? 1 : 0,
+        transition: `opacity ${backdropDurationMs}ms ease`,
       }}
     >
       <div
@@ -196,6 +232,9 @@ export function StageKompletacjaDrawer({
           display: "flex",
           flexDirection: "column",
           color: "#e6edf3",
+          transform: isVisible ? "translateX(0)" : "translateX(100%)",
+          transition: `transform ${slideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+          willChange: "transform",
         }}
       >
         {/* Header */}
@@ -240,7 +279,7 @@ export function StageKompletacjaDrawer({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               title="Zamknij (Esc)"
               style={{
                 background: "#21262d",

@@ -8,6 +8,8 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../_lib/icons";
 import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
+import { toast } from "sonner";
+import { downloadClientsCsv } from "./_lib/export-clients";
 
 const LEGACY_STORAGE_KEY = "exalco.clients.v1";
 
@@ -167,6 +169,18 @@ export default function KlienciPage() {
             label="Nowy klient"
             primary
             onClick={() => setDialog({ mode: "create" })}
+          />
+        </RibbonGroup>
+        <RibbonGroup label="Eksport">
+          <RibbonBtn
+            icon={<I.download s={22} />}
+            label="Eksportuj CSV"
+            disabled={!clients || clients.length === 0}
+            onClick={() => {
+              if (!clients || clients.length === 0) return;
+              downloadClientsCsv(clients);
+              toast.success(`Wyeksportowano ${clients.length} klientów do CSV`);
+            }}
           />
         </RibbonGroup>
       </div>
