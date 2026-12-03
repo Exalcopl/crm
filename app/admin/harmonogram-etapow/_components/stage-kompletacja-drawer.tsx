@@ -190,12 +190,9 @@ export function StageKompletacjaDrawer({
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 560,
-          maxWidth: "100vw",
+          width: "100%",
           height: "100%",
           background: "#0d1117",
-          borderLeft: "1px solid #30363d",
-          boxShadow: "-12px 0 36px rgba(0, 0, 0, 0.65)",
           display: "flex",
           flexDirection: "column",
           color: "#e6edf3",
@@ -204,7 +201,7 @@ export function StageKompletacjaDrawer({
         {/* Header */}
         <div
           style={{
-            padding: "16px 18px",
+            padding: "18px 28px",
             background: "#161b22",
             borderBottom: "1px solid #30363d",
             display: "flex",
@@ -287,7 +284,7 @@ export function StageKompletacjaDrawer({
         </div>
 
         {/* Body: per-item sections */}
-        <div style={{ flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "20px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
           {stageOrderItems.length === 0 ? (
             <div
               style={{
