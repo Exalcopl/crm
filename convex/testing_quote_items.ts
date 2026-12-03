@@ -95,25 +95,23 @@ export const runVerification = internalMutation({
       throw new Error("Synchronizacja z quoteVersions nie powiodła się");
     }
 
-    // 4. Utwórz zlecenie na bazie wyceny i zweryfikuj przeniesione pozycje
-    const freshQuote = await ctx.db.get(quoteId);
-    const orderId = await ctx.db.insert("orders", {
-      quoteId,
-      quoteVersionId: versionId,
-      orderNumber: `__TEST-QI-${now}`,
-      status: "nowe",
-      valueNetto: 9000,
-      valueVat: 2070,
-      valueBrutto: 11070,
-      vatRate: freshQuote?.vatRate ?? 23,
-      items: freshQuote?.items ?? [],
-      clientName: "Klient Testowy Pozycje",
-      deadline: "2026-12-31",
-      createdAt: now,
-    });
+    // 4. Przekształć wycenę w zlecenie przez convertQuoteToOrderCore i zweryfikuj przeniesione pozycje
+    const orderId = await convertQuoteToOrderCore(
+      ctx,
+      { quoteId, quoteVersionId: versionId },
+      null,
+    );
 
     const savedOrder = await ctx.db.get(orderId);
-    if (!savedOrder || savedOrder.items.length !== 3 || savedOrder.vatRate !== 23) {
+    if (
+      !savedOrder ||
+      savedOrder.items.length !== 3 ||
+      savedOrder.items[0].lp !== 1 ||
+      savedOrder.items[2].lp !== 3 ||
+      savedOrder.vatRate !== 23 ||
+      savedOrder.valueNetto !== 9000 ||
+      savedOrder.valueBrutto !== 11070
+    ) {
       throw new Error("Przeniesienie pozycji wyceny do zlecenia nie powiodło się");
     }
 
@@ -142,6 +140,11 @@ export const runVerification = internalMutation({
     }
 
     // 5. Sprzątanie danych testowych
+    const quoteActivities = await ctx.db
+      .query("quoteActivity")
+      .withIndex("by_quote", (q) => q.eq("quoteId", quoteId))
+      .collect();
+    await Promise.all(quoteActivities.map((a) => ctx.db.delete(a._id)));
     await ctx.db.delete(orderId);
     await ctx.db.delete(versionId);
     await ctx.db.delete(quoteId);

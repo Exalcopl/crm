@@ -130,11 +130,19 @@ export async function convertQuoteToOrderCore(
       "Nie można utworzyć zlecenia — brak pozycji na wycenie. Uzupełnij pozycje poprzez OCR bądź ręcznie.",
     );
   }
+  const normalizedItems = effectiveItems.map((it, idx) => ({
+    lp: idx + 1,
+    description: it.description.trim() || "Pozycja bez nazwy",
+    quantity: it.quantity ?? null,
+    unit: it.unit ? it.unit.trim() : undefined,
+    priceNetto: it.priceNetto ?? null,
+    valueNetto: it.valueNetto ?? null,
+  }));
   const effectiveVatRate = quote.vatRate ?? (version ? version.vatRate : 23);
   const computedNetto =
-    effectiveItems.length > 0
+    normalizedItems.length > 0
       ? Number(
-          effectiveItems
+          normalizedItems
             .reduce((sum, it) => sum + (it.valueNetto ?? 0), 0)
             .toFixed(2),
         )
@@ -160,7 +168,7 @@ export async function convertQuoteToOrderCore(
     valueVat: computedVat,
     valueBrutto: computedBrutto,
     vatRate: effectiveVatRate,
-    items: effectiveItems,
+    items: normalizedItems,
     clientName: quote.contact.name,
     clientEmail: quote.contact.email,
     clientPhone: quote.contact.phone,

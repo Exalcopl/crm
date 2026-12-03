@@ -1437,7 +1437,7 @@ export default function OrderDetailPage({
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
-  const [activeView, setActiveView] = useState<"szczegoly" | "rw" | "zamowienia" | "produkcja">("szczegoly");
+  const [activeView, setActiveView] = useState<"szczegoly" | "pozycje" | "rw" | "zamowienia" | "produkcja">("szczegoly");
   const [showPreProdGantt, setShowPreProdGantt] = useState(false);
 
   // Liczba zadań przedprodukcyjnych dla tego zlecenia
@@ -1581,6 +1581,12 @@ export default function OrderDetailPage({
             onClick={() => setActiveView("szczegoly")}
           />
           <RibbonBtn
+            icon={<I.box s={22} />}
+            label={`Pozycje (${order.items?.length ?? 0})`}
+            active={activeView === "pozycje"}
+            onClick={() => setActiveView("pozycje")}
+          />
+          <RibbonBtn
             icon={<I.cal s={22} />}
             label={`Zadania${preProdCount > 0 ? ` (${preProdCount})` : " (0)"}`}
             onClick={() => setShowPreProdGantt(true)}
@@ -1630,6 +1636,11 @@ export default function OrderDetailPage({
         </RibbonGroup>
       </div>
 
+      {activeView === "pozycje" && (
+        <main className="fluent-content" style={{ padding: "16px 24px" }}>
+          <OrderItemsManager orderId={orderId} order={order} />
+        </main>
+      )}
       {activeView === "rw" && (
         <main className="fluent-content" style={{ padding: "16px 24px" }}>
           <OrderRwView orderId={orderId} />
