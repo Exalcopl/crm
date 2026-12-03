@@ -1268,6 +1268,31 @@ export default defineSchema({
   })
     .index("by_token_hash", ["tokenHash"])
     .index("by_client", ["clientId"]),
+
+  // Etapy produkcji powiązane z pozycjami zlecenia (do planowania w /admin/harmonogram-etapow)
+  orderProductionStages: defineTable({
+    orderId: v.id("orders"),
+    name: v.string(),
+    color: v.optional(v.string()),
+    order: v.number(),
+    itemLps: v.array(v.number()),
+    // 5 faz etapu pozycji (1:1 jak na zleceniu)
+    kompletacjaStartDate: v.optional(v.string()),
+    kompletacjaEndDate: v.optional(v.string()),
+    productionStartDate: v.optional(v.string()),
+    productionEndDate: v.optional(v.string()),
+    readyForReleaseStartDate: v.optional(v.string()),
+    readyForReleaseEndDate: v.optional(v.string()),
+    deliveryDate: v.optional(v.string()),
+    assemblyStartDate: v.optional(v.string()),
+    assemblyEndDate: v.optional(v.string()),
+    // Wsteczna kompatybilność
+    startDate: v.optional(v.string()), // YYYY-MM-DD
+    endDate: v.optional(v.string()),   // YYYY-MM-DD
+    createdAt: v.number(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_order_sort", ["orderId", "order"]),
 });
 
 

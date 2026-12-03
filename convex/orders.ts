@@ -1103,6 +1103,18 @@ export async function updateOrderItemsCore(
     valueBrutto,
   });
 
+  const validLps = new Set(args.items.map((it) => it.lp));
+  const stages = await ctx.db
+    .query("orderProductionStages")
+    .withIndex("by_order", (q) => q.eq("orderId", args.id))
+    .collect();
+  for (const stage of stages) {
+    const nextLps = stage.itemLps.filter((lp) => validLps.has(lp));
+    if (nextLps.length !== stage.itemLps.length) {
+      await ctx.db.patch(stage._id, { itemLps: nextLps });
+    }
+  }
+
   await ctx.db.insert("orderActivity", {
     orderId: args.id,
     type: "items_updated",
@@ -1136,9 +1148,13 @@ export async function removeOrderItemCore(
     throw new Error("Nie znaleziono pozycji do usunięcia.");
   }
 
-  const nextItems = existingItems
-    .filter((it) => it.lp !== args.lp)
-    .map((it, idx) => ({ ...it, lp: idx + 1 }));
+  const remaining = existingItems.filter((it) => it.lp !== args.lp);
+  const lpMap = new Map<number, number>();
+  const nextItems = remaining.map((it, idx) => {
+    const newLp = idx + 1;
+    lpMap.set(it.lp, newLp);
+    return { ...it, lp: newLp };
+  });
 
   let valueNetto = 0;
   for (const item of nextItems) {
@@ -1155,6 +1171,22 @@ export async function removeOrderItemCore(
     valueVat,
     valueBrutto,
   });
+
+  const stages = await ctx.db
+    .query("orderProductionStages")
+    .withIndex("by_order", (q) => q.eq("orderId", args.id))
+    .collect();
+  for (const stage of stages) {
+    const nextLps = stage.itemLps
+      .map((oldLp) => lpMap.get(oldLp))
+      .filter((lp): lp is number => lp !== undefined);
+    const changed =
+      nextLps.length !== stage.itemLps.length ||
+      nextLps.some((lp, i) => lp !== stage.itemLps[i]);
+    if (changed) {
+      await ctx.db.patch(stage._id, { itemLps: nextLps });
+    }
+  }
 
   await ctx.db.insert("orderActivity", {
     orderId: args.id,

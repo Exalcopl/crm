@@ -867,9 +867,124 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
   const [items, setItems] = useState<OrderItem[]>([]);
   const updateItems = useMutation(api.orders.updateItems);
   const removeItemMut = useMutation(api.orders.removeItem);
+  const stages = useQuery(api.orderProductionStages.listByOrder, { orderId }) ?? [];
+  const createStageMut = useMutation(api.orderProductionStages.create);
+  const renameStageMut = useMutation(api.orderProductionStages.rename);
+  const assignStageItemsMut = useMutation(api.orderProductionStages.assignItems);
+  const unassignItemMut = useMutation(api.orderProductionStages.unassignItem);
+  const removeStageMut = useMutation(api.orderProductionStages.remove);
+
   const [saving, setSaving] = useState(false);
   const [confirmDeleteLp, setConfirmDeleteLp] = useState<number | null>(null);
   const [deletingLp, setDeletingLp] = useState<number | null>(null);
+
+  // Stage grouping state (view mode)
+  const [selectedLps, setSelectedLps] = useState<number[]>([]);
+  const [newStageName, setNewStageName] = useState("");
+  const [creatingStage, setCreatingStage] = useState(false);
+  const [editingStageId, setEditingStageId] = useState<Id<"orderProductionStages"> | null>(null);
+  const [editingStageName, setEditingStageName] = useState("");
+  const [confirmDeleteStageId, setConfirmDeleteStageId] = useState<Id<"orderProductionStages"> | null>(null);
+
+  const stageByLp = useMemo(() => {
+    const map = new Map<number, (typeof stages)[number]>();
+    for (const s of stages) {
+      for (const lp of s.itemLps) {
+        map.set(lp, s);
+      }
+    }
+    return map;
+  }, [stages]);
+
+  useEffect(() => {
+    const valid = new Set(items.map((i) => i.lp));
+    setSelectedLps((prev) => prev.filter((lp) => valid.has(lp)));
+  }, [items]);
+
+  function toggleSelectLp(lp: number) {
+    setSelectedLps((prev) =>
+      prev.includes(lp) ? prev.filter((x) => x !== lp) : [...prev, lp]
+    );
+  }
+
+  function toggleSelectAll() {
+    if (selectedLps.length === items.length && items.length > 0) {
+      setSelectedLps([]);
+    } else {
+      setSelectedLps(items.map((i) => i.lp));
+    }
+  }
+
+  async function handleCreateStage() {
+    const trimmed = newStageName.trim();
+    if (!trimmed) {
+      toast.error("Podaj nazwę etapu");
+      return;
+    }
+    if (selectedLps.length === 0) {
+      toast.error("Zaznacz co najmniej jedną pozycję");
+      return;
+    }
+    setCreatingStage(true);
+    try {
+      await createStageMut({ orderId, name: trimmed, itemLps: selectedLps });
+      toast.success(`Utworzono etap „${trimmed}” (${selectedLps.length} poz.)`);
+      setNewStageName("");
+      setSelectedLps([]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd tworzenia etapu");
+    } finally {
+      setCreatingStage(false);
+    }
+  }
+
+  async function handleAddSelectedToStage(stageId: Id<"orderProductionStages">) {
+    const stage = stages.find((s) => s._id === stageId);
+    if (!stage || selectedLps.length === 0) return;
+    try {
+      const merged = Array.from(new Set([...stage.itemLps, ...selectedLps]));
+      await assignStageItemsMut({ id: stageId, itemLps: merged });
+      toast.success(`Dodano zaznaczone pozycje do etapu „${stage.name}”`);
+      setSelectedLps([]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd przypisywania pozycji");
+    }
+  }
+
+  async function handleRenameStage(stageId: Id<"orderProductionStages">) {
+    const trimmed = editingStageName.trim();
+    if (!trimmed) {
+      toast.error("Nazwa etapu nie może być pusta");
+      return;
+    }
+    try {
+      await renameStageMut({ id: stageId, name: trimmed });
+      toast.success("Zmieniono nazwę etapu");
+      setEditingStageId(null);
+      setEditingStageName("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd zmiany nazwy");
+    }
+  }
+
+  async function handleRemoveStage(stageId: Id<"orderProductionStages">) {
+    try {
+      await removeStageMut({ id: stageId });
+      toast.success("Usunięto etap produkcji");
+      setConfirmDeleteStageId(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd usuwania etapu");
+    }
+  }
+
+  async function handleUnassignItem(lp: number) {
+    try {
+      await unassignItemMut({ orderId, lp });
+      toast.success(`Odpięto pozycję Lp. ${lp} od etapu`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd odpinania pozycji");
+    }
+  }
 
   async function handleDirectDeleteItem(lp: number) {
     if (!isSuperAdmin || deletingLp !== null) return;
@@ -1007,12 +1122,298 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
         )}
       </div>
 
+      {!isEditing && stages.length > 0 && (
+        <div
+          style={{
+            padding: "10px 16px",
+            borderBottom: "1px solid #30363d",
+            background: "rgba(22, 27, 34, 0.7)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span style={{ fontSize: 11, fontWeight: 600, color: "#8b949e", textTransform: "uppercase", marginRight: 4 }}>
+            Etapy produkcji ({stages.length}):
+          </span>
+          {stages.map((stage) => {
+            const isRenaming = editingStageId === stage._id;
+            const isConfirmingDelete = confirmDeleteStageId === stage._id;
+            const color = stage.color || "#0ea5e9";
+            return (
+              <div
+                key={stage._id}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  border: `1px solid ${color}55`,
+                  background: `${color}14`,
+                  fontSize: 12,
+                  color: "#e6edf3",
+                }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: color,
+                    flexShrink: 0,
+                  }}
+                />
+                {isRenaming ? (
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <input
+                      type="text"
+                      value={editingStageName}
+                      onChange={(e) => setEditingStageName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void handleRenameStage(stage._id);
+                        if (e.key === "Escape") {
+                          setEditingStageId(null);
+                          setEditingStageName("");
+                        }
+                      }}
+                      autoFocus
+                      style={{
+                        width: 150,
+                        background: "#0d1117",
+                        border: "1px solid #30363d",
+                        color: "white",
+                        borderRadius: 4,
+                        padding: "2px 6px",
+                        fontSize: 12,
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleRenameStage(stage._id)}
+                      style={{
+                        padding: "2px 6px",
+                        borderRadius: 4,
+                        border: "1px solid #30363d",
+                        background: "#238636",
+                        color: "white",
+                        fontSize: 11,
+                        cursor: "pointer",
+                      }}
+                    >
+                      OK
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingStageId(null);
+                        setEditingStageName("");
+                      }}
+                      style={{
+                        padding: "2px 6px",
+                        borderRadius: 4,
+                        border: "1px solid #30363d",
+                        background: "#21262d",
+                        color: "#c9d1d9",
+                        fontSize: 11,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Anuluj
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <span style={{ fontWeight: 600 }}>{stage.name}</span>
+                    <span style={{ color: "#8b949e", fontSize: 11 }}>
+                      ({stage.itemLps.length} poz.)
+                    </span>
+                    {(() => {
+                      const plannedPhasesCount = [
+                        Boolean(stage.kompletacjaStartDate && stage.kompletacjaEndDate),
+                        Boolean((stage.productionStartDate && stage.productionEndDate) || (stage.startDate && stage.endDate)),
+                        Boolean(stage.readyForReleaseStartDate && stage.readyForReleaseEndDate),
+                        Boolean(stage.deliveryDate),
+                        Boolean(stage.assemblyStartDate && stage.assemblyEndDate),
+                      ].filter(Boolean).length;
+                      if (plannedPhasesCount === 0) return null;
+                      return (
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: "#58a6ff",
+                            background: "rgba(56, 139, 253, 0.12)",
+                            padding: "1px 5px",
+                            borderRadius: 4,
+                          }}
+                        >
+                          {plannedPhasesCount}/5 faz
+                        </span>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => {
+                        setEditingStageId(stage._id);
+                        setEditingStageName(stage.name);
+                      }}
+                      title="Zmień nazwę etapu"
+                      style={{ padding: 2, color: "#8b949e" }}
+                    >
+                      <I.edit s={12} />
+                    </button>
+                    {isConfirmingDelete ? (
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveStage(stage._id)}
+                          style={{
+                            padding: "1px 6px",
+                            borderRadius: 4,
+                            border: "1px solid rgba(248, 81, 73, 0.5)",
+                            background: "rgba(248, 81, 73, 0.18)",
+                            color: "#f85149",
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Usuń
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteStageId(null)}
+                          style={{
+                            padding: "1px 5px",
+                            borderRadius: 4,
+                            border: "1px solid #30363d",
+                            background: "#21262d",
+                            color: "#c9d1d9",
+                            fontSize: 11,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Anuluj
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => setConfirmDeleteStageId(stage._id)}
+                        title="Usuń etap (pozycje pozostaną w zleceniu)"
+                        style={{ padding: 2, color: "#ffb4af" }}
+                      >
+                        <I.trash s={12} />
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {!isEditing && selectedLps.length > 0 && (
+        <div
+          style={{
+            padding: "10px 16px",
+            borderBottom: "1px solid #30363d",
+            background: "rgba(14, 165, 233, 0.08)",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 600, color: "#58a6ff" }}>
+            Zaznaczono: {selectedLps.length}
+          </span>
+          <input
+            type="text"
+            value={newStageName}
+            onChange={(e) => setNewStageName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleCreateStage();
+            }}
+            placeholder="Nazwa nowego etapu (np. Etap 1 — Parter)"
+            style={{
+              minWidth: 230,
+              background: "#0d1117",
+              border: "1px solid #30363d",
+              color: "white",
+              borderRadius: 4,
+              padding: "4px 8px",
+              fontSize: 12,
+            }}
+          />
+          <button
+            type="button"
+            className="fluent-btn fluent-btn-primary fluent-btn-sm"
+            disabled={creatingStage}
+            onClick={() => void handleCreateStage()}
+          >
+            {creatingStage ? "Tworzenie..." : `Utwórz etap z zaznaczonych (${selectedLps.length})`}
+          </button>
+
+          {stages.length > 0 && (
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  void handleAddSelectedToStage(e.target.value as Id<"orderProductionStages">);
+                }
+              }}
+              style={{
+                background: "#21262d",
+                border: "1px solid #30363d",
+                color: "#c9d1d9",
+                borderRadius: 4,
+                padding: "4px 8px",
+                fontSize: 12,
+                cursor: "pointer",
+              }}
+            >
+              <option value="">Dodaj do istniejącego etapu...</option>
+              {stages.map((s) => (
+                <option key={s._id} value={s._id}>
+                  {s.name} ({s.itemLps.length} poz.)
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            className="fluent-btn fluent-btn-ghost fluent-btn-sm"
+            onClick={() => setSelectedLps([])}
+          >
+            Wyczyść zaznaczenie
+          </button>
+        </div>
+      )}
+
       <div style={{ overflowX: "auto" }}>
         <table className="qvm-items-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
+              {!isEditing && (
+                <th className="qvm-th" style={{ width: 36, textAlign: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={items.length > 0 && selectedLps.length === items.length}
+                    onChange={toggleSelectAll}
+                    title="Zaznacz / odznacz wszystkie"
+                    style={{ cursor: "pointer" }}
+                  />
+                </th>
+              )}
               <th className="qvm-th" style={{ width: 50 }}>Lp.</th>
               <th className="qvm-th">Opis</th>
+              {!isEditing && <th className="qvm-th" style={{ width: 170 }}>Etap</th>}
               <th className="qvm-th" style={{ width: 90 }}>Ilość</th>
               <th className="qvm-th" style={{ width: 80 }}>Jedn.</th>
               <th className="qvm-th" style={{ width: 120 }}>Cena netto</th>
@@ -1023,13 +1424,30 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={isSuperAdmin ? 7 : 6} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                <td colSpan={(!isEditing ? 2 : 0) + (isSuperAdmin ? 7 : 6)} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
                   Brak pozycji zlecenia
                 </td>
               </tr>
             ) : (
-              items.map((row) => (
-                <tr key={row.lp} className="qvm-tr">
+              items.map((row) => {
+                const assignedStage = stageByLp.get(row.lp);
+                const isSelected = selectedLps.includes(row.lp);
+                return (
+                <tr
+                  key={row.lp}
+                  className="qvm-tr"
+                  style={!isEditing && isSelected ? { background: "rgba(14, 165, 233, 0.08)" } : undefined}
+                >
+                  {!isEditing && (
+                    <td className="qvm-td" style={{ textAlign: "center" }}>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelectLp(row.lp)}
+                        style={{ cursor: "pointer" }}
+                      />
+                    </td>
+                  )}
                   <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
                   <td className="qvm-td">
                     {isEditing ? (
@@ -1044,6 +1462,54 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                       row.description
                     )}
                   </td>
+                  {!isEditing && (
+                    <td className="qvm-td">
+                      {assignedStage ? (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "2px 7px",
+                            borderRadius: 999,
+                            border: `1px solid ${(assignedStage.color || "#0ea5e9")}55`,
+                            background: `${assignedStage.color || "#0ea5e9"}18`,
+                            color: "#e6edf3",
+                            fontSize: 11,
+                            fontWeight: 500,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: 6,
+                              height: 6,
+                              borderRadius: "50%",
+                              background: assignedStage.color || "#0ea5e9",
+                            }}
+                          />
+                          {assignedStage.name}
+                          <button
+                            type="button"
+                            onClick={() => void handleUnassignItem(row.lp)}
+                            title="Odepnij od etapu"
+                            style={{
+                              background: "none",
+                              border: "none",
+                              color: "#8b949e",
+                              cursor: "pointer",
+                              padding: "0 2px",
+                              fontSize: 12,
+                              lineHeight: 1,
+                            }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ) : (
+                        <span style={{ color: "#6e7681", fontSize: 12 }}>—</span>
+                      )}
+                    </td>
+                  )}
                   <td className="qvm-td">
                     {isEditing ? (
                       <input
@@ -1147,7 +1613,8 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                     </td>
                   )}
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

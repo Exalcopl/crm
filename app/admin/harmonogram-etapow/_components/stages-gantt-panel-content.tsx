@@ -228,7 +228,9 @@ export function StagesGanttPanelContent({
 }) {
   const orders = useQuery(api.orders.list) ?? [];
   const quotes = useQuery(api.quotes.list) ?? [];
+  const productionStages = useQuery(api.orderProductionStages.listAllForGantt) ?? [];
   const updateDates = useMutation(api.orders.updateDates);
+  const updateItemStageDatesMut = useMutation(api.orderProductionStages.updateStageDates);
   const projectTypes = useQuery(api.projectTypes.list) ?? [];
   const allUsers = useQuery(api.users.listAllAssignable) ?? [];
   const usersMap = useMemo(() => new Map(allUsers.map((u: any) => [u._id, u.name])), [allUsers]);
@@ -679,6 +681,217 @@ export function StagesGanttPanelContent({
     setLocalDeliveryDates(dDates);
   }, [orders, stageDrag, mutatingStages]);
 
+  // Item production stages state & drag/plan handlers (5 phases per item stage)
+  const ITEM_STAGE_ROW_HEIGHT = 60;
+  const [localItemStagePhases, setLocalItemStagePhases] = useState<Record<string, StageRangesMap>>({});
+  const [mutatingItemStageId, setMutatingItemStageId] = useState<string | null>(null);
+  const [itemStageDrag, setItemStageDrag] = useState<{
+    stageId: Id<"orderProductionStages">;
+    phase: StageKind;
+    mode: "move" | "resize-start" | "resize-end";
+    startX: number;
+    initialRange: DateRange;
+  } | null>(null);
+  const [itemStagePlanMenu, setItemStagePlanMenu] = useState<{
+    stageId: Id<"orderProductionStages">;
+    orderId: Id<"orders">;
+    name: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [itemStageAxisPlan, setItemStageAxisPlan] = useState<{
+    stageId: Id<"orderProductionStages">;
+    orderId: Id<"orders">;
+    name: string;
+    phase: StageKind;
+    anchorDate: string | null;
+    hoverDate: string | null;
+    isDragging: boolean;
+  } | null>(null);
+  const [hoveredItemStage, setHoveredItemStage] = useState<{
+    stage: (typeof productionStages)[number];
+    order: any;
+    activePhase: StageKind;
+    rect: DOMRect;
+  } | null>(null);
+  const itemStageCloseTimeoutRef = useRef<any>(null);
+
+  const stagesByOrder = useMemo(() => {
+    const map = new Map<string, typeof productionStages>();
+    for (const s of productionStages) {
+      const list = map.get(s.orderId) ?? [];
+      list.push(s);
+      map.set(s.orderId, list);
+    }
+    return map;
+  }, [productionStages]);
+
+  useEffect(() => {
+    const next: Record<string, StageRangesMap> = {};
+    for (const s of productionStages) {
+      const ranges: StageRangesMap = {};
+      const local = localItemStagePhases[s._id] ?? {};
+      const isInteractingPhase = (phase: StageKind) =>
+        (itemStageDrag?.stageId === s._id && itemStageDrag.phase === phase) ||
+        mutatingItemStageId === s._id;
+
+      if (isInteractingPhase("kompletacja") && local.kompletacja) {
+        ranges.kompletacja = local.kompletacja;
+      } else if (s.kompletacjaStartDate && s.kompletacjaEndDate) {
+        ranges.kompletacja = { start: s.kompletacjaStartDate, end: s.kompletacjaEndDate };
+      }
+
+      if (isInteractingPhase("production") && local.production) {
+        ranges.production = local.production;
+      } else if (s.productionStartDate && s.productionEndDate) {
+        ranges.production = { start: s.productionStartDate, end: s.productionEndDate };
+      } else if (s.startDate && s.endDate) {
+        ranges.production = { start: s.startDate, end: s.endDate };
+      }
+
+      if (isInteractingPhase("readyForRelease") && local.readyForRelease) {
+        ranges.readyForRelease = local.readyForRelease;
+      } else if (s.readyForReleaseStartDate && s.readyForReleaseEndDate) {
+        ranges.readyForRelease = { start: s.readyForReleaseStartDate, end: s.readyForReleaseEndDate };
+      }
+
+      if (isInteractingPhase("delivery") && local.delivery) {
+        ranges.delivery = local.delivery;
+      } else if (s.deliveryDate) {
+        ranges.delivery = { start: s.deliveryDate, end: s.deliveryDate };
+      }
+
+      if (isInteractingPhase("assembly") && local.assembly) {
+        ranges.assembly = local.assembly;
+      } else if (s.assemblyStartDate && s.assemblyEndDate) {
+        ranges.assembly = { start: s.assemblyStartDate, end: s.assemblyEndDate };
+      }
+
+      next[s._id] = ranges;
+    }
+    setLocalItemStagePhases(next);
+  }, [productionStages, itemStageDrag, mutatingItemStageId]);
+
+  const clearItemStagePhase = (stageId: Id<"orderProductionStages">, phase: StageKind) => {
+    setLocalItemStagePhases((prev) => {
+      const copy = { ...(prev[stageId] ?? {}) };
+      delete copy[phase];
+      return { ...prev, [stageId]: copy };
+    });
+    setMutatingItemStageId(stageId);
+    const payload: Parameters<typeof updateItemStageDatesMut>[0] = { id: stageId };
+    if (phase === "kompletacja") {
+      payload.kompletacjaStartDate = null;
+      payload.kompletacjaEndDate = null;
+    } else if (phase === "production") {
+      payload.productionStartDate = null;
+      payload.productionEndDate = null;
+    } else if (phase === "readyForRelease") {
+      payload.readyForReleaseStartDate = null;
+      payload.readyForReleaseEndDate = null;
+    } else if (phase === "delivery") {
+      payload.deliveryDate = null;
+    } else if (phase === "assembly") {
+      payload.assemblyStartDate = null;
+      payload.assemblyEndDate = null;
+    }
+    void updateItemStageDatesMut(payload)
+      .then(() => toast.success(`Wyczyszczono fazę ${STAGE_META[phase].label}`))
+      .catch((err) => toast.error(err instanceof Error ? err.message : "Błąd czyszczenia fazy"))
+      .finally(() => setMutatingItemStageId(null));
+  };
+
+  useEffect(() => {
+    if (!itemStageDrag) return;
+
+    const computeNextRange = (clientX: number): DateRange => {
+      const deltaDays = Math.round((clientX - itemStageDrag.startX) / dayWidth);
+      const { start, end } = itemStageDrag.initialRange;
+      if (itemStageDrag.phase === "delivery") {
+        const shifted = addDays(start, deltaDays);
+        return { start: shifted, end: shifted };
+      }
+      if (itemStageDrag.mode === "move") {
+        return {
+          start: addDays(start, deltaDays),
+          end: addDays(end, deltaDays),
+        };
+      }
+      if (itemStageDrag.mode === "resize-start") {
+        const candidate = addDays(start, deltaDays);
+        return {
+          start: candidate <= end ? candidate : end,
+          end,
+        };
+      }
+      const candidate = addDays(end, deltaDays);
+      return {
+        start,
+        end: candidate >= start ? candidate : start,
+      };
+    };
+
+    const onMove = (ev: MouseEvent) => {
+      const nextRange = computeNextRange(ev.clientX);
+      setLocalItemStagePhases((prev) => ({
+        ...prev,
+        [itemStageDrag.stageId]: {
+          ...(prev[itemStageDrag.stageId] ?? {}),
+          [itemStageDrag.phase]: nextRange,
+        },
+      }));
+    };
+
+    const onUp = (ev: MouseEvent) => {
+      const finalRange = computeNextRange(ev.clientX);
+      const changed =
+        finalRange.start !== itemStageDrag.initialRange.start ||
+        finalRange.end !== itemStageDrag.initialRange.end;
+      const targetStageId = itemStageDrag.stageId;
+      const targetPhase = itemStageDrag.phase;
+      setItemStageDrag(null);
+      if (changed) {
+        setMutatingItemStageId(targetStageId);
+        const payload = buildUpdateDatesPayload(targetStageId, { [targetPhase]: finalRange });
+        void updateItemStageDatesMut(payload)
+          .catch((err) => {
+            toast.error(err instanceof Error ? err.message : "Błąd zapisu terminu fazy etapu");
+          })
+          .finally(() => {
+            setMutatingItemStageId(null);
+          });
+      }
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [itemStageDrag, dayWidth, updateItemStageDatesMut]);
+
+  useEffect(() => {
+    if (!itemStageAxisPlan && !itemStagePlanMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setItemStageAxisPlan(null);
+        setItemStagePlanMenu(null);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (itemStagePlanMenu && !(e.target as HTMLElement).closest("[data-item-stage-plan-menu]")) {
+        setItemStagePlanMenu(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [itemStageAxisPlan, itemStagePlanMenu]);
+
   // Generate timeline days (past buffer + future window)
   const days: { dateStr: string; label: string; dayNum: number; isWeekend: boolean; isToday: boolean }[] = [];
   const todayStr = formatDateStr(new Date());
@@ -812,10 +1025,11 @@ export function StagesGanttPanelContent({
   });
 
   interface RowItem {
-    type: "client" | "order";
+    type: "client" | "order" | "itemStage";
     clientName?: string;
     orderCount?: number;
     order?: typeof filteredOrders[0];
+    itemStage?: (typeof productionStages)[number];
   }
 
   const rows: RowItem[] = [];
@@ -824,6 +1038,10 @@ export function StagesGanttPanelContent({
     rows.push({ type: "client", clientName, orderCount: clientOrders.length });
     for (const order of clientOrders) {
       rows.push({ type: "order", order });
+      const orderStages = stagesByOrder.get(order._id) ?? [];
+      for (const itemStage of orderStages) {
+        rows.push({ type: "itemStage", order, itemStage });
+      }
     }
   }
 
@@ -2134,6 +2352,177 @@ export function StagesGanttPanelContent({
                 );
               }
 
+              if (row.type === "itemStage") {
+                const itemStage = row.itemStage!;
+                const stageOrder = row.order!;
+                const color = itemStage.color || "#0ea5e9";
+                const phases = localItemStagePhases[itemStage._id] ?? {};
+                const earliestPhaseDate =
+                  phases.kompletacja?.start ||
+                  phases.production?.start ||
+                  phases.readyForRelease?.start ||
+                  phases.delivery?.start ||
+                  phases.assembly?.start ||
+                  null;
+                const isPlanning = itemStageAxisPlan?.stageId === itemStage._id;
+                const orderedPhaseKinds: StageKind[] = [
+                  "kompletacja",
+                  "production",
+                  "readyForRelease",
+                  "assembly",
+                  "delivery",
+                ];
+                return (
+                  <div
+                    key={`left-item-stage-${itemStage._id}`}
+                    style={{
+                      height: ITEM_STAGE_ROW_HEIGHT,
+                      background: isPlanning ? "rgba(14, 165, 233, 0.1)" : "#0b1017",
+                      borderBottom: "1px solid #21262d",
+                      borderLeft: isPlanning
+                        ? `3px solid ${STAGE_META[itemStageAxisPlan!.phase].border}`
+                        : `3px solid ${color}66`,
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "center",
+                      gap: 4,
+                      padding: "0 10px 0 24px",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}>
+                        <span style={{ color: "#6e7681", fontSize: 11, flexShrink: 0 }}>↳</span>
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: "50%",
+                            background: color,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span
+                          title={itemStage.name}
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            color: "#e6edf3",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {itemStage.name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color: "#8b949e",
+                            background: "#161b22",
+                            border: "1px solid #30363d",
+                            borderRadius: 999,
+                            padding: "0 5px",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {itemStage.itemLps.length} poz.
+                        </span>
+                      </div>
+
+                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          title="Wybierz fazę do zaplanowania na osi czasu"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setItemStagePlanMenu((prev) =>
+                              prev?.stageId === itemStage._id
+                                ? null
+                                : {
+                                    stageId: itemStage._id,
+                                    orderId: stageOrder._id,
+                                    name: itemStage.name,
+                                    x: Math.min(window.innerWidth - 230, rect.left),
+                                    y: Math.min(window.innerHeight - 230, rect.bottom + 4),
+                                  }
+                            );
+                          }}
+                          style={{
+                            background:
+                              itemStagePlanMenu?.stageId === itemStage._id || isPlanning
+                                ? "#ea580c"
+                                : "#431407",
+                            border: "1px solid #ea580c",
+                            borderRadius: 3,
+                            padding: "1px 6px",
+                            cursor: "pointer",
+                            color:
+                              itemStagePlanMenu?.stageId === itemStage._id || isPlanning
+                                ? "#fff"
+                                : "#ffedd5",
+                            fontSize: 9,
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {isPlanning ? `Planuj: ${STAGE_META[itemStageAxisPlan!.phase].shortLabel}` : "+ Zaplanuj"}
+                        </button>
+                        {earliestPhaseDate && (
+                          <button
+                            type="button"
+                            title="Pokaż na osi"
+                            onClick={() => centerTimelineOn(addDays(earliestPhaseDate, -4))}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              fontSize: 10,
+                              padding: "1px 3px",
+                              color: "#475569",
+                              fontWeight: 600,
+                            }}
+                          >
+                            Pokaż
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Phase dots summary */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 14 }}>
+                      {orderedPhaseKinds.map((pk) => {
+                        const meta = STAGE_META[pk];
+                        const r = phases[pk];
+                        return (
+                          <span
+                            key={pk}
+                            title={`${meta.label}: ${r ? (pk === "delivery" ? r.start : `${r.start} – ${r.end}`) : "niezaplanowane"}`}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 3,
+                              fontSize: 9.5,
+                              color: r ? "#cbd5e1" : "#475569",
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: "50%",
+                                background: r ? meta.color : "#30363d",
+                              }}
+                            />
+                            {meta.shortLabel}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              }
+
               const order = row.order!;
               const customLabel = order.customLabel;
               const kompDates = localKompletacjaDates[order._id];
@@ -2499,6 +2888,370 @@ export function StagesGanttPanelContent({
                           }}
                         />
                       ))}
+                    </div>
+                  );
+                }
+
+                if (row.type === "itemStage") {
+                  const itemStage = row.itemStage!;
+                  const stageOrder = row.order!;
+                  const phases = localItemStagePhases[itemStage._id] ?? {};
+                  const isPlanning = itemStageAxisPlan?.stageId === itemStage._id;
+                  const planningPhase = isPlanning ? itemStageAxisPlan!.phase : null;
+
+                  type StageBarItem = {
+                    phase: StageKind;
+                    start: string;
+                    end: string;
+                    left: number;
+                    width: number;
+                    lane: number;
+                    clusterLanes: number;
+                  };
+                  const orderedPhaseList: StageKind[] = [
+                    "kompletacja",
+                    "production",
+                    "readyForRelease",
+                    "delivery",
+                    "assembly",
+                  ];
+                  const rawStageBars: Array<Omit<StageBarItem, "lane" | "clusterLanes">> = [];
+                  for (const pk of orderedPhaseList) {
+                    const r = phases[pk];
+                    if (!r) continue;
+                    if (barMode !== "all" && barMode !== pk) continue;
+                    rawStageBars.push({
+                      phase: pk,
+                      start: r.start,
+                      end: r.end,
+                      left: getDaysDiff(timelineStart, r.start) * dayWidth,
+                      width: Math.max(dayWidth, (getDaysDiff(r.start, r.end) + 1) * dayWidth),
+                    });
+                  }
+
+                  rawStageBars.sort((a, b) => a.left - b.left);
+                  const laneEnds: number[] = [];
+                  const stageBarsWithLane: Array<Omit<StageBarItem, "clusterLanes">> = rawStageBars.map((b) => {
+                    let lane = 0;
+                    while (lane < laneEnds.length && laneEnds[lane] > b.left + 1) {
+                      lane++;
+                    }
+                    laneEnds[lane] = b.left + b.width;
+                    return { ...b, lane };
+                  });
+
+                  const totalStageLanes = Math.max(1, laneEnds.length);
+                  const stageBars: StageBarItem[] = stageBarsWithLane.map((b) => ({
+                    ...b,
+                    clusterLanes: totalStageLanes,
+                  }));
+
+                  const getStageBarTopHeight = (lane: number, clusterLanes: number) => {
+                    if (clusterLanes <= 1) return { top: 15, height: 30, radius: 5, fontSize: 10.5 };
+                    if (clusterLanes === 2) return { top: 6 + lane * 26, height: 22, radius: 4, fontSize: 9.5 };
+                    const step = Math.floor(50 / clusterLanes);
+                    return { top: 4 + lane * step, height: Math.max(12, step - 3), radius: 3, fontSize: 9 };
+                  };
+
+                  const stageConnectors: Array<{ left: number; top: number; width: number; color: string }> = [];
+                  for (let i = 0; i < stageBars.length - 1; i++) {
+                    const curr = stageBars[i];
+                    const next = stageBars[i + 1];
+                    const gapLeft = curr.left + curr.width;
+                    const gapWidth = next.left - gapLeft;
+                    if (gapWidth > 2) {
+                      const gCurr = getStageBarTopHeight(curr.lane, curr.clusterLanes);
+                      stageConnectors.push({
+                        left: gapLeft,
+                        top: gCurr.top + gCurr.height / 2,
+                        width: gapWidth,
+                        color: STAGE_META[curr.phase].border,
+                      });
+                    }
+                  }
+
+                  const ghostRange =
+                    isPlanning && itemStageAxisPlan?.hoverDate
+                      ? itemStageAxisPlan.phase === "delivery"
+                        ? { start: itemStageAxisPlan.hoverDate, end: itemStageAxisPlan.hoverDate }
+                        : itemStageAxisPlan.anchorDate
+                          ? {
+                              start:
+                                itemStageAxisPlan.anchorDate <= itemStageAxisPlan.hoverDate
+                                  ? itemStageAxisPlan.anchorDate
+                                  : itemStageAxisPlan.hoverDate,
+                              end:
+                                itemStageAxisPlan.anchorDate <= itemStageAxisPlan.hoverDate
+                                  ? itemStageAxisPlan.hoverDate
+                                  : itemStageAxisPlan.anchorDate,
+                            }
+                          : {
+                              start: itemStageAxisPlan.hoverDate,
+                              end: addDays(itemStageAxisPlan.hoverDate, 4),
+                            }
+                      : null;
+
+                  const commitStagePhaseRange = (phase: StageKind, range: DateRange) => {
+                    setLocalItemStagePhases((prev) => ({
+                      ...prev,
+                      [itemStage._id]: {
+                        ...(prev[itemStage._id] ?? {}),
+                        [phase]: range,
+                      },
+                    }));
+                    setItemStageAxisPlan(null);
+                    setMutatingItemStageId(itemStage._id);
+                    const payload = buildUpdateDatesPayload(itemStage._id, { [phase]: range });
+                    void updateItemStageDatesMut(payload)
+                      .catch((err) => {
+                        toast.error(err instanceof Error ? err.message : "Błąd zapisu terminu fazy");
+                      })
+                      .finally(() => setMutatingItemStageId(null));
+                  };
+
+                  return (
+                    <div
+                      key={`grid-item-stage-${itemStage._id}`}
+                      style={{
+                        height: ITEM_STAGE_ROW_HEIGHT,
+                        borderBottom: "1px solid #21262d",
+                        background: isPlanning ? "rgba(14, 165, 233, 0.06)" : "rgba(11, 16, 23, 0.7)",
+                        display: "flex",
+                        position: "relative",
+                        cursor: isPlanning ? "crosshair" : "default",
+                      }}
+                      onMouseDown={(e) => {
+                        if (e.button !== 0 || !isPlanning || !planningPhase) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const dayIdx = Math.max(
+                          0,
+                          Math.min(TOTAL_TIMELINE_DAYS - 1, Math.floor((e.clientX - rect.left) / dayWidth))
+                        );
+                        const clickedDate = addDays(timelineStart, dayIdx);
+                        if (planningPhase === "delivery") {
+                          commitStagePhaseRange("delivery", { start: clickedDate, end: clickedDate });
+                          return;
+                        }
+                        setItemStageAxisPlan((prev) =>
+                          prev && prev.stageId === itemStage._id
+                            ? { ...prev, anchorDate: clickedDate, hoverDate: clickedDate, isDragging: true }
+                            : prev
+                        );
+                      }}
+                      onMouseMove={(e) => {
+                        if (!isPlanning) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const dayIdx = Math.max(
+                          0,
+                          Math.min(TOTAL_TIMELINE_DAYS - 1, Math.floor((e.clientX - rect.left) / dayWidth))
+                        );
+                        const hoverDate = addDays(timelineStart, dayIdx);
+                        setItemStageAxisPlan((prev) =>
+                          prev && prev.stageId === itemStage._id && prev.hoverDate !== hoverDate
+                            ? { ...prev, hoverDate }
+                            : prev
+                        );
+                      }}
+                      onMouseUp={() => {
+                        if (isPlanning && planningPhase && itemStageAxisPlan?.isDragging && itemStageAxisPlan.anchorDate && itemStageAxisPlan.hoverDate) {
+                          const start =
+                            itemStageAxisPlan.anchorDate <= itemStageAxisPlan.hoverDate
+                              ? itemStageAxisPlan.anchorDate
+                              : itemStageAxisPlan.hoverDate;
+                          const end =
+                            itemStageAxisPlan.anchorDate <= itemStageAxisPlan.hoverDate
+                              ? itemStageAxisPlan.hoverDate
+                              : itemStageAxisPlan.anchorDate;
+                          commitStagePhaseRange(planningPhase, { start, end });
+                        }
+                      }}
+                    >
+                      {days.map((day) => (
+                        <div
+                          key={day.dateStr}
+                          style={{
+                            width: dayWidth,
+                            height: "100%",
+                            flexShrink: 0,
+                            borderRight: "1px solid #21262d",
+                            background: day.isWeekend ? "rgba(255,255,255,0.012)" : "transparent",
+                            pointerEvents: "none",
+                          }}
+                        />
+                      ))}
+
+                      {stageConnectors.map((conn, cIdx) => (
+                        <div
+                          key={`item-stage-conn-${cIdx}`}
+                          style={{
+                            position: "absolute",
+                            left: conn.left,
+                            top: conn.top,
+                            width: conn.width,
+                            height: 2,
+                            borderBottom: `2px dashed ${conn.color}`,
+                            opacity: 0.65,
+                            pointerEvents: "none",
+                            zIndex: 1,
+                          }}
+                        />
+                      ))}
+
+                      {ghostRange && planningPhase && (
+                        <div
+                          style={{
+                            position: "absolute",
+                            left: getDaysDiff(timelineStart, ghostRange.start) * dayWidth,
+                            width: (getDaysDiff(ghostRange.start, ghostRange.end) + 1) * dayWidth,
+                            top: 15,
+                            height: 30,
+                            borderRadius: 5,
+                            background: STAGE_META[planningPhase].gradient,
+                            border: "2px dashed #ffffff",
+                            opacity: 0.85,
+                            display: "flex",
+                            alignItems: "center",
+                            padding: "0 8px",
+                            color: STAGE_META[planningPhase].barTextColor || "#ffffff",
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            pointerEvents: "none",
+                            zIndex: 7,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                          }}
+                        >
+                          {STAGE_META[planningPhase].label}: {formatShortDayMonth(ghostRange.start)}
+                          {planningPhase !== "delivery" ? `–${formatShortDayMonth(ghostRange.end)}` : ""}
+                        </div>
+                      )}
+
+                      {stageBars.map((bar) => {
+                        const meta = STAGE_META[bar.phase];
+                        const geom = getStageBarTopHeight(bar.lane, bar.clusterLanes);
+                        const isSingle = Boolean(meta.isSingleDay);
+                        const isDraggingThis =
+                          itemStageDrag?.stageId === itemStage._id && itemStageDrag.phase === bar.phase;
+                        const rangeForBar: DateRange = { start: bar.start, end: bar.end };
+
+                        return (
+                          <div
+                            key={`item-stage-bar-${bar.phase}`}
+                            data-item-stage-bar="1"
+                            onMouseDown={(e) => {
+                              if (e.button !== 0 || isPlanning) return;
+                              e.stopPropagation();
+                              setHoveredItemStage(null);
+                              setItemStageDrag({
+                                stageId: itemStage._id,
+                                phase: bar.phase,
+                                mode: "move",
+                                startX: e.clientX,
+                                initialRange: rangeForBar,
+                              });
+                            }}
+                            onMouseEnter={(e) => {
+                              if (itemStageDrag || isPlanning) return;
+                              if (itemStageCloseTimeoutRef.current) {
+                                clearTimeout(itemStageCloseTimeoutRef.current);
+                              }
+                              setHoveredItemStage({
+                                stage: itemStage,
+                                order: stageOrder,
+                                activePhase: bar.phase,
+                                rect: e.currentTarget.getBoundingClientRect(),
+                              });
+                            }}
+                            onMouseLeave={() => {
+                              itemStageCloseTimeoutRef.current = setTimeout(() => {
+                                setHoveredItemStage(null);
+                              }, 220);
+                            }}
+                            style={{
+                              position: "absolute",
+                              left: bar.left,
+                              width: bar.width,
+                              top: geom.top,
+                              height: geom.height,
+                              borderRadius: geom.radius,
+                              background: meta.gradient,
+                              boxShadow: meta.shadow,
+                              opacity: isPlanning && planningPhase === bar.phase ? 0.25 : 1,
+                              display: "flex",
+                              alignItems: "center",
+                              padding: isSingle ? "0 4px" : "0 7px",
+                              color: meta.barTextColor || "#ffffff",
+                              fontSize: geom.fontSize,
+                              fontWeight: 700,
+                              cursor: isPlanning ? "crosshair" : isDraggingThis ? "grabbing" : "grab",
+                              pointerEvents: isPlanning ? "none" : "auto",
+                              zIndex: 4,
+                              userSelect: "none",
+                              overflow: "hidden",
+                              transition: isDraggingThis ? "none" : "left 0.1s, width 0.1s",
+                            }}
+                          >
+                            {!isSingle && (
+                              <div
+                                onMouseDown={(e) => {
+                                  e.stopPropagation();
+                                  setHoveredItemStage(null);
+                                  setItemStageDrag({
+                                    stageId: itemStage._id,
+                                    phase: bar.phase,
+                                    mode: "resize-start",
+                                    startX: e.clientX,
+                                    initialRange: rangeForBar,
+                                  });
+                                }}
+                                style={{
+                                  position: "absolute",
+                                  left: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: 7,
+                                  cursor: "ew-resize",
+                                }}
+                              />
+                            )}
+                            <span
+                              style={{
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                                pointerEvents: "none",
+                              }}
+                            >
+                              {isSingle
+                                ? `${meta.shortLabel} ${formatShortDayMonth(bar.start)}`
+                                : `${meta.shortLabel} ${formatShortDayMonth(bar.start)}–${formatShortDayMonth(bar.end)}`}
+                            </span>
+                            {!isSingle && (
+                              <div
+                                onMouseDown={(e) => {
+                                  e.stopPropagation();
+                                  setHoveredItemStage(null);
+                                  setItemStageDrag({
+                                    stageId: itemStage._id,
+                                    phase: bar.phase,
+                                    mode: "resize-end",
+                                    startX: e.clientX,
+                                    initialRange: rangeForBar,
+                                  });
+                                }}
+                                style={{
+                                  position: "absolute",
+                                  right: 0,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: 7,
+                                  cursor: "ew-resize",
+                                }}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 }
@@ -2989,6 +3742,234 @@ export function StagesGanttPanelContent({
         </div>
 
       </div>
+
+      {/* Item Stage Plan Menu (5 phases) */}
+      {itemStagePlanMenu && (() => {
+        const phases = localItemStagePhases[itemStagePlanMenu.stageId] ?? {};
+        const menuPhases: StageKind[] = [
+          "kompletacja",
+          "production",
+          "readyForRelease",
+          "assembly",
+          "delivery",
+        ];
+        return (
+          <div
+            data-item-stage-plan-menu="1"
+            style={{
+              position: "fixed",
+              left: itemStagePlanMenu.x,
+              top: itemStagePlanMenu.y,
+              width: 225,
+              background: "#161b22",
+              border: "1px solid #30363d",
+              borderRadius: 8,
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+              padding: 6,
+              zIndex: 1300,
+              color: "#e6edf3",
+              fontSize: 12,
+            }}
+          >
+            <div style={{ padding: "4px 6px 6px", fontSize: 10.5, fontWeight: 700, color: "#8b949e", borderBottom: "1px solid #21262d", marginBottom: 4 }}>
+              Zaplanuj fazę: {itemStagePlanMenu.name}
+            </div>
+            {menuPhases.map((pk) => {
+              const meta = STAGE_META[pk];
+              const existing = phases[pk];
+              return (
+                <div
+                  key={pk}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "4px 6px",
+                    borderRadius: 5,
+                    cursor: "pointer",
+                  }}
+                  onClick={() => {
+                    setItemStageAxisPlan({
+                      stageId: itemStagePlanMenu.stageId,
+                      orderId: itemStagePlanMenu.orderId,
+                      name: itemStagePlanMenu.name,
+                      phase: pk,
+                      anchorDate: null,
+                      hoverDate: null,
+                      isDragging: false,
+                    });
+                    setItemStagePlanMenu(null);
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "rgba(56, 139, 253, 0.12)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "transparent";
+                  }}
+                >
+                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: meta.color, flexShrink: 0 }} />
+                  <span style={{ flex: 1, fontWeight: 600 }}>{meta.label}</span>
+                  {existing && (
+                    <>
+                      <span style={{ fontSize: 10, color: "#7dd3fc" }}>
+                        {pk === "delivery"
+                          ? formatShortDayMonth(existing.start)
+                          : `${formatShortDayMonth(existing.start)}–${formatShortDayMonth(existing.end)}`}
+                      </span>
+                      <button
+                        type="button"
+                        title={`Wyczyść fazę ${meta.label}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          clearItemStagePhase(itemStagePlanMenu.stageId, pk);
+                        }}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "#f85149",
+                          cursor: "pointer",
+                          fontSize: 12,
+                          lineHeight: 1,
+                          padding: "0 3px",
+                        }}
+                      >
+                        ×
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+
+      {/* Item Stage Hover Tooltip */}
+      {hoveredItemStage && (() => {
+        const { stage, order, activePhase, rect } = hoveredItemStage;
+        const phases = localItemStagePhases[stage._id] ?? {};
+        const color = stage.color || "#0ea5e9";
+        const orderItems: Array<{ lp: number; description: string; quantity: number | null; unit?: string }> = order.items ?? [];
+        const assignedItems = orderItems.filter((it) => stage.itemLps.includes(it.lp));
+        const left = Math.min(window.innerWidth - 360, Math.max(12, rect.left));
+        const placeAbove = rect.bottom + 8 + 260 > window.innerHeight;
+        const top = placeAbove ? Math.max(12, rect.top - 10) : rect.bottom + 8;
+        const orderedPhaseList: StageKind[] = [
+          "kompletacja",
+          "production",
+          "readyForRelease",
+          "assembly",
+          "delivery",
+        ];
+
+        return (
+          <div
+            onMouseEnter={() => {
+              if (itemStageCloseTimeoutRef.current) {
+                clearTimeout(itemStageCloseTimeoutRef.current);
+              }
+            }}
+            onMouseLeave={() => setHoveredItemStage(null)}
+            style={{
+              position: "fixed",
+              left,
+              top,
+              transform: placeAbove ? "translateY(-100%)" : undefined,
+              width: 340,
+              maxWidth: "calc(100vw - 24px)",
+              background: "#161b22",
+              border: `1px solid ${STAGE_META[activePhase].border}`,
+              borderRadius: 8,
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+              padding: "10px 12px",
+              zIndex: 1200,
+              color: "#e6edf3",
+              fontSize: 12,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: color, flexShrink: 0 }} />
+              <span style={{ fontWeight: 700, fontSize: 13 }}>{stage.name}</span>
+              <span style={{ marginLeft: "auto", fontSize: 11, color: "#8b949e" }}>
+                {order.orderNumber}
+              </span>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8, paddingBottom: 8, borderBottom: "1px solid #21262d" }}>
+              {orderedPhaseList.map((pk) => {
+                const meta = STAGE_META[pk];
+                const r = phases[pk];
+                const isActive = pk === activePhase;
+                return (
+                  <div
+                    key={pk}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      fontSize: 11,
+                      padding: "2px 4px",
+                      borderRadius: 4,
+                      background: isActive ? "rgba(56, 139, 253, 0.14)" : "transparent",
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: isActive ? "#ffffff" : "#8b949e", fontWeight: isActive ? 700 : 500 }}>
+                      <span style={{ width: 7, height: 7, borderRadius: "50%", background: meta.color }} />
+                      {meta.label}
+                    </span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <span style={{ color: r ? "#e6edf3" : "#6e7681", fontWeight: r ? 600 : 400 }}>
+                        {r
+                          ? pk === "delivery"
+                            ? formatTooltipDate(r.start)
+                            : `${formatTooltipDate(r.start)} – ${formatTooltipDate(r.end)}`
+                          : "—"}
+                      </span>
+                      {r && (
+                        <button
+                          type="button"
+                          title={`Wyczyść ${meta.label}`}
+                          onClick={() => clearItemStagePhase(stage._id, pk)}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "#f85149",
+                            cursor: "pointer",
+                            fontSize: 12,
+                            lineHeight: 1,
+                            padding: "0 2px",
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ fontSize: 11, fontWeight: 600, color: "#8b949e", marginBottom: 4 }}>
+              Przypisane pozycje ({assignedItems.length}):
+            </div>
+            {assignedItems.length === 0 ? (
+              <div style={{ fontSize: 11, color: "#6e7681" }}>Brak przypisanych pozycji</div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 3, maxHeight: 120, overflowY: "auto" }}>
+                {assignedItems.slice(0, 8).map((it) => (
+                  <div key={it.lp} style={{ fontSize: 11, color: "#c9d1d9", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <span style={{ color: "#8b949e" }}>Lp. {it.lp}</span> — {it.description}
+                    {it.quantity != null ? ` · ${it.quantity} ${it.unit || "szt."}` : ""}
+                  </div>
+                ))}
+                {assignedItems.length > 8 && (
+                  <div style={{ fontSize: 10.5, color: "#8b949e" }}>+ {assignedItems.length - 8} więcej…</div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Hover Tooltip / Popover */}
       {hoveredOrder && tooltipPos && (() => {

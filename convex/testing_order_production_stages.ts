@@ -1,0 +1,218 @@
+import { internalAction, internalMutation } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import {
+  createOrderProductionStageCore,
+  renameOrderProductionStageCore,
+  assignItemsToStageCore,
+  unassignItemFromStageCore,
+  updateOrderProductionStageDatesCore,
+  updateOrderProductionStagePhaseDatesCore,
+  removeOrderProductionStageCore,
+} from "./orderProductionStages";
+import { removeOrderItemCore } from "./orders";
+
+export const _runOrderProductionStagesTest = internalMutation({
+  args: { tag: v.string() },
+  handler: async (ctx, { tag }) => {
+    const now = Date.now();
+
+    let superRole = await ctx.db
+      .query("roles")
+      .withIndex("by_name", (q) => q.eq("name", "super_admin"))
+      .first();
+    let createdSuperRoleId: Id<"roles"> | null = null;
+    if (!superRole) {
+      createdSuperRoleId = await ctx.db.insert("roles", {
+        name: "super_admin",
+        displayName: "Super Admin",
+        isSystem: true,
+      });
+      superRole = await ctx.db.get(createdSuperRoleId);
+    }
+
+    const userId = await ctx.db.insert("users", {
+      name: "Test Stages Admin",
+      email: `stages-${tag}@example.com`,
+      roleId: superRole!._id,
+      isActive: true,
+    });
+
+    const orderId = await ctx.db.insert("orders", {
+      orderNumber: `__TEST-STAGES-${tag}`,
+      status: "nowe",
+      clientName: "Klient Testowy Etapy",
+      valueNetto: 3000,
+      valueVat: 690,
+      valueBrutto: 3690,
+      vatRate: 23,
+      items: [
+        { lp: 1, description: "Pozycja 1", quantity: 1, unit: "szt.", priceNetto: 1000, valueNetto: 1000 },
+        { lp: 2, description: "Pozycja 2", quantity: 1, unit: "szt.", priceNetto: 1000, valueNetto: 1000 },
+        { lp: 3, description: "Pozycja 3", quantity: 1, unit: "szt.", priceNetto: 1000, valueNetto: 1000 },
+      ],
+      createdAt: now,
+    });
+
+    try {
+      // 1. Create two stages
+      const stage1Id = await createOrderProductionStageCore(
+        ctx,
+        { orderId, name: "Etap 1 — Parter", itemLps: [1, 2] },
+        userId
+      );
+      const stage2Id = await createOrderProductionStageCore(
+        ctx,
+        { orderId, name: "Etap 2 — Piętro", itemLps: [3] },
+        userId
+      );
+
+      let stage1 = await ctx.db.get(stage1Id);
+      let stage2 = await ctx.db.get(stage2Id);
+      if (JSON.stringify(stage1?.itemLps) !== "[1,2]") {
+        throw new Error(`Nieoczekiwane pozycje etapu 1: ${JSON.stringify(stage1?.itemLps)}`);
+      }
+      if (JSON.stringify(stage2?.itemLps) !== "[3]") {
+        throw new Error(`Nieoczekiwane pozycje etapu 2: ${JSON.stringify(stage2?.itemLps)}`);
+      }
+
+      // 2. Move item 2 to stage 2 (1:1 auto-detach from stage 1)
+      await assignItemsToStageCore(ctx, { id: stage2Id, itemLps: [2, 3] }, userId);
+      stage1 = await ctx.db.get(stage1Id);
+      stage2 = await ctx.db.get(stage2Id);
+      if (JSON.stringify(stage1?.itemLps) !== "[1]") {
+        throw new Error(`Pozycja 2 powinna zostać odpięta od etapu 1: ${JSON.stringify(stage1?.itemLps)}`);
+      }
+      if (JSON.stringify(stage2?.itemLps) !== "[2,3]") {
+        throw new Error(`Etap 2 powinien mieć pozycje [2,3]: ${JSON.stringify(stage2?.itemLps)}`);
+      }
+
+      // 3. Rename & set/clear dates
+      await renameOrderProductionStageCore(ctx, { id: stage1Id, name: "Etap 1 — Fundament" }, userId);
+      await updateOrderProductionStageDatesCore(
+        ctx,
+        { id: stage1Id, startDate: "2026-12-10", endDate: "2026-12-15" },
+        userId
+      );
+      stage1 = await ctx.db.get(stage1Id);
+      if (stage1?.name !== "Etap 1 — Fundament" || stage1.startDate !== "2026-12-10" || stage1.endDate !== "2026-12-15") {
+        throw new Error("Niepoprawna zmiana nazwy lub zapis dat etapu 1.");
+      }
+
+      await updateOrderProductionStageDatesCore(ctx, { id: stage1Id }, userId);
+      stage1 = await ctx.db.get(stage1Id);
+      if (stage1?.startDate !== undefined || stage1?.endDate !== undefined) {
+        throw new Error("Daty etapu powinny zostać wyczyszczone.");
+      }
+
+      // 3b. Set and clear all 5 phases on stage 1
+      await updateOrderProductionStagePhaseDatesCore(
+        ctx,
+        {
+          id: stage1Id,
+          kompletacjaStartDate: "2026-12-01",
+          kompletacjaEndDate: "2026-12-03",
+          productionStartDate: "2026-12-04",
+          productionEndDate: "2026-12-08",
+          readyForReleaseStartDate: "2026-12-09",
+          readyForReleaseEndDate: "2026-12-10",
+          deliveryDate: "2026-12-11",
+          assemblyStartDate: "2026-12-12",
+          assemblyEndDate: "2026-12-14",
+        },
+        userId
+      );
+      stage1 = await ctx.db.get(stage1Id);
+      if (
+        stage1?.kompletacjaStartDate !== "2026-12-01" ||
+        stage1?.productionEndDate !== "2026-12-08" ||
+        stage1?.readyForReleaseStartDate !== "2026-12-09" ||
+        stage1?.deliveryDate !== "2026-12-11" ||
+        stage1?.assemblyEndDate !== "2026-12-14"
+      ) {
+        throw new Error("Niepoprawny zapis 5 faz etapu pozycji.");
+      }
+
+      await updateOrderProductionStagePhaseDatesCore(
+        ctx,
+        {
+          id: stage1Id,
+          kompletacjaStartDate: null,
+          kompletacjaEndDate: null,
+          deliveryDate: null,
+        },
+        userId
+      );
+      stage1 = await ctx.db.get(stage1Id);
+      if (stage1?.kompletacjaStartDate !== undefined || stage1?.deliveryDate !== undefined) {
+        throw new Error("Wybrane fazy etapu powinny zostać wyczyszczone.");
+      }
+      if (stage1?.productionStartDate !== "2026-12-04") {
+        throw new Error("Pozostałe fazy etapu nie powinny zostać nadpisane.");
+      }
+
+      // 4. Remove order item lp=1 and verify renumbering in stage 2 ([2,3] -> [1,2])
+      await removeOrderItemCore(ctx, { id: orderId, lp: 1 }, userId);
+      stage1 = await ctx.db.get(stage1Id);
+      stage2 = await ctx.db.get(stage2Id);
+      if (JSON.stringify(stage1?.itemLps) !== "[]") {
+        throw new Error(`Etap 1 powinien być pusty po usunięciu Lp.1: ${JSON.stringify(stage1?.itemLps)}`);
+      }
+      if (JSON.stringify(stage2?.itemLps) !== "[1,2]") {
+        throw new Error(`Etap 2 powinien mieć przenumerowane pozycje [1,2]: ${JSON.stringify(stage2?.itemLps)}`);
+      }
+
+      // 5. Unassign item & remove stages
+      await unassignItemFromStageCore(ctx, { orderId, lp: 1 }, userId);
+      stage2 = await ctx.db.get(stage2Id);
+      if (JSON.stringify(stage2?.itemLps) !== "[2]") {
+        throw new Error(`Etap 2 powinien mieć tylko [2] po odpięciu Lp.1: ${JSON.stringify(stage2?.itemLps)}`);
+      }
+
+      await removeOrderProductionStageCore(ctx, { id: stage1Id }, userId);
+      await removeOrderProductionStageCore(ctx, { id: stage2Id }, userId);
+
+      const remainingStages = await ctx.db
+        .query("orderProductionStages")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      if (remainingStages.length !== 0) {
+        throw new Error("Wszystkie etapy powinny zostać usunięte.");
+      }
+
+      return { ok: true };
+    } finally {
+      const stages = await ctx.db
+        .query("orderProductionStages")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const s of stages) {
+        await ctx.db.delete(s._id);
+      }
+      const activities = await ctx.db
+        .query("orderActivity")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const a of activities) {
+        await ctx.db.delete(a._id);
+      }
+      await ctx.db.delete(orderId);
+      await ctx.db.delete(userId);
+      if (createdSuperRoleId) {
+        await ctx.db.delete(createdSuperRoleId);
+      }
+    }
+  },
+});
+
+export const runVerification = internalAction({
+  args: {},
+  handler: async (ctx): Promise<{ ok: boolean }> => {
+    const tag = `${Date.now()}`;
+    return await ctx.runMutation(
+      internal.testing_order_production_stages._runOrderProductionStagesTest,
+      { tag }
+    );
+  },
+});
