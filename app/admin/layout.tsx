@@ -61,7 +61,7 @@ const TABS: TabDef[] = [
   },
   {
     id: "harmonogram",
-    label: "Harmonogram Produkcji",
+    label: "Harmonogram",
     href: "/admin/harmonogram",
     match: (p) => p.startsWith("/admin/harmonogram"),
     resource: "wyceny",
