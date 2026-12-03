@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { CheckCircle2, Clock, Package, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { CheckCircle2, Clock, Package, Plus, Trash2, X } from "lucide-react";
 import type { KompletacjaStatus } from "@/convex/orderStageKompletacja";
 
 interface OrderItemRow {
@@ -73,7 +73,6 @@ export function StageKompletacjaDrawer({
 }) {
   const items = useQuery(api.orderStageKompletacja.listByStage, { stageId: stage._id }) ?? [];
   const addMut = useMutation(api.orderStageKompletacja.add);
-  const addPresetMut = useMutation(api.orderStageKompletacja.addDefaultPreset);
   const updateMut = useMutation(api.orderStageKompletacja.update);
   const removeMut = useMutation(api.orderStageKompletacja.remove);
 
@@ -138,22 +137,6 @@ export function StageKompletacjaDrawer({
       }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd dodawania elementu");
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleAddPreset(itemLp: number) {
-    setBusyKey(`preset-${itemLp}`);
-    try {
-      await addPresetMut({
-        orderId: order._id,
-        stageId: stage._id,
-        itemLp,
-      });
-      toast.success(`Dodano domyślne elementy kompletacji dla Lp. ${itemLp}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd dodawania szablonu");
     } finally {
       setBusyKey(null);
     }
@@ -386,37 +369,12 @@ export function StageKompletacjaDrawer({
                     {kItems.length === 0 ? (
                       <div
                         style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 8,
-                          padding: "6px 0",
+                          padding: "4px 0",
                           fontSize: 12,
                           color: "#6e7681",
                         }}
                       >
-                        <span>Brak elementów kompletacji dla tej pozycji</span>
-                        <button
-                          type="button"
-                          disabled={busyKey === `preset-${itemRow.lp}`}
-                          onClick={() => void handleAddPreset(itemRow.lp)}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            padding: "3px 8px",
-                            borderRadius: 5,
-                            border: "1px solid rgba(250, 204, 21, 0.4)",
-                            background: "rgba(250, 204, 21, 0.1)",
-                            color: "#fde047",
-                            fontSize: 11,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          <Sparkles size={12} /> + Szablon (4 elem.)
-                        </button>
+                        Brak elementów kompletacji dla tej pozycji
                       </div>
                     ) : (
                       kItems.map((k) => {

@@ -2372,13 +2372,6 @@ export function StagesGanttPanelContent({
                   phases.assembly?.start ||
                   null;
                 const isPlanning = itemStageAxisPlan?.stageId === itemStage._id;
-                const orderedPhaseKinds: StageKind[] = [
-                  "kompletacja",
-                  "production",
-                  "readyForRelease",
-                  "assembly",
-                  "delivery",
-                ];
                 return (
                   <div
                     key={`left-item-stage-${itemStage._id}`}
@@ -2494,37 +2487,6 @@ export function StagesGanttPanelContent({
                           </button>
                         )}
                       </div>
-                    </div>
-
-                    {/* Phase dots summary */}
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 14 }}>
-                      {orderedPhaseKinds.map((pk) => {
-                        const meta = STAGE_META[pk];
-                        const r = phases[pk];
-                        return (
-                          <span
-                            key={pk}
-                            title={`${meta.label}: ${r ? (pk === "delivery" ? r.start : `${r.start} – ${r.end}`) : "niezaplanowane"}`}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 3,
-                              fontSize: 9.5,
-                              color: r ? "#cbd5e1" : "#475569",
-                            }}
-                          >
-                            <span
-                              style={{
-                                width: 6,
-                                height: 6,
-                                borderRadius: "50%",
-                                background: r ? meta.color : "#30363d",
-                              }}
-                            />
-                            {meta.shortLabel}
-                          </span>
-                        );
-                      })}
                     </div>
                   </div>
                 );

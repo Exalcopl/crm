@@ -6,13 +6,6 @@ import type { Id } from "./_generated/dataModel";
 
 export type KompletacjaStatus = "todo" | "ordered" | "ready";
 
-const DEFAULT_KOMPLETACJA_PRESET = [
-  { name: "Profile aluminiowe", unit: "kpl." },
-  { name: "Okucia", unit: "kpl." },
-  { name: "Szyby / Wypełnienia", unit: "szt." },
-  { name: "Akcesoria i uszczelki", unit: "kpl." },
-];
-
 export const listByStage = query({
   args: { stageId: v.id("orderProductionStages") },
   handler: async (ctx, args) => {
@@ -91,47 +84,6 @@ export async function addStageKompletacjaItemCore(
   });
 }
 
-export async function addDefaultPresetKompletacjaCore(
-  ctx: MutationCtx,
-  args: {
-    orderId: Id<"orders">;
-    stageId: Id<"orderProductionStages">;
-    itemLp: number;
-  },
-  _userId: Id<"users">
-) {
-  const stage = await ctx.db.get(args.stageId);
-  if (!stage || stage.orderId !== args.orderId) {
-    throw new Error("Etap produkcji nie istnieje lub należy do innego zlecenia.");
-  }
-
-  const existing = await ctx.db
-    .query("orderStageKompletacjaItems")
-    .withIndex("by_stage_item", (q) =>
-      q.eq("stageId", args.stageId).eq("itemLp", args.itemLp)
-    )
-    .collect();
-  let nextOrder = existing.reduce((max, item) => Math.max(max, item.order), -1) + 1;
-
-  const insertedIds: Id<"orderStageKompletacjaItems">[] = [];
-  const now = Date.now();
-  for (const preset of DEFAULT_KOMPLETACJA_PRESET) {
-    const id = await ctx.db.insert("orderStageKompletacjaItems", {
-      orderId: args.orderId,
-      stageId: args.stageId,
-      itemLp: args.itemLp,
-      name: preset.name,
-      quantity: 1,
-      unit: preset.unit,
-      status: "todo",
-      order: nextOrder++,
-      createdAt: now,
-    });
-    insertedIds.push(id);
-  }
-  return insertedIds;
-}
-
 export async function updateStageKompletacjaItemCore(
   ctx: MutationCtx,
   args: {
@@ -204,19 +156,6 @@ export const add = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return addStageKompletacjaItemCore(ctx, args, userId);
-  },
-});
-
-export const addDefaultPreset = mutation({
-  args: {
-    orderId: v.id("orders"),
-    stageId: v.id("orderProductionStages"),
-    itemLp: v.number(),
-  },
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Niezalogowany użytkownik.");
-    return addDefaultPresetKompletacjaCore(ctx, args, userId);
   },
 });
 

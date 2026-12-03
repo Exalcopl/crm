@@ -8,7 +8,6 @@ import {
 } from "./orderProductionStages";
 import {
   addStageKompletacjaItemCore,
-  addDefaultPresetKompletacjaCore,
   updateStageKompletacjaItemCore,
   removeStageKompletacjaItemCore,
 } from "./orderStageKompletacja";
@@ -62,7 +61,7 @@ export const _runOrderStageKompletacjaTest = internalMutation({
         userId
       );
 
-      // 1. Add custom kompletacja item to lp=1 & preset to lp=2
+      // 1. Add custom kompletacja items to lp=1 & lp=2
       const item1Id = await addStageKompletacjaItemCore(
         ctx,
         {
@@ -75,14 +74,26 @@ export const _runOrderStageKompletacjaTest = internalMutation({
         },
         userId
       );
-      const presetIds = await addDefaultPresetKompletacjaCore(
+      const item2aId = await addStageKompletacjaItemCore(
         ctx,
-        { orderId, stageId, itemLp: 2 },
+        { orderId, stageId, itemLp: 2, name: "Profile", quantity: 1, unit: "kpl." },
         userId
       );
-      if (presetIds.length !== 4) {
-        throw new Error(`Oczekiwano 4 elementów presetu, otrzymano ${presetIds.length}`);
-      }
+      await addStageKompletacjaItemCore(
+        ctx,
+        { orderId, stageId, itemLp: 2, name: "Okucia", quantity: 1, unit: "kpl." },
+        userId
+      );
+      await addStageKompletacjaItemCore(
+        ctx,
+        { orderId, stageId, itemLp: 2, name: "Uszczelki", quantity: 1, unit: "kpl." },
+        userId
+      );
+      await addStageKompletacjaItemCore(
+        ctx,
+        { orderId, stageId, itemLp: 2, name: "Szyba", quantity: 1, unit: "szt." },
+        userId
+      );
 
       // 2. Update status and quantity
       await updateStageKompletacjaItemCore(
@@ -95,8 +106,8 @@ export const _runOrderStageKompletacjaTest = internalMutation({
         throw new Error("Niepoprawna aktualizacja elementu kompletacji.");
       }
 
-      // 3. Remove one preset item
-      await removeStageKompletacjaItemCore(ctx, { id: presetIds[0] }, userId);
+      // 3. Remove one item
+      await removeStageKompletacjaItemCore(ctx, { id: item2aId }, userId);
       let stageItems = await ctx.db
         .query("orderStageKompletacjaItems")
         .withIndex("by_stage", (q) => q.eq("stageId", stageId))
