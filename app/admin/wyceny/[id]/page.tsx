@@ -1313,47 +1313,6 @@ function QuoteDetailMain({
     <OwnerNamesProvider quotes={[quote]}>
       <div className="quote-detail">
         {archived && activeTab !== "pliki" && <ArchivedBanner onRestore={onRestore} />}
-        {!archived && !order && !hasItems && activeTab !== "pliki" && (
-          <div
-            role="status"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-              padding: "10px 14px",
-              marginBottom: 12,
-              borderRadius: 8,
-              background: "rgba(245, 158, 11, 0.12)",
-              border: "1px solid rgba(245, 158, 11, 0.38)",
-              color: "#fde68a",
-              fontSize: 12.5,
-            }}
-          >
-            <span>
-              <strong style={{ color: "#fbbf24" }}>Brak pozycji na wycenie:</strong>{" "}
-              aby przekształcić wycenę w zlecenie, uzupełnij pozycje poprzez <strong>OCR</strong> (zakładka Pliki) bądź <strong>ręcznie</strong>.
-            </span>
-            <button
-              type="button"
-              onClick={() => onTabChange("pliki")}
-              style={{
-                padding: "4px 10px",
-                borderRadius: 6,
-                border: "1px solid rgba(245, 158, 11, 0.45)",
-                background: "rgba(245, 158, 11, 0.16)",
-                color: "#fbbf24",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Przejdź do plików (OCR) →
-            </button>
-          </div>
-        )}
         {activeTab !== "pliki" && (
           <QuoteDetailHeader
             quote={quote}
@@ -1389,6 +1348,24 @@ function QuoteDetailMain({
           </div>
         ) : activeTab === "szczegoly" ? (
           <div className="quote-detail-main">
+            {!archived && !order && !hasItems && (
+              <div
+                role="status"
+                style={{
+                  padding: "10px 14px",
+                  marginBottom: 12,
+                  borderRadius: 8,
+                  background: "rgba(245, 158, 11, 0.12)",
+                  border: "1px solid rgba(245, 158, 11, 0.38)",
+                  color: "#fde68a",
+                  fontSize: 12.5,
+                }}
+              >
+                <strong style={{ color: "#fbbf24" }}>Brak pozycji na wycenie:</strong>{" "}
+                aby przekształcić wycenę w zlecenie, uzupełnij pozycje poprzez{" "}
+                <strong>OCR z SharePoint</strong> bądź <strong>ręcznie</strong> poniżej.
+              </div>
+            )}
             <QuoteItemsManager
               quote={quote}
               acceptedVersion={acceptedVersion}

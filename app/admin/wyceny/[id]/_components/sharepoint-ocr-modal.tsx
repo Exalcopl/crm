@@ -79,6 +79,7 @@ export function SharePointOcrModal({
   const listContents = useAction(api.sharepoint.listFolderContents);
   const runOcr = useAction(api.sharepoint.runOcrForFile);
   const ocrResultsRaw = useQuery(api.quoteOcr.listByQuote, { quoteId: quote._id });
+  const versionsRaw = useQuery(api.quoteVersions.listByQuote, { quoteId: quote._id });
 
   const ocrByFileId = useMemo(() => {
     const map = new Map<string, number>();
@@ -88,6 +89,22 @@ export function SharePointOcrModal({
     }
     return map;
   }, [ocrResultsRaw]);
+
+  const savedItemsByFileId = useMemo(() => {
+    const map = new Map<string, QuoteItem[]>();
+    const list = (versionsRaw ?? []) as Array<{
+      source?: string;
+      fileItemId?: string;
+      items?: QuoteItem[];
+    }>;
+    // listByQuote is ordered desc, so the first OCR version per fileItemId is the latest
+    for (const v of list) {
+      if (v.source === "ocr" && v.fileItemId && !map.has(v.fileItemId)) {
+        map.set(v.fileItemId, Array.isArray(v.items) ? v.items : []);
+      }
+    }
+    return map;
+  }, [versionsRaw]);
 
   const [step, setStep] = useState<"select" | "results">("select");
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbNode[]>([
@@ -104,6 +121,7 @@ export function SharePointOcrModal({
   const [extractedRows, setExtractedRows] = useState<ExtractedRow[]>([]);
   const [processing, setProcessing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [autoSavedMode, setAutoSavedMode] = useState<"replace" | "append" | null>(null);
   const [applyMode, setApplyMode] = useState<"replace" | "append">(
     existingItemsCount > 0 ? "append" : "replace",
   );
@@ -174,6 +192,22 @@ export function SharePointOcrModal({
 
   const selectedFiles = useMemo(() => Array.from(selectedMap.values()), [selectedMap]);
 
+  const cachedSelectedItems = useMemo(() => {
+    const collected: QuoteItem[] = [];
+    for (const f of selectedFiles) {
+      const items = savedItemsByFileId.get(f.id);
+      if (!items || items.length === 0) continue;
+      for (const it of items) {
+        collected.push({ ...it, lp: collected.length + 1 });
+      }
+    }
+    return collected;
+  }, [selectedFiles, savedItemsByFileId]);
+
+  const allSelectedHaveCache =
+    selectedFiles.length > 0 &&
+    selectedFiles.every((f) => (savedItemsByFileId.get(f.id)?.length ?? 0) > 0);
+
   function toggleFileSelection(entry: SharePointEntry) {
     if (!isPdfEntry(entry)) return;
     setSelectedMap((prev) => {
@@ -213,6 +247,7 @@ export function SharePointOcrModal({
 
     setStep("results");
     setProcessing(true);
+    setAutoSavedMode(null);
     setExtractedRows([]);
     setFileStatuses(
       selectedFiles.map((file) => ({
@@ -269,7 +304,44 @@ export function SharePointOcrModal({
     } else if (collected.length === 0) {
       toast.warning("OCR zakończony, ale nie wykryto żadnych pozycji w wybranych plikach.");
     } else {
-      toast.success(`Odczytano ${collected.length} pozycji z ${successCount} pliku(ów).`);
+      const cleanItems: QuoteItem[] = collected.map((row, idx) => ({
+        lp: idx + 1,
+        description: row.description,
+        quantity: row.quantity,
+        unit: row.unit,
+        priceNetto: row.priceNetto,
+        valueNetto: row.valueNetto,
+      }));
+      const modeToApply: "replace" | "append" = existingItemsCount > 0 ? "append" : "replace";
+      setSaving(true);
+      try {
+        await onApplyItems(cleanItems, modeToApply);
+        setAutoSavedMode(modeToApply);
+      } catch (err) {
+        toast.error(
+          err instanceof Error
+            ? `Odczytano pozycje, ale nie udało się zapisać automatycznie: ${err.message}`
+            : "Odczytano pozycje, ale nie udało się zapisać automatycznie.",
+        );
+      } finally {
+        setSaving(false);
+      }
+    }
+  }
+
+  async function handleApplyCachedItems() {
+    if (cachedSelectedItems.length === 0) return;
+    const modeToApply: "replace" | "append" = existingItemsCount > 0 ? "append" : "replace";
+    setSaving(true);
+    try {
+      await onApplyItems(cachedSelectedItems, modeToApply);
+      onClose();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Nie udało się zapisać odczytanych pozycji.",
+      );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -603,22 +675,27 @@ export function SharePointOcrModal({
                               Tylko PDF
                             </span>
                           )}
-                          {scannedAt && (
-                            <span
-                              style={{
-                                fontSize: 11,
-                                padding: "2px 7px",
-                                borderRadius: 999,
-                                background: "rgba(63, 185, 80, 0.14)",
-                                color: "#56d364",
-                                border: "1px solid rgba(63, 185, 80, 0.3)",
-                                whiteSpace: "nowrap",
-                              }}
-                              title={`Ostatni OCR: ${new Date(scannedAt).toLocaleString("pl-PL")}`}
-                            >
-                              Już zeskanowany
-                            </span>
-                          )}
+                          {scannedAt && (() => {
+                            const cachedCount = savedItemsByFileId.get(entry.id)?.length ?? 0;
+                            return (
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  padding: "2px 7px",
+                                  borderRadius: 999,
+                                  background: "rgba(63, 185, 80, 0.14)",
+                                  color: "#56d364",
+                                  border: "1px solid rgba(63, 185, 80, 0.3)",
+                                  whiteSpace: "nowrap",
+                                }}
+                                title={`Ostatni OCR: ${new Date(scannedAt).toLocaleString("pl-PL")}`}
+                              >
+                                {cachedCount > 0
+                                  ? `Już zeskanowany · ${cachedCount} poz.`
+                                  : "Już zeskanowany"}
+                              </span>
+                            );
+                          })()}
                           <span
                             style={{
                               fontSize: 11.5,
@@ -753,7 +830,31 @@ export function SharePointOcrModal({
                 ))}
               </div>
 
-              {!processing && existingItemsCount > 0 && extractedRows.length > 0 && (
+              {!processing && autoSavedMode && extractedRows.length > 0 && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    background: "rgba(63, 185, 80, 0.12)",
+                    border: "1px solid rgba(63, 185, 80, 0.35)",
+                    color: "#56d364",
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                  }}
+                >
+                  <I.check s={15} />
+                  <span>
+                    Pozycje ({extractedRows.length}) zostały automatycznie{" "}
+                    {autoSavedMode === "append" ? "dopisane do wyceny" : "zapisane na wycenie"}.
+                    Możesz bezpiecznie zamknąć to okno.
+                  </span>
+                </div>
+              )}
+
+              {!processing && !autoSavedMode && existingItemsCount > 0 && extractedRows.length > 0 && (
                 <div
                   style={{
                     display: "flex",
@@ -872,20 +973,46 @@ export function SharePointOcrModal({
               <button
                 type="button"
                 className="fluent-btn fluent-btn-ghost"
+                disabled={saving}
                 onClick={onClose}
               >
                 Anuluj
               </button>
+              {cachedSelectedItems.length > 0 && (
+                <button
+                  type="button"
+                  className={
+                    allSelectedHaveCache
+                      ? "fluent-btn fluent-btn-primary"
+                      : "fluent-btn"
+                  }
+                  disabled={saving || !hasSharepoint}
+                  onClick={() => void handleApplyCachedItems()}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                >
+                  <I.check s={14} />
+                  <span>
+                    {saving
+                      ? "Dodawanie…"
+                      : `Dodaj odczytane (${cachedSelectedItems.length} poz.)`}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
-                className="fluent-btn fluent-btn-primary"
-                disabled={selectedFiles.length === 0 || !hasSharepoint}
+                className={
+                  allSelectedHaveCache
+                    ? "fluent-btn"
+                    : "fluent-btn fluent-btn-primary"
+                }
+                disabled={selectedFiles.length === 0 || !hasSharepoint || saving}
                 onClick={() => void handleStartOcr()}
                 style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
               >
                 <I.sparkles s={14} />
                 <span>
-                  Uruchom OCR{selectedFiles.length > 0 ? ` (${selectedFiles.length})` : ""}
+                  {allSelectedHaveCache ? "Skanuj ponownie OCR" : "Uruchom OCR"}
+                  {selectedFiles.length > 0 ? ` (${selectedFiles.length})` : ""}
                 </span>
               </button>
             </>
@@ -899,24 +1026,37 @@ export function SharePointOcrModal({
               >
                 Wróć do plików
               </button>
-              <button
-                type="button"
-                className="fluent-btn fluent-btn-ghost"
-                disabled={processing || saving}
-                onClick={onClose}
-              >
-                Anuluj
-              </button>
-              <button
-                type="button"
-                className="fluent-btn fluent-btn-primary"
-                disabled={processing || saving || extractedRows.length === 0}
-                onClick={() => void handleConfirmSave()}
-              >
-                {saving
-                  ? "Zapisywanie…"
-                  : `Zapisz do pozycji wyceny (${extractedRows.length})`}
-              </button>
+              {autoSavedMode ? (
+                <button
+                  type="button"
+                  className="fluent-btn fluent-btn-primary"
+                  disabled={processing || saving}
+                  onClick={onClose}
+                >
+                  Gotowe (Zamknij)
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="fluent-btn fluent-btn-ghost"
+                    disabled={processing || saving}
+                    onClick={onClose}
+                  >
+                    Anuluj
+                  </button>
+                  <button
+                    type="button"
+                    className="fluent-btn fluent-btn-primary"
+                    disabled={processing || saving || extractedRows.length === 0}
+                    onClick={() => void handleConfirmSave()}
+                  >
+                    {saving
+                      ? "Zapisywanie…"
+                      : `Zapisz do pozycji wyceny (${extractedRows.length})`}
+                  </button>
+                </>
+              )}
             </>
           )}
         </footer>
