@@ -17,6 +17,7 @@ export function RibbonBtn({
   active,
   disabled,
   primary,
+  title,
   onClick,
 }: {
   icon: ReactNode;
@@ -24,6 +25,7 @@ export function RibbonBtn({
   active?: boolean;
   disabled?: boolean;
   primary?: boolean;
+  title?: string;
   onClick?: () => void;
 }) {
   return (
@@ -32,6 +34,7 @@ export function RibbonBtn({
       className={`ribbon-btn ${active ? "active" : ""}`}
       onClick={onClick}
       disabled={disabled}
+      title={title}
       style={primary ? { color: "var(--accent-primary)" } : undefined}
     >
       <span className="ribbon-icon">{icon}</span>

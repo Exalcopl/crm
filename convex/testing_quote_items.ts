@@ -1,4 +1,5 @@
 import { internalMutation } from "./_generated/server";
+import { convertQuoteToOrderCore } from "./orders";
 
 /**
  * Automatyczny test weryfikacyjny dla quotes.items, quotes.vatRate,
@@ -116,6 +117,30 @@ export const runVerification = internalMutation({
       throw new Error("Przeniesienie pozycji wyceny do zlecenia nie powiodło się");
     }
 
+    // 4b. Zweryfikuj, że wycena bez pozycji jest zablokowana przy przekształcaniu w zlecenie
+    const emptyQuoteId = await ctx.db.insert("quotes", {
+      code: `__TEST-EMPTY-QI-${now}`,
+      contact: { name: "Klient Testowy Pusta Wycena" },
+      projectType: ["Stolarka aluminiowa"],
+      status: "Do zrobienia",
+      deadline: "2026-12-31",
+      ownerId: null,
+      archived: false,
+      value: 5000,
+      items: [],
+      vatRate: 23,
+    });
+    let blockedEmptyOrder = false;
+    try {
+      await convertQuoteToOrderCore(ctx, { quoteId: emptyQuoteId }, null);
+    } catch {
+      blockedEmptyOrder = true;
+    }
+    await ctx.db.delete(emptyQuoteId);
+    if (!blockedEmptyOrder) {
+      throw new Error("Przekształcenie wyceny bez pozycji nie zostało zablokowane");
+    }
+
     // 5. Sprzątanie danych testowych
     await ctx.db.delete(orderId);
     await ctx.db.delete(versionId);
@@ -127,6 +152,7 @@ export const runVerification = internalMutation({
         quoteItemsSaved: 3,
         versionSynced: true,
         orderItemsCopied: 3,
+        emptyQuoteBlocked: true,
         cleanupDone: true,
       },
     };

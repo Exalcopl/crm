@@ -125,6 +125,11 @@ export async function convertQuoteToOrderCore(
 
   const quoteItems = quote.items && quote.items.length > 0 ? quote.items : undefined;
   const effectiveItems = quoteItems ?? (version ? version.items : []);
+  if (effectiveItems.length === 0) {
+    throw new Error(
+      "Nie można utworzyć zlecenia — brak pozycji na wycenie. Uzupełnij pozycje poprzez OCR bądź ręcznie.",
+    );
+  }
   const effectiveVatRate = quote.vatRate ?? (version ? version.vatRate : 23);
   const computedNetto =
     effectiveItems.length > 0

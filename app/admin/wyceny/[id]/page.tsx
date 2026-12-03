@@ -66,9 +66,17 @@ export default function QuoteDetailPage({
 
   const isArchived = quote?.archived === true;
   const acceptedVersion = versions.find((v: any) => v.status === "accepted");
+  const hasItems = Boolean(
+    (quote?.items && quote.items.length > 0) ||
+      (acceptedVersion?.items && acceptedVersion.items.length > 0),
+  );
 
   async function confirmCreateOrder() {
     if (!quote || (!acceptedVersion && quote.value == null)) return;
+    if (!hasItems) {
+      toast.error("Brak pozycji na wycenie — uzupełnij pozycje poprzez OCR bądź ręcznie.");
+      return;
+    }
     setIsCreatingOrder(true);
     try {
       await createOrder({
@@ -177,6 +185,7 @@ export default function QuoteDetailPage({
           archived={isArchived}
           order={order}
           acceptedVersion={acceptedVersion}
+          hasItems={hasItems}
           onCreateOrder={() => setConfirmOrderOpen(true)}
         />
       )}
@@ -187,6 +196,8 @@ export default function QuoteDetailPage({
         <QuoteDetailMain
           quote={quote}
           acceptedVersion={acceptedVersion}
+          order={order}
+          hasItems={hasItems}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onBack={() => router.push(isArchived ? "/admin/archiwum" : "/admin/wyceny")}
@@ -213,7 +224,7 @@ export default function QuoteDetailPage({
           onConfirm={() => void confirmArchive()}
         />
       )}
-      {confirmOrderOpen && (acceptedVersion || quote.value != null) && (
+      {confirmOrderOpen && hasItems && (acceptedVersion || quote.value != null) && (
         <ConfirmOrderModal
           quoteId={quote.id}
           clientName={quote.contact.name}
@@ -437,6 +448,7 @@ function QuoteDetailRibbon({
   disabled,
   order,
   acceptedVersion,
+  hasItems,
   onCreateOrder,
 }: {
   onBack: () => void;
@@ -451,6 +463,7 @@ function QuoteDetailRibbon({
   disabled?: boolean;
   order?: any;
   acceptedVersion?: any;
+  hasItems?: boolean;
   onCreateOrder?: () => void;
 }) {
   const router = useRouter();
@@ -524,7 +537,12 @@ function QuoteDetailRibbon({
           <RibbonBtn
             icon={<I.box s={22} />}
             label="Stwórz zlecenie"
-            disabled={disabled || (!acceptedVersion && quote.value == null)}
+            disabled={disabled || !hasItems || (!acceptedVersion && quote.value == null)}
+            title={
+              !hasItems
+                ? "Brak pozycji na wycenie — uzupełnij pozycje poprzez OCR bądź ręcznie"
+                : undefined
+            }
             onClick={onCreateOrder}
           />
         )}
@@ -1265,6 +1283,8 @@ function QuoteItemsManager({
 function QuoteDetailMain({
   quote,
   acceptedVersion,
+  order,
+  hasItems,
   activeTab,
   onTabChange,
   onBack,
@@ -1276,6 +1296,8 @@ function QuoteDetailMain({
 }: {
   quote: Quote;
   acceptedVersion?: any;
+  order?: any;
+  hasItems: boolean;
   activeTab: DetailTab;
   onTabChange: (tab: DetailTab) => void;
   onBack: () => void;
@@ -1291,6 +1313,47 @@ function QuoteDetailMain({
     <OwnerNamesProvider quotes={[quote]}>
       <div className="quote-detail">
         {archived && activeTab !== "pliki" && <ArchivedBanner onRestore={onRestore} />}
+        {!archived && !order && !hasItems && activeTab !== "pliki" && (
+          <div
+            role="status"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              padding: "10px 14px",
+              marginBottom: 12,
+              borderRadius: 8,
+              background: "rgba(245, 158, 11, 0.12)",
+              border: "1px solid rgba(245, 158, 11, 0.38)",
+              color: "#fde68a",
+              fontSize: 12.5,
+            }}
+          >
+            <span>
+              <strong style={{ color: "#fbbf24" }}>Brak pozycji na wycenie:</strong>{" "}
+              aby przekształcić wycenę w zlecenie, uzupełnij pozycje poprzez <strong>OCR</strong> (zakładka Pliki) bądź <strong>ręcznie</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={() => onTabChange("pliki")}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 6,
+                border: "1px solid rgba(245, 158, 11, 0.45)",
+                background: "rgba(245, 158, 11, 0.16)",
+                color: "#fbbf24",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Przejdź do plików (OCR) →
+            </button>
+          </div>
+        )}
         {activeTab !== "pliki" && (
           <QuoteDetailHeader
             quote={quote}
