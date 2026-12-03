@@ -7,6 +7,8 @@ import {
   toggleStageSelectionList,
   computeShiftRangeSelection,
   formatShiftDeltaPl,
+  rectsIntersect,
+  mergeStageSelection,
   type StageKind,
   type StageRangesMap,
 } from "../app/admin/_components/gantt-stage-utils";
@@ -88,5 +90,29 @@ assert.equal(formatShiftDeltaPl(-1), "-1 dzień");
 assert.equal(formatShiftDeltaPl(-5), "-5 dni");
 assert.equal(formatShiftDeltaPl(0), "0 dni");
 assert.equal(addDays("2026-02-28", 1), "2026-03-01");
+
+// 7. Marquee rectangle intersection & selection merging
+assert.equal(
+  rectsIntersect(
+    { left: 100, top: 10, right: 250, bottom: 60 },
+    { left: 220, top: 20, right: 300, bottom: 50 },
+  ),
+  true,
+);
+assert.equal(
+  rectsIntersect(
+    { left: 100, top: 10, right: 200, bottom: 60 },
+    { left: 201, top: 20, right: 300, bottom: 50 },
+  ),
+  false,
+);
+assert.deepEqual(
+  mergeStageSelection(ordered, ["kompletacja"], ["production", "delivery"], false),
+  ["production", "delivery"],
+);
+assert.deepEqual(
+  mergeStageSelection(ordered, ["kompletacja"], ["production", "delivery"], true),
+  ["kompletacja", "production", "delivery"],
+);
 
 console.log("✅ All Gantt multi-stage utility tests passed!");

@@ -128,6 +128,27 @@ export function computeShiftRangeSelection(
   return orderedStages.filter((s) => merged.has(s));
 }
 
+export interface RectBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function rectsIntersect(a: RectBox, b: RectBox): boolean {
+  return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
+}
+
+export function mergeStageSelection(
+  orderedStages: StageKind[],
+  baseStages: StageKind[],
+  hitStages: StageKind[],
+  additive: boolean,
+): StageKind[] {
+  const nextSet = new Set<StageKind>(additive ? [...baseStages, ...hitStages] : hitStages);
+  return orderedStages.filter((s) => nextSet.has(s));
+}
+
 export function formatShiftDeltaPl(deltaDays: number): string {
   const abs = Math.abs(deltaDays);
   const unit = abs === 1 ? "dzień" : "dni";

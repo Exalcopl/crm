@@ -18,9 +18,12 @@ import {
   toggleStageSelectionList,
   computeShiftRangeSelection,
   formatShiftDeltaPl,
+  rectsIntersect,
+  mergeStageSelection,
   type StageKind,
   type DateRange,
   type StageRangesMap,
+  type RectBox,
 } from "./gantt-stage-utils";
 
 function formatDateStr(date: Date): string {
@@ -192,6 +195,19 @@ interface StageSelectionState {
   orderId: Id<"orders">;
   stages: StageKind[];
   lastClickedStage: StageKind | null;
+}
+
+interface MarqueeState {
+  orderId: Id<"orders">;
+  rowEl: HTMLDivElement;
+  startContentX: number;
+  startContentY: number;
+  currentContentX: number;
+  currentContentY: number;
+  startClientX: number;
+  startClientY: number;
+  additive: boolean;
+  baseStages: StageKind[];
 }
 
 interface AxisPlanState {
@@ -423,7 +439,7 @@ export function GanttPanelContent({
 
   const lastShiftRef = useRef<number>(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const panStateRef = useRef<{ startX: number; startY: number; initialScrollLeft: number; hasMoved: boolean } | null>(null);
+  const panStateRef = useRef<{ startX: number; startY: number; initialScrollLeft: number; hasMoved: boolean; button: number } | null>(null);
   const isAdjustingTimelineRef = useRef(false);
   const pendingScrollRef = useRef<
     | { type: "absolute"; scrollLeft: number }
@@ -493,6 +509,8 @@ export function GanttPanelContent({
   const [stageDragDeltaDays, setStageDragDeltaDays] = useState(0);
   const [mutatingStages, setMutatingStages] = useState<{ orderId: Id<"orders">; stages: StageKind[] } | null>(null);
   const [stageSelection, setStageSelection] = useState<StageSelectionState | null>(null);
+  const [marquee, setMarquee] = useState<MarqueeState | null>(null);
+  const suppressContextMenuRef = useRef(false);
 
   // Drag-to-pan timeline horizontally when dragging on empty timeline area
   useEffect(() => {
@@ -511,6 +529,9 @@ export function GanttPanelContent({
       const dy = e.clientY - pan.startY;
       if (!pan.hasMoved && Math.hypot(dx, dy) >= 4) {
         pan.hasMoved = true;
+        if (pan.button === 2) {
+          suppressContextMenuRef.current = true;
+        }
       }
       container.scrollLeft = pan.initialScrollLeft - dx;
       checkTimelineEdges();
@@ -523,6 +544,9 @@ export function GanttPanelContent({
       if (wasClick) {
         setStageSelection(null);
       }
+      setTimeout(() => {
+        suppressContextMenuRef.current = false;
+      }, 0);
     };
 
     window.addEventListener("mousemove", handlePanMove);
@@ -818,9 +842,9 @@ export function GanttPanelContent({
     centerTimelineOn(addDays(todayStr, -5));
   };
 
-  // Close planMenu on outside click or Escape; cancel axisPlan / stageSelection on Escape
+  // Close planMenu on outside click or Escape; cancel axisPlan / stageSelection / marquee on Escape
   useEffect(() => {
-    if (!planMenu && !axisPlan && !stageSelection) return;
+    if (!planMenu && !axisPlan && !stageSelection && !marquee) return;
     const onMouseDown = (e: MouseEvent) => {
       if (planMenu && planMenuRef.current && !planMenuRef.current.contains(e.target as Node)) {
         setPlanMenu(null);
@@ -830,6 +854,7 @@ export function GanttPanelContent({
       if (e.key === "Escape") {
         if (planMenu) setPlanMenu(null);
         if (axisPlan) setAxisPlan(null);
+        if (marquee) setMarquee(null);
         if (stageSelection) setStageSelection(null);
       }
     };
@@ -839,7 +864,7 @@ export function GanttPanelContent({
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [planMenu, axisPlan, stageSelection]);
+  }, [planMenu, axisPlan, stageSelection, marquee]);
 
   const commitStageDates = async (
     orderId: Id<"orders">,
@@ -1259,8 +1284,192 @@ export function GanttPanelContent({
     };
   }, [stageDrag, updateDates]);
 
+  const marqueeRef = useRef<MarqueeState | null>(null);
+  const getOrderedVisibleStagesRef = useRef<(orderId: Id<"orders">) => StageKind[]>(() => []);
+  useEffect(() => {
+    getOrderedVisibleStagesRef.current = getOrderedVisibleStagesForOrder;
+  });
+
+  const handleOrderRowMarqueeStart = (
+    e: React.MouseEvent<HTMLDivElement>,
+    orderId: Id<"orders">,
+  ) => {
+    if (e.button !== 0 || e.altKey || stageDrag || axisPlan) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-gantt-interactive="true"], button, a, input, select')) {
+      return;
+    }
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    setHoveredOrder(null);
+    setHoveredType(null);
+    setTooltipPos(null);
+
+    const rect = container.getBoundingClientRect();
+    const startContentX = Math.max(leftColWidth, e.clientX - rect.left + container.scrollLeft);
+    const startContentY = Math.max(0, e.clientY - rect.top + container.scrollTop);
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    const baseStages =
+      additive && activeStageSelection?.orderId === orderId ? activeStageSelection.stages : [];
+
+    const initialMarquee: MarqueeState = {
+      orderId,
+      rowEl: e.currentTarget,
+      startContentX,
+      startContentY,
+      currentContentX: startContentX,
+      currentContentY: startContentY,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      additive,
+      baseStages,
+    };
+    marqueeRef.current = initialMarquee;
+    setMarquee(initialMarquee);
+  };
+
+  const isMarqueeActive = Boolean(marquee);
+  useEffect(() => {
+    if (!isMarqueeActive) return;
+
+    const restoreBodyStyle = setBodyDragStyle("crosshair");
+    const initialMarquee = marqueeRef.current;
+    if (!initialMarquee) {
+      restoreBodyStyle();
+      return;
+    }
+
+    const pointerRef = { clientX: initialMarquee.startClientX, clientY: initialMarquee.startClientY };
+    let rafId: number | null = null;
+    let lastFrameTime: number | null = null;
+    const scrollRemainderRef = { current: 0 };
+    let isDisposed = false;
+    let hasMoved = false;
+
+    const updateMarqueeAt = (clientX: number, clientY: number) => {
+      const m = marqueeRef.current;
+      const container = scrollContainerRef.current;
+      if (!m || !container) return;
+
+      const rect = container.getBoundingClientRect();
+      const currentContentX = Math.max(leftColWidth, clientX - rect.left + container.scrollLeft);
+      const currentContentY = Math.max(0, clientY - rect.top + container.scrollTop);
+
+      if (!hasMoved && Math.hypot(clientX - m.startClientX, clientY - m.startClientY) >= 4) {
+        hasMoved = true;
+      }
+
+      const nextMarquee: MarqueeState = { ...m, currentContentX, currentContentY };
+      marqueeRef.current = nextMarquee;
+      setMarquee(nextMarquee);
+
+      if (!hasMoved) return;
+
+      const boxLeft = Math.min(m.startContentX, currentContentX);
+      const boxRight = Math.max(m.startContentX, currentContentX);
+      const boxTop = Math.min(m.startContentY, currentContentY);
+      const boxBottom = Math.max(m.startContentY, currentContentY);
+
+      const boxViewportRect: RectBox = {
+        left: boxLeft - container.scrollLeft + rect.left,
+        right: boxRight - container.scrollLeft + rect.left,
+        top: boxTop - container.scrollTop + rect.top,
+        bottom: boxBottom - container.scrollTop + rect.top,
+      };
+
+      const hitStages: StageKind[] = [];
+      const barEls = m.rowEl.querySelectorAll<HTMLElement>("[data-marquee-stage]");
+      for (const barEl of barEls) {
+        const stageName = barEl.dataset.marqueeStage as StageKind | undefined;
+        if (!stageName) continue;
+        const barRect = barEl.getBoundingClientRect();
+        if (rectsIntersect(boxViewportRect, barRect)) {
+          hitStages.push(stageName);
+        }
+      }
+
+      const orderedStages = getOrderedVisibleStagesRef.current(m.orderId);
+      const merged = mergeStageSelection(orderedStages, m.baseStages, hitStages, m.additive);
+      if (merged.length === 0) {
+        setStageSelection(null);
+      } else {
+        setStageSelection({
+          orderId: m.orderId,
+          stages: merged,
+          lastClickedStage: merged[merged.length - 1],
+        });
+      }
+    };
+
+    const tickAutoScroll = (now: number) => {
+      if (isDisposed) return;
+      const dt = lastFrameTime === null ? 0 : Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      const m = marqueeRef.current;
+      const container = scrollContainerRef.current;
+      if (m && container && hasMoved) {
+        const rect = container.getBoundingClientRect();
+        const speed = getEdgeScrollSpeed(
+          pointerRef.clientX,
+          m.startClientX,
+          rect.left + leftColWidth,
+          rect.right,
+        );
+        if (stepContainerEdgeScroll(container, speed, dt, scrollRemainderRef, checkTimelineEdges)) {
+          updateMarqueeAt(pointerRef.clientX, pointerRef.clientY);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tickAutoScroll);
+    };
+
+    rafId = window.requestAnimationFrame(tickAutoScroll);
+
+    const handleMouseMove = (e: MouseEvent) => {
+      pointerRef.clientX = e.clientX;
+      pointerRef.clientY = e.clientY;
+      updateMarqueeAt(e.clientX, e.clientY);
+    };
+
+    const handleScroll = () => {
+      updateMarqueeAt(pointerRef.clientX, pointerRef.clientY);
+    };
+
+    const handleMouseUp = () => {
+      const m = marqueeRef.current;
+      isDisposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      marqueeRef.current = null;
+      setMarquee(null);
+      if (!hasMoved && m && !m.additive) {
+        setStageSelection(null);
+      }
+    };
+
+    const containerEl = scrollContainerRef.current;
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("blur", handleMouseUp);
+    containerEl?.addEventListener("scroll", handleScroll);
+    return () => {
+      isDisposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      restoreBodyStyle();
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("blur", handleMouseUp);
+      containerEl?.removeEventListener("scroll", handleScroll);
+    };
+  }, [isMarqueeActive]);
+
   const handleTimelinePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || stageDrag || axisPlan) return;
+    const isPanButton = e.button === 1 || e.button === 2 || e.button === 0;
+    if (!isPanButton || stageDrag || axisPlan || marqueeRef.current) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-gantt-interactive="true"], button, a, input, select')) {
       return;
@@ -1279,6 +1488,7 @@ export function GanttPanelContent({
       startY: e.clientY,
       initialScrollLeft: container.scrollLeft,
       hasMoved: false,
+      button: e.button,
     };
     setIsPanning(true);
   };
@@ -1456,7 +1666,7 @@ export function GanttPanelContent({
                 </span>
               ) : (
                 <span style={{ color: "#8b949e", fontSize: 11.5 }}>
-                  — kliknij kolejne etapy (lub Shift+klik dla zakresu) i przeciągnij dowolny zaznaczony pasek po osi.
+                  — zaznacz ramką na osi lub klikaj etapy i przeciągnij dowolny zaznaczony pasek po osi.
                 </span>
               )}
             </div>
@@ -1518,6 +1728,27 @@ export function GanttPanelContent({
           onScroll={checkTimelineEdges}
           style={{ flex: 1, display: "flex", overflow: "auto", position: "relative" }}
         >
+          {/* Windows-style Marquee Selection Rectangle */}
+          {marquee &&
+            Math.hypot(
+              marquee.currentContentX - marquee.startContentX,
+              marquee.currentContentY - marquee.startContentY,
+            ) >= 4 && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: Math.min(marquee.startContentX, marquee.currentContentX),
+                  top: Math.min(marquee.startContentY, marquee.currentContentY),
+                  width: Math.abs(marquee.currentContentX - marquee.startContentX),
+                  height: Math.abs(marquee.currentContentY - marquee.startContentY),
+                  background: "rgba(56, 189, 248, 0.16)",
+                  border: "1px solid rgba(56, 189, 248, 0.9)",
+                  borderRadius: 2,
+                  pointerEvents: "none",
+                  zIndex: 25,
+                }}
+              />
+            )}
           
           {/* Left Columns (Fixed Side) */}
           <div style={{ width: leftColWidth, flexShrink: 0, borderRight: "1px solid #30363d", background: "#161b22", zIndex: 10, position: "sticky", left: 0 }}>
@@ -2137,12 +2368,18 @@ export function GanttPanelContent({
           {/* Right Gantt Chart Area */}
           <div
             onMouseDown={handleTimelinePanStart}
+            onContextMenu={(e) => {
+              if (suppressContextMenuRef.current) {
+                e.preventDefault();
+                suppressContextMenuRef.current = false;
+              }
+            }}
             style={{
               flex: 1,
               display: "flex",
               flexDirection: "column",
               position: "relative",
-              cursor: isPanning ? "grabbing" : "default",
+              cursor: isPanning ? "grabbing" : marquee ? "crosshair" : "default",
             }}
           >
             
@@ -2428,6 +2665,7 @@ export function GanttPanelContent({
                 return (
                   <div
                     key={`grid-row-${order._id}`}
+                    onMouseDown={(e) => handleOrderRowMarqueeStart(e, order._id)}
                     style={{
                       height: rowHeight,
                       borderBottom: "1px solid #21262d",
@@ -2538,6 +2776,7 @@ export function GanttPanelContent({
                         <div
                           key={`bar-${bar.stage}`}
                           data-gantt-interactive="true"
+                          data-marquee-stage={bar.stage}
                           aria-selected={isSelectedBar}
                           style={{
                             position: "absolute",
