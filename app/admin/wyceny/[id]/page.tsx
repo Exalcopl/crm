@@ -939,11 +939,16 @@ function QuoteItemsManager({
     }
   }
 
+  const sourceItemsRef = useRef<QuoteItem[]>(sourceItems);
+  useEffect(() => {
+    sourceItemsRef.current = sourceItems;
+  }, [sourceItems]);
+
   async function handleApplyOcrItems(
     ocrItems: QuoteItem[],
     mode: "replace" | "append",
   ) {
-    const base = mode === "append" ? sourceItems : [];
+    const base = mode === "append" ? sourceItemsRef.current : [];
     const merged: QuoteItem[] = [...base, ...ocrItems].map((item, idx) => ({
       lp: idx + 1,
       description: item.description.trim() || "Pozycja bez nazwy",
@@ -952,6 +957,7 @@ function QuoteItemsManager({
       priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
       valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
     }));
+    sourceItemsRef.current = merged;
     await updateItems({ id: quote._id, items: merged, vatRate: sourceVatRate });
     toast.success(
       mode === "append" && base.length > 0

@@ -258,6 +258,8 @@ export function SharePointOcrModal({
 
     const collected: ExtractedRow[] = [];
     let successCount = 0;
+    let firstAppliedMode: "replace" | "append" | null = null;
+    const initialMode: "replace" | "append" = existingItemsCount > 0 ? "append" : "replace";
 
     for (let i = 0; i < selectedFiles.length; i++) {
       const file = selectedFiles[i];
@@ -288,6 +290,33 @@ export function SharePointOcrModal({
           ),
         );
         setExtractedRows([...collected]);
+
+        // Save each file's extracted items to the quote immediately as it finishes
+        if (fileItems.length > 0) {
+          const cleanFileItems: QuoteItem[] = fileItems.map((row, idx) => ({
+            lp: idx + 1,
+            description: row.description,
+            quantity: row.quantity,
+            unit: row.unit,
+            priceNetto: row.priceNetto,
+            valueNetto: row.valueNetto,
+          }));
+          const modeForThisFile: "replace" | "append" =
+            firstAppliedMode === null ? initialMode : "append";
+          try {
+            await onApplyItems(cleanFileItems, modeForThisFile);
+            if (firstAppliedMode === null) {
+              firstAppliedMode = initialMode;
+              setAutoSavedMode(initialMode);
+            }
+          } catch (saveErr) {
+            toast.error(
+              saveErr instanceof Error
+                ? `Odczytano plik ${file.name}, ale błąd zapisu: ${saveErr.message}`
+                : `Odczytano plik ${file.name}, ale nie udało się zapisać pozycji.`,
+            );
+          }
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : "Błąd podczas analizy OCR";
         setFileStatuses((prev) =>
@@ -303,29 +332,6 @@ export function SharePointOcrModal({
       toast.error("Nie udało się przetworzyć żadnego z wybranych plików.");
     } else if (collected.length === 0) {
       toast.warning("OCR zakończony, ale nie wykryto żadnych pozycji w wybranych plikach.");
-    } else {
-      const cleanItems: QuoteItem[] = collected.map((row, idx) => ({
-        lp: idx + 1,
-        description: row.description,
-        quantity: row.quantity,
-        unit: row.unit,
-        priceNetto: row.priceNetto,
-        valueNetto: row.valueNetto,
-      }));
-      const modeToApply: "replace" | "append" = existingItemsCount > 0 ? "append" : "replace";
-      setSaving(true);
-      try {
-        await onApplyItems(cleanItems, modeToApply);
-        setAutoSavedMode(modeToApply);
-      } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? `Odczytano pozycje, ale nie udało się zapisać automatycznie: ${err.message}`
-            : "Odczytano pozycje, ale nie udało się zapisać automatycznie.",
-        );
-      } finally {
-        setSaving(false);
-      }
     }
   }
 
