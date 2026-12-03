@@ -1050,6 +1050,125 @@ export const appendNotesFromPartnerApi = internalMutation({
   },
 });
 
+async function isUserSuperAdmin(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const user = await ctx.db.get(userId);
+  if (!user || user.isActive === false || !user.roleId) return false;
+  const role = await ctx.db.get(user.roleId);
+  return role?.name === "super_admin";
+}
+
+export async function updateOrderItemsCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    items: Array<{
+      lp: number;
+      description: string;
+      quantity: number | null;
+      unit?: string;
+      priceNetto: number | null;
+      valueNetto: number | null;
+    }>;
+  },
+  userId: Id<"users">,
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+  const user = await ctx.db.get(userId);
+
+  const prevCount = order.items?.length ?? 0;
+  if (args.items.length < prevCount) {
+    const isSuper = await isUserSuperAdmin(ctx, userId);
+    if (!isSuper) {
+      throw new Error("Brak uprawnień — usuwanie pozycji zlecenia jest dostępne tylko dla Super Admina.");
+    }
+  }
+
+  let valueNetto = 0;
+  for (const item of args.items) {
+    valueNetto += item.valueNetto || 0;
+  }
+  valueNetto = Number(valueNetto.toFixed(2));
+  const vatRate = order.vatRate ?? 23;
+  const valueVat = Number((valueNetto * (vatRate / 100)).toFixed(2));
+  const valueBrutto = Number((valueNetto + valueVat).toFixed(2));
+
+  await ctx.db.patch(args.id, {
+    items: args.items,
+    valueNetto,
+    valueVat,
+    valueBrutto,
+  });
+
+  await ctx.db.insert("orderActivity", {
+    orderId: args.id,
+    type: "items_updated",
+    title: "Zaktualizowano pozycje zlecenia",
+    detail: `Zmieniono listę pozycji zlecenia. Nowa wartość netto: ${valueNetto} PLN.`,
+    authorId: userId,
+    authorName: user?.name || "System",
+    createdAt: Date.now(),
+  });
+
+  return { valueNetto, valueVat, valueBrutto };
+}
+
+export async function removeOrderItemCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orders">; lp: number },
+  userId: Id<"users">,
+) {
+  const isSuper = await isUserSuperAdmin(ctx, userId);
+  if (!isSuper) {
+    throw new Error("Brak uprawnień — usuwanie pozycji zlecenia jest dostępne tylko dla Super Admina.");
+  }
+
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+  const user = await ctx.db.get(userId);
+
+  const existingItems = order.items ?? [];
+  const removed = existingItems.find((it) => it.lp === args.lp);
+  if (!removed) {
+    throw new Error("Nie znaleziono pozycji do usunięcia.");
+  }
+
+  const nextItems = existingItems
+    .filter((it) => it.lp !== args.lp)
+    .map((it, idx) => ({ ...it, lp: idx + 1 }));
+
+  let valueNetto = 0;
+  for (const item of nextItems) {
+    valueNetto += item.valueNetto || 0;
+  }
+  valueNetto = Number(valueNetto.toFixed(2));
+  const vatRate = order.vatRate ?? 23;
+  const valueVat = Number((valueNetto * (vatRate / 100)).toFixed(2));
+  const valueBrutto = Number((valueNetto + valueVat).toFixed(2));
+
+  await ctx.db.patch(args.id, {
+    items: nextItems,
+    valueNetto,
+    valueVat,
+    valueBrutto,
+  });
+
+  await ctx.db.insert("orderActivity", {
+    orderId: args.id,
+    type: "items_updated",
+    title: "Usunięto pozycję zlecenia",
+    detail: `Usunięto pozycję: ${removed.description}. Nowa wartość netto: ${valueNetto} PLN.`,
+    authorId: userId,
+    authorName: user?.name || "System",
+    createdAt: Date.now(),
+  });
+
+  return { valueNetto, valueVat, valueBrutto, itemsCount: nextItems.length };
+}
+
 export const updateItems = mutation({
   args: {
     id: v.id("orders"),
@@ -1067,37 +1186,19 @@ export const updateItems = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
-    const order = await ctx.db.get(args.id);
-    if (!order) throw new Error("Zlecenie nie istnieje.");
-    const user = await ctx.db.get(userId);
+    return updateOrderItemsCore(ctx, args, userId);
+  },
+});
 
-    // Oblicz nowe sumy wartości netto, vat, brutto
-    let valueNetto = 0;
-    for (const item of args.items) {
-      valueNetto += item.valueNetto || 0;
-    }
-    const vatRate = order.vatRate ?? 23;
-    const valueVat = Number((valueNetto * (vatRate / 100)).toFixed(2));
-    const valueBrutto = Number((valueNetto + valueVat).toFixed(2));
-
-    await ctx.db.patch(args.id, {
-      items: args.items,
-      valueNetto,
-      valueVat,
-      valueBrutto,
-    });
-
-    await ctx.db.insert("orderActivity", {
-      orderId: args.id,
-      type: "items_updated",
-      title: "Zaktualizowano pozycje zlecenia",
-      detail: `Zmieniono listę pozycji zlecenia. Nowa wartość netto: ${valueNetto} PLN.`,
-      authorId: userId,
-      authorName: user?.name || "System",
-      createdAt: Date.now(),
-    });
-
-    return { valueNetto, valueVat, valueBrutto };
+export const removeItem = mutation({
+  args: {
+    id: v.id("orders"),
+    lp: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return removeOrderItemCore(ctx, args, userId);
   },
 });
 

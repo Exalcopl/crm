@@ -6,6 +6,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../../_lib/icons";
+import { usePermissions } from "../../_lib/permissions";
 import { CheckSquare, Square, Package, Factory, Eye, EyeOff } from "lucide-react";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
 import { toast } from "sonner";
@@ -860,10 +861,29 @@ interface OrderItem {
 }
 
 function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: any }) {
+  const { user } = usePermissions();
+  const isSuperAdmin = user?.role?.name === "super_admin";
   const [isEditing, setIsEditing] = useState(false);
   const [items, setItems] = useState<OrderItem[]>([]);
   const updateItems = useMutation(api.orders.updateItems);
+  const removeItemMut = useMutation(api.orders.removeItem);
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteLp, setConfirmDeleteLp] = useState<number | null>(null);
+  const [deletingLp, setDeletingLp] = useState<number | null>(null);
+
+  async function handleDirectDeleteItem(lp: number) {
+    if (!isSuperAdmin || deletingLp !== null) return;
+    setDeletingLp(lp);
+    try {
+      await removeItemMut({ id: orderId, lp });
+      toast.success("Usunięto pozycję zlecenia");
+      setConfirmDeleteLp(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd usuwania pozycji");
+    } finally {
+      setDeletingLp(null);
+    }
+  }
 
   useEffect(() => {
     if (!isEditing) {
@@ -997,13 +1017,13 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
               <th className="qvm-th" style={{ width: 80 }}>Jedn.</th>
               <th className="qvm-th" style={{ width: 120 }}>Cena netto</th>
               <th className="qvm-th" style={{ width: 130 }}>Wartość netto</th>
-              {isEditing && <th className="qvm-th" style={{ width: 60, textAlign: "center" }}>Akcja</th>}
+              {isSuperAdmin && <th className="qvm-th" style={{ width: 110, textAlign: "center" }}>Akcja</th>}
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={isEditing ? 7 : 6} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                <td colSpan={isSuperAdmin ? 7 : 6} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
                   Brak pozycji zlecenia
                 </td>
               </tr>
@@ -1065,17 +1085,65 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                   <td className="qvm-td" style={{ fontWeight: 500 }}>
                     {formatCurrency(row.valueNetto || 0)}
                   </td>
-                  {isEditing && (
+                  {isSuperAdmin && (
                     <td className="qvm-td" style={{ textAlign: "center" }}>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        style={{ color: "#ffb4af" }}
-                        onClick={() => handleRemoveItem(row.lp)}
-                        title="Usuń pozycję"
-                      >
-                        <I.trash s={14} />
-                      </button>
+                      {isEditing ? (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ color: "#ffb4af" }}
+                          onClick={() => handleRemoveItem(row.lp)}
+                          title="Usuń pozycję"
+                        >
+                          <I.trash s={14} />
+                        </button>
+                      ) : confirmDeleteLp === row.lp ? (
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <button
+                            type="button"
+                            disabled={deletingLp === row.lp}
+                            onClick={() => void handleDirectDeleteItem(row.lp)}
+                            style={{
+                              padding: "2px 7px",
+                              borderRadius: 4,
+                              border: "1px solid rgba(248, 81, 73, 0.5)",
+                              background: "rgba(248, 81, 73, 0.18)",
+                              color: "#f85149",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: deletingLp === row.lp ? "not-allowed" : "pointer",
+                            }}
+                          >
+                            {deletingLp === row.lp ? "…" : "Usuń"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deletingLp === row.lp}
+                            onClick={() => setConfirmDeleteLp(null)}
+                            style={{
+                              padding: "2px 6px",
+                              borderRadius: 4,
+                              border: "1px solid #30363d",
+                              background: "#21262d",
+                              color: "#c9d1d9",
+                              fontSize: 11,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Anuluj
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ color: "#ffb4af" }}
+                          onClick={() => setConfirmDeleteLp(row.lp)}
+                          title="Usuń pozycję (Super Admin)"
+                        >
+                          <I.trash s={14} />
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
