@@ -881,8 +881,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
   const [deletingLp, setDeletingLp] = useState<number | null>(null);
 
   // Stage grouping state (Jira Backlog view mode)
-  const [selectedLps, setSelectedLps] = useState<number[]>([]);
-  const [newStageName, setNewStageName] = useState("");
   const [creatingStage, setCreatingStage] = useState(false);
   const [inlineCreateOpen, setInlineCreateOpen] = useState(false);
   const [inlineStageName, setInlineStageName] = useState("");
@@ -902,61 +900,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     }
     return map;
   }, [stages]);
-
-  useEffect(() => {
-    const valid = new Set(items.map((i) => i.lp));
-    setSelectedLps((prev) => prev.filter((lp) => valid.has(lp)));
-  }, [items]);
-
-  function toggleSelectLp(lp: number) {
-    setSelectedLps((prev) =>
-      prev.includes(lp) ? prev.filter((x) => x !== lp) : [...prev, lp]
-    );
-  }
-
-  function toggleSelectAll() {
-    if (selectedLps.length === items.length && items.length > 0) {
-      setSelectedLps([]);
-    } else {
-      setSelectedLps(items.map((i) => i.lp));
-    }
-  }
-
-  async function handleCreateStage() {
-    const trimmed = newStageName.trim();
-    if (!trimmed) {
-      toast.error("Podaj nazwę etapu");
-      return;
-    }
-    if (selectedLps.length === 0) {
-      toast.error("Zaznacz co najmniej jedną pozycję");
-      return;
-    }
-    setCreatingStage(true);
-    try {
-      await createStageMut({ orderId, name: trimmed, itemLps: selectedLps });
-      toast.success(`Utworzono etap „${trimmed}” (${selectedLps.length} poz.)`);
-      setNewStageName("");
-      setSelectedLps([]);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd tworzenia etapu");
-    } finally {
-      setCreatingStage(false);
-    }
-  }
-
-  async function handleAddSelectedToStage(stageId: Id<"orderProductionStages">) {
-    const stage = stages.find((s) => s._id === stageId);
-    if (!stage || selectedLps.length === 0) return;
-    try {
-      const merged = Array.from(new Set([...stage.itemLps, ...selectedLps]));
-      await assignStageItemsMut({ id: stageId, itemLps: merged });
-      toast.success(`Dodano zaznaczone pozycje do etapu „${stage.name}”`);
-      setSelectedLps([]);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd przypisywania pozycji");
-    }
-  }
 
   async function handleRenameStage(stageId: Id<"orderProductionStages">) {
     const trimmed = editingStageName.trim();
@@ -1006,7 +949,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
         const target = stages.find((s) => s._id === targetStageId);
         toast.success(`Przeniesiono ${lpsToMove.length} poz. do „${target?.name ?? "etapu"}”`);
       }
-      setSelectedLps((prev) => prev.filter((lp) => !lpsToMove.includes(lp)));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd przenoszenia pozycji");
     }
@@ -1037,11 +979,10 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     }
     setCreatingStage(true);
     try {
-      await createStageMut({ orderId, name: trimmed, itemLps: selectedLps });
+      await createStageMut({ orderId, name: trimmed, itemLps: [] });
       toast.success(`Utworzono etap „${trimmed}”`);
       setInlineStageName("");
       setInlineCreateOpen(false);
-      if (selectedLps.length > 0) setSelectedLps([]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd tworzenia etapu");
     } finally {
@@ -1158,14 +1099,13 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     row: OrderItem,
     currentStageId: Id<"orderProductionStages"> | null
   ) {
-    const isSelected = selectedLps.includes(row.lp);
     const isDragging = draggedLps.includes(row.lp);
     return (
       <div
         key={`jira-item-${row.lp}`}
         draggable
         onDragStart={(e) => {
-          const lpsToMove = isSelected ? selectedLps : [row.lp];
+          const lpsToMove = [row.lp];
           setDraggedLps(lpsToMove);
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData("text/plain", lpsToMove.join(","));
@@ -1180,11 +1120,7 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           gap: 10,
           padding: "8px 12px",
           borderBottom: "1px solid #21262d",
-          background: isSelected
-            ? "rgba(14, 165, 233, 0.1)"
-            : isDragging
-              ? "rgba(56, 139, 253, 0.06)"
-              : "#0d1117",
+          background: isDragging ? "rgba(56, 139, 253, 0.06)" : "#0d1117",
           opacity: isDragging ? 0.55 : 1,
           transition: "background 0.12s",
           fontSize: 12.5,
@@ -1202,13 +1138,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
         >
           <GripVertical size={14} />
         </span>
-
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={() => toggleSelectLp(row.lp)}
-          style={{ cursor: "pointer", flexShrink: 0 }}
-        />
 
         <span
           style={{
@@ -1447,11 +1376,7 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
               }
             }}
             autoFocus
-            placeholder={
-              selectedLps.length > 0
-                ? `Nazwa etapu dla ${selectedLps.length} zaznaczonych pozycji...`
-                : "Nazwa nowego etapu (np. Etap 1 — Parter)"
-            }
+            placeholder="Nazwa nowego etapu (np. Etap 1 — Parter)"
             style={{
               minWidth: 260,
               flex: 1,
@@ -1481,89 +1406,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
             }}
           >
             Anuluj
-          </button>
-        </div>
-      )}
-
-      {!isEditing && selectedLps.length > 0 && (
-        <div
-          style={{
-            padding: "10px 16px",
-            borderBottom: "1px solid #30363d",
-            background: "rgba(14, 165, 233, 0.08)",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <span style={{ fontSize: 12, fontWeight: 600, color: "#58a6ff" }}>
-            Zaznaczono: {selectedLps.length}
-          </span>
-          <input
-            type="text"
-            value={newStageName}
-            onChange={(e) => setNewStageName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void handleCreateStage();
-            }}
-            placeholder="Nazwa nowego etapu (np. Etap 1 — Parter)"
-            style={{
-              minWidth: 230,
-              background: "#0d1117",
-              border: "1px solid #30363d",
-              color: "white",
-              borderRadius: 4,
-              padding: "4px 8px",
-              fontSize: 12,
-            }}
-          />
-          <button
-            type="button"
-            className="fluent-btn fluent-btn-primary fluent-btn-sm"
-            disabled={creatingStage}
-            onClick={() => void handleCreateStage()}
-          >
-            {creatingStage ? "Tworzenie..." : `Utwórz etap z zaznaczonych (${selectedLps.length})`}
-          </button>
-
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value === "__backlog__") {
-                void handleMoveItems(null, selectedLps);
-              } else if (e.target.value) {
-                void handleMoveItems(
-                  e.target.value as Id<"orderProductionStages">,
-                  selectedLps
-                );
-              }
-            }}
-            style={{
-              background: "#21262d",
-              border: "1px solid #30363d",
-              color: "#c9d1d9",
-              borderRadius: 4,
-              padding: "4px 8px",
-              fontSize: 12,
-              cursor: "pointer",
-            }}
-          >
-            <option value="">Przenieś zaznaczone do…</option>
-            {stages.map((s) => (
-              <option key={s._id} value={s._id}>
-                {s.name} ({s.itemLps.length} poz.)
-              </option>
-            ))}
-            <option value="__backlog__">Backlog (Nieprzypisane)</option>
-          </select>
-
-          <button
-            type="button"
-            className="fluent-btn fluent-btn-ghost fluent-btn-sm"
-            onClick={() => setSelectedLps([])}
-          >
-            Wyczyść zaznaczenie
           </button>
         </div>
       )}
@@ -1950,28 +1792,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                     >
                       {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                     </button>
-                    <input
-                      type="checkbox"
-                      checked={
-                        backlogItems.length > 0 &&
-                        backlogItems.every((it) => selectedLps.includes(it.lp))
-                      }
-                      onChange={() => {
-                        const allSelected =
-                          backlogItems.length > 0 &&
-                          backlogItems.every((it) => selectedLps.includes(it.lp));
-                        if (allSelected) {
-                          const bSet = new Set(backlogItems.map((it) => it.lp));
-                          setSelectedLps((prev) => prev.filter((lp) => !bSet.has(lp)));
-                        } else {
-                          setSelectedLps((prev) =>
-                            Array.from(new Set([...prev, ...backlogItems.map((it) => it.lp)]))
-                          );
-                        }
-                      }}
-                      title="Zaznacz / odznacz cały Backlog"
-                      style={{ cursor: "pointer" }}
-                    />
                     <span style={{ fontWeight: 700, fontSize: 13.5, color: "#c9d1d9" }}>
                       Backlog (Nieprzypisane)
                     </span>
@@ -2028,20 +1848,8 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
         <table className="qvm-items-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              {!isEditing && (
-                <th className="qvm-th" style={{ width: 36, textAlign: "center" }}>
-                  <input
-                    type="checkbox"
-                    checked={items.length > 0 && selectedLps.length === items.length}
-                    onChange={toggleSelectAll}
-                    title="Zaznacz / odznacz wszystkie"
-                    style={{ cursor: "pointer" }}
-                  />
-                </th>
-              )}
               <th className="qvm-th" style={{ width: 50 }}>Lp.</th>
               <th className="qvm-th">Opis</th>
-              {!isEditing && <th className="qvm-th" style={{ width: 170 }}>Etap</th>}
               <th className="qvm-th" style={{ width: 90 }}>Ilość</th>
               <th className="qvm-th" style={{ width: 80 }}>Jedn.</th>
               <th className="qvm-th" style={{ width: 120 }}>Cena netto</th>
@@ -2052,92 +1860,27 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={(!isEditing ? 2 : 0) + (isSuperAdmin ? 7 : 6)} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                <td colSpan={isSuperAdmin ? 7 : 6} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
                   Brak pozycji zlecenia
                 </td>
               </tr>
             ) : (
               items.map((row) => {
-                const assignedStage = stageByLp.get(row.lp);
-                const isSelected = selectedLps.includes(row.lp);
                 return (
                 <tr
                   key={row.lp}
                   className="qvm-tr"
-                  style={!isEditing && isSelected ? { background: "rgba(14, 165, 233, 0.08)" } : undefined}
                 >
-                  {!isEditing && (
-                    <td className="qvm-td" style={{ textAlign: "center" }}>
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSelectLp(row.lp)}
-                        style={{ cursor: "pointer" }}
-                      />
-                    </td>
-                  )}
                   <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
                   <td className="qvm-td">
-                    {isEditing ? (
-                      <input
-                        type="text"
-                        value={row.description}
+                    <input
+                      type="text"
+                      value={row.description}
                         onChange={(e) => handleFieldChange(row.lp, "description", e.target.value)}
                         style={{ width: "100%", background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
                         placeholder="Wpisz opis pozycji..."
                       />
-                    ) : (
-                      row.description
-                    )}
                   </td>
-                  {!isEditing && (
-                    <td className="qvm-td">
-                      {assignedStage ? (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 5,
-                            padding: "2px 7px",
-                            borderRadius: 999,
-                            border: `1px solid ${(assignedStage.color || "#0ea5e9")}55`,
-                            background: `${assignedStage.color || "#0ea5e9"}18`,
-                            color: "#e6edf3",
-                            fontSize: 11,
-                            fontWeight: 500,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: "50%",
-                              background: assignedStage.color || "#0ea5e9",
-                            }}
-                          />
-                          {assignedStage.name}
-                          <button
-                            type="button"
-                            onClick={() => void handleUnassignItem(row.lp)}
-                            title="Odepnij od etapu"
-                            style={{
-                              background: "none",
-                              border: "none",
-                              color: "#8b949e",
-                              cursor: "pointer",
-                              padding: "0 2px",
-                              fontSize: 12,
-                              lineHeight: 1,
-                            }}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ) : (
-                        <span style={{ color: "#6e7681", fontSize: 12 }}>—</span>
-                      )}
-                    </td>
-                  )}
                   <td className="qvm-td">
                     {isEditing ? (
                       <input
