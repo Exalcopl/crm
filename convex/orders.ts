@@ -1188,6 +1188,19 @@ export async function removeOrderItemCore(
     }
   }
 
+  const kompletacjaItems = await ctx.db
+    .query("orderStageKompletacjaItems")
+    .withIndex("by_order", (q) => q.eq("orderId", args.id))
+    .collect();
+  for (const kItem of kompletacjaItems) {
+    const mappedLp = lpMap.get(kItem.itemLp);
+    if (mappedLp === undefined) {
+      await ctx.db.delete(kItem._id);
+    } else if (mappedLp !== kItem.itemLp) {
+      await ctx.db.patch(kItem._id, { itemLp: mappedLp });
+    }
+  }
+
   await ctx.db.insert("orderActivity", {
     orderId: args.id,
     type: "items_updated",

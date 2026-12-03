@@ -1293,6 +1293,28 @@ export default defineSchema({
   })
     .index("by_order", ["orderId"])
     .index("by_order_sort", ["orderId", "order"]),
+
+  // Elementy kompletacji per pozycja dla danego etapu produkcji
+  orderStageKompletacjaItems: defineTable({
+    orderId: v.id("orders"),
+    stageId: v.id("orderProductionStages"),
+    itemLp: v.number(),
+    name: v.string(),
+    quantity: v.optional(v.number()),
+    unit: v.optional(v.string()),
+    status: v.union(
+      v.literal("todo"),
+      v.literal("ordered"),
+      v.literal("ready")
+    ),
+    notes: v.optional(v.string()),
+    order: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_stage", ["stageId"])
+    .index("by_stage_item", ["stageId", "itemLp"])
+    .index("by_order", ["orderId"]),
 });
 
 

@@ -9,6 +9,7 @@ import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search,
 import { useMemo } from "react";
 import { OrderPreProdGantt } from "../../_components/order-pre-prod-gantt";
 import { KanbanCustomLabel } from "../../_components/kanban-custom-label";
+import { StageKompletacjaDrawer } from "./stage-kompletacja-drawer";
 import {
   localDateStr,
   addDays,
@@ -229,8 +230,14 @@ export function StagesGanttPanelContent({
   const orders = useQuery(api.orders.list) ?? [];
   const quotes = useQuery(api.quotes.list) ?? [];
   const productionStages = useQuery(api.orderProductionStages.listAllForGantt) ?? [];
+  const kompletacjaSummary = useQuery(api.orderStageKompletacja.listSummaryForGantt) ?? {};
   const updateDates = useMutation(api.orders.updateDates);
   const updateItemStageDatesMut = useMutation(api.orderProductionStages.updateStageDates);
+  const [kompletacjaDrawer, setKompletacjaDrawer] = useState<{
+    stage: (typeof productionStages)[number];
+    order: any;
+  } | null>(null);
+  const kompletacjaClickRef = useRef<{ x: number; y: number } | null>(null);
   const projectTypes = useQuery(api.projectTypes.list) ?? [];
   const allUsers = useQuery(api.users.listAllAssignable) ?? [];
   const usersMap = useMemo(() => new Map(allUsers.map((u: any) => [u._id, u.name])), [allUsers]);
@@ -3138,10 +3145,16 @@ export function StagesGanttPanelContent({
                           <div
                             key={`item-stage-bar-${bar.phase}`}
                             data-item-stage-bar="1"
+                            title={bar.phase === "kompletacja" ? "Kliknij, aby otworzyć elementy kompletacji etapu" : undefined}
                             onMouseDown={(e) => {
                               if (e.button !== 0 || isPlanning) return;
                               e.stopPropagation();
                               setHoveredItemStage(null);
+                              if (bar.phase === "kompletacja") {
+                                kompletacjaClickRef.current = { x: e.clientX, y: e.clientY };
+                              } else {
+                                kompletacjaClickRef.current = null;
+                              }
                               setItemStageDrag({
                                 stageId: itemStage._id,
                                 phase: bar.phase,
@@ -3149,6 +3162,17 @@ export function StagesGanttPanelContent({
                                 startX: e.clientX,
                                 initialRange: rangeForBar,
                               });
+                            }}
+                            onMouseUp={(e) => {
+                              if (bar.phase === "kompletacja" && kompletacjaClickRef.current) {
+                                const dx = Math.abs(e.clientX - kompletacjaClickRef.current.x);
+                                const dy = Math.abs(e.clientY - kompletacjaClickRef.current.y);
+                                kompletacjaClickRef.current = null;
+                                if (dx < 4 && dy < 4) {
+                                  setHoveredItemStage(null);
+                                  setKompletacjaDrawer({ stage: itemStage, order: stageOrder });
+                                }
+                              }
                             }}
                             onMouseEnter={(e) => {
                               if (itemStageDrag || isPlanning) return;
@@ -3222,9 +3246,17 @@ export function StagesGanttPanelContent({
                                 pointerEvents: "none",
                               }}
                             >
-                              {isSingle
-                                ? `${meta.shortLabel} ${formatShortDayMonth(bar.start)}`
-                                : `${meta.shortLabel} ${formatShortDayMonth(bar.start)}–${formatShortDayMonth(bar.end)}`}
+                              {(() => {
+                                if (bar.phase === "kompletacja") {
+                                  const sum = kompletacjaSummary[itemStage._id];
+                                  if (sum && sum.total > 0) {
+                                    return `${meta.shortLabel} ${sum.ready}/${sum.total}`;
+                                  }
+                                }
+                                return isSingle
+                                  ? `${meta.shortLabel} ${formatShortDayMonth(bar.start)}`
+                                  : `${meta.shortLabel} ${formatShortDayMonth(bar.start)}–${formatShortDayMonth(bar.end)}`;
+                              })()}
                             </span>
                             {!isSingle && (
                               <div
@@ -4392,6 +4424,15 @@ export function StagesGanttPanelContent({
         orderNumber={preProdOrder.orderNumber}
         clientName={preProdOrder.clientName}
         onClose={() => setPreProdOrder(null)}
+      />
+    )}
+
+    {/* Kompletacja per-item drawer for stage */}
+    {kompletacjaDrawer && (
+      <StageKompletacjaDrawer
+        stage={kompletacjaDrawer.stage}
+        order={kompletacjaDrawer.order}
+        onClose={() => setKompletacjaDrawer(null)}
       />
     )}
     </>

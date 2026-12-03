@@ -349,6 +349,14 @@ export async function removeOrderProductionStageCore(
   const stage = await ctx.db.get(args.id);
   if (!stage) throw new Error("Etap produkcji nie istnieje.");
 
+  const kompletacjaItems = await ctx.db
+    .query("orderStageKompletacjaItems")
+    .withIndex("by_stage", (q) => q.eq("stageId", args.id))
+    .collect();
+  for (const kItem of kompletacjaItems) {
+    await ctx.db.delete(kItem._id);
+  }
+
   await ctx.db.delete(args.id);
 
   await logStageActivity(
