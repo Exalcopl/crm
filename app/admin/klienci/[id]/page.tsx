@@ -15,6 +15,7 @@ import { ClientInvestmentsMap } from "./_components/client-investments-map";
 import { ClientFiles } from "./_components/client-files";
 import { ClientNotes } from "./_components/client-notes";
 import { ClientQuotesList } from "./_components/client-quotes-list";
+import { ClientGanttShareCard } from "./_components/client-gantt-share-card";
 
 export default function ClientDetailPage({
   params,
@@ -105,6 +106,7 @@ export default function ClientDetailPage({
         <div className="client-detail">
           <ClientDetailHeader client={client} />
           <ClientStats clientId={clientId} />
+          <ClientGanttShareCard clientId={clientId} />
           <div className="client-detail-grid">
             <ClientQuotesList clientId={clientId} />
             <ClientNotes clientId={clientId} />

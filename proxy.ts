@@ -10,6 +10,8 @@ const isPublicRoute = createRouteMatcher([
   "/api/auth(.*)",
   "/app",        // Mobile PWA – manages its own PIN session
   "/app/(.*)",   // All sub-routes of /app
+  "/harmonogram-klienta",
+  "/harmonogram-klienta/(.*)",
 ]);
 export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
   const authed = await convexAuth.isAuthenticated();

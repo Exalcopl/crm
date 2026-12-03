@@ -94,10 +94,31 @@ export default defineSchema({
         lastTriedAt: v.number(),
       }),
     ),
+    ganttShare: v.optional(
+      v.object({
+        enabled: v.boolean(),
+        token: v.string(),
+        passwordHash: v.optional(v.string()),
+        passwordUpdatedAt: v.optional(v.number()),
+        visibleStages: v.optional(
+          v.array(
+            v.union(
+              v.literal("kompletacja"),
+              v.literal("production"),
+              v.literal("readyForRelease"),
+              v.literal("assembly"),
+              v.literal("delivery"),
+            ),
+          ),
+        ),
+        updatedAt: v.number(),
+      }),
+    ),
   })
     .index("by_phone_normalized", ["phoneNormalized"])
     .index("by_name_normalized", ["nameNormalized"])
-    .index("by_nip_normalized", ["nipNormalized"]),
+    .index("by_nip_normalized", ["nipNormalized"])
+    .index("by_gantt_token", ["ganttShare.token"]),
 
   projectTypes: defineTable({
     name: v.string(),
@@ -1235,6 +1256,18 @@ export default defineSchema({
     key: v.string(),
     value: v.number(),
   }).index("by_key", ["key"]),
+
+  // Sesje dostępu klientów do udostępnionego harmonogramu
+  clientGanttSessions: defineTable({
+    clientId: v.id("clients"),
+    tokenHash: v.string(),
+    ganttToken: v.string(),
+    passwordVersion: v.number(),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_client", ["clientId"]),
 });
 
 
