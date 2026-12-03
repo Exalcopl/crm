@@ -762,6 +762,26 @@ export function StagesGanttPanelContent({
     return map;
   }, [productionStages]);
 
+  const [collapsedOrderStages, setCollapsedOrderStages] = useState<Record<string, boolean>>({});
+  const toggleOrderStagesCollapse = (orderId: string) => {
+    setCollapsedOrderStages((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
+  };
+  const orderIdsWithStages = useMemo(() => Array.from(stagesByOrder.keys()), [stagesByOrder]);
+  const allOrdersCollapsed =
+    orderIdsWithStages.length > 0 &&
+    orderIdsWithStages.every((id) => Boolean(collapsedOrderStages[id]));
+  const toggleAllOrderStagesCollapse = () => {
+    if (allOrdersCollapsed) {
+      setCollapsedOrderStages({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const id of orderIdsWithStages) {
+        next[id] = true;
+      }
+      setCollapsedOrderStages(next);
+    }
+  };
+
   useEffect(() => {
     const next: Record<string, StageRangesMap> = {};
     for (const s of productionStages) {
@@ -1074,9 +1094,11 @@ export function StagesGanttPanelContent({
     rows.push({ type: "client", clientName, orderCount: clientOrders.length });
     for (const order of clientOrders) {
       rows.push({ type: "order", order });
-      const orderStages = stagesByOrder.get(order._id) ?? [];
-      for (const itemStage of orderStages) {
-        rows.push({ type: "itemStage", order, itemStage });
+      if (!collapsedOrderStages[order._id]) {
+        const orderStages = stagesByOrder.get(order._id) ?? [];
+        for (const itemStage of orderStages) {
+          rows.push({ type: "itemStage", order, itemStage });
+        }
       }
     }
   }
@@ -2053,6 +2075,30 @@ export function StagesGanttPanelContent({
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                {orderIdsWithStages.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllOrderStagesCollapse}
+                    title={allOrdersCollapsed ? "Rozwiń etapy wszystkich zleceń" : "Zwiń etapy wszystkich zleceń"}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "6px 10px",
+                      borderRadius: 7,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      background: allOrdersCollapsed ? "rgba(56, 189, 248, 0.16)" : "#21262d",
+                      color: allOrdersCollapsed ? "#7dd3fc" : "#e6edf3",
+                      border: `1px solid ${allOrdersCollapsed ? "rgba(56, 189, 248, 0.45)" : "#30363d"}`,
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    {allOrdersCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                    <span>{allOrdersCollapsed ? "Rozwiń etapy" : "Zwiń etapy"}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsFilterOpen((v) => !v)}
@@ -2688,6 +2734,38 @@ export function StagesGanttPanelContent({
                     )}
                     {/* Actions */}
                     <div style={{ marginLeft: "auto", display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
+                      {(() => {
+                        const orderStagesCount = (stagesByOrder.get(order._id) ?? []).length;
+                        if (orderStagesCount === 0) return null;
+                        const isCollapsed = Boolean(collapsedOrderStages[order._id]);
+                        return (
+                          <button
+                            type="button"
+                            title={isCollapsed ? "Rozwiń etapy pozycji" : "Zwiń etapy pozycji"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleOrderStagesCollapse(order._id);
+                            }}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 2,
+                              background: isCollapsed ? "rgba(56, 189, 248, 0.14)" : "#161b22",
+                              border: `1px solid ${isCollapsed ? "rgba(56, 189, 248, 0.45)" : "#30363d"}`,
+                              borderRadius: 4,
+                              padding: "1px 5px",
+                              cursor: "pointer",
+                              color: isCollapsed ? "#7dd3fc" : "#8b949e",
+                              fontSize: 9.5,
+                              fontWeight: 600,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {isCollapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+                            {orderStagesCount} {orderStagesCount === 1 ? "etap" : orderStagesCount < 5 ? "etapy" : "etapów"}
+                          </button>
+                        );
+                      })()}
                       {isSelectionTarget && activeStageSelection && (
                         <span
                           style={{
@@ -3240,15 +3318,15 @@ export function StagesGanttPanelContent({
                               }}
                             >
                               {(() => {
+                                const useFull = bar.width >= 90;
+                                const baseLabel = useFull ? meta.label : meta.shortLabel;
                                 if (bar.phase === "kompletacja") {
                                   const sum = kompletacjaSummary[itemStage._id];
                                   if (sum && sum.total > 0) {
-                                    return `${meta.shortLabel} ${sum.ready}/${sum.total}`;
+                                    return `${baseLabel} ${sum.ready}/${sum.total}`;
                                   }
                                 }
-                                return isSingle
-                                  ? `${meta.shortLabel} ${formatShortDayMonth(bar.start)}`
-                                  : `${meta.shortLabel} ${formatShortDayMonth(bar.start)}–${formatShortDayMonth(bar.end)}`;
+                                return baseLabel;
                               })()}
                             </span>
                             {!isSingle && (
@@ -3728,6 +3806,141 @@ export function StagesGanttPanelContent({
                       );
                     })}
 
+                    {/* Collapsed item stages markers (first stage start & last stage start/end) */}
+                    {Boolean(collapsedOrderStages[order._id]) && (() => {
+                      const orderStages = stagesByOrder.get(order._id) ?? [];
+                      const stageBounds: Array<{ name: string; color: string; minStart: string; maxEnd: string }> = [];
+                      for (const st of orderStages) {
+                        const ph = localItemStagePhases[st._id] ?? {};
+                        const ranges = Object.values(ph).filter((r): r is DateRange => Boolean(r));
+                        if (ranges.length === 0) continue;
+                        let minStart = ranges[0].start;
+                        let maxEnd = ranges[0].end;
+                        for (const r of ranges) {
+                          if (r.start < minStart) minStart = r.start;
+                          if (r.end > maxEnd) maxEnd = r.end;
+                        }
+                        stageBounds.push({
+                          name: st.name,
+                          color: st.color || "#38bdf8",
+                          minStart,
+                          maxEnd,
+                        });
+                      }
+                      if (stageBounds.length === 0) return null;
+
+                      const sortedByStart = [...stageBounds].sort((a, b) => a.minStart.localeCompare(b.minStart));
+                      const firstStage = sortedByStart[0];
+                      const lastStage = sortedByStart[sortedByStart.length - 1];
+
+                      const firstLeft = getDaysDiff(timelineStart, firstStage.minStart) * dayWidth;
+                      const lastLeft = getDaysDiff(timelineStart, lastStage.minStart) * dayWidth;
+                      const sameStart = firstStage.minStart === lastStage.minStart;
+
+                      return (
+                        <>
+                          {!sameStart && (
+                            <div
+                              style={{
+                                position: "absolute",
+                                left: firstLeft + 4,
+                                width: Math.max(2, lastLeft - firstLeft),
+                                bottom: 4,
+                                height: 2,
+                                background: "linear-gradient(90deg, rgba(52, 211, 153, 0.75) 0%, rgba(251, 146, 60, 0.75) 100%)",
+                                pointerEvents: "none",
+                                zIndex: 4,
+                              }}
+                            />
+                          )}
+
+                          {/* First stage start marker */}
+                          <div
+                            title={`Start pierwszego etapu (${firstStage.name}): ${formatTooltipDate(firstStage.minStart)}`}
+                            style={{
+                              position: "absolute",
+                              left: firstLeft,
+                              top: 0,
+                              bottom: 0,
+                              width: 2,
+                              background: "#34d399",
+                              zIndex: 6,
+                              pointerEvents: "auto",
+                            }}
+                          >
+                            <div
+                              style={{
+                                position: "absolute",
+                                bottom: 2,
+                                left: -4,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 3,
+                                background: "#064e3b",
+                                border: "1px solid #34d399",
+                                color: "#a7f3d0",
+                                borderRadius: 999,
+                                padding: "0 5px",
+                                fontSize: 9,
+                                fontWeight: 700,
+                                whiteSpace: "nowrap",
+                                lineHeight: "14px",
+                                boxShadow: "0 1px 4px rgba(0,0,0,0.45)",
+                              }}
+                            >
+                              <span>◆</span>
+                              <span>
+                                {sameStart
+                                  ? `Etapy: ${formatShortDayMonth(firstStage.minStart)}`
+                                  : `1. etap: ${formatShortDayMonth(firstStage.minStart)}`}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Last stage start marker */}
+                          {!sameStart && (
+                            <div
+                              title={`Start ostatniego etapu (${lastStage.name}): ${formatTooltipDate(lastStage.minStart)} (koniec: ${formatTooltipDate(lastStage.maxEnd)})`}
+                              style={{
+                                position: "absolute",
+                                left: lastLeft,
+                                top: 0,
+                                bottom: 0,
+                                width: 2,
+                                background: "#fb923c",
+                                zIndex: 6,
+                                pointerEvents: "auto",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  bottom: 2,
+                                  left: -4,
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 3,
+                                  background: "#7c2d12",
+                                  border: "1px solid #fb923c",
+                                  color: "#fed7aa",
+                                  borderRadius: 999,
+                                  padding: "0 5px",
+                                  fontSize: 9,
+                                  fontWeight: 700,
+                                  whiteSpace: "nowrap",
+                                  lineHeight: "14px",
+                                  boxShadow: "0 1px 4px rgba(0,0,0,0.45)",
+                                }}
+                              >
+                                <span>◆</span>
+                                <span>Ost. etap: {formatShortDayMonth(lastStage.minStart)}</span>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+
                     {/* Ghost preview bar during axis date selection */}
                     {ghostPreview && (
                       <div
@@ -4041,83 +4254,105 @@ export function StagesGanttPanelContent({
                     </div>
 
                     {isEditingThis && editingTooltipPhase && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", paddingTop: 2 }}>
-                        <input
-                          type="date"
-                          value={editingTooltipPhase.start}
-                          onChange={(e) =>
-                            setEditingTooltipPhase((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    start: e.target.value,
-                                    end: pk === "delivery" ? e.target.value : prev.end < e.target.value ? e.target.value : prev.end,
-                                  }
-                                : null
-                            )
-                          }
-                          style={{
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
-                            color: "#e6edf3",
-                            borderRadius: 4,
-                            padding: "2px 5px",
-                            fontSize: 11,
-                          }}
-                        />
-                        {pk !== "delivery" && (
-                          <>
-                            <span style={{ color: "#8b949e" }}>–</span>
-                            <input
-                              type="date"
-                              value={editingTooltipPhase.end}
-                              onChange={(e) =>
-                                setEditingTooltipPhase((prev) =>
-                                  prev ? { ...prev, end: e.target.value } : null
-                                )
-                              }
-                              style={{
-                                background: "#0d1117",
-                                border: "1px solid #30363d",
-                                color: "#e6edf3",
-                                borderRadius: 4,
-                                padding: "2px 5px",
-                                fontSize: 11,
-                              }}
-                            />
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={saveEditedPhase}
-                          style={{
-                            padding: "2px 7px",
-                            borderRadius: 4,
-                            border: "1px solid #238636",
-                            background: "#238636",
-                            color: "#ffffff",
-                            fontSize: 10.5,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                          }}
-                        >
-                          Zapisz
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingTooltipPhase(null)}
-                          style={{
-                            padding: "2px 6px",
-                            borderRadius: 4,
-                            border: "1px solid #30363d",
-                            background: "#21262d",
-                            color: "#c9d1d9",
-                            fontSize: 10.5,
-                            cursor: "pointer",
-                          }}
-                        >
-                          Anuluj
-                        </button>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 4 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <input
+                            type="date"
+                            value={editingTooltipPhase.start}
+                            onClick={(e) => {
+                              try {
+                                (e.currentTarget as HTMLInputElement).showPicker?.();
+                              } catch {}
+                            }}
+                            onChange={(e) =>
+                              setEditingTooltipPhase((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      start: e.target.value,
+                                      end: pk === "delivery" ? e.target.value : prev.end < e.target.value ? e.target.value : prev.end,
+                                    }
+                                  : null
+                              )
+                            }
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              background: "#0d1117",
+                              border: "1px solid #30363d",
+                              color: "#e6edf3",
+                              borderRadius: 5,
+                              padding: "4px 7px",
+                              fontSize: 11.5,
+                              colorScheme: "dark",
+                              cursor: "pointer",
+                            }}
+                          />
+                          {pk !== "delivery" && (
+                            <>
+                              <span style={{ color: "#8b949e" }}>–</span>
+                              <input
+                                type="date"
+                                value={editingTooltipPhase.end}
+                                onClick={(e) => {
+                                  try {
+                                    (e.currentTarget as HTMLInputElement).showPicker?.();
+                                  } catch {}
+                                }}
+                                onChange={(e) =>
+                                  setEditingTooltipPhase((prev) =>
+                                    prev ? { ...prev, end: e.target.value } : null
+                                  )
+                                }
+                                style={{
+                                  flex: 1,
+                                  minWidth: 0,
+                                  background: "#0d1117",
+                                  border: "1px solid #30363d",
+                                  color: "#e6edf3",
+                                  borderRadius: 5,
+                                  padding: "4px 7px",
+                                  fontSize: 11.5,
+                                  colorScheme: "dark",
+                                  cursor: "pointer",
+                                }}
+                              />
+                            </>
+                          )}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTooltipPhase(null)}
+                            style={{
+                              padding: "3px 9px",
+                              borderRadius: 4,
+                              border: "1px solid #30363d",
+                              background: "#21262d",
+                              color: "#c9d1d9",
+                              fontSize: 11,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Anuluj
+                          </button>
+                          <button
+                            type="button"
+                            onClick={saveEditedPhase}
+                            style={{
+                              padding: "3px 10px",
+                              borderRadius: 4,
+                              border: "1px solid #238636",
+                              background: "#238636",
+                              color: "#ffffff",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Zapisz
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
