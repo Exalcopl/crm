@@ -156,3 +156,92 @@ export function formatShiftDeltaPl(deltaDays: number): string {
   if (deltaDays < 0) return `${deltaDays} ${unit}`;
   return `0 dni`;
 }
+
+export interface StageDatedOrder {
+  orderNumber: string;
+  kompletacjaStartDate?: string;
+  kompletacjaEndDate?: string;
+  productionStartDate?: string;
+  productionEndDate?: string;
+  readyForReleaseStartDate?: string;
+  readyForReleaseEndDate?: string;
+  assemblyStartDate?: string;
+  assemblyEndDate?: string;
+  deliveryDate?: string;
+}
+
+function collectOrderStageRanges(order: StageDatedOrder): DateRange[] {
+  const ranges: DateRange[] = [];
+  const pushPair = (start?: string, end?: string) => {
+    const s = start || end;
+    const e = end || start;
+    if (s && e) ranges.push({ start: s <= e ? s : e, end: s <= e ? e : s });
+  };
+  pushPair(order.kompletacjaStartDate, order.kompletacjaEndDate);
+  pushPair(order.productionStartDate, order.productionEndDate);
+  pushPair(order.readyForReleaseStartDate, order.readyForReleaseEndDate);
+  if (order.deliveryDate) ranges.push({ start: order.deliveryDate, end: order.deliveryDate });
+  pushPair(order.assemblyStartDate, order.assemblyEndDate);
+  return ranges;
+}
+
+function getNearestStageSortKey(
+  order: StageDatedOrder,
+  todayStr: string,
+): { bucket: number; effStart: string; end: string; start: string } {
+  const ranges = collectOrderStageRanges(order);
+  if (ranges.length === 0) {
+    return { bucket: 2, effStart: "", end: "", start: "" };
+  }
+
+  const upcoming = ranges.filter((r) => r.end >= todayStr);
+  if (upcoming.length > 0) {
+    let best = upcoming[0];
+    let bestEff = best.start > todayStr ? best.start : todayStr;
+    for (let i = 1; i < upcoming.length; i++) {
+      const r = upcoming[i];
+      const eff = r.start > todayStr ? r.start : todayStr;
+      if (
+        eff < bestEff ||
+        (eff === bestEff && (r.end < best.end || (r.end === best.end && r.start < best.start)))
+      ) {
+        best = r;
+        bestEff = eff;
+      }
+    }
+    return { bucket: 0, effStart: bestEff, end: best.end, start: best.start };
+  }
+
+  // Only past stages remain: pick the most recently ended stage
+  let latest = ranges[0];
+  for (let i = 1; i < ranges.length; i++) {
+    const r = ranges[i];
+    if (r.end > latest.end || (r.end === latest.end && r.start > latest.start)) {
+      latest = r;
+    }
+  }
+  return { bucket: 1, effStart: latest.start, end: latest.end, start: latest.start };
+}
+
+/** Sort orders by their nearest ongoing/upcoming visible stage, then most recently ended, then undated. */
+export function sortOrdersByNearestStage<T extends StageDatedOrder>(
+  orders: T[],
+  todayStr: string,
+): T[] {
+  return [...orders].sort((a, b) => {
+    const ka = getNearestStageSortKey(a, todayStr);
+    const kb = getNearestStageSortKey(b, todayStr);
+    if (ka.bucket !== kb.bucket) return ka.bucket - kb.bucket;
+
+    if (ka.bucket === 0) {
+      if (ka.effStart !== kb.effStart) return ka.effStart.localeCompare(kb.effStart);
+      if (ka.end !== kb.end) return ka.end.localeCompare(kb.end);
+      if (ka.start !== kb.start) return ka.start.localeCompare(kb.start);
+    } else if (ka.bucket === 1) {
+      if (ka.end !== kb.end) return kb.end.localeCompare(ka.end);
+      if (ka.start !== kb.start) return kb.start.localeCompare(ka.start);
+    }
+
+    return a.orderNumber.localeCompare(b.orderNumber);
+  });
+}

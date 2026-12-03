@@ -9,6 +9,7 @@ import {
   formatShiftDeltaPl,
   rectsIntersect,
   mergeStageSelection,
+  sortOrdersByNearestStage,
   type StageKind,
   type StageRangesMap,
 } from "../app/admin/_components/gantt-stage-utils";
@@ -113,6 +114,22 @@ assert.deepEqual(
 assert.deepEqual(
   mergeStageSelection(ordered, ["kompletacja"], ["production", "delivery"], true),
   ["kompletacja", "production", "delivery"],
+);
+
+// 8. Sort orders by nearest visible stage
+const sortedByStage = sortOrdersByNearestStage(
+  [
+    { orderNumber: "ST-260901" }, // undated -> bucket 2 (bottom)
+    { orderNumber: "ST-261001", deliveryDate: "2027-01-13" }, // later delivery
+    { orderNumber: "ST-261002", deliveryDate: "2027-01-07" }, // earlier delivery
+    { orderNumber: "ST-260801", kompletacjaStartDate: "2026-12-01", kompletacjaEndDate: "2026-12-05" }, // ongoing today
+    { orderNumber: "ST-260701", assemblyStartDate: "2026-11-10", assemblyEndDate: "2026-11-15" }, // past -> bucket 1
+  ],
+  "2026-12-03",
+);
+assert.deepEqual(
+  sortedByStage.map((o) => o.orderNumber),
+  ["ST-260801", "ST-261002", "ST-261001", "ST-260701", "ST-260901"],
 );
 
 console.log("✅ All Gantt multi-stage utility tests passed!");

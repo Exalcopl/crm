@@ -3,7 +3,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Calendar, LogOut, Search, Truck, X } from "lucide-react";
 import type { PublicClientOrder } from "@/convex/clientGantt";
-import { addDays, getDaysDiff, localDateStr, type StageKind } from "@/app/admin/_components/gantt-stage-utils";
+import {
+  addDays,
+  getDaysDiff,
+  localDateStr,
+  sortOrdersByNearestStage,
+  type StageKind,
+} from "@/app/admin/_components/gantt-stage-utils";
 
 const STAGE_META: Record<
   StageKind,
@@ -209,22 +215,7 @@ export function ClientGanttView({
         )
       : orders;
 
-    return [...filtered].sort((a, b) => {
-      const aEnd = a.productionEndDate || a.productionStartDate || null;
-      const bEnd = b.productionEndDate || b.productionStartDate || null;
-      const aBucket = !aEnd ? 2 : aEnd >= todayStr ? 0 : 1;
-      const bBucket = !bEnd ? 2 : bEnd >= todayStr ? 0 : 1;
-      if (aBucket !== bBucket) return aBucket - bBucket;
-      if (aBucket === 0 && aEnd && bEnd) {
-        const aStart = a.productionStartDate || aEnd;
-        const bStart = b.productionStartDate || bEnd;
-        const aEff = aStart > todayStr ? aStart : todayStr;
-        const bEff = bStart > todayStr ? bStart : todayStr;
-        if (aEff !== bEff) return aEff.localeCompare(bEff);
-        if (aEnd !== bEnd) return aEnd.localeCompare(bEnd);
-      }
-      return a.orderNumber.localeCompare(b.orderNumber);
-    });
+    return sortOrdersByNearestStage(filtered, todayStr);
   }, [orders, search, todayStr]);
 
   const days = useMemo(() => {
