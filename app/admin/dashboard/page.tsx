@@ -6,9 +6,11 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
+import { Tooltip } from "@base-ui/react/tooltip";
 import {
   Calendar,
   Check,
+  Info,
   RotateCcw,
   Search,
   X,
@@ -123,6 +125,8 @@ export default function DashboardPage() {
         {/* Minimalist Container: Lakiernia */}
         <section
           style={{
+            width: "100%",
+            maxWidth: 720,
             background: "#11161d",
             border: "1px solid rgba(255, 255, 255, 0.07)",
             borderRadius: 10,
@@ -206,7 +210,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Subtle Search */}
-            <div style={{ position: "relative", width: 220, maxWidth: "100%" }}>
+            <div style={{ position: "relative", width: 170, maxWidth: "100%" }}>
               <Search
                 size={13}
                 style={{
@@ -249,87 +253,123 @@ export default function DashboardPage() {
                 : "Brak pasujących zleceń."}
             </div>
           ) : (
-            <div>
-              {filteredOrders.map((order, idx) => {
-                const isEditing = editingOrderId === order._id;
-                const isBusy = busyOrderId === order._id;
-                const isPickedUp = Boolean(order.paintShopPickedUp);
-                const isHovered = hoveredRowId === order._id;
-                const hasAnyDate = Boolean(order.paintShopStartDate || order.paintShopPickupDate);
+            <Tooltip.Provider delay={150} closeDelay={80}>
+              <div>
+                {filteredOrders.map((order, idx) => {
+                  const isEditing = editingOrderId === order._id;
+                  const isBusy = busyOrderId === order._id;
+                  const isPickedUp = Boolean(order.paintShopPickedUp);
+                  const isHovered = hoveredRowId === order._id;
+                  const hasAnyDate = Boolean(order.paintShopStartDate || order.paintShopPickupDate);
 
-                return (
-                  <div
-                    key={order._id}
-                    onMouseEnter={() => setHoveredRowId(order._id)}
-                    onMouseLeave={() => setHoveredRowId((prev) => (prev === order._id ? null : prev))}
-                    style={{
-                      borderTop: idx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.05)",
-                      background: isHovered ? "rgba(255, 255, 255, 0.025)" : "transparent",
-                      transition: "background 0.12s",
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: "10px 16px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 16,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      {/* Left: Code + Client + Subtle Details */}
-                      <div
+                  const leftContent = (
+                    <>
+                      <Link
+                        href={`/admin/zlecenia/${order._id}`}
                         style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 10,
-                          minWidth: 220,
-                          flex: 1,
-                          overflow: "hidden",
+                          fontFamily: "var(--mono)",
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: "#8b949e",
+                          textDecoration: "none",
+                          flexShrink: 0,
                         }}
                       >
-                        <Link
-                          href={`/admin/zlecenia/${order._id}`}
+                        {order.orderNumber}
+                      </Link>
+                      <Link
+                        href={`/admin/zlecenia/${order._id}`}
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 500,
+                          color: isPickedUp ? "#8b949e" : "#e6edf3",
+                          textDecoration: "none",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {order.clientName}
+                      </Link>
+                      {order.paintShopDetails && (
+                        <Info
+                          size={13}
                           style={{
-                            fontFamily: "var(--mono)",
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: "#8b949e",
-                            textDecoration: "none",
+                            color: isHovered ? "#8b949e" : "#484f58",
                             flexShrink: 0,
+                            transition: "color 0.12s",
                           }}
-                        >
-                          {order.orderNumber}
-                        </Link>
-                        <Link
-                          href={`/admin/zlecenia/${order._id}`}
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            color: isPickedUp ? "#8b949e" : "#e6edf3",
-                            textDecoration: "none",
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          {order.clientName}
-                        </Link>
-                        {order.paintShopDetails && (
-                          <span
-                            style={{
-                              fontSize: 11.5,
-                              color: "#6e7681",
-                              whiteSpace: "nowrap",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                            }}
-                          >
-                            · {order.paintShopDetails}
-                          </span>
+                        />
+                      )}
+                    </>
+                  );
+
+                  const leftContainerStyle: React.CSSProperties = {
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    minWidth: 0,
+                    flex: 1,
+                    overflow: "hidden",
+                  };
+
+                  return (
+                    <div
+                      key={order._id}
+                      onMouseEnter={() => setHoveredRowId(order._id)}
+                      onMouseLeave={() => setHoveredRowId((prev) => (prev === order._id ? null : prev))}
+                      style={{
+                        borderTop: idx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.05)",
+                        background: isHovered ? "rgba(255, 255, 255, 0.025)" : "transparent",
+                        transition: "background 0.12s",
+                      }}
+                    >
+                      <div
+                        style={{
+                          padding: "10px 16px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 14,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        {/* Left: Code + Client (+ Tooltip with paintShopDetails) */}
+                        {order.paintShopDetails ? (
+                          <Tooltip.Root>
+                            <Tooltip.Trigger render={<div style={leftContainerStyle} />}>
+                              {leftContent}
+                            </Tooltip.Trigger>
+                            <Tooltip.Portal>
+                              <Tooltip.Positioner
+                                side="top"
+                                align="start"
+                                sideOffset={8}
+                                style={{ zIndex: 9999 }}
+                              >
+                                <Tooltip.Popup
+                                  style={{
+                                    background: "#1c2128",
+                                    border: "1px solid rgba(255, 255, 255, 0.14)",
+                                    borderRadius: 8,
+                                    padding: "8px 11px",
+                                    maxWidth: 360,
+                                    color: "#e6edf3",
+                                    fontSize: 12,
+                                    lineHeight: 1.45,
+                                    boxShadow: "0 10px 28px rgba(0, 0, 0, 0.55)",
+                                    whiteSpace: "pre-wrap",
+                                    wordBreak: "break-word",
+                                  }}
+                                >
+                                  {order.paintShopDetails}
+                                </Tooltip.Popup>
+                              </Tooltip.Positioner>
+                            </Tooltip.Portal>
+                          </Tooltip.Root>
+                        ) : (
+                          <div style={leftContainerStyle}>{leftContent}</div>
                         )}
-                      </div>
 
                       {/* Middle + Right: Inline Date Trigger & Pickup Action */}
                       <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
@@ -548,6 +588,7 @@ export default function DashboardPage() {
                 );
               })}
             </div>
+            </Tooltip.Provider>
           )}
         </section>
       </div>
