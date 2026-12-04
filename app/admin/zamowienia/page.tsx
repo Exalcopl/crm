@@ -7,6 +7,8 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
+import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
+import { I } from "../_lib/icons";
 import {
   Package,
   Search,
@@ -401,6 +403,7 @@ export default function ZamowieniaPage() {
   }, [subOrders, searchQuery, selectedStatus, selectedClientId, selectedOrderId, selectedSupplierId]);
 
   // Expand state for sub-orders
+  const [activeTab, setActiveTab] = useState<"podwykonawcze">("podwykonawcze");
   const [expandedSubOrders, setExpandedSubOrders] = useState<Record<string, boolean>>({});
 
   const toggleExpand = (subOrderId: string) => {
@@ -408,43 +411,36 @@ export default function ZamowieniaPage() {
   };
 
   return (
-    <div className="fluent-layout" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: "auto", background: "#0d1117", color: "#c9d1d9" }}>
-      {/* NAGŁÓWEK */}
-      <div style={{ padding: "24px 32px 16px", borderBottom: "1px solid #30363d", background: "#161b22", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
-            <Package size={26} color="#58a6ff" /> Zamówienia podwykonawcze
+    <>
+      <div className="fluent-ribbon">
+        <RibbonGroup label="Sekcje">
+          <RibbonBtn
+            icon={<Package size={22} />}
+            label={`Zamówienia podwykonawcze (${subOrders.length})`}
+            active={activeTab === "podwykonawcze"}
+            onClick={() => setActiveTab("podwykonawcze")}
+          />
+        </RibbonGroup>
+        <RibbonGroup label="Akcje">
+          <RibbonBtn
+            icon={<I.plus s={22} />}
+            label="Nowe zamówienie"
+            primary
+            onClick={() => setShowCreateModal(true)}
+          />
+        </RibbonGroup>
+      </div>
+
+      <main className="fluent-content">
+      <div style={{ padding: "20px 32px" }}>
+        <div style={{ marginBottom: 18 }}>
+          <h1 style={{ fontSize: 18, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
+            <Package size={20} color="#58a6ff" /> Zamówienia podwykonawcze
           </h1>
-          <p style={{ color: "#8b949e", fontSize: 13, marginTop: 4, margin: 0 }}>
+          <p style={{ color: "#8b949e", fontSize: 12, margin: "4px 0 0 0" }}>
             Zarządzaj wszystkimi zamówieniami przypisanymi do zleceń. Filtruj po kliencie, zleceniu oraz dostawcy.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          style={{
-            background: "#238636",
-            color: "#fff",
-            border: "none",
-            padding: "10px 18px",
-            borderRadius: 8,
-            cursor: "pointer",
-            fontWeight: 600,
-            fontSize: 13,
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            boxShadow: "0 2px 8px rgba(35,134,54,0.3)"
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = "#2ea043")}
-          onMouseLeave={(e) => (e.currentTarget.style.background = "#238636")}
-        >
-          <Plus size={16} /> Nowe zamówienie podwykonawcze
-        </button>
-      </div>
-
-      <div style={{ padding: "24px 32px" }}>
         {/* PASEK FILTRÓW */}
         <div style={{ background: "#161b22", padding: 18, borderRadius: 12, border: "1px solid #30363d", marginBottom: 24, display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Wiersz 1: Wyszukiwarka i Status Tabs */}
@@ -1647,7 +1643,8 @@ export default function ZamowieniaPage() {
           </div>
         </div>
       )}
-    </div>
+      </main>
+    </>
   );
 }
 
