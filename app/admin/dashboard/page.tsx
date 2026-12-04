@@ -8,24 +8,19 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import {
   Calendar,
-  CheckCircle2,
-  ExternalLink,
-  Paintbrush,
+  Check,
   RotateCcw,
   Search,
+  X,
 } from "lucide-react";
 
 type PaintFilter = "pending" | "picked_up" | "all";
 
-function formatPlDate(dateStr?: string): string {
-  if (!dateStr) return "Nie ustawiono";
-  const d = new Date(dateStr + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("pl-PL", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+function formatShortDate(dateStr?: string): string {
+  if (!dateStr) return "—";
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return dateStr;
+  return `${parts[2]}.${parts[1]}`;
 }
 
 function todayIso(): string {
@@ -46,18 +41,14 @@ export default function DashboardPage() {
   const [draftStart, setDraftStart] = useState("");
   const [draftPickup, setDraftPickup] = useState("");
   const [busyOrderId, setBusyOrderId] = useState<Id<"orders"> | null>(null);
+  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
   const ordersList = useMemo(() => paintShopOrders ?? [], [paintShopOrders]);
 
-  const stats = useMemo(() => {
+  const counts = useMemo(() => {
     const total = ordersList.length;
     const pickedUp = ordersList.filter((o) => Boolean(o.paintShopPickedUp)).length;
-    const pending = total - pickedUp;
-    const unscheduled = ordersList.filter(
-      (o) => !o.paintShopPickedUp && !o.paintShopStartDate && !o.paintShopPickupDate
-    ).length;
-    const scheduledPending = pending - unscheduled;
-    return { total, pickedUp, pending, unscheduled, scheduledPending };
+    return { total, pickedUp, pending: total - pickedUp };
   }, [ordersList]);
 
   const filteredOrders = useMemo(() => {
@@ -120,55 +111,71 @@ export default function DashboardPage() {
 
   return (
     <main className="fluent-content">
-      <div style={{ padding: "20px 28px", display: "flex", flexDirection: "column", gap: 18 }}>
-        {/* Container: Zlecenia wymagające lakierni */}
+      <div
+        style={{
+          padding: "28px 32px",
+          maxWidth: 1120,
+          display: "flex",
+          flexDirection: "column",
+          gap: 20,
+        }}
+      >
+        {/* Minimalist Container: Lakiernia */}
         <section
           style={{
-            background: "#161b22",
-            border: "1px solid #30363d",
+            background: "#11161d",
+            border: "1px solid rgba(255, 255, 255, 0.07)",
             borderRadius: 10,
             overflow: "hidden",
           }}
         >
-          {/* Box Header */}
+          {/* Minimal Header */}
           <div
             style={{
-              padding: "14px 18px",
-              borderBottom: "1px solid #30363d",
+              padding: "12px 16px",
+              borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               gap: 12,
               flexWrap: "wrap",
-              background: "rgba(13, 17, 23, 0.5)",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <Paintbrush size={17} color="#f59e0b" />
-              <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
-                Zlecenia wymagające lakierni
-              </span>
-              <span
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: "50%",
+                    background: "#f59e0b",
+                  }}
+                />
+                <span style={{ fontSize: 13.5, fontWeight: 600, color: "#f0f6fc", letterSpacing: "-0.01em" }}>
+                  Lakiernia
+                </span>
+                <span style={{ fontSize: 12, color: "#6e7681" }}>
+                  {filteredOrders.length}
+                </span>
+              </div>
+
+              {/* Minimal Segmented Filter */}
+              <div
                 style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: "#8b949e",
-                  background: "#0d1117",
-                  border: "1px solid #30363d",
-                  borderRadius: 999,
-                  padding: "1px 8px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 2,
+                  padding: 2,
+                  borderRadius: 7,
+                  background: "rgba(255, 255, 255, 0.03)",
                 }}
               >
-                {filteredOrders.length}
-              </span>
-
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 6 }}>
                 {(
                   [
-                    { id: "pending", label: `Do realizacji (${stats.pending})` },
-                    { id: "picked_up", label: `Odebrane (${stats.pickedUp})` },
-                    { id: "all", label: `Wszystkie (${stats.total})` },
-                  ] as Array<{ id: PaintFilter; label: string }>
+                    { id: "pending", label: "Do realizacji", count: counts.pending },
+                    { id: "picked_up", label: "Odebrane", count: counts.pickedUp },
+                    { id: "all", label: "Wszystkie", count: counts.total },
+                  ] as Array<{ id: PaintFilter; label: string; count: number }>
                 ).map((tab) => {
                   const active = filter === tab.id;
                   return (
@@ -178,354 +185,372 @@ export default function DashboardPage() {
                       onClick={() => setFilter(tab.id)}
                       style={{
                         padding: "3px 9px",
-                        borderRadius: 6,
-                        fontSize: 11,
-                        fontWeight: 600,
+                        borderRadius: 5,
+                        border: "none",
+                        fontSize: 11.5,
+                        fontWeight: active ? 600 : 500,
                         cursor: "pointer",
-                        background: active ? "#1f6feb" : "#0d1117",
-                        color: active ? "#ffffff" : "#8b949e",
-                        border: `1px solid ${active ? "#1f6feb" : "#30363d"}`,
+                        background: active ? "rgba(255, 255, 255, 0.09)" : "transparent",
+                        color: active ? "#f0f6fc" : "#8b949e",
+                        transition: "background 0.12s, color 0.12s",
                       }}
                     >
                       {tab.label}
+                      <span style={{ marginLeft: 5, opacity: 0.6, fontSize: 10.5 }}>
+                        {tab.count}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-              <div style={{ position: "relative", width: 280, maxWidth: "100%" }}>
-                <Search
-                  size={14}
-                  style={{
-                    position: "absolute",
-                    left: 10,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "#8b949e",
-                  }}
-                />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Szukaj po zleceniu, kliencie, kolorze..."
-                  style={{
-                    width: "100%",
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
-                    color: "#f0f6fc",
-                    borderRadius: 6,
-                    padding: "6px 10px 6px 30px",
-                    fontSize: 12,
-                    outline: "none",
-                  }}
-                />
-              </div>
+            {/* Subtle Search */}
+            <div style={{ position: "relative", width: 220, maxWidth: "100%" }}>
+              <Search
+                size={13}
+                style={{
+                  position: "absolute",
+                  left: 9,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "#6e7681",
+                  pointerEvents: "none",
+                }}
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Szukaj…"
+                style={{
+                  width: "100%",
+                  background: "rgba(255, 255, 255, 0.03)",
+                  border: "1px solid rgba(255, 255, 255, 0.06)",
+                  color: "#e6edf3",
+                  borderRadius: 6,
+                  padding: "4px 10px 4px 28px",
+                  fontSize: 12,
+                  outline: "none",
+                }}
+              />
             </div>
+          </div>
 
-            {/* Box Content */}
-            {paintShopOrders === undefined ? (
-              <div style={{ padding: 36, textAlign: "center", color: "#8b949e", fontSize: 13 }}>
-                Ładowanie zleceń lakierni…
-              </div>
-            ) : filteredOrders.length === 0 ? (
-              <div style={{ padding: 36, textAlign: "center", color: "#8b949e", fontSize: 13 }}>
-                {ordersList.length === 0
-                  ? "Brak zleceń wymagających lakierni."
-                  : "Brak zleceń spełniających wybrane kryteria."}
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                {filteredOrders.map((order) => {
-                  const isEditing = editingOrderId === order._id;
-                  const isBusy = busyOrderId === order._id;
-                  const isPickedUp = Boolean(order.paintShopPickedUp);
+          {/* Rows */}
+          {paintShopOrders === undefined ? (
+            <div style={{ padding: "28px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+              Ładowanie…
+            </div>
+          ) : filteredOrders.length === 0 ? (
+            <div style={{ padding: "28px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+              {ordersList.length === 0
+                ? "Brak zleceń wymagających lakierni."
+                : "Brak pasujących zleceń."}
+            </div>
+          ) : (
+            <div>
+              {filteredOrders.map((order, idx) => {
+                const isEditing = editingOrderId === order._id;
+                const isBusy = busyOrderId === order._id;
+                const isPickedUp = Boolean(order.paintShopPickedUp);
+                const isHovered = hoveredRowId === order._id;
+                const hasAnyDate = Boolean(order.paintShopStartDate || order.paintShopPickupDate);
 
-                  return (
+                return (
+                  <div
+                    key={order._id}
+                    onMouseEnter={() => setHoveredRowId(order._id)}
+                    onMouseLeave={() => setHoveredRowId((prev) => (prev === order._id ? null : prev))}
+                    style={{
+                      borderTop: idx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.05)",
+                      background: isHovered ? "rgba(255, 255, 255, 0.025)" : "transparent",
+                      transition: "background 0.12s",
+                    }}
+                  >
                     <div
-                      key={order._id}
                       style={{
-                        padding: "14px 18px",
-                        borderBottom: "1px solid #21262d",
+                        padding: "10px 16px",
                         display: "flex",
-                        flexDirection: "column",
-                        gap: 10,
-                        background: isPickedUp ? "rgba(16, 185, 129, 0.03)" : "transparent",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                        flexWrap: "wrap",
                       }}
                     >
+                      {/* Left: Code + Client + Subtle Details */}
                       <div
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 14,
-                          flexWrap: "wrap",
+                          gap: 10,
+                          minWidth: 220,
+                          flex: 1,
+                          overflow: "hidden",
                         }}
                       >
-                        {/* Left: Order info */}
-                        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 240, flex: 1 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                            <Link
-                              href={`/admin/zlecenia/${order._id}`}
+                        <Link
+                          href={`/admin/zlecenia/${order._id}`}
+                          style={{
+                            fontFamily: "var(--mono)",
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: "#8b949e",
+                            textDecoration: "none",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {order.orderNumber}
+                        </Link>
+                        <Link
+                          href={`/admin/zlecenia/${order._id}`}
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 500,
+                            color: isPickedUp ? "#8b949e" : "#e6edf3",
+                            textDecoration: "none",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {order.clientName}
+                        </Link>
+                        {order.paintShopDetails && (
+                          <span
+                            style={{
+                              fontSize: 11.5,
+                              color: "#6e7681",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            · {order.paintShopDetails}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Middle + Right: Inline Date Trigger & Pickup Action */}
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          title="Ustaw lub zmień termin lakierni i odbioru"
+                          onClick={() => (isEditing ? setEditingOrderId(null) : openDateEditor(order))}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "4px 9px",
+                            borderRadius: 6,
+                            border: `1px solid ${isEditing ? "rgba(255,255,255,0.18)" : "transparent"}`,
+                            background: isEditing
+                              ? "rgba(255, 255, 255, 0.06)"
+                              : hasAnyDate
+                                ? "rgba(255, 255, 255, 0.03)"
+                                : "transparent",
+                            color: hasAnyDate ? "#c9d1d9" : "#6e7681",
+                            fontSize: 12,
+                            fontWeight: 500,
+                            cursor: isBusy ? "not-allowed" : "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          <Calendar size={13} style={{ opacity: 0.7 }} />
+                          {hasAnyDate ? (
+                            <span>
+                              {formatShortDate(order.paintShopStartDate)}
+                              <span style={{ margin: "0 5px", color: "#484f58" }}>→</span>
+                              {formatShortDate(order.paintShopPickupDate)}
+                            </span>
+                          ) : (
+                            <span>Ustaw termin</span>
+                          )}
+                        </button>
+
+                        {isPickedUp ? (
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            <span
                               style={{
-                                fontWeight: 700,
-                                fontSize: 13.5,
-                                color: "#58a6ff",
-                                textDecoration: "none",
                                 display: "inline-flex",
                                 alignItems: "center",
-                                gap: 4,
+                                gap: 5,
+                                fontSize: 12,
+                                fontWeight: 500,
+                                color: "#34d399",
+                                padding: "4px 6px",
                               }}
                             >
-                              {order.orderNumber}
-                              <ExternalLink size={12} />
-                            </Link>
-                            <span style={{ fontSize: 13, fontWeight: 600, color: "#f0f6fc" }}>
-                              {order.clientName}
-                            </span>
-                            {order.paintShopDetails && (
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  color: "#fbbf24",
-                                  background: "rgba(245, 158, 11, 0.12)",
-                                  border: "1px solid rgba(245, 158, 11, 0.35)",
-                                  borderRadius: 999,
-                                  padding: "1px 8px",
-                                }}
-                              >
-                                {order.paintShopDetails}
+                              <Check size={13} />
+                              <span>
+                                Odebrano
+                                {order.paintShopPickedUpAt
+                                  ? ` · ${new Date(order.paintShopPickedUpAt).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit" })}`
+                                  : ""}
                               </span>
-                            )}
-                          </div>
-
-                          <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 12, color: "#8b949e", flexWrap: "wrap" }}>
-                            <span>
-                              Termin lakierni:{" "}
-                              <strong style={{ color: order.paintShopStartDate ? "#e6edf3" : "#6e7681" }}>
-                                {formatPlDate(order.paintShopStartDate)}
-                              </strong>
                             </span>
-                            <span>
-                              Odbiór z lakierni:{" "}
-                              <strong style={{ color: order.paintShopPickupDate ? "#7dd3fc" : "#6e7681" }}>
-                                {formatPlDate(order.paintShopPickupDate)}
-                              </strong>
-                            </span>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              title="Cofnij potwierdzenie odbioru"
+                              onClick={() => void handleTogglePickedUp(order._id, false)}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                width: 24,
+                                height: 24,
+                                borderRadius: 5,
+                                border: "none",
+                                background: "transparent",
+                                color: "#6e7681",
+                                cursor: isBusy ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              <RotateCcw size={12} />
+                            </button>
                           </div>
-                        </div>
-
-                        {/* Right: CTAs */}
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        ) : (
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => (isEditing ? setEditingOrderId(null) : openDateEditor(order))}
+                            onClick={() => void handleTogglePickedUp(order._id, true)}
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              gap: 6,
-                              padding: "6px 11px",
+                              gap: 5,
+                              padding: "4px 10px",
                               borderRadius: 6,
-                              border: "1px solid #30363d",
-                              background: isEditing ? "#30363d" : "#21262d",
-                              color: "#f0f6fc",
+                              border: "1px solid rgba(52, 211, 153, 0.3)",
+                              background: "rgba(16, 185, 129, 0.08)",
+                              color: "#34d399",
                               fontSize: 12,
-                              fontWeight: 600,
+                              fontWeight: 500,
                               cursor: isBusy ? "not-allowed" : "pointer",
+                              whiteSpace: "nowrap",
                             }}
                           >
-                            <Calendar size={13} />
-                            <span>
-                              {order.paintShopStartDate || order.paintShopPickupDate
-                                ? "Zmień termin"
-                                : "Ustaw termin"}
-                            </span>
+                            <Check size={13} />
+                            <span>Potwierdź odbiór</span>
                           </button>
-
-                          {isPickedUp ? (
-                            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                              <span
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 5,
-                                  padding: "6px 11px",
-                                  borderRadius: 6,
-                                  border: "1px solid rgba(52, 211, 153, 0.45)",
-                                  background: "rgba(16, 185, 129, 0.16)",
-                                  color: "#34d399",
-                                  fontSize: 12,
-                                  fontWeight: 700,
-                                }}
-                              >
-                                <CheckCircle2 size={14} />
-                                Odebrano z lakierni
-                                {order.paintShopPickedUpAt
-                                  ? ` (${new Date(order.paintShopPickedUpAt).toLocaleDateString("pl-PL")})`
-                                  : ""}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                title="Cofnij potwierdzenie odbioru"
-                                onClick={() => void handleTogglePickedUp(order._id, false)}
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 4,
-                                  padding: "6px 8px",
-                                  borderRadius: 6,
-                                  border: "1px solid #30363d",
-                                  background: "#0d1117",
-                                  color: "#8b949e",
-                                  fontSize: 11,
-                                  cursor: isBusy ? "not-allowed" : "pointer",
-                                }}
-                              >
-                                <RotateCcw size={12} /> Cofnij
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleTogglePickedUp(order._id, true)}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 6,
-                                padding: "6px 12px",
-                                borderRadius: 6,
-                                border: "1px solid #238636",
-                                background: "#238636",
-                                color: "#ffffff",
-                                fontSize: 12,
-                                fontWeight: 700,
-                                cursor: isBusy ? "not-allowed" : "pointer",
-                              }}
-                            >
-                              <CheckCircle2 size={14} />
-                              <span>Potwierdź odbiór z lakierni</span>
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
+                    </div>
 
-                      {/* Inline schedule editor */}
-                      {isEditing && (
-                        <div
+                    {/* Minimal inline date editor */}
+                    {isEditing && (
+                      <div
+                        style={{
+                          padding: "8px 16px 12px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "flex-end",
+                          gap: 10,
+                          flexWrap: "wrap",
+                          background: "rgba(255, 255, 255, 0.015)",
+                        }}
+                      >
+                        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#8b949e" }}>
+                          <span>Lakiernia</span>
+                          <input
+                            type="date"
+                            value={draftStart}
+                            onClick={(e) => {
+                              try {
+                                (e.currentTarget as HTMLInputElement).showPicker?.();
+                              } catch {}
+                            }}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setDraftStart(v);
+                              if (draftPickup && v && draftPickup < v) {
+                                setDraftPickup(v);
+                              }
+                            }}
+                            style={{
+                              background: "#0d1117",
+                              border: "1px solid rgba(255, 255, 255, 0.1)",
+                              color: "#e6edf3",
+                              borderRadius: 5,
+                              padding: "3px 7px",
+                              fontSize: 12,
+                              colorScheme: "dark",
+                              cursor: "pointer",
+                            }}
+                          />
+                        </label>
+
+                        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11.5, color: "#8b949e" }}>
+                          <span>Odbiór</span>
+                          <input
+                            type="date"
+                            value={draftPickup}
+                            onClick={(e) => {
+                              try {
+                                (e.currentTarget as HTMLInputElement).showPicker?.();
+                              } catch {}
+                            }}
+                            onChange={(e) => setDraftPickup(e.target.value)}
+                            style={{
+                              background: "#0d1117",
+                              border: "1px solid rgba(255, 255, 255, 0.1)",
+                              color: "#e6edf3",
+                              borderRadius: 5,
+                              padding: "3px 7px",
+                              fontSize: 12,
+                              colorScheme: "dark",
+                              cursor: "pointer",
+                            }}
+                          />
+                        </label>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleSaveDates(order._id)}
                           style={{
-                            display: "flex",
-                            alignItems: "flex-end",
-                            gap: 12,
-                            flexWrap: "wrap",
-                            padding: "10px 12px",
-                            borderRadius: 8,
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
+                            padding: "4px 10px",
+                            borderRadius: 5,
+                            border: "1px solid rgba(255, 255, 255, 0.14)",
+                            background: "#f0f6fc",
+                            color: "#0d1117",
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            cursor: isBusy ? "not-allowed" : "pointer",
                           }}
                         >
-                          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#8b949e" }}>
-                            <span>Termin lakierni</span>
-                            <input
-                              type="date"
-                              value={draftStart}
-                              onClick={(e) => {
-                                try {
-                                  (e.currentTarget as HTMLInputElement).showPicker?.();
-                                } catch {}
-                              }}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                setDraftStart(v);
-                                if (draftPickup && v && draftPickup < v) {
-                                  setDraftPickup(v);
-                                }
-                              }}
-                              style={{
-                                background: "#161b22",
-                                border: "1px solid #30363d",
-                                color: "#f0f6fc",
-                                borderRadius: 5,
-                                padding: "5px 8px",
-                                fontSize: 12,
-                                colorScheme: "dark",
-                                cursor: "pointer",
-                              }}
-                            />
-                          </label>
-
-                          <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#8b949e" }}>
-                            <span>Termin odbioru z lakierni</span>
-                            <input
-                              type="date"
-                              value={draftPickup}
-                              onClick={(e) => {
-                                try {
-                                  (e.currentTarget as HTMLInputElement).showPicker?.();
-                                } catch {}
-                              }}
-                              onChange={(e) => setDraftPickup(e.target.value)}
-                              style={{
-                                background: "#161b22",
-                                border: "1px solid #30363d",
-                                color: "#f0f6fc",
-                                borderRadius: 5,
-                                padding: "5px 8px",
-                                fontSize: 12,
-                                colorScheme: "dark",
-                                cursor: "pointer",
-                              }}
-                            />
-                          </label>
-
-                          <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => setEditingOrderId(null)}
-                              style={{
-                                padding: "6px 10px",
-                                borderRadius: 5,
-                                border: "1px solid #30363d",
-                                background: "#21262d",
-                                color: "#c9d1d9",
-                                fontSize: 12,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Anuluj
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleSaveDates(order._id)}
-                              style={{
-                                padding: "6px 12px",
-                                borderRadius: 5,
-                                border: "1px solid #1f6feb",
-                                background: "#1f6feb",
-                                color: "#ffffff",
-                                fontSize: 12,
-                                fontWeight: 700,
-                                cursor: isBusy ? "not-allowed" : "pointer",
-                              }}
-                            >
-                              Zapisz terminy
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        </div>
-      </main>
+                          Zapisz
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          title="Anuluj"
+                          onClick={() => setEditingOrderId(null)}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: 24,
+                            height: 24,
+                            borderRadius: 5,
+                            border: "none",
+                            background: "transparent",
+                            color: "#8b949e",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
   );
 }
