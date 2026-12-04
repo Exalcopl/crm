@@ -2,7 +2,11 @@ import { internalAction, internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { resolveInfillItemStages, updateInfillItemScheduleCore } from "./orders";
+import {
+  resolveInfillItemStages,
+  sortInfillsByStageOrder,
+  updateInfillItemScheduleCore,
+} from "./orders";
 
 export const _runDashboardInfillsTest = internalMutation({
   args: { tag: v.string() },
@@ -125,6 +129,25 @@ export const _runDashboardInfillsTest = internalMutation({
       }
       if (res3.stages.length !== 0 || res3.inBacklog !== true) {
         throw new Error("Wypełnienie #3 (lp 3) powinno zostać oznaczone jako inBacklog=true.");
+      }
+
+      // Verify sorting by stage order: Etap 1 (lp 1, lp 6) -> Etap 2 (lp 2) -> Backlog (lp 3)
+      const stageOrderById = new Map<string, number>(stages.map((s, idx) => [s._id, idx]));
+      const sortedCheck = sortInfillsByStageOrder(
+        [
+          { id: "b", itemLps: [3], stages: res3.stages },
+          { id: "e2", itemLps: [2], stages: res2.stages },
+          { id: "e1-high", itemLps: [6], stages: res1.stages },
+          { id: "e1-low", itemLps: [1], stages: res1.stages },
+        ],
+        stageOrderById
+      );
+      if (
+        sortedCheck.map((x) => x.id).join(",") !== "e1-low,e1-high,e2,b"
+      ) {
+        throw new Error(
+          `Sortowanie po etapach zwróciło złą kolejność: ${sortedCheck.map((x) => x.id).join(",")}`
+        );
       }
 
       // 2. Verify index by_requires_infills returns our order

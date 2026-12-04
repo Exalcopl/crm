@@ -100,6 +100,76 @@ function formatFullDatePl(isoDate: string): string {
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
+function getProductionBadgeMeta(
+  earliestProdStart: string | undefined,
+  hasStages: boolean,
+  isDone: boolean
+): {
+  label: string;
+  color: string;
+  bg: string;
+  border: string;
+  title: string;
+} | null {
+  const daysUntilProd = earliestProdStart ? getDaysUntilDate(earliestProdStart) : null;
+  let color = "#8b949e";
+  let bg = "rgba(255, 255, 255, 0.04)";
+  let border = "rgba(255, 255, 255, 0.08)";
+
+  if (daysUntilProd !== null && earliestProdStart) {
+    let label: string;
+    if (daysUntilProd > 1) {
+      label = `za ${daysUntilProd} dni do prod.`;
+      if (!isDone && daysUntilProd <= 3) {
+        color = "#f59e0b";
+        bg = "rgba(245, 158, 11, 0.1)";
+        border = "rgba(245, 158, 11, 0.28)";
+      }
+    } else if (daysUntilProd === 1) {
+      label = "jutro prod.";
+      if (!isDone) {
+        color = "#f59e0b";
+        bg = "rgba(245, 158, 11, 0.12)";
+        border = "rgba(245, 158, 11, 0.32)";
+      }
+    } else if (daysUntilProd === 0) {
+      label = "produkcja dziś";
+      if (!isDone) {
+        color = "#f59e0b";
+        bg = "rgba(245, 158, 11, 0.14)";
+        border = "rgba(245, 158, 11, 0.35)";
+      }
+    } else {
+      const overdue = Math.abs(daysUntilProd);
+      label = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
+      if (!isDone) {
+        color = "#f87171";
+        bg = "rgba(248, 113, 113, 0.1)";
+        border = "rgba(248, 113, 113, 0.28)";
+      }
+    }
+    return {
+      label,
+      color,
+      bg,
+      border,
+      title: `Start produkcji: ${formatFullDatePl(earliestProdStart)}`,
+    };
+  }
+
+  if (hasStages) {
+    return {
+      label: "brak daty prod.",
+      color,
+      bg,
+      border,
+      title: "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie",
+    };
+  }
+
+  return null;
+}
+
 function DashboardExpandableCard({
   title,
   accentColor,
@@ -118,7 +188,7 @@ function DashboardExpandableCard({
   onToggleItemPickedUp,
 }: DashboardExpandableCardProps) {
   const [filter, setFilter] = useState<StatusFilter>("pending");
-  const [collapsedOrderIds, setCollapsedOrderIds] = useState<Record<string, boolean>>({});
+  const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [draftStartDate, setDraftStartDate] = useState("");
   const [draftPickupDate, setDraftPickupDate] = useState("");
@@ -164,8 +234,8 @@ function DashboardExpandableCard({
     [filteredOrders]
   );
 
-  function toggleCollapse(orderId: string) {
-    setCollapsedOrderIds((prev) => ({
+  function toggleExpand(orderId: string) {
+    setExpandedOrderIds((prev) => ({
       ...prev,
       [orderId]: !prev[orderId],
     }));
@@ -320,8 +390,29 @@ function DashboardExpandableCard({
       ) : (
         <div>
           {filteredOrders.map((order, orderIdx) => {
-            const isCollapsed = Boolean(collapsedOrderIds[order._id]);
+            const isExpanded = Boolean(expandedOrderIds[order._id]);
             const allOrderPicked = order.pickedInOrder === order.totalInOrder;
+            const progressPct =
+              order.totalInOrder > 0
+                ? Math.round((order.pickedInOrder / order.totalInOrder) * 100)
+                : 0;
+
+            const relevantItemsForNextProd = order.items.some((it) => !it.pickedUp)
+              ? order.items.filter((it) => !it.pickedUp)
+              : order.items;
+            const hasAnyOrderStages = relevantItemsForNextProd.some(
+              (it) => it.stages && it.stages.length > 0
+            );
+            const nearestOrderProdStart = relevantItemsForNextProd
+              .flatMap((it) => it.stages ?? [])
+              .map((s) => s.productionStartDate)
+              .filter((d): d is string => Boolean(d))
+              .sort()[0];
+            const orderProdMeta = getProductionBadgeMeta(
+              nearestOrderProdStart,
+              hasAnyOrderStages,
+              allOrderPicked
+            );
 
             return (
               <div
@@ -330,18 +421,19 @@ function DashboardExpandableCard({
                   borderTop: orderIdx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
                 }}
               >
-                {/* Order Group Header (clickable to expand/collapse) */}
+                {/* Order Group Header (clickable to expand/collapse, collapsed by default) */}
                 <div
-                  onClick={() => toggleCollapse(order._id)}
+                  onClick={() => toggleExpand(order._id)}
                   style={{
-                    padding: "9px 16px",
+                    padding: "10px 16px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 12,
-                    background: "rgba(255, 255, 255, 0.02)",
+                    background: isExpanded ? "rgba(255, 255, 255, 0.025)" : "transparent",
                     cursor: "pointer",
                     userSelect: "none",
+                    transition: "background 0.12s",
                   }}
                 >
                   <div
@@ -361,7 +453,7 @@ function DashboardExpandableCard({
                         flexShrink: 0,
                       }}
                     >
-                      {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </span>
                     <Link
                       href={`/admin/zlecenia/${order._id}`}
@@ -394,30 +486,82 @@ function DashboardExpandableCard({
                     </Link>
                   </div>
 
-                  <span
+                  {/* Right: Nearest Production Countdown + Progress Bar */}
+                  <div
                     style={{
-                      fontSize: 11,
-                      fontWeight: 500,
-                      color: allOrderPicked ? "#34d399" : "#8b949e",
-                      background: allOrderPicked
-                        ? "rgba(16, 185, 129, 0.08)"
-                        : "rgba(255, 255, 255, 0.04)",
-                      border: `1px solid ${
-                        allOrderPicked
-                          ? "rgba(52, 211, 153, 0.25)"
-                          : "rgba(255, 255, 255, 0.06)"
-                      }`,
-                      borderRadius: 999,
-                      padding: "2px 8px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
                       flexShrink: 0,
                     }}
                   >
-                    {order.pickedInOrder}/{order.totalInOrder} odebrane
-                  </span>
+                    {orderProdMeta && (
+                      <span
+                        title={orderProdMeta.title}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          padding: "1px 7px",
+                          borderRadius: 999,
+                          fontSize: 10.5,
+                          fontWeight: 500,
+                          lineHeight: 1.5,
+                          color: orderProdMeta.color,
+                          background: orderProdMeta.bg,
+                          border: `1px solid ${orderProdMeta.border}`,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {orderProdMeta.label}
+                      </span>
+                    )}
+
+                    <div
+                      title={`Odebrano ${order.pickedInOrder} z ${order.totalInOrder} (${progressPct}%)`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 7,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 56,
+                          height: 5,
+                          borderRadius: 999,
+                          background: "rgba(255, 255, 255, 0.08)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${progressPct}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background: allOrderPicked ? "#34d399" : accentColor,
+                            transition: "width 0.2s ease",
+                          }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          fontFamily: "var(--mono)",
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: allOrderPicked ? "#34d399" : "#8b949e",
+                          minWidth: 26,
+                          textAlign: "right",
+                        }}
+                      >
+                        {order.pickedInOrder}/{order.totalInOrder}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Expanded Individual Items */}
-                {!isCollapsed && (
+                {isExpanded && (
                   <div>
                     {order.visibleItems.map((item) => {
                       const itemKey = `${order._id}:${item.id}`;

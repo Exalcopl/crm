@@ -1826,6 +1826,30 @@ function normalizeOrderInfillsItems(order: {
   ];
 }
 
+export function sortInfillsByStageOrder<
+  T extends {
+    itemLps?: number[];
+    stages: Array<{ _id: string }>;
+  },
+>(items: T[], stageOrderById: Map<string, number>): T[] {
+  const getStageRank = (it: T): number => {
+    if (!it.stages || it.stages.length === 0) return Number.MAX_SAFE_INTEGER;
+    let best = Number.MAX_SAFE_INTEGER;
+    for (const s of it.stages) {
+      const ord = stageOrderById.get(s._id);
+      if (ord !== undefined && ord < best) best = ord;
+    }
+    return best;
+  };
+  return [...items].sort((a, b) => {
+    const rankDiff = getStageRank(a) - getStageRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    const aLp = a.itemLps?.[0] ?? Number.MAX_SAFE_INTEGER;
+    const bLp = b.itemLps?.[0] ?? Number.MAX_SAFE_INTEGER;
+    return aLp - bLp;
+  });
+}
+
 export const listInfillsOrders = query({
   args: {},
   handler: async (ctx) => {
@@ -1855,16 +1879,23 @@ export const listInfillsOrders = query({
             productionStartDate: s.productionStartDate || s.startDate || undefined,
           }));
 
+        const stageOrderById = new Map<string, number>(
+          sortedStages.map((s, idx) => [s._id, idx])
+        );
+
         const baseItems = normalizeOrderInfillsItems(o);
         const orderItems = o.items ?? [];
-        const itemsWithStages = baseItems.map((it) => {
-          const { stages, inBacklog } = resolveInfillItemStages(it, orderItems, sortedStages);
-          return {
-            ...it,
-            stages,
-            inBacklog,
-          };
-        });
+        const itemsWithStages = sortInfillsByStageOrder(
+          baseItems.map((it) => {
+            const { stages, inBacklog } = resolveInfillItemStages(it, orderItems, sortedStages);
+            return {
+              ...it,
+              stages,
+              inBacklog,
+            };
+          }),
+          stageOrderById
+        );
 
         const allPickedUp =
           itemsWithStages.length > 0 && itemsWithStages.every((it) => Boolean(it.pickedUp));
