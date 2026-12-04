@@ -12,7 +12,6 @@ import {
   Check,
   Info,
   RotateCcw,
-  Search,
   X,
 } from "lucide-react";
 
@@ -38,7 +37,6 @@ export default function DashboardPage() {
   const updateSchedule = useMutation(api.orders.updatePaintShopSchedule);
 
   const [filter, setFilter] = useState<PaintFilter>("pending");
-  const [search, setSearch] = useState("");
   const [editingOrderId, setEditingOrderId] = useState<Id<"orders"> | null>(null);
   const [draftStart, setDraftStart] = useState("");
   const [draftPickup, setDraftPickup] = useState("");
@@ -54,18 +52,12 @@ export default function DashboardPage() {
   }, [ordersList]);
 
   const filteredOrders = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return ordersList.filter((o) => {
       if (filter === "pending" && o.paintShopPickedUp) return false;
       if (filter === "picked_up" && !o.paintShopPickedUp) return false;
-      if (!q) return true;
-      return (
-        o.orderNumber.toLowerCase().includes(q) ||
-        o.clientName.toLowerCase().includes(q) ||
-        (o.paintShopDetails && o.paintShopDetails.toLowerCase().includes(q))
-      );
+      return true;
     });
-  }, [ordersList, filter, search]);
+  }, [ordersList, filter]);
 
   function openDateEditor(order: (typeof ordersList)[number]) {
     setEditingOrderId(order._id);
@@ -208,37 +200,6 @@ export default function DashboardPage() {
                 })}
               </div>
             </div>
-
-            {/* Subtle Search */}
-            <div style={{ position: "relative", width: 170, maxWidth: "100%" }}>
-              <Search
-                size={13}
-                style={{
-                  position: "absolute",
-                  left: 9,
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "#6e7681",
-                  pointerEvents: "none",
-                }}
-              />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Szukaj…"
-                style={{
-                  width: "100%",
-                  background: "rgba(255, 255, 255, 0.03)",
-                  border: "1px solid rgba(255, 255, 255, 0.06)",
-                  color: "#e6edf3",
-                  borderRadius: 6,
-                  padding: "4px 10px 4px 28px",
-                  fontSize: 12,
-                  outline: "none",
-                }}
-              />
-            </div>
           </div>
 
           {/* Rows */}
@@ -355,8 +316,10 @@ export default function DashboardPage() {
                                     padding: "8px 11px",
                                     maxWidth: 360,
                                     color: "#e6edf3",
+                                    fontFamily: 'var(--font, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif)',
                                     fontSize: 12,
                                     lineHeight: 1.45,
+                                    WebkitFontSmoothing: "antialiased",
                                     boxShadow: "0 10px 28px rgba(0, 0, 0, 0.55)",
                                     whiteSpace: "pre-wrap",
                                     wordBreak: "break-word",
