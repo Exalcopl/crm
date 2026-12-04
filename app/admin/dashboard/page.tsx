@@ -9,15 +9,11 @@ import { toast } from "sonner";
 import {
   Calendar,
   CheckCircle2,
-  Clock,
   ExternalLink,
-  LayoutDashboard,
   Paintbrush,
   RotateCcw,
   Search,
-  Truck,
 } from "lucide-react";
-import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
 
 type PaintFilter = "pending" | "picked_up" | "all";
 
@@ -123,126 +119,80 @@ export default function DashboardPage() {
   }
 
   return (
-    <>
-      <div className="fluent-ribbon">
-        <RibbonGroup label="Lakiernia">
-          <RibbonBtn
-            icon={<Clock size={22} />}
-            label={`Do realizacji (${stats.pending})`}
-            active={filter === "pending"}
-            onClick={() => setFilter("pending")}
-          />
-          <RibbonBtn
-            icon={<CheckCircle2 size={22} />}
-            label={`Odebrane (${stats.pickedUp})`}
-            active={filter === "picked_up"}
-            onClick={() => setFilter("picked_up")}
-          />
-          <RibbonBtn
-            icon={<LayoutDashboard size={22} />}
-            label={`Wszystkie (${stats.total})`}
-            active={filter === "all"}
-            onClick={() => setFilter("all")}
-          />
-        </RibbonGroup>
-      </div>
-
-      <main className="fluent-content">
-        <div style={{ padding: "20px 28px", display: "flex", flexDirection: "column", gap: 18 }}>
-          {/* Page Header */}
-          <div>
-            <h1 style={{ fontSize: 19, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
-              <LayoutDashboard size={21} color="#58a6ff" /> Dashboard
-            </h1>
-            <p style={{ fontSize: 12, color: "#8b949e", margin: "4px 0 0 0" }}>
-              Przegląd operacyjny zleceń wymagających lakierni, terminów wysyłki i odbiorów.
-            </p>
-          </div>
-
-          {/* KPI Summary */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
-            <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ padding: 9, borderRadius: 7, background: "rgba(56, 189, 248, 0.14)", color: "#38bdf8" }}>
-                <Paintbrush size={18} />
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Wymaga lakierni</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{stats.total}</div>
-              </div>
-            </div>
-
-            <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ padding: 9, borderRadius: 7, background: "rgba(245, 158, 11, 0.14)", color: "#fbbf24" }}>
-                <Calendar size={18} />
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Bez terminu</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{stats.unscheduled}</div>
-              </div>
-            </div>
-
-            <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ padding: 9, borderRadius: 7, background: "rgba(168, 85, 247, 0.14)", color: "#c084fc" }}>
-                <Truck size={18} />
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Zaplanowane (do odbioru)</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{stats.scheduledPending}</div>
-              </div>
-            </div>
-
-            <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ padding: 9, borderRadius: 7, background: "rgba(52, 211, 153, 0.14)", color: "#34d399" }}>
-                <CheckCircle2 size={18} />
-              </div>
-              <div>
-                <div style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Odebrane z lakierni</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{stats.pickedUp}</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Primary Box: Zlecenia wymagające lakierni */}
-          <section
+    <main className="fluent-content">
+      <div style={{ padding: "20px 28px", display: "flex", flexDirection: "column", gap: 18 }}>
+        {/* Container: Zlecenia wymagające lakierni */}
+        <section
+          style={{
+            background: "#161b22",
+            border: "1px solid #30363d",
+            borderRadius: 10,
+            overflow: "hidden",
+          }}
+        >
+          {/* Box Header */}
+          <div
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
-              borderRadius: 10,
-              overflow: "hidden",
+              padding: "14px 18px",
+              borderBottom: "1px solid #30363d",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              flexWrap: "wrap",
+              background: "rgba(13, 17, 23, 0.5)",
             }}
           >
-            {/* Box Header */}
-            <div
-              style={{
-                padding: "14px 18px",
-                borderBottom: "1px solid #30363d",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                flexWrap: "wrap",
-                background: "rgba(13, 17, 23, 0.5)",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Paintbrush size={17} color="#f59e0b" />
-                <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
-                  Zlecenia wymagające lakierni
-                </span>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: "#8b949e",
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
-                    borderRadius: 999,
-                    padding: "1px 8px",
-                  }}
-                >
-                  {filteredOrders.length}
-                </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <Paintbrush size={17} color="#f59e0b" />
+              <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+                Zlecenia wymagające lakierni
+              </span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: "#8b949e",
+                  background: "#0d1117",
+                  border: "1px solid #30363d",
+                  borderRadius: 999,
+                  padding: "1px 8px",
+                }}
+              >
+                {filteredOrders.length}
+              </span>
+
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 6 }}>
+                {(
+                  [
+                    { id: "pending", label: `Do realizacji (${stats.pending})` },
+                    { id: "picked_up", label: `Odebrane (${stats.pickedUp})` },
+                    { id: "all", label: `Wszystkie (${stats.total})` },
+                  ] as Array<{ id: PaintFilter; label: string }>
+                ).map((tab) => {
+                  const active = filter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFilter(tab.id)}
+                      style={{
+                        padding: "3px 9px",
+                        borderRadius: 6,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        background: active ? "#1f6feb" : "#0d1117",
+                        color: active ? "#ffffff" : "#8b949e",
+                        border: `1px solid ${active ? "#1f6feb" : "#30363d"}`,
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
               <div style={{ position: "relative", width: 280, maxWidth: "100%" }}>
                 <Search
@@ -577,6 +527,5 @@ export default function DashboardPage() {
           </section>
         </div>
       </main>
-    </>
   );
 }
