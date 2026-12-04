@@ -1392,6 +1392,120 @@ export const updateChecklists = mutation({
   },
 });
 
+export const listPaintShopOrders = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+
+    const allOrders = await ctx.db.query("orders").collect();
+    return allOrders
+      .filter((o) => o.archived !== true && o.requiresPaintShop === true)
+      .sort((a, b) => {
+        const aPicked = Boolean(a.paintShopPickedUp);
+        const bPicked = Boolean(b.paintShopPickedUp);
+        if (aPicked !== bPicked) return aPicked ? 1 : -1;
+
+        const aHasDate = Boolean(a.paintShopPickupDate || a.paintShopStartDate);
+        const bHasDate = Boolean(b.paintShopPickupDate || b.paintShopStartDate);
+        if (aHasDate !== bHasDate) return aHasDate ? 1 : -1;
+
+        const aDate = a.paintShopPickupDate || a.paintShopStartDate || "";
+        const bDate = b.paintShopPickupDate || b.paintShopStartDate || "";
+        if (aDate !== bDate) return aDate.localeCompare(bDate);
+
+        return b.createdAt - a.createdAt;
+      });
+  },
+});
+
+export async function updatePaintShopScheduleCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    paintShopStartDate?: string | null;
+    paintShopPickupDate?: string | null;
+    paintShopPickedUp?: boolean;
+  },
+  userId: Id<"users"> | null
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  const nextStart =
+    args.paintShopStartDate === undefined
+      ? order.paintShopStartDate
+      : args.paintShopStartDate === null
+        ? undefined
+        : args.paintShopStartDate.trim() || undefined;
+  const nextPickup =
+    args.paintShopPickupDate === undefined
+      ? order.paintShopPickupDate
+      : args.paintShopPickupDate === null
+        ? undefined
+        : args.paintShopPickupDate.trim() || undefined;
+
+  if (nextStart && nextPickup && nextStart > nextPickup) {
+    throw new Error("Termin lakierni nie może być późniejszy niż termin odbioru z lakierni.");
+  }
+
+  const patch: {
+    paintShopStartDate?: string;
+    paintShopPickupDate?: string;
+    paintShopPickedUp?: boolean;
+    paintShopPickedUpAt?: number;
+  } = {
+    paintShopStartDate: nextStart,
+    paintShopPickupDate: nextPickup,
+  };
+
+  if (args.paintShopPickedUp !== undefined) {
+    patch.paintShopPickedUp = args.paintShopPickedUp;
+    patch.paintShopPickedUpAt = args.paintShopPickedUp ? Date.now() : undefined;
+  }
+
+  await ctx.db.patch(args.id, patch);
+
+  const user = userId ? await ctx.db.get(userId) : null;
+  const details: string[] = [];
+  if (args.paintShopStartDate !== undefined || args.paintShopPickupDate !== undefined) {
+    details.push(
+      `Lakiernia: ${nextStart || "—"}, odbiór: ${nextPickup || "—"}`
+    );
+  }
+  if (args.paintShopPickedUp !== undefined) {
+    details.push(
+      args.paintShopPickedUp
+        ? "Potwierdzono odbiór z lakierni"
+        : "Cofnięto potwierdzenie odbioru z lakierni"
+    );
+  }
+
+  await ctx.db.insert("orderActivity", {
+    orderId: args.id,
+    type: "paint_shop_updated",
+    title: "Zaktualizowano status lakierni",
+    detail: details.join(" · "),
+    authorId: userId,
+    authorName: user?.name || user?.email || "System",
+    createdAt: Date.now(),
+  });
+}
+
+export const updatePaintShopSchedule = mutation({
+  args: {
+    id: v.id("orders"),
+    paintShopStartDate: v.optional(v.union(v.string(), v.null())),
+    paintShopPickupDate: v.optional(v.union(v.string(), v.null())),
+    paintShopPickedUp: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return updatePaintShopScheduleCore(ctx, args, userId);
+  },
+});
+
 
 
 

@@ -39,6 +39,12 @@ const isAdminSection = (p: string) =>
 
 const TABS: TabDef[] = [
   {
+    id: "dashboard",
+    label: "Dashboard",
+    href: "/admin/dashboard",
+    match: (p) => p === "/admin/dashboard" || p.startsWith("/admin/dashboard/"),
+  },
+  {
     id: "panel",
     label: "Panel",
     href: "/admin/panel",

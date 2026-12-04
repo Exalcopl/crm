@@ -647,6 +647,10 @@ export default defineSchema({
     customLabel: v.optional(v.string()), // Tekst własny / wyróżnik B2B
     requiresPaintShop: v.optional(v.boolean()),
     paintShopDetails: v.optional(v.string()),
+    paintShopStartDate: v.optional(v.string()),     // YYYY-MM-DD (termin lakierni)
+    paintShopPickupDate: v.optional(v.string()),    // YYYY-MM-DD (termin odbioru z lakierni)
+    paintShopPickedUp: v.optional(v.boolean()),     // czy potwierdzono odbiór z lakierni
+    paintShopPickedUpAt: v.optional(v.number()),    // timestamp potwierdzenia odbioru
     groupId: v.optional(v.string()),
     groupName: v.optional(v.string()),
     ownerId: v.optional(v.id("users")),
