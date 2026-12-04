@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -441,7 +442,7 @@ function DashboardExpandableCard({
                         >
                           <div
                             style={{
-                              padding: "10px 16px 10px 26px",
+                              padding: "10px 16px 10px 16px",
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "space-between",
@@ -449,33 +450,102 @@ function DashboardExpandableCard({
                               flexWrap: "wrap",
                             }}
                           >
-                            {/* Prominent Description + Stage & Days-to-Production Badges */}
+                            {/* Vertical Stage Strip + Prominent Description & Days-to-Production Badge */}
                             <div
                               style={{
                                 display: "flex",
-                                alignItems: "flex-start",
+                                alignItems: "stretch",
                                 gap: 10,
                                 minWidth: 200,
                                 flex: 1,
                               }}
                             >
-                              <span
-                                style={{
-                                  width: 3,
-                                  minHeight: 18,
-                                  alignSelf: "stretch",
-                                  borderRadius: 2,
-                                  background: isPickedUp
-                                    ? "rgba(52, 211, 153, 0.45)"
-                                    : accentBarColor,
-                                  flexShrink: 0,
-                                }}
-                              />
+                              {item.stages && item.stages.length > 0 ? (
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "stretch",
+                                    gap: 4,
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  {item.stages.map((stage) => (
+                                    <span
+                                      key={stage._id}
+                                      title={stage.name}
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        width: 22,
+                                        minHeight: 46,
+                                        padding: "5px 0",
+                                        borderRadius: 5,
+                                        background: `${stage.color}22`,
+                                        border: `1px solid ${stage.color}55`,
+                                        color: stage.color,
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        letterSpacing: "0.03em",
+                                        lineHeight: 1,
+                                        writingMode: "vertical-rl",
+                                        transform: "rotate(180deg)",
+                                        whiteSpace: "nowrap",
+                                        opacity: isPickedUp ? 0.55 : 1,
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      {stage.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : item.inBacklog ? (
+                                <span
+                                  title="Backlog"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    width: 22,
+                                    minHeight: 46,
+                                    padding: "5px 0",
+                                    borderRadius: 5,
+                                    background: "rgba(255, 255, 255, 0.05)",
+                                    border: "1px solid rgba(255, 255, 255, 0.14)",
+                                    color: "#8b949e",
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    letterSpacing: "0.03em",
+                                    lineHeight: 1,
+                                    writingMode: "vertical-rl",
+                                    transform: "rotate(180deg)",
+                                    whiteSpace: "nowrap",
+                                    opacity: isPickedUp ? 0.55 : 1,
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  Backlog
+                                </span>
+                              ) : (
+                                <span
+                                  style={{
+                                    width: 3,
+                                    minHeight: 18,
+                                    alignSelf: "stretch",
+                                    borderRadius: 2,
+                                    background: isPickedUp
+                                      ? "rgba(52, 211, 153, 0.45)"
+                                      : accentBarColor,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              )}
                               <div
                                 style={{
                                   display: "flex",
                                   flexDirection: "column",
-                                  gap: 5,
+                                  justifyContent: "center",
+                                  gap: 6,
                                   minWidth: 0,
                                   flex: 1,
                                 }}
@@ -492,7 +562,8 @@ function DashboardExpandableCard({
                                 >
                                   {item.description}
                                 </span>
-                                {((item.stages && item.stages.length > 0) || item.inBacklog) &&
+                                {item.stages &&
+                                  item.stages.length > 0 &&
                                   (() => {
                                     const earliestProdStart = item.stages
                                       ?.map((s) => s.productionStartDate)
@@ -506,41 +577,55 @@ function DashboardExpandableCard({
                                     let prodColor = "#8b949e";
                                     let prodBg = "rgba(255, 255, 255, 0.04)";
                                     let prodBorder = "rgba(255, 255, 255, 0.08)";
+                                    let isProminent = false;
 
                                     if (daysUntilProd !== null) {
+                                      isProminent = !isPickedUp;
                                       if (daysUntilProd > 1) {
                                         prodLabel = `za ${daysUntilProd} dni do prod.`;
-                                        if (!isPickedUp && daysUntilProd <= 3) {
-                                          prodColor = "#f59e0b";
-                                          prodBg = "rgba(245, 158, 11, 0.1)";
-                                          prodBorder = "rgba(245, 158, 11, 0.28)";
+                                        if (!isPickedUp) {
+                                          if (daysUntilProd <= 3) {
+                                            prodColor = "#fbbf24";
+                                            prodBg = "rgba(245, 158, 11, 0.18)";
+                                            prodBorder = "rgba(245, 158, 11, 0.45)";
+                                          } else if (daysUntilProd <= 7) {
+                                            prodColor = "#38bdf8";
+                                            prodBg = "rgba(56, 189, 248, 0.15)";
+                                            prodBorder = "rgba(56, 189, 248, 0.4)";
+                                          } else {
+                                            prodColor = "#e2e8f0";
+                                            prodBg = "rgba(148, 163, 184, 0.18)";
+                                            prodBorder = "rgba(148, 163, 184, 0.4)";
+                                          }
                                         }
                                       } else if (daysUntilProd === 1) {
                                         prodLabel = "jutro prod.";
                                         if (!isPickedUp) {
-                                          prodColor = "#f59e0b";
-                                          prodBg = "rgba(245, 158, 11, 0.12)";
-                                          prodBorder = "rgba(245, 158, 11, 0.32)";
+                                          prodColor = "#fbbf24";
+                                          prodBg = "rgba(245, 158, 11, 0.18)";
+                                          prodBorder = "rgba(245, 158, 11, 0.45)";
                                         }
                                       } else if (daysUntilProd === 0) {
                                         prodLabel = "produkcja dziś";
                                         if (!isPickedUp) {
-                                          prodColor = "#f59e0b";
-                                          prodBg = "rgba(245, 158, 11, 0.14)";
-                                          prodBorder = "rgba(245, 158, 11, 0.35)";
+                                          prodColor = "#fbbf24";
+                                          prodBg = "rgba(245, 158, 11, 0.2)";
+                                          prodBorder = "rgba(245, 158, 11, 0.5)";
                                         }
                                       } else {
                                         const overdue = Math.abs(daysUntilProd);
                                         prodLabel = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
                                         if (!isPickedUp) {
-                                          prodColor = "#f87171";
-                                          prodBg = "rgba(248, 113, 113, 0.1)";
-                                          prodBorder = "rgba(248, 113, 113, 0.28)";
+                                          prodColor = "#fca5a5";
+                                          prodBg = "rgba(239, 68, 68, 0.18)";
+                                          prodBorder = "rgba(248, 113, 113, 0.45)";
                                         }
                                       }
-                                    } else if (item.stages && item.stages.length > 0) {
+                                    } else {
                                       prodLabel = "brak daty prod.";
                                     }
+
+                                    if (!prodLabel) return null;
 
                                     return (
                                       <div
@@ -548,84 +633,33 @@ function DashboardExpandableCard({
                                           display: "flex",
                                           flexWrap: "wrap",
                                           alignItems: "center",
-                                          gap: 5,
+                                          gap: 6,
                                         }}
                                       >
-                                        {item.stages?.map((stage) => (
-                                          <span
-                                            key={stage._id}
-                                            style={{
-                                              display: "inline-flex",
-                                              alignItems: "center",
-                                              gap: 5,
-                                              padding: "1px 7px",
-                                              borderRadius: 999,
-                                              fontSize: 10.5,
-                                              fontWeight: 600,
-                                              lineHeight: 1.5,
-                                              color: stage.color,
-                                              background: `${stage.color}1a`,
-                                              border: `1px solid ${stage.color}44`,
-                                              whiteSpace: "nowrap",
-                                            }}
-                                          >
-                                            <span
-                                              style={{
-                                                width: 5,
-                                                height: 5,
-                                                borderRadius: "50%",
-                                                background: stage.color,
-                                                flexShrink: 0,
-                                              }}
-                                            />
-                                            {stage.name}
-                                          </span>
-                                        ))}
-                                        {prodLabel && (
-                                          <span
-                                            title={
-                                              earliestProdStart
-                                                ? `Start produkcji etapu: ${formatFullDatePl(earliestProdStart)}`
-                                                : "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie"
-                                            }
-                                            style={{
-                                              display: "inline-flex",
-                                              alignItems: "center",
-                                              padding: "1px 7px",
-                                              borderRadius: 999,
-                                              fontSize: 10.5,
-                                              fontWeight: 500,
-                                              lineHeight: 1.5,
-                                              color: prodColor,
-                                              background: prodBg,
-                                              border: `1px solid ${prodBorder}`,
-                                              whiteSpace: "nowrap",
-                                            }}
-                                          >
-                                            {prodLabel}
-                                          </span>
-                                        )}
-                                        {item.inBacklog &&
-                                          (!item.stages || item.stages.length === 0) && (
-                                            <span
-                                              style={{
-                                                display: "inline-flex",
-                                                alignItems: "center",
-                                                gap: 5,
-                                                padding: "1px 7px",
-                                                borderRadius: 999,
-                                                fontSize: 10.5,
-                                                fontWeight: 500,
-                                                lineHeight: 1.5,
-                                                color: "#8b949e",
-                                                background: "rgba(255, 255, 255, 0.04)",
-                                                border: "1px solid rgba(255, 255, 255, 0.09)",
-                                                whiteSpace: "nowrap",
-                                              }}
-                                            >
-                                              Backlog
-                                            </span>
-                                          )}
+                                        <span
+                                          title={
+                                            earliestProdStart
+                                              ? `Start produkcji etapu: ${formatFullDatePl(earliestProdStart)}`
+                                              : "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie"
+                                          }
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 5,
+                                            padding: isProminent ? "3px 9px" : "2px 7px",
+                                            borderRadius: 6,
+                                            fontSize: isProminent ? 12 : 11,
+                                            fontWeight: isProminent ? 700 : 500,
+                                            lineHeight: 1.35,
+                                            color: prodColor,
+                                            background: prodBg,
+                                            border: `1px solid ${prodBorder}`,
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <Clock size={12} style={{ flexShrink: 0 }} />
+                                          {prodLabel}
+                                        </span>
                                       </div>
                                     );
                                   })()}
