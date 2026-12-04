@@ -210,6 +210,20 @@ export async function convertQuoteToOrderCore(
       ? versionLakiernia.szczegoly.trim()
       : undefined);
 
+  const versionWypelnienia = (version?.additionalData as Record<string, unknown> | undefined)?.wypelnienia as
+    | { wystepuja?: boolean | null; szczegoly?: string | null }
+    | undefined;
+  const effectiveRequiresInfills =
+    quote.requiresInfills ??
+    (typeof versionWypelnienia?.wystepuja === "boolean"
+      ? versionWypelnienia.wystepuja
+      : undefined);
+  const effectiveInfillsDetails =
+    quote.infillsDetails ??
+    (typeof versionWypelnienia?.szczegoly === "string" && versionWypelnienia.szczegoly.trim()
+      ? versionWypelnienia.szczegoly.trim()
+      : undefined);
+
   const orderId = await ctx.db.insert("orders", {
     quoteId: args.quoteId,
     quoteVersionId: args.quoteVersionId,
@@ -230,6 +244,8 @@ export async function convertQuoteToOrderCore(
     clientPhone: quote.contact.phone,
     requiresPaintShop: effectiveRequiresPaintShop,
     paintShopDetails: effectivePaintShopDetails,
+    requiresInfills: effectiveRequiresInfills,
+    infillsDetails: effectiveInfillsDetails,
     ownerId: quote.ownerId || undefined,
     customLabel: quote.customLabel || undefined,
     groupId: quote.groupId || undefined,
@@ -1566,6 +1582,141 @@ export const updatePaintShopSchedule = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return updatePaintShopScheduleCore(ctx, args, userId);
+  },
+});
+
+export const listInfillsOrders = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+
+    const infillsOrders = await ctx.db
+      .query("orders")
+      .withIndex("by_requires_infills", (q) => q.eq("requiresInfills", true))
+      .collect();
+    return infillsOrders
+      .filter((o) => o.archived !== true)
+      .sort((a, b) => {
+        const aPicked = Boolean(a.infillsPickedUp);
+        const bPicked = Boolean(b.infillsPickedUp);
+        if (aPicked !== bPicked) return aPicked ? 1 : -1;
+
+        const aHasDate = Boolean(a.infillsPickupDate || a.infillsOrderDate);
+        const bHasDate = Boolean(b.infillsPickupDate || b.infillsOrderDate);
+        if (aHasDate !== bHasDate) return aHasDate ? 1 : -1;
+
+        const aDate = a.infillsPickupDate || a.infillsOrderDate || "";
+        const bDate = b.infillsPickupDate || b.infillsOrderDate || "";
+        if (aDate !== bDate) return aDate.localeCompare(bDate);
+
+        return b.createdAt - a.createdAt;
+      })
+      .map((o) => ({
+        _id: o._id,
+        _creationTime: o._creationTime,
+        createdAt: o.createdAt,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        clientId: o.clientId,
+        clientName: o.clientName,
+        customLabel: o.customLabel,
+        requiresInfills: o.requiresInfills,
+        infillsDetails: o.infillsDetails,
+        infillsOrderDate: o.infillsOrderDate,
+        infillsPickupDate: o.infillsPickupDate,
+        infillsPickedUp: o.infillsPickedUp,
+        infillsPickedUpAt: o.infillsPickedUpAt,
+        deliveryDate: o.deliveryDate,
+        ownerId: o.ownerId,
+      }));
+  },
+});
+
+export async function updateInfillsScheduleCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    infillsOrderDate?: string | null;
+    infillsPickupDate?: string | null;
+    infillsPickedUp?: boolean;
+  },
+  userId: Id<"users"> | null
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  const nextOrderDate =
+    args.infillsOrderDate === undefined
+      ? order.infillsOrderDate
+      : args.infillsOrderDate === null
+        ? undefined
+        : args.infillsOrderDate.trim() || undefined;
+  const nextPickupDate =
+    args.infillsPickupDate === undefined
+      ? order.infillsPickupDate
+      : args.infillsPickupDate === null
+        ? undefined
+        : args.infillsPickupDate.trim() || undefined;
+
+  if (nextOrderDate && nextPickupDate && nextOrderDate > nextPickupDate) {
+    throw new Error("Data zamówienia wypełnień nie może być późniejsza niż termin odbioru.");
+  }
+
+  const patch: {
+    infillsOrderDate?: string;
+    infillsPickupDate?: string;
+    infillsPickedUp?: boolean;
+    infillsPickedUpAt?: number;
+  } = {
+    infillsOrderDate: nextOrderDate,
+    infillsPickupDate: nextPickupDate,
+  };
+
+  if (args.infillsPickedUp !== undefined) {
+    patch.infillsPickedUp = args.infillsPickedUp;
+    patch.infillsPickedUpAt = args.infillsPickedUp ? Date.now() : undefined;
+  }
+
+  await ctx.db.patch(args.id, patch);
+
+  const user = userId ? await ctx.db.get(userId) : null;
+  const details: string[] = [];
+  if (args.infillsOrderDate !== undefined || args.infillsPickupDate !== undefined) {
+    details.push(
+      `Zamówiono: ${nextOrderDate || "—"}, odbiór: ${nextPickupDate || "—"}`
+    );
+  }
+  if (args.infillsPickedUp !== undefined) {
+    details.push(
+      args.infillsPickedUp
+        ? "Potwierdzono odbiór wypełnień"
+        : "Cofnięto potwierdzenie odbioru wypełnień"
+    );
+  }
+
+  await ctx.db.insert("orderActivity", {
+    orderId: args.id,
+    type: "infills_updated",
+    title: "Zaktualizowano status wypełnień",
+    detail: details.join(" · "),
+    authorId: userId,
+    authorName: user?.name || user?.email || "System",
+    createdAt: Date.now(),
+  });
+}
+
+export const updateInfillsSchedule = mutation({
+  args: {
+    id: v.id("orders"),
+    infillsOrderDate: v.optional(v.union(v.string(), v.null())),
+    infillsPickupDate: v.optional(v.union(v.string(), v.null())),
+    infillsPickedUp: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return updateInfillsScheduleCore(ctx, args, userId);
   },
 });
 

@@ -990,6 +990,11 @@ LAKIERNIA (LAKIEROWANIE PROSZKOWE / MALOWANIE):
 - "lakiernia.zaplanowana": true jeśli z oferty wynika potrzeba/plan lakierowania, false jeśli oferta wyraźnie dotyczy wyłącznie surowych/niemalowanych materiałów bez lakierowania, null jeśli nie da się tego jednoznacznie określić.
 - "lakiernia.szczegoly": krótki opis wykrytego lakierowania/koloru (np. "Lakierowanie RAL 7016 MATT", "Bikolor RAL 7016/9016", "Usługa lakierowania") albo null.
 
+WYPEŁNIENIA (SZYBY / PANELE / PAKIETY SZKLANE):
+- Przeanalizuj cały dokument (w szczególności sekcję/pole "Wypełnienia", opisy pozycji, specyfikacje techniczne) i określ, czy oferta zawiera wypełnienia (np. pakiety szybowe / szyby zespolone typu 4/16/4, 44.2, ESG, VSG, szkło matowe/mleczne/przeźroczyste, panele aluminiowe, panele warstwowe/termoizolacyjne, płyty HPL, poliwęglan itp.).
+- "wypelnienia.wystepuja": true jeśli w ofercie występują jakiekolwiek wypełnienia (szyby, panele, płyty itp.), false jeśli oferta wyraźnie dotyczy wyłącznie samych profili/ram/usług bez wypełnień, null jeśli nie da się tego jednoznacznie określić.
+- "wypelnienia.szczegoly": zwięzłe wypisanie wykrytych wypełnień z oferty (np. "44.2/16Ar/4T Ug=1.1; Panel aluminiowy 40mm RAL 7016") albo null.
+
 Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
 
 {
@@ -1007,10 +1012,14 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
   "lakiernia": {
     "zaplanowana": true_lub_false_lub_null,
     "szczegoly": "opis lub null"
+  },
+  "wypelnienia": {
+    "wystepuja": true_lub_false_lub_null,
+    "szczegoly": "opis lub null"
   }
 }
 
-Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}}`;
+Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}, "wypelnienia": {"wystepuja": null, "szczegoly": null}}`;
 
     let rawText = "";
 

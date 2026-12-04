@@ -114,6 +114,30 @@ export async function saveOcrVersionCore(
     }
   }
 
+  const wypelnienia = (args.additionalData as Record<string, unknown> | undefined)?.wypelnienia as
+    | { wystepuja?: boolean | null; szczegoly?: string | null }
+    | undefined;
+  if (wypelnienia && typeof wypelnienia.wystepuja === "boolean") {
+    const quote = await ctx.db.get(args.quoteId);
+    if (quote) {
+      const details =
+        typeof wypelnienia.szczegoly === "string" && wypelnienia.szczegoly.trim()
+          ? wypelnienia.szczegoly.trim()
+          : undefined;
+      if (wypelnienia.wystepuja === true) {
+        await ctx.db.patch(args.quoteId, {
+          requiresInfills: true,
+          ...(details ? { infillsDetails: details } : {}),
+        });
+      } else if (quote.requiresInfills === undefined) {
+        await ctx.db.patch(args.quoteId, {
+          requiresInfills: false,
+          ...(details ? { infillsDetails: details } : {}),
+        });
+      }
+    }
+  }
+
   // Upsert: if a version with this fileItemId already exists, update it
   const existing = await ctx.db
     .query("quoteVersions")
