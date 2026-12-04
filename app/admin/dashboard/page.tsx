@@ -34,6 +34,7 @@ interface InfillStageBadge {
   _id: string;
   name: string;
   color: string;
+  productionStartDate?: string;
 }
 
 interface InfillItemView {
@@ -88,6 +89,21 @@ function todayIso(): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function getDaysUntilDate(isoDate: string): number | null {
+  const parts = isoDate.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const targetUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  return Math.round((targetUtc - todayUtc) / 86_400_000);
+}
+
+function formatFullDatePl(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
 function DashboardTrackingCard({
@@ -1008,89 +1024,141 @@ function DashboardInfillsCard({
                                 >
                                   {item.description}
                                 </span>
-                                {((item.itemLps && item.itemLps.length > 0) ||
-                                  (item.stages && item.stages.length > 0) ||
-                                  item.inBacklog) && (
-                                  <div
-                                    style={{
-                                      display: "flex",
-                                      flexWrap: "wrap",
-                                      alignItems: "center",
-                                      gap: 5,
-                                    }}
-                                  >
-                                    {item.itemLps && item.itemLps.length > 0 && (
-                                      <span
-                                        style={{
-                                          display: "inline-flex",
-                                          alignItems: "center",
-                                          padding: "1px 6px",
-                                          borderRadius: 5,
-                                          fontFamily: "var(--mono)",
-                                          fontSize: 10.5,
-                                          fontWeight: 600,
-                                          lineHeight: 1.5,
-                                          color: "#8b949e",
-                                          background: "rgba(255, 255, 255, 0.04)",
-                                          border: "1px solid rgba(255, 255, 255, 0.08)",
-                                          whiteSpace: "nowrap",
-                                        }}
-                                      >
-                                        Lp. {item.itemLps.join(", ")}
-                                      </span>
-                                    )}
-                                    {item.stages?.map((stage) => (
-                                      <span
-                                        key={stage._id}
-                                        style={{
-                                          display: "inline-flex",
-                                          alignItems: "center",
-                                          gap: 5,
-                                          padding: "1px 7px",
-                                          borderRadius: 999,
-                                          fontSize: 10.5,
-                                          fontWeight: 600,
-                                          lineHeight: 1.5,
-                                          color: stage.color,
-                                          background: `${stage.color}1a`,
-                                          border: `1px solid ${stage.color}44`,
-                                          whiteSpace: "nowrap",
-                                        }}
-                                      >
+                                {((item.stages && item.stages.length > 0) || item.inBacklog) && (() => {
+                                  const earliestProdStart = item.stages
+                                    ?.map((s) => s.productionStartDate)
+                                    .filter((d): d is string => Boolean(d))
+                                    .sort()[0];
+                                  const daysUntilProd = earliestProdStart
+                                    ? getDaysUntilDate(earliestProdStart)
+                                    : null;
+
+                                  let prodLabel: string | null = null;
+                                  let prodColor = "#8b949e";
+                                  let prodBg = "rgba(255, 255, 255, 0.04)";
+                                  let prodBorder = "rgba(255, 255, 255, 0.08)";
+
+                                  if (daysUntilProd !== null) {
+                                    if (daysUntilProd > 1) {
+                                      prodLabel = `za ${daysUntilProd} dni do prod.`;
+                                      if (!isPickedUp && daysUntilProd <= 3) {
+                                        prodColor = "#f59e0b";
+                                        prodBg = "rgba(245, 158, 11, 0.1)";
+                                        prodBorder = "rgba(245, 158, 11, 0.28)";
+                                      }
+                                    } else if (daysUntilProd === 1) {
+                                      prodLabel = "jutro prod.";
+                                      if (!isPickedUp) {
+                                        prodColor = "#f59e0b";
+                                        prodBg = "rgba(245, 158, 11, 0.12)";
+                                        prodBorder = "rgba(245, 158, 11, 0.32)";
+                                      }
+                                    } else if (daysUntilProd === 0) {
+                                      prodLabel = "produkcja dziś";
+                                      if (!isPickedUp) {
+                                        prodColor = "#f59e0b";
+                                        prodBg = "rgba(245, 158, 11, 0.14)";
+                                        prodBorder = "rgba(245, 158, 11, 0.35)";
+                                      }
+                                    } else {
+                                      const overdue = Math.abs(daysUntilProd);
+                                      prodLabel = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
+                                      if (!isPickedUp) {
+                                        prodColor = "#f87171";
+                                        prodBg = "rgba(248, 113, 113, 0.1)";
+                                        prodBorder = "rgba(248, 113, 113, 0.28)";
+                                      }
+                                    }
+                                  } else if (item.stages && item.stages.length > 0) {
+                                    prodLabel = "brak daty prod.";
+                                  }
+
+                                  return (
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        flexWrap: "wrap",
+                                        alignItems: "center",
+                                        gap: 5,
+                                      }}
+                                    >
+                                      {item.stages?.map((stage) => (
+                                        <span
+                                          key={stage._id}
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 5,
+                                            padding: "1px 7px",
+                                            borderRadius: 999,
+                                            fontSize: 10.5,
+                                            fontWeight: 600,
+                                            lineHeight: 1.5,
+                                            color: stage.color,
+                                            background: `${stage.color}1a`,
+                                            border: `1px solid ${stage.color}44`,
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <span
+                                            style={{
+                                              width: 5,
+                                              height: 5,
+                                              borderRadius: "50%",
+                                              background: stage.color,
+                                              flexShrink: 0,
+                                            }}
+                                          />
+                                          {stage.name}
+                                        </span>
+                                      ))}
+                                      {prodLabel && (
+                                        <span
+                                          title={
+                                            earliestProdStart
+                                              ? `Start produkcji etapu: ${formatFullDatePl(earliestProdStart)}`
+                                              : "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie"
+                                          }
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            padding: "1px 7px",
+                                            borderRadius: 999,
+                                            fontSize: 10.5,
+                                            fontWeight: 500,
+                                            lineHeight: 1.5,
+                                            color: prodColor,
+                                            background: prodBg,
+                                            border: `1px solid ${prodBorder}`,
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          {prodLabel}
+                                        </span>
+                                      )}
+                                      {item.inBacklog && (!item.stages || item.stages.length === 0) && (
                                         <span
                                           style={{
-                                            width: 5,
-                                            height: 5,
-                                            borderRadius: "50%",
-                                            background: stage.color,
-                                            flexShrink: 0,
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 5,
+                                            padding: "1px 7px",
+                                            borderRadius: 999,
+                                            fontSize: 10.5,
+                                            fontWeight: 500,
+                                            lineHeight: 1.5,
+                                            color: "#8b949e",
+                                            background: "rgba(255, 255, 255, 0.04)",
+                                            border: "1px solid rgba(255, 255, 255, 0.09)",
+                                            whiteSpace: "nowrap",
                                           }}
-                                        />
-                                        {stage.name}
-                                      </span>
-                                    ))}
-                                    {item.inBacklog && (!item.stages || item.stages.length === 0) && (
-                                      <span
-                                        style={{
-                                          display: "inline-flex",
-                                          alignItems: "center",
-                                          gap: 5,
-                                          padding: "1px 7px",
-                                          borderRadius: 999,
-                                          fontSize: 10.5,
-                                          fontWeight: 500,
-                                          lineHeight: 1.5,
-                                          color: "#8b949e",
-                                          background: "rgba(255, 255, 255, 0.04)",
-                                          border: "1px solid rgba(255, 255, 255, 0.09)",
-                                          whiteSpace: "nowrap",
-                                        }}
-                                      >
-                                        Backlog
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
+                                        >
+                                          Backlog
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </div>
 

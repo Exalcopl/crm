@@ -63,6 +63,7 @@ export const _runDashboardInfillsTest = internalMutation({
         color: "#0ea5e9",
         order: 0,
         itemLps: [1],
+        productionStartDate: "2026-12-20",
         createdAt: Date.now(),
       });
       createdStageIds.push(stage1Id);
@@ -87,6 +88,7 @@ export const _runDashboardInfillsTest = internalMutation({
         name: s.name,
         color: s.color,
         itemLps: s.itemLps,
+        productionStartDate: s.productionStartDate || s.startDate || undefined,
       }));
 
       // Verify stage badge resolution for all 3 infills
@@ -109,9 +111,10 @@ export const _runDashboardInfillsTest = internalMutation({
       if (
         res1.stages.length !== 1 ||
         res1.stages[0].name !== "Etap 1" ||
+        res1.stages[0].productionStartDate !== "2026-12-20" ||
         res1.inBacklog !== false
       ) {
-        throw new Error("Wypełnienie #1 powinno zostać przypisane do Etap 1.");
+        throw new Error("Wypełnienie #1 powinno zostać przypisane do Etap 1 z productionStartDate=2026-12-20.");
       }
       if (
         res2.stages.length !== 1 ||

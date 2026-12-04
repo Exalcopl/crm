@@ -1670,6 +1670,7 @@ export interface InfillStageBadge {
   _id: string;
   name: string;
   color: string;
+  productionStartDate?: string;
 }
 
 export function resolveInfillItemStages(
@@ -1680,16 +1681,23 @@ export function resolveInfillItemStages(
     name: string;
     color?: string;
     itemLps: number[];
+    productionStartDate?: string;
   }>
 ): { stages: InfillStageBadge[]; inBacklog: boolean } {
   if (orderStages.length === 0) {
     return { stages: [], inBacklog: false };
   }
 
-  const toBadge = (s: { _id: string; name: string; color?: string }): InfillStageBadge => ({
+  const toBadge = (s: {
+    _id: string;
+    name: string;
+    color?: string;
+    productionStartDate?: string;
+  }): InfillStageBadge => ({
     _id: s._id,
     name: s.name,
     color: s.color || "#0ea5e9",
+    ...(s.productionStartDate ? { productionStartDate: s.productionStartDate } : {}),
   });
 
   // 1. Primary: explicit itemLps stored on the infill item
@@ -1823,6 +1831,7 @@ export const listInfillsOrders = query({
             name: s.name,
             color: s.color,
             itemLps: s.itemLps,
+            productionStartDate: s.productionStartDate || s.startDate || undefined,
           }));
 
         const baseItems = normalizeOrderInfillsItems(o);
