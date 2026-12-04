@@ -102,14 +102,6 @@ const TABS: TabDef[] = [
     match: (p) => p.startsWith("/admin/konfiguracje"),
   },
   {
-    id: "zgloszenia-it",
-    label: "Zgłoszenia IT",
-    href: "/admin/zgloszenia-it",
-    match: (p) => p.startsWith("/admin/zgloszenia-it"),
-    resource: "wyceny",
-    action: "read",
-  },
-  {
     id: "administracja",
     label: "Administracja",
     href: "/admin/users",
