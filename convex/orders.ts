@@ -1531,7 +1531,7 @@ export const listPaintShopOrders = query({
       .query("orders")
       .withIndex("by_requires_paint_shop", (q) => q.eq("requiresPaintShop", true))
       .collect();
-    return paintShopOrders
+    const activeOrders = paintShopOrders
       .filter((o) => o.archived !== true)
       .sort((a, b) => {
         const aPicked = Boolean(a.paintShopPickedUp);
@@ -1547,25 +1547,46 @@ export const listPaintShopOrders = query({
         if (aDate !== bDate) return aDate.localeCompare(bDate);
 
         return b.createdAt - a.createdAt;
+      });
+
+    return await Promise.all(
+      activeOrders.map(async (o) => {
+        const stagesDocs = await ctx.db
+          .query("orderProductionStages")
+          .withIndex("by_order_sort", (q) => q.eq("orderId", o._id))
+          .collect();
+        const stages = stagesDocs
+          .sort((a, b) => a.order - b.order)
+          .map((s) => ({
+            _id: String(s._id),
+            name: s.name,
+            color: s.color || "#0ea5e9",
+            ...(s.productionStartDate || s.startDate
+              ? { productionStartDate: s.productionStartDate || s.startDate }
+              : {}),
+          }));
+
+        return {
+          _id: o._id,
+          _creationTime: o._creationTime,
+          createdAt: o.createdAt,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          clientId: o.clientId,
+          clientName: o.clientName,
+          customLabel: o.customLabel,
+          requiresPaintShop: o.requiresPaintShop,
+          paintShopDetails: o.paintShopDetails,
+          paintShopStartDate: o.paintShopStartDate,
+          paintShopPickupDate: o.paintShopPickupDate,
+          paintShopPickedUp: o.paintShopPickedUp,
+          paintShopPickedUpAt: o.paintShopPickedUpAt,
+          deliveryDate: o.deliveryDate,
+          ownerId: o.ownerId,
+          stages,
+        };
       })
-      .map((o) => ({
-        _id: o._id,
-        _creationTime: o._creationTime,
-        createdAt: o.createdAt,
-        orderNumber: o.orderNumber,
-        status: o.status,
-        clientId: o.clientId,
-        clientName: o.clientName,
-        customLabel: o.customLabel,
-        requiresPaintShop: o.requiresPaintShop,
-        paintShopDetails: o.paintShopDetails,
-        paintShopStartDate: o.paintShopStartDate,
-        paintShopPickupDate: o.paintShopPickupDate,
-        paintShopPickedUp: o.paintShopPickedUp,
-        paintShopPickedUpAt: o.paintShopPickedUpAt,
-        deliveryDate: o.deliveryDate,
-        ownerId: o.ownerId,
-      }));
+    );
   },
 });
 
