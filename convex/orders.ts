@@ -245,26 +245,38 @@ export async function convertQuoteToOrderCore(
       if (trimmed) versionInfillsParsed.push({ description: trimmed, itemLps: [] });
     }
   }
-  const versionInfillsMerged = new Map<string, number[]>();
+  const versionInfillsExpanded: Array<{ description: string; itemLps: number[] }> = [];
   for (const entry of versionInfillsParsed) {
-    const existing = versionInfillsMerged.get(entry.description) ?? [];
-    versionInfillsMerged.set(
-      entry.description,
-      Array.from(new Set([...existing, ...entry.itemLps])).sort((a, b) => a - b)
-    );
+    if (entry.itemLps.length > 1) {
+      for (const lp of entry.itemLps) {
+        versionInfillsExpanded.push({ description: entry.description, itemLps: [lp] });
+      }
+    } else {
+      versionInfillsExpanded.push(entry);
+    }
   }
   const effectiveInfillsItems =
     quote.infillsItems && quote.infillsItems.length > 0
-      ? quote.infillsItems.map((it) => ({
-          id: it.id,
-          description: it.description,
-          ...(it.itemLps && it.itemLps.length > 0 ? { itemLps: it.itemLps } : {}),
-        }))
-      : versionInfillsMerged.size > 0
-        ? Array.from(versionInfillsMerged.entries()).map(([description, itemLps], idx) => ({
+      ? quote.infillsItems.flatMap((it) =>
+          it.itemLps && it.itemLps.length > 1
+            ? it.itemLps.map((lp) => ({
+                id: `${it.id}-lp-${lp}`,
+                description: it.description,
+                itemLps: [lp],
+              }))
+            : [
+                {
+                  id: it.id,
+                  description: it.description,
+                  ...(it.itemLps && it.itemLps.length > 0 ? { itemLps: it.itemLps } : {}),
+                },
+              ]
+        )
+      : versionInfillsExpanded.length > 0
+        ? versionInfillsExpanded.map((entry, idx) => ({
             id: `infill-${idx + 1}`,
-            description,
-            ...(itemLps.length > 0 ? { itemLps } : {}),
+            description: entry.description,
+            ...(entry.itemLps.length > 0 ? { itemLps: entry.itemLps } : {}),
           }))
         : undefined;
   const effectiveRequiresInfills =
@@ -1736,7 +1748,26 @@ function normalizeOrderInfillsItems(order: {
   infillsPickedUpAt?: number;
 }): InfillItemDoc[] {
   if (order.infillsItems && order.infillsItems.length > 0) {
-    return order.infillsItems;
+    // Expand any legacy merged item that has multiple itemLps into 1 item per lp
+    const expanded: InfillItemDoc[] = [];
+    for (const it of order.infillsItems) {
+      if (it.itemLps && it.itemLps.length > 1) {
+        for (const lp of it.itemLps) {
+          expanded.push({
+            ...it,
+            id: `${it.id}-lp-${lp}`,
+            itemLps: [lp],
+          });
+        }
+      } else {
+        expanded.push(it);
+      }
+    }
+    return expanded.sort((a, b) => {
+      const aLp = a.itemLps?.[0] ?? Number.MAX_SAFE_INTEGER;
+      const bLp = b.itemLps?.[0] ?? Number.MAX_SAFE_INTEGER;
+      return aLp - bLp;
+    });
   }
   const rawDetails = order.infillsDetails?.trim();
   if (rawDetails) {

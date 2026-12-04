@@ -1008,7 +1008,9 @@ function DashboardInfillsCard({
                                 >
                                   {item.description}
                                 </span>
-                                {((item.stages && item.stages.length > 0) || item.inBacklog) && (
+                                {((item.itemLps && item.itemLps.length > 0) ||
+                                  (item.stages && item.stages.length > 0) ||
+                                  item.inBacklog) && (
                                   <div
                                     style={{
                                       display: "flex",
@@ -1017,6 +1019,26 @@ function DashboardInfillsCard({
                                       gap: 5,
                                     }}
                                   >
+                                    {item.itemLps && item.itemLps.length > 0 && (
+                                      <span
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          padding: "1px 6px",
+                                          borderRadius: 5,
+                                          fontFamily: "var(--mono)",
+                                          fontSize: 10.5,
+                                          fontWeight: 600,
+                                          lineHeight: 1.5,
+                                          color: "#8b949e",
+                                          background: "rgba(255, 255, 255, 0.04)",
+                                          border: "1px solid rgba(255, 255, 255, 0.08)",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        Lp. {item.itemLps.join(", ")}
+                                      </span>
+                                    )}
                                     {item.stages?.map((stage) => (
                                       <span
                                         key={stage._id}

@@ -994,10 +994,12 @@ LAKIERNIA (LAKIEROWANIE PROSZKOWE):
 - "lakiernia.szczegoly": krótki opis wykrytego lakierowania (np. "Lakierowanie niestandardowe RAL 9005 dr str", "Lakierowanie bikolor RAL 7016/9016") albo null.
 
 WYPEŁNIENIA (SZYBY / PANELE / PAKIETY SZKLANE):
-- Przeanalizuj cały dokument (w szczególności sekcję/pole "Wypełnienia", opisy pozycji, specyfikacje techniczne) i wypisz KAŻDE odrębne wypełnienie jako osobny obiekt w tablicy "wypelnienia.lista" (np. poszczególne pakiety szybowe / szyby zespolone typu 4/16/4, 44.2, ESG, VSG, szkło matowe/mleczne/przeźroczyste, panele aluminiowe, panele warstwowe/termoizolacyjne, płyty HPL, poliwęglan itp.).
-- NIE łącz różnych wypełnień w jeden długi ciąg tekstowy — każde wypełnienie ma być osobnym obiektem w tablicy "lista". Unikaj dokładnych duplikatów (jeśli identyczne wypełnienie powtarza się w kilku pozycjach, wpisz je raz i podaj wszystkie pasujące numery w "pozycje_lp").
+- Przeanalizuj KAŻDĄ pozycję oferty (w szczególności pole/sekcję "Wypełnienia", opisy pozycji, specyfikacje techniczne) i wypisz wypełnienie dla KAŻDEJ pozycji jako OSOBNY obiekt w tablicy "wypelnienia.lista" (np. pakiety szybowe / szyby zespolone typu 4/16/4, 44.2, GS 6 TM/15Ar/..., ESG, VSG, szkło matowe/mleczne/przeźroczyste, panele aluminiowe, panele warstwowe/termoizolacyjne, płyty HPL, poliwęglan itp.).
+- BARDZO WAŻNE — NIE SCALAJ I NIE DEDUPLIKUJ WYPEŁNIEŃ MIĘDZY POZYCJAMI! Jeśli 5 różnych pozycji (np. lp 1, 2, 3, 4, 5) ma identyczny pakiet szybowy, zwróć 5 OSOBNYCH obiektów w "wypelnienia.lista" — po jednym dla każdej pozycji (każdy z pojedynczym "pozycje_lp": [1], [2], [3], [4], [5]). Każda pozycja wymaga osobnego zamówienia wypełnienia (ma inne wymiary / etap).
+- Jeśli w jednej pozycji występują 2 różne wypełnienia (np. szyba i panel), zwróć je jako 2 osobne obiekty z tym samym "pozycje_lp": [lp].
+- Pomiń pozycje czysto usługowe bez wypełnień (np. montaż, transport, wynajem manipulatora).
 - "wypelnienia.wystepuja": true jeśli w ofercie występują jakiekolwiek wypełnienia (i tablica "lista" jest niepusta), false jeśli oferta wyraźnie dotyczy wyłącznie samych profili/ram/usług bez wypełnień, null jeśli nie da się tego jednoznacznie określić.
-- "wypelnienia.lista": tablica obiektów { "opis": "czytelny opis wypełnienia", "pozycje_lp": [1, 2] }, gdzie "pozycje_lp" to tablica numerów "lp" z tablicy "pozycje", których dotyczy to wypełnienie (lub [] jeśli nie da się powiązać z konkretnym lp).
+- "wypelnienia.lista": tablica obiektów { "opis": "czytelny opis wypełnienia", "pozycje_lp": [1] }, gdzie "pozycje_lp" zawiera numer "lp" konkretnej pozycji z tablicy "pozycje".
 
 Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
 

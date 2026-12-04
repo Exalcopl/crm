@@ -151,31 +151,33 @@ export async function saveOcrVersionCore(
       }
     }
 
-    // Merge duplicates by description while combining itemLps
-    const mergedMap = new Map<string, number[]>();
+    // Keep every position's infill as a separate item (no deduplication across positions).
+    // If an OCR entry still lists multiple pozycje_lp (e.g. [1, 2, 3]), expand it to one item per lp.
+    const expandedEntries: Array<{ description: string; itemLps: number[] }> = [];
     for (const entry of parsedEntries) {
-      const existing = mergedMap.get(entry.description) ?? [];
-      mergedMap.set(
-        entry.description,
-        Array.from(new Set([...existing, ...entry.itemLps])).sort((a, b) => a - b)
-      );
+      if (entry.itemLps.length > 1) {
+        for (const lp of entry.itemLps) {
+          expandedEntries.push({ description: entry.description, itemLps: [lp] });
+        }
+      } else {
+        expandedEntries.push(entry);
+      }
     }
 
-    const uniqueEntries = Array.from(mergedMap.entries());
-    const hasInfills = wypelnienia.wystepuja === true || uniqueEntries.length > 0;
+    const hasInfills = wypelnienia.wystepuja === true || expandedEntries.length > 0;
 
     if (hasInfills || typeof wypelnienia.wystepuja === "boolean") {
       const quote = await ctx.db.get(args.quoteId);
       if (quote) {
         if (hasInfills) {
-          const items = uniqueEntries.map(([description, itemLps], idx) => ({
+          const items = expandedEntries.map((entry, idx) => ({
             id: `infill-${idx + 1}`,
-            description,
-            ...(itemLps.length > 0 ? { itemLps } : {}),
+            description: entry.description,
+            ...(entry.itemLps.length > 0 ? { itemLps: entry.itemLps } : {}),
           }));
           const details =
-            uniqueEntries.length > 0
-              ? uniqueEntries.map(([desc]) => desc).join("; ")
+            expandedEntries.length > 0
+              ? Array.from(new Set(expandedEntries.map((e) => e.description))).join("; ")
               : typeof wypelnienia.szczegoly === "string" && wypelnienia.szczegoly.trim()
                 ? wypelnienia.szczegoly.trim()
                 : undefined;

@@ -45,8 +45,9 @@ export const _runInfillsOcrTest = internalMutation({
           wypelnienia: {
             wystepuja: true,
             lista: [
-              { opis: "44.2/16Ar/4T Ug=1.1 (szyba zespolona)", pozycje_lp: [1] },
-              { opis: "Panel aluminiowy 40mm RAL 7016", pozycje_lp: [2] },
+              { opis: "GS 6 TM/15Ar/6/15Ar/6 TM ciepła ramka", pozycje_lp: [1] },
+              { opis: "GS 6 TM/15Ar/6/15Ar/6 TM ciepła ramka", pozycje_lp: [2] },
+              { opis: "GS 4 TM/18Ar/4/18Ar/4 TM ciepła ramka", pozycje_lp: [3, 4] },
             ],
           },
         },
@@ -56,13 +57,15 @@ export const _runInfillsOcrTest = internalMutation({
       if (
         quote?.requiresInfills !== true ||
         !quote.infillsItems ||
-        quote.infillsItems.length !== 2 ||
-        quote.infillsItems[0].description !== "44.2/16Ar/4T Ug=1.1 (szyba zespolona)" ||
+        quote.infillsItems.length !== 4 ||
+        quote.infillsItems[0].description !== "GS 6 TM/15Ar/6/15Ar/6 TM ciepła ramka" ||
         quote.infillsItems[0].itemLps?.[0] !== 1 ||
-        quote.infillsItems[1].description !== "Panel aluminiowy 40mm RAL 7016" ||
-        quote.infillsItems[1].itemLps?.[0] !== 2
+        quote.infillsItems[1].description !== "GS 6 TM/15Ar/6/15Ar/6 TM ciepła ramka" ||
+        quote.infillsItems[1].itemLps?.[0] !== 2 ||
+        quote.infillsItems[2].itemLps?.[0] !== 3 ||
+        quote.infillsItems[3].itemLps?.[0] !== 4
       ) {
-        throw new Error("Tablica infillsItems wraz z itemLps nie została poprawnie zapisana na wycenie po OCR.");
+        throw new Error("Tablica infillsItems nie zachowała wszystkich pozycji wypełnień (w tym identycznych dla różnych lp).");
       }
 
       // 2. Second file without infills must NOT overwrite existing true / infillsItems
@@ -93,7 +96,7 @@ export const _runInfillsOcrTest = internalMutation({
       });
 
       quote = await ctx.db.get(quoteId);
-      if (quote?.requiresInfills !== true || quote.infillsItems?.length !== 2) {
+      if (quote?.requiresInfills !== true || quote.infillsItems?.length !== 4) {
         throw new Error("Drugi plik bez wypełnień nie powinien nadpisywać requiresInfills=true ani infillsItems.");
       }
 
@@ -108,13 +111,13 @@ export const _runInfillsOcrTest = internalMutation({
       if (
         order?.requiresInfills !== true ||
         !order.infillsItems ||
-        order.infillsItems.length !== 2 ||
-        order.infillsItems[0].id !== "infill-1" ||
+        order.infillsItems.length !== 4 ||
         order.infillsItems[0].itemLps?.[0] !== 1 ||
-        order.infillsItems[1].id !== "infill-2" ||
-        order.infillsItems[1].itemLps?.[0] !== 2
+        order.infillsItems[1].itemLps?.[0] !== 2 ||
+        order.infillsItems[2].itemLps?.[0] !== 3 ||
+        order.infillsItems[3].itemLps?.[0] !== 4
       ) {
-        throw new Error("Tablica infillsItems (z itemLps) nie została przekazana do zlecenia przy konwersji.");
+        throw new Error("Tablica infillsItems (wszystkie 4 pozycje z itemLps) nie została przekazana do zlecenia przy konwersji.");
       }
 
       return { ok: true };
