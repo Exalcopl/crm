@@ -85,7 +85,7 @@ export default function ProductDetailPage() {
       <div style={{ minHeight: "100vh", background: "#0d1117", padding: 40, color: "#8b949e", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         <div style={{ fontSize: 14, color: "#f0f6fc", fontWeight: 700 }}>Nie znaleziono pozycji w katalogu.</div>
         <Link
-          href="/admin/produkty"
+          href="/admin/konfiguracje?tab=produkty"
           style={{ background: "#3b82f6", color: "#fff", padding: "8px 16px", borderRadius: 6, textDecoration: "none", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}
         >
           <ArrowLeft size={14} /> Powrót do Katalogu
@@ -99,7 +99,7 @@ export default function ProductDetailPage() {
     try {
       await removeProduct({ id: productId });
       toast.success("Pozycja została usunięta.");
-      router.push("/admin/produkty");
+      router.push("/admin/konfiguracje?tab=produkty");
     } catch (err) {
       console.error(err);
       toast.error("Błąd podczas usuwania.");
@@ -158,7 +158,7 @@ export default function ProductDetailPage() {
           <RibbonBtn
             icon={<ArrowLeft size={22} />}
             label="Wróć"
-            onClick={() => router.push("/admin/produkty")}
+            onClick={() => router.push("/admin/konfiguracje?tab=produkty")}
           />
         </RibbonGroup>
         <RibbonGroup label="Akcje">

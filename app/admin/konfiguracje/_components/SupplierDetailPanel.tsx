@@ -460,7 +460,7 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
       >
         <span>Oferowane produkty i obróbka ({products?.length ?? 0})</span>
         <a
-          href="/admin/produkty"
+          href="/admin/konfiguracje?tab=produkty"
           style={{ color: "#60a5fa", textTransform: "none", fontSize: 11, fontWeight: 500 }}
         >
           + Katalog produktów

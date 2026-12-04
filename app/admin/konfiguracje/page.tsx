@@ -1,19 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { SingleTemplateEditorModal } from "./_components/SingleTemplateEditorModal";
 import { type CustomList } from "../_components/CustomChecklistsHeader";
-import { CheckSquare, Plus, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle } from "lucide-react";
+import { CheckSquare, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle, Package } from "lucide-react";
 import { SuppliersTab } from "./_components/SuppliersTab";
 import { QuestionListsTab } from "./_components/QuestionListsTab";
+import { ProductsTab } from "./_components/ProductsTab";
+import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
+import { I } from "../_lib/icons";
 import { toast } from "sonner";
 
-type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy";
+type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy" | "produkty";
 
 export default function KonfiguracjePage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<MainTab>("szablony-checklist");
   const [searchQuery, setSearchQuery] = useState("");
   const [createQuestionListTrigger, setCreateQuestionListTrigger] = useState(false);
@@ -21,10 +26,20 @@ export default function KonfiguracjePage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab");
-    if (tab === "listy-pytan" || tab === "dostawcy" || tab === "szablony-checklist") {
+    if (
+      tab === "listy-pytan" ||
+      tab === "dostawcy" ||
+      tab === "szablony-checklist" ||
+      tab === "produkty"
+    ) {
       setActiveTab(tab);
     }
   }, []);
+
+  const handleTabChange = (tab: MainTab) => {
+    setActiveTab(tab);
+    router.replace(`/admin/konfiguracje?tab=${tab}`, { scroll: false });
+  };
 
   // Editor modal states
   const [isSingleEditorOpen, setIsSingleEditorOpen] = useState(false);
@@ -63,148 +78,86 @@ export default function KonfiguracjePage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0d1117", color: "#c9d1d9", padding: "16px 24px" }}>
-      {/* Header Title */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-        <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 10, margin: 0 }}>
-            <Sliders size={22} style={{ color: "#3b82f6" }} />
-            <span>Konfiguracje Operacyjne</span>
-          </h1>
-          <p style={{ fontSize: 12, color: "#8b949e", margin: "4px 0 0 0" }}>
-            Zarządzanie szablonami i ustawieniami roboczymi pracowników (szablony checklist, wzorce zadań, notatki).
-          </p>
-        </div>
+    <>
+      <div className="fluent-ribbon">
+        <RibbonGroup label="Sekcje">
+          <RibbonBtn
+            icon={<CheckSquare size={22} />}
+            label={`Szablony (${templates.length})`}
+            active={activeTab === "szablony-checklist"}
+            onClick={() => handleTabChange("szablony-checklist")}
+          />
+          <RibbonBtn
+            icon={<HelpCircle size={22} />}
+            label={`Listy pytań (${questionLists.length})`}
+            active={activeTab === "listy-pytan"}
+            onClick={() => handleTabChange("listy-pytan")}
+          />
+          <RibbonBtn
+            icon={<Truck size={22} />}
+            label="Dostawcy"
+            active={activeTab === "dostawcy"}
+            onClick={() => handleTabChange("dostawcy")}
+          />
+          <RibbonBtn
+            icon={<Package size={22} />}
+            label="Produkty"
+            active={activeTab === "produkty"}
+            onClick={() => handleTabChange("produkty")}
+          />
+        </RibbonGroup>
 
         {activeTab === "szablony-checklist" && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingSingleTemplate(null);
-              setIsSingleEditorOpen(true);
-            }}
-            style={{
-              background: "#238636",
-              border: "none",
-              borderRadius: 6,
-              color: "#fff",
-              fontSize: 12,
-              fontWeight: 700,
-              padding: "8px 16px",
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              boxShadow: "0 2px 8px rgba(35, 134, 54, 0.4)",
-            }}
-          >
-            <Plus size={15} />
-            <span>Nowy Szablon Listy</span>
-          </button>
+          <RibbonGroup label="Akcje">
+            <RibbonBtn
+              icon={<I.plus s={22} />}
+              label="Nowy szablon"
+              primary
+              onClick={() => {
+                setEditingSingleTemplate(null);
+                setIsSingleEditorOpen(true);
+              }}
+            />
+          </RibbonGroup>
         )}
 
         {activeTab === "listy-pytan" && (
-          <button
-            type="button"
-            onClick={() => setCreateQuestionListTrigger(true)}
-            style={{
-              background: "#238636",
-              border: "none",
-              borderRadius: 6,
-              color: "#fff",
-              fontSize: 12,
-              fontWeight: 700,
-              padding: "8px 16px",
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              boxShadow: "0 2px 8px rgba(35, 134, 54, 0.4)",
-            }}
-          >
-            <Plus size={15} />
-            <span>Nowa Lista Pytań</span>
-          </button>
+          <RibbonGroup label="Akcje">
+            <RibbonBtn
+              icon={<I.plus s={22} />}
+              label="Nowa lista pytań"
+              primary
+              onClick={() => setCreateQuestionListTrigger(true)}
+            />
+          </RibbonGroup>
+        )}
+
+        {activeTab === "produkty" && (
+          <RibbonGroup label="Akcje">
+            <RibbonBtn
+              icon={<I.plus s={22} />}
+              label="Dodaj pozycję"
+              primary
+              onClick={() => router.push("/admin/produkty/nowy")}
+            />
+          </RibbonGroup>
         )}
       </div>
 
-      {/* Main Sub-tabs Navigation Bar */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          borderBottom: "1px solid #30363d",
-          marginBottom: 16,
-          paddingBottom: 2,
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => setActiveTab("szablony-checklist")}
-          style={{
-            background: activeTab === "szablony-checklist" ? "rgba(59, 130, 246, 0.15)" : "transparent",
-            border: "none",
-            borderBottom: activeTab === "szablony-checklist" ? "2px solid #3b82f6" : "2px solid transparent",
-            borderRadius: "6px 6px 0 0",
-            color: activeTab === "szablony-checklist" ? "#60a5fa" : "#8b949e",
-            fontSize: 12,
-            fontWeight: 700,
-            padding: "8px 14px",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          <CheckSquare size={14} />
-          <span>Szablony Checklist ({templates.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("listy-pytan")}
-          style={{
-            background: activeTab === "listy-pytan" ? "rgba(59, 130, 246, 0.15)" : "transparent",
-            border: "none",
-            borderBottom: activeTab === "listy-pytan" ? "2px solid #3b82f6" : "2px solid transparent",
-            borderRadius: "6px 6px 0 0",
-            color: activeTab === "listy-pytan" ? "#60a5fa" : "#8b949e",
-            fontSize: 12,
-            fontWeight: 700,
-            padding: "8px 14px",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          <HelpCircle size={14} />
-          <span>Listy pytań ({questionLists.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("dostawcy")}
-          style={{
-            background: activeTab === "dostawcy" ? "rgba(59, 130, 246, 0.15)" : "transparent",
-            border: "none",
-            borderBottom: activeTab === "dostawcy" ? "2px solid #3b82f6" : "2px solid transparent",
-            borderRadius: "6px 6px 0 0",
-            color: activeTab === "dostawcy" ? "#60a5fa" : "#8b949e",
-            fontSize: 12,
-            fontWeight: 700,
-            padding: "8px 14px",
-            cursor: "pointer",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-          }}
-        >
-          <Truck size={14} />
-          <span>Dostawcy</span>
-        </button>
-      </div>
+      <main className="fluent-content">
+        <div style={{ padding: "16px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Section Title */}
+          <div>
+            <h1 style={{ fontSize: 18, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
+              <Sliders size={20} style={{ color: "#3b82f6" }} />
+              <span>
+                {activeTab === "szablony-checklist" && "Konfiguracje — Szablony checklist"}
+                {activeTab === "listy-pytan" && "Konfiguracje — Listy pytań"}
+                {activeTab === "dostawcy" && "Konfiguracje — Dostawcy"}
+                {activeTab === "produkty" && "Konfiguracje — Katalog produktów"}
+              </span>
+            </h1>
+          </div>
 
       {/* Tab Content: Szablony Checklist */}
       {activeTab === "szablony-checklist" && (
@@ -478,6 +431,10 @@ export default function KonfiguracjePage() {
           </div>
         </div>
       )}
-    </div>
+
+      {activeTab === "produkty" && <ProductsTab />}
+        </div>
+      </main>
+    </>
   );
 }

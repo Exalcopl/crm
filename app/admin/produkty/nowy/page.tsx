@@ -210,7 +210,7 @@ export default function NewProductPage() {
           <RibbonBtn
             icon={<ArrowLeft size={22} />}
             label="Wróć"
-            onClick={() => router.push("/admin/produkty")}
+            onClick={() => router.push("/admin/konfiguracje?tab=produkty")}
           />
         </RibbonGroup>
         <RibbonGroup label="Akcje">
