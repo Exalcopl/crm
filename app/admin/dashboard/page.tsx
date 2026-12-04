@@ -110,6 +110,7 @@ function getProductionBadgeMeta(
   bg: string;
   border: string;
   title: string;
+  isProminent: boolean;
 } | null {
   const daysUntilProd = earliestProdStart ? getDaysUntilDate(earliestProdStart) : null;
   let color = "#8b949e";
@@ -120,40 +121,46 @@ function getProductionBadgeMeta(
     let label: string;
     if (daysUntilProd > 1) {
       label = `za ${daysUntilProd} dni do prod.`;
-      if (!isDone && daysUntilProd <= 3) {
-        color = "#f59e0b";
-        bg = "rgba(245, 158, 11, 0.1)";
-        border = "rgba(245, 158, 11, 0.28)";
-      }
     } else if (daysUntilProd === 1) {
       label = "jutro prod.";
-      if (!isDone) {
-        color = "#f59e0b";
-        bg = "rgba(245, 158, 11, 0.12)";
-        border = "rgba(245, 158, 11, 0.32)";
-      }
     } else if (daysUntilProd === 0) {
       label = "produkcja dziś";
-      if (!isDone) {
-        color = "#f59e0b";
-        bg = "rgba(245, 158, 11, 0.14)";
-        border = "rgba(245, 158, 11, 0.35)";
-      }
     } else {
       const overdue = Math.abs(daysUntilProd);
       label = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
-      if (!isDone) {
-        color = "#f87171";
-        bg = "rgba(248, 113, 113, 0.1)";
-        border = "rgba(248, 113, 113, 0.28)";
+    }
+
+    if (!isDone) {
+      if (daysUntilProd <= 3) {
+        // <= 3 dni, jutro, dziś, po terminie -> czerwony
+        color = "#fca5a5";
+        bg = "rgba(239, 68, 68, 0.18)";
+        border = "rgba(248, 113, 113, 0.45)";
+      } else if (daysUntilProd <= 7) {
+        // 4–7 dni -> pomarańczowy
+        color = "#fdba74";
+        bg = "rgba(249, 115, 22, 0.17)";
+        border = "rgba(251, 146, 60, 0.44)";
+      } else if (daysUntilProd <= 14) {
+        // 8–14 dni -> żółty / bursztynowy
+        color = "#fcd34d";
+        bg = "rgba(245, 158, 11, 0.15)";
+        border = "rgba(251, 191, 36, 0.38)";
+      } else {
+        // > 14 dni -> zielony
+        color = "#6ee7b7";
+        bg = "rgba(16, 185, 129, 0.14)";
+        border = "rgba(52, 211, 153, 0.36)";
       }
     }
+
     return {
       label,
       color,
       bg,
       border,
       title: `Start produkcji: ${formatFullDatePl(earliestProdStart)}`,
+      isProminent: !isDone,
     };
   }
 
@@ -164,6 +171,7 @@ function getProductionBadgeMeta(
       bg,
       border,
       title: "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie",
+      isProminent: false,
     };
   }
 
@@ -501,17 +509,19 @@ function DashboardExpandableCard({
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          padding: "1px 7px",
-                          borderRadius: 999,
-                          fontSize: 10.5,
-                          fontWeight: 500,
-                          lineHeight: 1.5,
+                          gap: 5,
+                          padding: orderProdMeta.isProminent ? "3px 9px" : "2px 7px",
+                          borderRadius: 6,
+                          fontSize: orderProdMeta.isProminent ? 12 : 11,
+                          fontWeight: orderProdMeta.isProminent ? 700 : 500,
+                          lineHeight: 1.35,
                           color: orderProdMeta.color,
                           background: orderProdMeta.bg,
                           border: `1px solid ${orderProdMeta.border}`,
                           whiteSpace: "nowrap",
                         }}
                       >
+                        <Clock size={12} style={{ flexShrink: 0 }} />
                         {orderProdMeta.label}
                       </span>
                     )}
@@ -713,63 +723,12 @@ function DashboardExpandableCard({
                                       ?.map((s) => s.productionStartDate)
                                       .filter((d): d is string => Boolean(d))
                                       .sort()[0];
-                                    const daysUntilProd = earliestProdStart
-                                      ? getDaysUntilDate(earliestProdStart)
-                                      : null;
-
-                                    let prodLabel: string | null = null;
-                                    let prodColor = "#8b949e";
-                                    let prodBg = "rgba(255, 255, 255, 0.04)";
-                                    let prodBorder = "rgba(255, 255, 255, 0.08)";
-                                    let isProminent = false;
-
-                                    if (daysUntilProd !== null) {
-                                      isProminent = !isPickedUp;
-                                      if (daysUntilProd > 1) {
-                                        prodLabel = `za ${daysUntilProd} dni do prod.`;
-                                        if (!isPickedUp) {
-                                          if (daysUntilProd <= 3) {
-                                            prodColor = "#fbbf24";
-                                            prodBg = "rgba(245, 158, 11, 0.18)";
-                                            prodBorder = "rgba(245, 158, 11, 0.45)";
-                                          } else if (daysUntilProd <= 7) {
-                                            prodColor = "#38bdf8";
-                                            prodBg = "rgba(56, 189, 248, 0.15)";
-                                            prodBorder = "rgba(56, 189, 248, 0.4)";
-                                          } else {
-                                            prodColor = "#e2e8f0";
-                                            prodBg = "rgba(148, 163, 184, 0.18)";
-                                            prodBorder = "rgba(148, 163, 184, 0.4)";
-                                          }
-                                        }
-                                      } else if (daysUntilProd === 1) {
-                                        prodLabel = "jutro prod.";
-                                        if (!isPickedUp) {
-                                          prodColor = "#fbbf24";
-                                          prodBg = "rgba(245, 158, 11, 0.18)";
-                                          prodBorder = "rgba(245, 158, 11, 0.45)";
-                                        }
-                                      } else if (daysUntilProd === 0) {
-                                        prodLabel = "produkcja dziś";
-                                        if (!isPickedUp) {
-                                          prodColor = "#fbbf24";
-                                          prodBg = "rgba(245, 158, 11, 0.2)";
-                                          prodBorder = "rgba(245, 158, 11, 0.5)";
-                                        }
-                                      } else {
-                                        const overdue = Math.abs(daysUntilProd);
-                                        prodLabel = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
-                                        if (!isPickedUp) {
-                                          prodColor = "#fca5a5";
-                                          prodBg = "rgba(239, 68, 68, 0.18)";
-                                          prodBorder = "rgba(248, 113, 113, 0.45)";
-                                        }
-                                      }
-                                    } else {
-                                      prodLabel = "brak daty prod.";
-                                    }
-
-                                    if (!prodLabel) return null;
+                                    const prodMeta = getProductionBadgeMeta(
+                                      earliestProdStart,
+                                      true,
+                                      isPickedUp
+                                    );
+                                    if (!prodMeta) return null;
 
                                     return (
                                       <div
@@ -781,28 +740,24 @@ function DashboardExpandableCard({
                                         }}
                                       >
                                         <span
-                                          title={
-                                            earliestProdStart
-                                              ? `Start produkcji etapu: ${formatFullDatePl(earliestProdStart)}`
-                                              : "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie"
-                                          }
+                                          title={prodMeta.title}
                                           style={{
                                             display: "inline-flex",
                                             alignItems: "center",
                                             gap: 5,
-                                            padding: isProminent ? "3px 9px" : "2px 7px",
+                                            padding: prodMeta.isProminent ? "3px 9px" : "2px 7px",
                                             borderRadius: 6,
-                                            fontSize: isProminent ? 12 : 11,
-                                            fontWeight: isProminent ? 700 : 500,
+                                            fontSize: prodMeta.isProminent ? 12 : 11,
+                                            fontWeight: prodMeta.isProminent ? 700 : 500,
                                             lineHeight: 1.35,
-                                            color: prodColor,
-                                            background: prodBg,
-                                            border: `1px solid ${prodBorder}`,
+                                            color: prodMeta.color,
+                                            background: prodMeta.bg,
+                                            border: `1px solid ${prodMeta.border}`,
                                             whiteSpace: "nowrap",
                                           }}
                                         >
                                           <Clock size={12} style={{ flexShrink: 0 }} />
-                                          {prodLabel}
+                                          {prodMeta.label}
                                         </span>
                                       </div>
                                     );
