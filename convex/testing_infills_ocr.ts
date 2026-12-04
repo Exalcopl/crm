@@ -22,7 +22,7 @@ export const _runInfillsOcrTest = internalMutation({
     let createdOrderId: Id<"orders"> | null = null;
 
     try {
-      // 1. Save OCR version with wypelnienia.wystepuja = true
+      // 1. Save OCR version with wypelnienia.lista (multiple distinct items)
       const version1Id = await saveOcrVersionCore(ctx, {
         quoteId,
         fileItemId: `file-1-${tag}`,
@@ -44,7 +44,10 @@ export const _runInfillsOcrTest = internalMutation({
         additionalData: {
           wypelnienia: {
             wystepuja: true,
-            szczegoly: "44.2/16Ar/4T Ug=1.1; Panel aluminiowy 40mm RAL 7016",
+            lista: [
+              { opis: "44.2/16Ar/4T Ug=1.1 (szyba zespolona)", pozycje_lp: [1] },
+              { opis: "Panel aluminiowy 40mm RAL 7016", pozycje_lp: [2] },
+            ],
           },
         },
       });
@@ -52,12 +55,17 @@ export const _runInfillsOcrTest = internalMutation({
       let quote = await ctx.db.get(quoteId);
       if (
         quote?.requiresInfills !== true ||
-        quote.infillsDetails !== "44.2/16Ar/4T Ug=1.1; Panel aluminiowy 40mm RAL 7016"
+        !quote.infillsItems ||
+        quote.infillsItems.length !== 2 ||
+        quote.infillsItems[0].description !== "44.2/16Ar/4T Ug=1.1 (szyba zespolona)" ||
+        quote.infillsItems[0].itemLps?.[0] !== 1 ||
+        quote.infillsItems[1].description !== "Panel aluminiowy 40mm RAL 7016" ||
+        quote.infillsItems[1].itemLps?.[0] !== 2
       ) {
-        throw new Error("Flaga requiresInfills lub infillsDetails nie została zapisana na wycenie po OCR.");
+        throw new Error("Tablica infillsItems wraz z itemLps nie została poprawnie zapisana na wycenie po OCR.");
       }
 
-      // 2. Second file without infills must NOT overwrite existing true
+      // 2. Second file without infills must NOT overwrite existing true / infillsItems
       await saveOcrVersionCore(ctx, {
         quoteId,
         fileItemId: `file-2-${tag}`,
@@ -79,14 +87,14 @@ export const _runInfillsOcrTest = internalMutation({
         additionalData: {
           wypelnienia: {
             wystepuja: false,
-            szczegoly: null,
+            lista: [],
           },
         },
       });
 
       quote = await ctx.db.get(quoteId);
-      if (quote?.requiresInfills !== true) {
-        throw new Error("Drugi plik bez wypełnień nie powinien nadpisywać requiresInfills=true.");
+      if (quote?.requiresInfills !== true || quote.infillsItems?.length !== 2) {
+        throw new Error("Drugi plik bez wypełnień nie powinien nadpisywać requiresInfills=true ani infillsItems.");
       }
 
       // 3. Convert quote to order and verify propagation
@@ -99,9 +107,14 @@ export const _runInfillsOcrTest = internalMutation({
       const order = await ctx.db.get(createdOrderId);
       if (
         order?.requiresInfills !== true ||
-        order.infillsDetails !== "44.2/16Ar/4T Ug=1.1; Panel aluminiowy 40mm RAL 7016"
+        !order.infillsItems ||
+        order.infillsItems.length !== 2 ||
+        order.infillsItems[0].id !== "infill-1" ||
+        order.infillsItems[0].itemLps?.[0] !== 1 ||
+        order.infillsItems[1].id !== "infill-2" ||
+        order.infillsItems[1].itemLps?.[0] !== 2
       ) {
-        throw new Error("Flaga requiresInfills lub infillsDetails nie została przekazana do zlecenia przy konwersji.");
+        throw new Error("Tablica infillsItems (z itemLps) nie została przekazana do zlecenia przy konwersji.");
       }
 
       return { ok: true };

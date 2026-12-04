@@ -263,6 +263,15 @@ export default defineSchema({
     paintShopDetails: v.optional(v.string()),
     requiresInfills: v.optional(v.boolean()),
     infillsDetails: v.optional(v.string()),
+    infillsItems: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          description: v.string(),
+          itemLps: v.optional(v.array(v.number())),
+        })
+      )
+    ),
     publicUploadToken: v.optional(v.string()),
     publicUploadTokenExpiresAt: v.optional(v.number()),
     sharepoint: v.optional(
@@ -655,6 +664,19 @@ export default defineSchema({
     paintShopPickedUpAt: v.optional(v.number()),    // timestamp potwierdzenia odbioru
     requiresInfills: v.optional(v.boolean()),
     infillsDetails: v.optional(v.string()),
+    infillsItems: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          description: v.string(),
+          itemLps: v.optional(v.array(v.number())),
+          orderDate: v.optional(v.string()),       // YYYY-MM-DD (data zamówienia wypełnienia)
+          pickupDate: v.optional(v.string()),      // YYYY-MM-DD (termin odbioru wypełnienia)
+          pickedUp: v.optional(v.boolean()),       // czy potwierdzono odbiór wypełnienia
+          pickedUpAt: v.optional(v.number()),      // timestamp potwierdzenia odbioru wypełnienia
+        })
+      )
+    ),
     infillsOrderDate: v.optional(v.string()),       // YYYY-MM-DD (data zamówienia wypełnień)
     infillsPickupDate: v.optional(v.string()),      // YYYY-MM-DD (termin odbioru wypełnień)
     infillsPickedUp: v.optional(v.boolean()),       // czy potwierdzono odbiór wypełnień

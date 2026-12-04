@@ -115,25 +115,80 @@ export async function saveOcrVersionCore(
   }
 
   const wypelnienia = (args.additionalData as Record<string, unknown> | undefined)?.wypelnienia as
-    | { wystepuja?: boolean | null; szczegoly?: string | null }
+    | { wystepuja?: boolean | null; lista?: unknown; szczegoly?: string | null }
     | undefined;
-  if (wypelnienia && typeof wypelnienia.wystepuja === "boolean") {
-    const quote = await ctx.db.get(args.quoteId);
-    if (quote) {
-      const details =
-        typeof wypelnienia.szczegoly === "string" && wypelnienia.szczegoly.trim()
-          ? wypelnienia.szczegoly.trim()
-          : undefined;
-      if (wypelnienia.wystepuja === true) {
-        await ctx.db.patch(args.quoteId, {
-          requiresInfills: true,
-          ...(details ? { infillsDetails: details } : {}),
-        });
-      } else if (quote.requiresInfills === undefined) {
-        await ctx.db.patch(args.quoteId, {
-          requiresInfills: false,
-          ...(details ? { infillsDetails: details } : {}),
-        });
+  if (wypelnienia) {
+    const parsedEntries: Array<{ description: string; itemLps: number[] }> = [];
+    if (Array.isArray(wypelnienia.lista)) {
+      for (const entry of wypelnienia.lista) {
+        if (typeof entry === "string") {
+          const trimmed = entry.trim();
+          if (trimmed) parsedEntries.push({ description: trimmed, itemLps: [] });
+        } else if (entry && typeof entry === "object") {
+          const obj = entry as { opis?: unknown; description?: unknown; pozycje_lp?: unknown; itemLps?: unknown };
+          const descRaw = typeof obj.opis === "string" ? obj.opis : typeof obj.description === "string" ? obj.description : "";
+          const trimmed = descRaw.trim();
+          if (!trimmed) continue;
+          const rawLps = Array.isArray(obj.pozycje_lp)
+            ? obj.pozycje_lp
+            : Array.isArray(obj.itemLps)
+              ? obj.itemLps
+              : [];
+          const cleanLps = Array.from(
+            new Set(
+              rawLps
+                .map((n) => (typeof n === "number" ? n : Number(n)))
+                .filter((n) => Number.isInteger(n) && n > 0)
+            )
+          ).sort((a, b) => a - b);
+          parsedEntries.push({ description: trimmed, itemLps: cleanLps });
+        }
+      }
+    } else if (typeof wypelnienia.szczegoly === "string" && wypelnienia.szczegoly.trim()) {
+      for (const part of wypelnienia.szczegoly.split(/[;\n]+/)) {
+        const trimmed = part.trim();
+        if (trimmed) parsedEntries.push({ description: trimmed, itemLps: [] });
+      }
+    }
+
+    // Merge duplicates by description while combining itemLps
+    const mergedMap = new Map<string, number[]>();
+    for (const entry of parsedEntries) {
+      const existing = mergedMap.get(entry.description) ?? [];
+      mergedMap.set(
+        entry.description,
+        Array.from(new Set([...existing, ...entry.itemLps])).sort((a, b) => a - b)
+      );
+    }
+
+    const uniqueEntries = Array.from(mergedMap.entries());
+    const hasInfills = wypelnienia.wystepuja === true || uniqueEntries.length > 0;
+
+    if (hasInfills || typeof wypelnienia.wystepuja === "boolean") {
+      const quote = await ctx.db.get(args.quoteId);
+      if (quote) {
+        if (hasInfills) {
+          const items = uniqueEntries.map(([description, itemLps], idx) => ({
+            id: `infill-${idx + 1}`,
+            description,
+            ...(itemLps.length > 0 ? { itemLps } : {}),
+          }));
+          const details =
+            uniqueEntries.length > 0
+              ? uniqueEntries.map(([desc]) => desc).join("; ")
+              : typeof wypelnienia.szczegoly === "string" && wypelnienia.szczegoly.trim()
+                ? wypelnienia.szczegoly.trim()
+                : undefined;
+          await ctx.db.patch(args.quoteId, {
+            requiresInfills: true,
+            ...(details ? { infillsDetails: details } : {}),
+            ...(items.length > 0 ? { infillsItems: items } : {}),
+          });
+        } else if (quote.requiresInfills === undefined) {
+          await ctx.db.patch(args.quoteId, {
+            requiresInfills: false,
+          });
+        }
       }
     }
   }

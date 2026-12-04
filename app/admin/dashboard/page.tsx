@@ -10,6 +10,8 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import {
   Calendar,
   Check,
+  ChevronDown,
+  ChevronRight,
   Info,
   RotateCcw,
   X,
@@ -26,6 +28,31 @@ interface TrackingItem {
   pickupDate?: string;
   pickedUp?: boolean;
   pickedUpAt?: number;
+}
+
+interface InfillStageBadge {
+  _id: string;
+  name: string;
+  color: string;
+}
+
+interface InfillItemView {
+  id: string;
+  description: string;
+  itemLps?: number[];
+  orderDate?: string;
+  pickupDate?: string;
+  pickedUp?: boolean;
+  pickedUpAt?: number;
+  stages?: InfillStageBadge[];
+  inBacklog?: boolean;
+}
+
+interface InfillOrderView {
+  _id: Id<"orders">;
+  orderNumber: string;
+  clientName: string;
+  infillsItems: InfillItemView[];
 }
 
 interface DashboardTrackingCardProps {
@@ -585,12 +612,736 @@ function DashboardTrackingCard({
   );
 }
 
+function DashboardInfillsCard({
+  orders,
+  onSaveItemDates,
+  onToggleItemPickedUp,
+}: {
+  orders: InfillOrderView[] | undefined;
+  onSaveItemDates: (
+    orderId: Id<"orders">,
+    itemId: string,
+    orderDate: string | null,
+    pickupDate: string | null
+  ) => Promise<void>;
+  onToggleItemPickedUp: (
+    orderId: Id<"orders">,
+    itemId: string,
+    nextVal: boolean
+  ) => Promise<void>;
+}) {
+  const [filter, setFilter] = useState<StatusFilter>("pending");
+  const [collapsedOrderIds, setCollapsedOrderIds] = useState<Record<string, boolean>>({});
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [draftOrderDate, setDraftOrderDate] = useState("");
+  const [draftPickupDate, setDraftPickupDate] = useState("");
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [hoveredItemKey, setHoveredItemKey] = useState<string | null>(null);
+
+  const ordersList = useMemo(() => orders ?? [], [orders]);
+
+  const counts = useMemo(() => {
+    let total = 0;
+    let pickedUp = 0;
+    for (const o of ordersList) {
+      for (const it of o.infillsItems) {
+        total += 1;
+        if (it.pickedUp) pickedUp += 1;
+      }
+    }
+    return { total, pickedUp, pending: total - pickedUp };
+  }, [ordersList]);
+
+  const filteredOrders = useMemo(() => {
+    return ordersList
+      .map((o) => {
+        const matchingItems = o.infillsItems.filter((it) => {
+          if (filter === "pending" && it.pickedUp) return false;
+          if (filter === "picked_up" && !it.pickedUp) return false;
+          return true;
+        });
+        const totalInOrder = o.infillsItems.length;
+        const pickedInOrder = o.infillsItems.filter((it) => Boolean(it.pickedUp)).length;
+        return {
+          ...o,
+          visibleItems: matchingItems,
+          totalInOrder,
+          pickedInOrder,
+        };
+      })
+      .filter((o) => o.visibleItems.length > 0);
+  }, [ordersList, filter]);
+
+  const visibleItemsCount = useMemo(
+    () => filteredOrders.reduce((acc, o) => acc + o.visibleItems.length, 0),
+    [filteredOrders]
+  );
+
+  function toggleCollapse(orderId: string) {
+    setCollapsedOrderIds((prev) => ({
+      ...prev,
+      [orderId]: !prev[orderId],
+    }));
+  }
+
+  function openDateEditor(orderId: Id<"orders">, item: InfillItemView) {
+    const key = `${orderId}:${item.id}`;
+    setEditingKey(key);
+    setDraftOrderDate(item.orderDate || todayIso());
+    setDraftPickupDate(item.pickupDate || item.orderDate || todayIso());
+  }
+
+  async function handleSaveDates(orderId: Id<"orders">, itemId: string) {
+    if (draftOrderDate && draftPickupDate && draftOrderDate > draftPickupDate) {
+      toast.error("Data zamówienia wypełnienia nie może być późniejsza niż termin odbioru.");
+      return;
+    }
+    const key = `${orderId}:${itemId}`;
+    setBusyKey(key);
+    try {
+      await onSaveItemDates(orderId, itemId, draftOrderDate || null, draftPickupDate || null);
+      toast.success("Zapisano terminy wypełnienia");
+      setEditingKey(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd zapisu terminów");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleTogglePickedUp(
+    orderId: Id<"orders">,
+    itemId: string,
+    nextVal: boolean
+  ) {
+    const key = `${orderId}:${itemId}`;
+    setBusyKey(key);
+    try {
+      await onToggleItemPickedUp(orderId, itemId, nextVal);
+      toast.success(
+        nextVal ? "Potwierdzono odbiór wypełnienia" : "Cofnięto potwierdzenie odbioru wypełnienia"
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji odbioru");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <section
+      style={{
+        width: "100%",
+        maxWidth: 720,
+        background: "#11161d",
+        border: "1px solid rgba(255, 255, 255, 0.07)",
+        borderRadius: 10,
+        overflow: "hidden",
+      }}
+    >
+      {/* Minimal Header */}
+      <div
+        style={{
+          padding: "12px 16px",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: "#38bdf8",
+              }}
+            />
+            <span
+              style={{
+                fontSize: 13.5,
+                fontWeight: 600,
+                color: "#f0f6fc",
+                letterSpacing: "-0.01em",
+              }}
+            >
+              Wypełnienia
+            </span>
+            <span style={{ fontSize: 12, color: "#6e7681" }}>
+              {visibleItemsCount}
+            </span>
+          </div>
+
+          {/* Minimal Segmented Filter */}
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 2,
+              padding: 2,
+              borderRadius: 7,
+              background: "rgba(255, 255, 255, 0.03)",
+            }}
+          >
+            {(
+              [
+                { id: "pending", label: "Do realizacji", count: counts.pending },
+                { id: "picked_up", label: "Odebrane", count: counts.pickedUp },
+                { id: "all", label: "Wszystkie", count: counts.total },
+              ] as Array<{ id: StatusFilter; label: string; count: number }>
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  style={{
+                    padding: "3px 9px",
+                    borderRadius: 5,
+                    border: "none",
+                    fontSize: 11.5,
+                    fontWeight: active ? 600 : 500,
+                    cursor: "pointer",
+                    background: active ? "rgba(255, 255, 255, 0.09)" : "transparent",
+                    color: active ? "#f0f6fc" : "#8b949e",
+                    transition: "background 0.12s, color 0.12s",
+                  }}
+                >
+                  {tab.label}
+                  <span style={{ marginLeft: 5, opacity: 0.6, fontSize: 10.5 }}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Expandable Orders -> Individual Infill Objects */}
+      {orders === undefined ? (
+        <div style={{ padding: "28px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+          Ładowanie…
+        </div>
+      ) : filteredOrders.length === 0 ? (
+        <div style={{ padding: "28px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+          {ordersList.length === 0 ? "Brak zleceń z wypełnieniami." : "Brak pasujących wypełnień."}
+        </div>
+      ) : (
+        <div>
+          {filteredOrders.map((order, orderIdx) => {
+            const isCollapsed = Boolean(collapsedOrderIds[order._id]);
+            const allOrderPicked = order.pickedInOrder === order.totalInOrder;
+
+            return (
+              <div
+                key={order._id}
+                style={{
+                  borderTop: orderIdx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
+                }}
+              >
+                {/* Order Group Header (clickable to expand/collapse) */}
+                <div
+                  onClick={() => toggleCollapse(order._id)}
+                  style={{
+                    padding: "9px 16px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    background: "rgba(255, 255, 255, 0.02)",
+                    cursor: "pointer",
+                    userSelect: "none",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        color: "#6e7681",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                    </span>
+                    <Link
+                      href={`/admin/zlecenia/${order._id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        fontFamily: "var(--mono)",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: "#8b949e",
+                        textDecoration: "none",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {order.orderNumber}
+                    </Link>
+                    <Link
+                      href={`/admin/zlecenia/${order._id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        color: allOrderPicked ? "#8b949e" : "#e6edf3",
+                        textDecoration: "none",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {order.clientName}
+                    </Link>
+                  </div>
+
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 500,
+                      color: allOrderPicked ? "#34d399" : "#8b949e",
+                      background: allOrderPicked
+                        ? "rgba(16, 185, 129, 0.08)"
+                        : "rgba(255, 255, 255, 0.04)",
+                      border: `1px solid ${
+                        allOrderPicked
+                          ? "rgba(52, 211, 153, 0.25)"
+                          : "rgba(255, 255, 255, 0.06)"
+                      }`,
+                      borderRadius: 999,
+                      padding: "2px 8px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {order.pickedInOrder}/{order.totalInOrder} odebrane
+                  </span>
+                </div>
+
+                {/* Expanded Individual Infill Items */}
+                {!isCollapsed && (
+                  <div>
+                    {order.visibleItems.map((item) => {
+                      const itemKey = `${order._id}:${item.id}`;
+                      const isEditing = editingKey === itemKey;
+                      const isBusy = busyKey === itemKey;
+                      const isPickedUp = Boolean(item.pickedUp);
+                      const isHovered = hoveredItemKey === itemKey;
+                      const hasAnyDate = Boolean(item.orderDate || item.pickupDate);
+
+                      return (
+                        <div
+                          key={item.id}
+                          onMouseEnter={() => setHoveredItemKey(itemKey)}
+                          onMouseLeave={() =>
+                            setHoveredItemKey((prev) => (prev === itemKey ? null : prev))
+                          }
+                          style={{
+                            borderTop: "1px solid rgba(255, 255, 255, 0.04)",
+                            background: isHovered ? "rgba(255, 255, 255, 0.025)" : "transparent",
+                            transition: "background 0.12s",
+                          }}
+                        >
+                          <div
+                            style={{
+                              padding: "10px 16px 10px 26px",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 14,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            {/* Prominent Infill Description */}
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "flex-start",
+                                gap: 10,
+                                minWidth: 200,
+                                flex: 1,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: 3,
+                                  minHeight: 18,
+                                  alignSelf: "stretch",
+                                  borderRadius: 2,
+                                  background: isPickedUp
+                                    ? "rgba(52, 211, 153, 0.45)"
+                                    : "rgba(56, 189, 248, 0.65)",
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 5,
+                                  minWidth: 0,
+                                  flex: 1,
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontSize: 13,
+                                    fontWeight: 500,
+                                    lineHeight: 1.4,
+                                    color: isPickedUp ? "#8b949e" : "#f0f6fc",
+                                    textDecoration: isPickedUp ? "line-through" : "none",
+                                    wordBreak: "break-word",
+                                  }}
+                                >
+                                  {item.description}
+                                </span>
+                                {((item.stages && item.stages.length > 0) || item.inBacklog) && (
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      flexWrap: "wrap",
+                                      alignItems: "center",
+                                      gap: 5,
+                                    }}
+                                  >
+                                    {item.stages?.map((stage) => (
+                                      <span
+                                        key={stage._id}
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 5,
+                                          padding: "1px 7px",
+                                          borderRadius: 999,
+                                          fontSize: 10.5,
+                                          fontWeight: 600,
+                                          lineHeight: 1.5,
+                                          color: stage.color,
+                                          background: `${stage.color}1a`,
+                                          border: `1px solid ${stage.color}44`,
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        <span
+                                          style={{
+                                            width: 5,
+                                            height: 5,
+                                            borderRadius: "50%",
+                                            background: stage.color,
+                                            flexShrink: 0,
+                                          }}
+                                        />
+                                        {stage.name}
+                                      </span>
+                                    ))}
+                                    {item.inBacklog && (!item.stages || item.stages.length === 0) && (
+                                      <span
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 5,
+                                          padding: "1px 7px",
+                                          borderRadius: 999,
+                                          fontSize: 10.5,
+                                          fontWeight: 500,
+                                          lineHeight: 1.5,
+                                          color: "#8b949e",
+                                          background: "rgba(255, 255, 255, 0.04)",
+                                          border: "1px solid rgba(255, 255, 255, 0.09)",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        Backlog
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Per-Infill Date Trigger & Pickup Action */}
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 10,
+                                flexShrink: 0,
+                              }}
+                            >
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                title="Ustaw lub zmień datę zamówienia i odbioru wypełnienia"
+                                onClick={() =>
+                                  isEditing ? setEditingKey(null) : openDateEditor(order._id, item)
+                                }
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  padding: "4px 9px",
+                                  borderRadius: 6,
+                                  border: `1px solid ${
+                                    isEditing ? "rgba(255,255,255,0.18)" : "transparent"
+                                  }`,
+                                  background: isEditing
+                                    ? "rgba(255, 255, 255, 0.06)"
+                                    : hasAnyDate
+                                      ? "rgba(255, 255, 255, 0.03)"
+                                      : "transparent",
+                                  color: hasAnyDate ? "#c9d1d9" : "#6e7681",
+                                  fontSize: 12,
+                                  fontWeight: 500,
+                                  cursor: isBusy ? "not-allowed" : "pointer",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                <Calendar size={13} style={{ opacity: 0.7 }} />
+                                {hasAnyDate ? (
+                                  <span>
+                                    {formatShortDate(item.orderDate)}
+                                    <span style={{ margin: "0 5px", color: "#484f58" }}>→</span>
+                                    {formatShortDate(item.pickupDate)}
+                                  </span>
+                                ) : (
+                                  <span>Ustaw termin</span>
+                                )}
+                              </button>
+
+                              {isPickedUp ? (
+                                <div
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 5,
+                                      fontSize: 12,
+                                      fontWeight: 500,
+                                      color: "#34d399",
+                                      padding: "4px 6px",
+                                    }}
+                                  >
+                                    <Check size={13} />
+                                    <span>
+                                      Odebrano
+                                      {item.pickedUpAt
+                                        ? ` · ${new Date(item.pickedUpAt).toLocaleDateString("pl-PL", { day: "2-digit", month: "2-digit" })}`
+                                        : ""}
+                                    </span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    title="Cofnij potwierdzenie odbioru"
+                                    onClick={() =>
+                                      void handleTogglePickedUp(order._id, item.id, false)
+                                    }
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      width: 24,
+                                      height: 24,
+                                      borderRadius: 5,
+                                      border: "none",
+                                      background: "transparent",
+                                      color: "#6e7681",
+                                      cursor: isBusy ? "not-allowed" : "pointer",
+                                    }}
+                                  >
+                                    <RotateCcw size={12} />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleTogglePickedUp(order._id, item.id, true)
+                                  }
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 5,
+                                    padding: "4px 10px",
+                                    borderRadius: 6,
+                                    border: "1px solid rgba(52, 211, 153, 0.3)",
+                                    background: "rgba(16, 185, 129, 0.08)",
+                                    color: "#34d399",
+                                    fontSize: 12,
+                                    fontWeight: 500,
+                                    cursor: isBusy ? "not-allowed" : "pointer",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  <Check size={13} />
+                                  <span>Potwierdź odbiór</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Per-Infill Inline Date Editor */}
+                          {isEditing && (
+                            <div
+                              style={{
+                                padding: "8px 16px 12px 39px",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "flex-end",
+                                gap: 10,
+                                flexWrap: "wrap",
+                                background: "rgba(255, 255, 255, 0.015)",
+                              }}
+                            >
+                              <label
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  fontSize: 11.5,
+                                  color: "#8b949e",
+                                }}
+                              >
+                                <span>Zamówiono</span>
+                                <input
+                                  type="date"
+                                  value={draftOrderDate}
+                                  onClick={(e) => {
+                                    try {
+                                      (e.currentTarget as HTMLInputElement).showPicker?.();
+                                    } catch {}
+                                  }}
+                                  onChange={(e) => {
+                                    const v = e.target.value;
+                                    setDraftOrderDate(v);
+                                    if (draftPickupDate && v && draftPickupDate < v) {
+                                      setDraftPickupDate(v);
+                                    }
+                                  }}
+                                  style={{
+                                    background: "#0d1117",
+                                    border: "1px solid rgba(255, 255, 255, 0.1)",
+                                    color: "#e6edf3",
+                                    borderRadius: 5,
+                                    padding: "3px 7px",
+                                    fontSize: 12,
+                                    colorScheme: "dark",
+                                    cursor: "pointer",
+                                  }}
+                                />
+                              </label>
+
+                              <label
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  fontSize: 11.5,
+                                  color: "#8b949e",
+                                }}
+                              >
+                                <span>Odbiór</span>
+                                <input
+                                  type="date"
+                                  value={draftPickupDate}
+                                  onClick={(e) => {
+                                    try {
+                                      (e.currentTarget as HTMLInputElement).showPicker?.();
+                                    } catch {}
+                                  }}
+                                  onChange={(e) => setDraftPickupDate(e.target.value)}
+                                  style={{
+                                    background: "#0d1117",
+                                    border: "1px solid rgba(255, 255, 255, 0.1)",
+                                    color: "#e6edf3",
+                                    borderRadius: 5,
+                                    padding: "3px 7px",
+                                    fontSize: 12,
+                                    colorScheme: "dark",
+                                    cursor: "pointer",
+                                  }}
+                                />
+                              </label>
+
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleSaveDates(order._id, item.id)}
+                                style={{
+                                  padding: "4px 10px",
+                                  borderRadius: 5,
+                                  border: "1px solid rgba(255, 255, 255, 0.14)",
+                                  background: "#f0f6fc",
+                                  color: "#0d1117",
+                                  fontSize: 11.5,
+                                  fontWeight: 600,
+                                  cursor: isBusy ? "not-allowed" : "pointer",
+                                }}
+                              >
+                                Zapisz
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                title="Anuluj"
+                                onClick={() => setEditingKey(null)}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  width: 24,
+                                  height: 24,
+                                  borderRadius: 5,
+                                  border: "none",
+                                  background: "transparent",
+                                  color: "#8b949e",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function DashboardPage() {
   const paintShopOrders = useQuery(api.orders.listPaintShopOrders);
   const updatePaintShopSchedule = useMutation(api.orders.updatePaintShopSchedule);
 
   const infillsOrders = useQuery(api.orders.listInfillsOrders);
-  const updateInfillsSchedule = useMutation(api.orders.updateInfillsSchedule);
+  const updateInfillItemSchedule = useMutation(api.orders.updateInfillItemSchedule);
 
   const paintShopItems = useMemo<TrackingItem[] | undefined>(() => {
     if (!paintShopOrders) return undefined;
@@ -605,20 +1356,6 @@ export default function DashboardPage() {
       pickedUpAt: o.paintShopPickedUpAt,
     }));
   }, [paintShopOrders]);
-
-  const infillsItems = useMemo<TrackingItem[] | undefined>(() => {
-    if (!infillsOrders) return undefined;
-    return infillsOrders.map((o) => ({
-      _id: o._id,
-      orderNumber: o.orderNumber,
-      clientName: o.clientName,
-      details: o.infillsDetails,
-      startDate: o.infillsOrderDate,
-      pickupDate: o.infillsPickupDate,
-      pickedUp: o.infillsPickedUp,
-      pickedUpAt: o.infillsPickedUpAt,
-    }));
-  }, [infillsOrders]);
 
   return (
     <main className="fluent-content">
@@ -658,29 +1395,21 @@ export default function DashboardPage() {
           }}
         />
 
-        <DashboardTrackingCard
-          title="Wypełnienia"
-          accentColor="#38bdf8"
-          items={infillsItems}
-          startLabel="Zamówiono"
-          pickupLabel="Odbiór"
-          dateTriggerTitle="Ustaw lub zmień datę zamówienia i odbioru wypełnień"
-          emptyText="Brak zleceń z wypełnieniami."
-          invalidDatesError="Data zamówienia wypełnień nie może być późniejsza niż termin odbioru."
-          savedDatesSuccess="Zapisano terminy wypełnień"
-          pickedUpSuccess="Potwierdzono odbiór wypełnień"
-          undoPickedUpSuccess="Cofnięto potwierdzenie odbioru wypełnień"
-          onSaveDates={async (orderId, orderDate, pickupDate) => {
-            await updateInfillsSchedule({
+        <DashboardInfillsCard
+          orders={infillsOrders}
+          onSaveItemDates={async (orderId, itemId, orderDate, pickupDate) => {
+            await updateInfillItemSchedule({
               id: orderId,
-              infillsOrderDate: orderDate,
-              infillsPickupDate: pickupDate,
+              itemId,
+              orderDate,
+              pickupDate,
             });
           }}
-          onTogglePickedUp={async (orderId, nextVal) => {
-            await updateInfillsSchedule({
+          onToggleItemPickedUp={async (orderId, itemId, nextVal) => {
+            await updateInfillItemSchedule({
               id: orderId,
-              infillsPickedUp: nextVal,
+              itemId,
+              pickedUp: nextVal,
             });
           }}
         />

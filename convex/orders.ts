@@ -211,18 +211,76 @@ export async function convertQuoteToOrderCore(
       : undefined);
 
   const versionWypelnienia = (version?.additionalData as Record<string, unknown> | undefined)?.wypelnienia as
-    | { wystepuja?: boolean | null; szczegoly?: string | null }
+    | { wystepuja?: boolean | null; lista?: unknown; szczegoly?: string | null }
     | undefined;
+  const versionInfillsParsed: Array<{ description: string; itemLps: number[] }> = [];
+  if (Array.isArray(versionWypelnienia?.lista)) {
+    for (const entry of versionWypelnienia.lista) {
+      if (typeof entry === "string") {
+        const trimmed = entry.trim();
+        if (trimmed) versionInfillsParsed.push({ description: trimmed, itemLps: [] });
+      } else if (entry && typeof entry === "object") {
+        const obj = entry as { opis?: unknown; description?: unknown; pozycje_lp?: unknown; itemLps?: unknown };
+        const descRaw = typeof obj.opis === "string" ? obj.opis : typeof obj.description === "string" ? obj.description : "";
+        const trimmed = descRaw.trim();
+        if (!trimmed) continue;
+        const rawLps = Array.isArray(obj.pozycje_lp)
+          ? obj.pozycje_lp
+          : Array.isArray(obj.itemLps)
+            ? obj.itemLps
+            : [];
+        const cleanLps = Array.from(
+          new Set(
+            rawLps
+              .map((n) => (typeof n === "number" ? n : Number(n)))
+              .filter((n) => Number.isInteger(n) && n > 0)
+          )
+        ).sort((a, b) => a - b);
+        versionInfillsParsed.push({ description: trimmed, itemLps: cleanLps });
+      }
+    }
+  } else if (typeof versionWypelnienia?.szczegoly === "string" && versionWypelnienia.szczegoly.trim()) {
+    for (const part of versionWypelnienia.szczegoly.split(/[;\n]+/)) {
+      const trimmed = part.trim();
+      if (trimmed) versionInfillsParsed.push({ description: trimmed, itemLps: [] });
+    }
+  }
+  const versionInfillsMerged = new Map<string, number[]>();
+  for (const entry of versionInfillsParsed) {
+    const existing = versionInfillsMerged.get(entry.description) ?? [];
+    versionInfillsMerged.set(
+      entry.description,
+      Array.from(new Set([...existing, ...entry.itemLps])).sort((a, b) => a - b)
+    );
+  }
+  const effectiveInfillsItems =
+    quote.infillsItems && quote.infillsItems.length > 0
+      ? quote.infillsItems.map((it) => ({
+          id: it.id,
+          description: it.description,
+          ...(it.itemLps && it.itemLps.length > 0 ? { itemLps: it.itemLps } : {}),
+        }))
+      : versionInfillsMerged.size > 0
+        ? Array.from(versionInfillsMerged.entries()).map(([description, itemLps], idx) => ({
+            id: `infill-${idx + 1}`,
+            description,
+            ...(itemLps.length > 0 ? { itemLps } : {}),
+          }))
+        : undefined;
   const effectiveRequiresInfills =
     quote.requiresInfills ??
-    (typeof versionWypelnienia?.wystepuja === "boolean"
-      ? versionWypelnienia.wystepuja
-      : undefined);
+    (effectiveInfillsItems && effectiveInfillsItems.length > 0
+      ? true
+      : typeof versionWypelnienia?.wystepuja === "boolean"
+        ? versionWypelnienia.wystepuja
+        : undefined);
   const effectiveInfillsDetails =
     quote.infillsDetails ??
-    (typeof versionWypelnienia?.szczegoly === "string" && versionWypelnienia.szczegoly.trim()
-      ? versionWypelnienia.szczegoly.trim()
-      : undefined);
+    (effectiveInfillsItems && effectiveInfillsItems.length > 0
+      ? effectiveInfillsItems.map((it) => it.description).join("; ")
+      : typeof versionWypelnienia?.szczegoly === "string" && versionWypelnienia.szczegoly.trim()
+        ? versionWypelnienia.szczegoly.trim()
+        : undefined);
 
   const orderId = await ctx.db.insert("orders", {
     quoteId: args.quoteId,
@@ -246,6 +304,7 @@ export async function convertQuoteToOrderCore(
     paintShopDetails: effectivePaintShopDetails,
     requiresInfills: effectiveRequiresInfills,
     infillsDetails: effectiveInfillsDetails,
+    infillsItems: effectiveInfillsItems,
     ownerId: quote.ownerId || undefined,
     customLabel: quote.customLabel || undefined,
     groupId: quote.groupId || undefined,
@@ -1585,6 +1644,128 @@ export const updatePaintShopSchedule = mutation({
   },
 });
 
+export interface InfillItemDoc {
+  id: string;
+  description: string;
+  itemLps?: number[];
+  orderDate?: string;
+  pickupDate?: string;
+  pickedUp?: boolean;
+  pickedUpAt?: number;
+}
+
+export interface InfillStageBadge {
+  _id: string;
+  name: string;
+  color: string;
+}
+
+export function resolveInfillItemStages(
+  item: Pick<InfillItemDoc, "description" | "itemLps">,
+  orderItems: Array<{ lp: number; description: string }>,
+  orderStages: Array<{
+    _id: string;
+    name: string;
+    color?: string;
+    itemLps: number[];
+  }>
+): { stages: InfillStageBadge[]; inBacklog: boolean } {
+  if (orderStages.length === 0) {
+    return { stages: [], inBacklog: false };
+  }
+
+  const toBadge = (s: { _id: string; name: string; color?: string }): InfillStageBadge => ({
+    _id: s._id,
+    name: s.name,
+    color: s.color || "#0ea5e9",
+  });
+
+  // 1. Primary: explicit itemLps stored on the infill item
+  if (item.itemLps && item.itemLps.length > 0) {
+    const lpSet = new Set(item.itemLps);
+    const matched = orderStages
+      .filter((st) => st.itemLps.some((lp) => lpSet.has(lp)))
+      .map(toBadge);
+    return {
+      stages: matched,
+      inBacklog: matched.length === 0,
+    };
+  }
+
+  // 2. Heuristic fallback for legacy infills without itemLps: match against order.items descriptions
+  const normalizedDesc = item.description.trim().toLowerCase();
+  const tokens = normalizedDesc
+    .split(/[\s,;()]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 4);
+
+  if (orderItems.length > 0 && (normalizedDesc.length >= 4 || tokens.length > 0)) {
+    const matchedLps = new Set<number>();
+    for (const orderItem of orderItems) {
+      const itemDesc = orderItem.description.toLowerCase();
+      if (itemDesc.includes(normalizedDesc)) {
+        matchedLps.add(orderItem.lp);
+      } else if (tokens.length > 0 && tokens.some((tok) => itemDesc.includes(tok))) {
+        matchedLps.add(orderItem.lp);
+      }
+    }
+    if (matchedLps.size > 0) {
+      const matched = orderStages
+        .filter((st) => st.itemLps.some((lp) => matchedLps.has(lp)))
+        .map(toBadge);
+      return {
+        stages: matched,
+        inBacklog: matched.length === 0,
+      };
+    }
+  }
+
+  // 3. Final fallback: if order has stages and infill couldn't be narrowed to specific lps, show order stages
+  return {
+    stages: orderStages.map(toBadge),
+    inBacklog: false,
+  };
+}
+
+function normalizeOrderInfillsItems(order: {
+  infillsItems?: InfillItemDoc[];
+  infillsDetails?: string;
+  infillsOrderDate?: string;
+  infillsPickupDate?: string;
+  infillsPickedUp?: boolean;
+  infillsPickedUpAt?: number;
+}): InfillItemDoc[] {
+  if (order.infillsItems && order.infillsItems.length > 0) {
+    return order.infillsItems;
+  }
+  const rawDetails = order.infillsDetails?.trim();
+  if (rawDetails) {
+    const parts = rawDetails
+      .split(/[;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const list = parts.length > 0 ? parts : [rawDetails];
+    return list.map((description, idx) => ({
+      id: `legacy-${idx + 1}`,
+      description,
+      orderDate: order.infillsOrderDate,
+      pickupDate: order.infillsPickupDate,
+      pickedUp: order.infillsPickedUp,
+      pickedUpAt: order.infillsPickedUpAt,
+    }));
+  }
+  return [
+    {
+      id: "legacy-1",
+      description: "Wypełnienie (brak szczegółowego opisu)",
+      orderDate: order.infillsOrderDate,
+      pickupDate: order.infillsPickupDate,
+      pickedUp: order.infillsPickedUp,
+      pickedUpAt: order.infillsPickedUpAt,
+    },
+  ];
+}
+
 export const listInfillsOrders = query({
   args: {},
   handler: async (ctx) => {
@@ -1595,41 +1776,172 @@ export const listInfillsOrders = query({
       .query("orders")
       .withIndex("by_requires_infills", (q) => q.eq("requiresInfills", true))
       .collect();
-    return infillsOrders
-      .filter((o) => o.archived !== true)
+
+    const activeOrders = infillsOrders.filter((o) => o.archived !== true);
+
+    const enriched = await Promise.all(
+      activeOrders.map(async (o) => {
+        const stagesDocs = await ctx.db
+          .query("orderProductionStages")
+          .withIndex("by_order_sort", (q) => q.eq("orderId", o._id))
+          .collect();
+        const sortedStages = stagesDocs
+          .sort((a, b) => a.order - b.order)
+          .map((s) => ({
+            _id: String(s._id),
+            name: s.name,
+            color: s.color,
+            itemLps: s.itemLps,
+          }));
+
+        const baseItems = normalizeOrderInfillsItems(o);
+        const orderItems = o.items ?? [];
+        const itemsWithStages = baseItems.map((it) => {
+          const { stages, inBacklog } = resolveInfillItemStages(it, orderItems, sortedStages);
+          return {
+            ...it,
+            stages,
+            inBacklog,
+          };
+        });
+
+        const allPickedUp =
+          itemsWithStages.length > 0 && itemsWithStages.every((it) => Boolean(it.pickedUp));
+        const earliestDate =
+          itemsWithStages
+            .filter((it) => !it.pickedUp)
+            .map((it) => it.pickupDate || it.orderDate || "")
+            .filter(Boolean)
+            .sort()[0] || "";
+
+        return {
+          _id: o._id,
+          _creationTime: o._creationTime,
+          createdAt: o.createdAt,
+          orderNumber: o.orderNumber,
+          status: o.status,
+          clientId: o.clientId,
+          clientName: o.clientName,
+          customLabel: o.customLabel,
+          requiresInfills: o.requiresInfills,
+          infillsDetails: o.infillsDetails,
+          infillsItems: itemsWithStages,
+          infillsPickedUp: allPickedUp,
+          deliveryDate: o.deliveryDate,
+          ownerId: o.ownerId,
+          _sortAllPicked: allPickedUp,
+          _sortDate: earliestDate,
+        };
+      })
+    );
+
+    return enriched
       .sort((a, b) => {
-        const aPicked = Boolean(a.infillsPickedUp);
-        const bPicked = Boolean(b.infillsPickedUp);
-        if (aPicked !== bPicked) return aPicked ? 1 : -1;
-
-        const aHasDate = Boolean(a.infillsPickupDate || a.infillsOrderDate);
-        const bHasDate = Boolean(b.infillsPickupDate || b.infillsOrderDate);
+        if (a._sortAllPicked !== b._sortAllPicked) return a._sortAllPicked ? 1 : -1;
+        const aHasDate = Boolean(a._sortDate);
+        const bHasDate = Boolean(b._sortDate);
         if (aHasDate !== bHasDate) return aHasDate ? 1 : -1;
-
-        const aDate = a.infillsPickupDate || a.infillsOrderDate || "";
-        const bDate = b.infillsPickupDate || b.infillsOrderDate || "";
-        if (aDate !== bDate) return aDate.localeCompare(bDate);
-
+        if (a._sortDate !== b._sortDate) return a._sortDate.localeCompare(b._sortDate);
         return b.createdAt - a.createdAt;
       })
-      .map((o) => ({
-        _id: o._id,
-        _creationTime: o._creationTime,
-        createdAt: o.createdAt,
-        orderNumber: o.orderNumber,
-        status: o.status,
-        clientId: o.clientId,
-        clientName: o.clientName,
-        customLabel: o.customLabel,
-        requiresInfills: o.requiresInfills,
-        infillsDetails: o.infillsDetails,
-        infillsOrderDate: o.infillsOrderDate,
-        infillsPickupDate: o.infillsPickupDate,
-        infillsPickedUp: o.infillsPickedUp,
-        infillsPickedUpAt: o.infillsPickedUpAt,
-        deliveryDate: o.deliveryDate,
-        ownerId: o.ownerId,
-      }));
+      .map(({ _sortAllPicked, _sortDate, ...rest }) => rest);
+  },
+});
+
+export async function updateInfillItemScheduleCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    itemId: string;
+    orderDate?: string | null;
+    pickupDate?: string | null;
+    pickedUp?: boolean;
+  },
+  userId: Id<"users"> | null
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  const currentItems = normalizeOrderInfillsItems(order);
+  const idx = currentItems.findIndex((it) => it.id === args.itemId);
+  if (idx === -1) throw new Error("Nie znaleziono wskazanego wypełnienia w zleceniu.");
+
+  const target = currentItems[idx];
+  const nextOrderDate =
+    args.orderDate === undefined
+      ? target.orderDate
+      : args.orderDate === null
+        ? undefined
+        : args.orderDate.trim() || undefined;
+  const nextPickupDate =
+    args.pickupDate === undefined
+      ? target.pickupDate
+      : args.pickupDate === null
+        ? undefined
+        : args.pickupDate.trim() || undefined;
+
+  if (nextOrderDate && nextPickupDate && nextOrderDate > nextPickupDate) {
+    throw new Error("Data zamówienia wypełnienia nie może być późniejsza niż termin odbioru.");
+  }
+
+  const updatedItem: InfillItemDoc = {
+    ...target,
+    orderDate: nextOrderDate,
+    pickupDate: nextPickupDate,
+  };
+
+  if (args.pickedUp !== undefined) {
+    updatedItem.pickedUp = args.pickedUp;
+    updatedItem.pickedUpAt = args.pickedUp ? Date.now() : undefined;
+  }
+
+  const nextItems = currentItems.map((it, i) => (i === idx ? updatedItem : it));
+  const allPickedUp = nextItems.length > 0 && nextItems.every((it) => Boolean(it.pickedUp));
+
+  await ctx.db.patch(args.id, {
+    infillsItems: nextItems,
+    infillsPickedUp: allPickedUp,
+    infillsPickedUpAt: allPickedUp ? Date.now() : undefined,
+  });
+
+  const user = userId ? await ctx.db.get(userId) : null;
+  const details: string[] = [];
+  if (args.orderDate !== undefined || args.pickupDate !== undefined) {
+    details.push(
+      `Wypełnienie „${target.description}” — zamówiono: ${nextOrderDate || "—"}, odbiór: ${nextPickupDate || "—"}`
+    );
+  }
+  if (args.pickedUp !== undefined) {
+    details.push(
+      args.pickedUp
+        ? `Potwierdzono odbiór wypełnienia „${target.description}”`
+        : `Cofnięto odbiór wypełnienia „${target.description}”`
+    );
+  }
+
+  await ctx.db.insert("orderActivity", {
+    orderId: args.id,
+    type: "infills_updated",
+    title: "Zaktualizowano status wypełnienia",
+    detail: details.join(" · "),
+    authorId: userId,
+    authorName: user?.name || user?.email || "System",
+    createdAt: Date.now(),
+  });
+}
+
+export const updateInfillItemSchedule = mutation({
+  args: {
+    id: v.id("orders"),
+    itemId: v.string(),
+    orderDate: v.optional(v.union(v.string(), v.null())),
+    pickupDate: v.optional(v.union(v.string(), v.null())),
+    pickedUp: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return updateInfillItemScheduleCore(ctx, args, userId);
   },
 });
 

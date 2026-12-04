@@ -985,15 +985,19 @@ ZASADY DANYCH:
 CENA CAŁOŚCIOWA:
 - Jeżeli pozycje NIE mają indywidualnych cen, a dokument podaje jedną cenę za całość, zwróć ją w polu "cena_calosciowa_netto" (netto, liczba). W przeciwnym razie ustaw null.
 
-LAKIERNIA (LAKIEROWANIE PROSZKOWE / MALOWANIE):
-- Przeanalizuj cały dokument (pozycje, opisy techniczne, kolory profili, uwagi, usługi dodatkowe) i określ, czy w ofercie zaplanowana / uwzględniona jest lakiernia (np. lakierowanie proszkowe, malowanie profili, kolor RAL, struktura, bikolor, anodowanie/lakierowanie lub osobna pozycja usługi lakierowania).
-- "lakiernia.zaplanowana": true jeśli z oferty wynika potrzeba/plan lakierowania, false jeśli oferta wyraźnie dotyczy wyłącznie surowych/niemalowanych materiałów bez lakierowania, null jeśli nie da się tego jednoznacznie określić.
-- "lakiernia.szczegoly": krótki opis wykrytego lakierowania/koloru (np. "Lakierowanie RAL 7016 MATT", "Bikolor RAL 7016/9016", "Usługa lakierowania") albo null.
+LAKIERNIA (LAKIEROWANIE PROSZKOWE):
+- Ustaw "lakiernia.zaplanowana": true WYŁĄCZNIE wtedy, gdy w dokumencie jest JASNO I WPROST napisane "Lakierowanie" (szczególnie w polu/opisie "Kolor profili", np. "Lakierowanie niestandardowe RAL...", "Lakierowanie RAL...", "Lakierowanie proszkowe", "Lakierowanie bikolor", albo jako osobna pozycja usługi lakierowania).
+- BARDZO WAŻNE — CZEGO NIE TRAKTOWAĆ JAKO LAKIERNI:
+  1) ZIGNORUJ ogólne formułki/stopki typu "Zawiera: konstrukcje, szkło, montaż, obróbki, malowanie" — samo słowo "malowanie" w takiej ogólnej liście NIE oznacza lakierni!
+  2) ZIGNORUJ standardowy kolor profili (np. "Kolor profili: RAL 7016", "RAL 9005", "RAL 9016", "kolor standard") jeśli NIE ma przy nim wyraźnego określenia "Lakierowanie". Profile w kolorze standardowym NIE idą do lakierni.
+- Jeśli brak wyraźnego określenia "Lakierowanie" w ofercie — ustaw "lakiernia.zaplanowana": false oraz "lakiernia.szczegoly": null.
+- "lakiernia.szczegoly": krótki opis wykrytego lakierowania (np. "Lakierowanie niestandardowe RAL 9005 dr str", "Lakierowanie bikolor RAL 7016/9016") albo null.
 
 WYPEŁNIENIA (SZYBY / PANELE / PAKIETY SZKLANE):
-- Przeanalizuj cały dokument (w szczególności sekcję/pole "Wypełnienia", opisy pozycji, specyfikacje techniczne) i określ, czy oferta zawiera wypełnienia (np. pakiety szybowe / szyby zespolone typu 4/16/4, 44.2, ESG, VSG, szkło matowe/mleczne/przeźroczyste, panele aluminiowe, panele warstwowe/termoizolacyjne, płyty HPL, poliwęglan itp.).
-- "wypelnienia.wystepuja": true jeśli w ofercie występują jakiekolwiek wypełnienia (szyby, panele, płyty itp.), false jeśli oferta wyraźnie dotyczy wyłącznie samych profili/ram/usług bez wypełnień, null jeśli nie da się tego jednoznacznie określić.
-- "wypelnienia.szczegoly": zwięzłe wypisanie wykrytych wypełnień z oferty (np. "44.2/16Ar/4T Ug=1.1; Panel aluminiowy 40mm RAL 7016") albo null.
+- Przeanalizuj cały dokument (w szczególności sekcję/pole "Wypełnienia", opisy pozycji, specyfikacje techniczne) i wypisz KAŻDE odrębne wypełnienie jako osobny obiekt w tablicy "wypelnienia.lista" (np. poszczególne pakiety szybowe / szyby zespolone typu 4/16/4, 44.2, ESG, VSG, szkło matowe/mleczne/przeźroczyste, panele aluminiowe, panele warstwowe/termoizolacyjne, płyty HPL, poliwęglan itp.).
+- NIE łącz różnych wypełnień w jeden długi ciąg tekstowy — każde wypełnienie ma być osobnym obiektem w tablicy "lista". Unikaj dokładnych duplikatów (jeśli identyczne wypełnienie powtarza się w kilku pozycjach, wpisz je raz i podaj wszystkie pasujące numery w "pozycje_lp").
+- "wypelnienia.wystepuja": true jeśli w ofercie występują jakiekolwiek wypełnienia (i tablica "lista" jest niepusta), false jeśli oferta wyraźnie dotyczy wyłącznie samych profili/ram/usług bez wypełnień, null jeśli nie da się tego jednoznacznie określić.
+- "wypelnienia.lista": tablica obiektów { "opis": "czytelny opis wypełnienia", "pozycje_lp": [1, 2] }, gdzie "pozycje_lp" to tablica numerów "lp" z tablicy "pozycje", których dotyczy to wypełnienie (lub [] jeśli nie da się powiązać z konkretnym lp).
 
 Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
 
@@ -1015,11 +1019,16 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
   },
   "wypelnienia": {
     "wystepuja": true_lub_false_lub_null,
-    "szczegoly": "opis lub null"
+    "lista": [
+      {
+        "opis": "opis wypełnienia 1",
+        "pozycje_lp": [1]
+      }
+    ]
   }
 }
 
-Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}, "wypelnienia": {"wystepuja": null, "szczegoly": null}}`;
+Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}, "wypelnienia": {"wystepuja": null, "lista": []}}`;
 
     let rawText = "";
 
