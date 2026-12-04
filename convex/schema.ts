@@ -259,6 +259,8 @@ export default defineSchema({
       ),
     ),
     vatRate: v.optional(v.number()),
+    requiresPaintShop: v.optional(v.boolean()),
+    paintShopDetails: v.optional(v.string()),
     publicUploadToken: v.optional(v.string()),
     publicUploadTokenExpiresAt: v.optional(v.number()),
     sharepoint: v.optional(
@@ -643,6 +645,8 @@ export default defineSchema({
     deliveryDate: v.optional(v.string()), // Data dostawy YYYY-MM-DD
     acceptanceDate: v.optional(v.string()), // Data akceptacji YYYY-MM-DD
     customLabel: v.optional(v.string()), // Tekst własny / wyróżnik B2B
+    requiresPaintShop: v.optional(v.boolean()),
+    paintShopDetails: v.optional(v.string()),
     groupId: v.optional(v.string()),
     groupName: v.optional(v.string()),
     ownerId: v.optional(v.id("users")),

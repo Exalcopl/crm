@@ -985,6 +985,11 @@ ZASADY DANYCH:
 CENA CAŁOŚCIOWA:
 - Jeżeli pozycje NIE mają indywidualnych cen, a dokument podaje jedną cenę za całość, zwróć ją w polu "cena_calosciowa_netto" (netto, liczba). W przeciwnym razie ustaw null.
 
+LAKIERNIA (LAKIEROWANIE PROSZKOWE / MALOWANIE):
+- Przeanalizuj cały dokument (pozycje, opisy techniczne, kolory profili, uwagi, usługi dodatkowe) i określ, czy w ofercie zaplanowana / uwzględniona jest lakiernia (np. lakierowanie proszkowe, malowanie profili, kolor RAL, struktura, bikolor, anodowanie/lakierowanie lub osobna pozycja usługi lakierowania).
+- "lakiernia.zaplanowana": true jeśli z oferty wynika potrzeba/plan lakierowania, false jeśli oferta wyraźnie dotyczy wyłącznie surowych/niemalowanych materiałów bez lakierowania, null jeśli nie da się tego jednoznacznie określić.
+- "lakiernia.szczegoly": krótki opis wykrytego lakierowania/koloru (np. "Lakierowanie RAL 7016 MATT", "Bikolor RAL 7016/9016", "Usługa lakierowania") albo null.
+
 Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
 
 {
@@ -998,10 +1003,14 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
       "wartosc_netto": liczba_lub_null
     }
   ],
-  "cena_calosciowa_netto": liczba_lub_null
+  "cena_calosciowa_netto": liczba_lub_null,
+  "lakiernia": {
+    "zaplanowana": true_lub_false_lub_null,
+    "szczegoly": "opis lub null"
+  }
 }
 
-Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null}`;
+Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}}`;
 
     let rawText = "";
 

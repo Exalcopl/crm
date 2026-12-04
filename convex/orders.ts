@@ -154,6 +154,20 @@ export async function convertQuoteToOrderCore(
   );
   const computedBrutto = Number((computedNetto + computedVat).toFixed(2));
 
+  const versionLakiernia = (version?.additionalData as Record<string, any> | undefined)?.lakiernia as
+    | { zaplanowana?: boolean | null; szczegoly?: string | null }
+    | undefined;
+  const effectiveRequiresPaintShop =
+    quote.requiresPaintShop ??
+    (typeof versionLakiernia?.zaplanowana === "boolean"
+      ? versionLakiernia.zaplanowana
+      : undefined);
+  const effectivePaintShopDetails =
+    quote.paintShopDetails ??
+    (typeof versionLakiernia?.szczegoly === "string" && versionLakiernia.szczegoly.trim()
+      ? versionLakiernia.szczegoly.trim()
+      : undefined);
+
   const orderId = await ctx.db.insert("orders", {
     quoteId: args.quoteId,
     quoteVersionId: args.quoteVersionId,
@@ -172,6 +186,8 @@ export async function convertQuoteToOrderCore(
     clientName: quote.contact.name,
     clientEmail: quote.contact.email,
     clientPhone: quote.contact.phone,
+    requiresPaintShop: effectiveRequiresPaintShop,
+    paintShopDetails: effectivePaintShopDetails,
     ownerId: quote.ownerId || undefined,
     customLabel: quote.customLabel || undefined,
     groupId: quote.groupId || undefined,

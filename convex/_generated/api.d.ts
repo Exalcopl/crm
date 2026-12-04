@@ -71,6 +71,7 @@ import type * as testing_order_production_stages from "../testing_order_producti
 import type * as testing_order_stage_dates from "../testing_order_stage_dates.js";
 import type * as testing_order_stage_kompletacja from "../testing_order_stage_kompletacja.js";
 import type * as testing_orders from "../testing_orders.js";
+import type * as testing_paint_shop_ocr from "../testing_paint_shop_ocr.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_question_lists from "../testing_question_lists.js";
 import type * as testing_quote_archive from "../testing_quote_archive.js";
@@ -155,6 +156,7 @@ declare const fullApi: ApiFromModules<{
   testing_order_stage_dates: typeof testing_order_stage_dates;
   testing_order_stage_kompletacja: typeof testing_order_stage_kompletacja;
   testing_orders: typeof testing_orders;
+  testing_paint_shop_ocr: typeof testing_paint_shop_ocr;
   testing_partners: typeof testing_partners;
   testing_question_lists: typeof testing_question_lists;
   testing_quote_archive: typeof testing_quote_archive;

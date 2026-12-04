@@ -4,9 +4,11 @@ import {
   mutation,
   internalMutation,
   internalQuery,
+  type MutationCtx,
 } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 
 const ITEM_SCHEMA = v.object({
   lp: v.number(),
@@ -64,6 +66,103 @@ async function nextVersionNumber(
 
 // ─── Internal mutation: called from sharepoint action ────────────────────────
 
+export async function saveOcrVersionCore(
+  ctx: MutationCtx,
+  args: {
+    quoteId: Id<"quotes">;
+    fileItemId: string;
+    fileName: string;
+    fileSize?: number;
+    fileCreatedAt?: number | string;
+    valueNetto: number;
+    valueVat: number;
+    valueBrutto: number;
+    vatRate: number;
+    items: Array<{
+      lp: number;
+      description: string;
+      quantity: number | null;
+      unit?: string;
+      priceNetto: number | null;
+      valueNetto: number | null;
+    }>;
+    additionalData?: unknown;
+    createdBy?: Id<"users">;
+  }
+) {
+  const lakiernia = (args.additionalData as Record<string, unknown> | undefined)?.lakiernia as
+    | { zaplanowana?: boolean | null; szczegoly?: string | null }
+    | undefined;
+  if (lakiernia && typeof lakiernia.zaplanowana === "boolean") {
+    const quote = await ctx.db.get(args.quoteId);
+    if (quote) {
+      const details =
+        typeof lakiernia.szczegoly === "string" && lakiernia.szczegoly.trim()
+          ? lakiernia.szczegoly.trim()
+          : undefined;
+      if (lakiernia.zaplanowana === true) {
+        await ctx.db.patch(args.quoteId, {
+          requiresPaintShop: true,
+          ...(details ? { paintShopDetails: details } : {}),
+        });
+      } else if (quote.requiresPaintShop === undefined) {
+        await ctx.db.patch(args.quoteId, {
+          requiresPaintShop: false,
+          ...(details ? { paintShopDetails: details } : {}),
+        });
+      }
+    }
+  }
+
+  // Upsert: if a version with this fileItemId already exists, update it
+  const existing = await ctx.db
+    .query("quoteVersions")
+    .withIndex("by_quote_file", (q) =>
+      q.eq("quoteId", args.quoteId).eq("fileItemId", args.fileItemId),
+    )
+    .first();
+
+  if (existing) {
+    await ctx.db.patch(existing._id, {
+      fileName: args.fileName,
+      fileSize: args.fileSize,
+      fileCreatedAt: args.fileCreatedAt,
+      title: `Wersja z pliku: ${args.fileName}`,
+      valueNetto: args.valueNetto,
+      valueVat: args.valueVat,
+      valueBrutto: args.valueBrutto,
+      vatRate: args.vatRate,
+      items: args.items,
+      additionalData: args.additionalData,
+      createdAt: Date.now(),
+    });
+    return existing._id;
+  }
+
+  const versionNumber = await nextVersionNumber(ctx, args.quoteId);
+  const id = await ctx.db.insert("quoteVersions", {
+    quoteId: args.quoteId,
+    versionNumber,
+    source: "ocr",
+    fileItemId: args.fileItemId,
+    fileName: args.fileName,
+    fileSize: args.fileSize,
+    fileCreatedAt: args.fileCreatedAt,
+    title: `Wersja z pliku: ${args.fileName}`,
+    valueNetto: args.valueNetto,
+    valueVat: args.valueVat,
+    valueBrutto: args.valueBrutto,
+    vatRate: args.vatRate,
+    items: args.items,
+    additionalData: args.additionalData,
+    notes: undefined,
+    status: "draft",
+    createdAt: Date.now(),
+    createdBy: args.createdBy,
+  });
+  return id;
+}
+
 export const _saveOcrVersion = internalMutation({
   args: {
     quoteId: v.id("quotes"),
@@ -80,55 +179,8 @@ export const _saveOcrVersion = internalMutation({
     createdBy: v.optional(v.id("users")),
   },
   handler: async (ctx, args) => {
-    // Upsert: if a version with this fileItemId already exists, update it
-    const existing = await ctx.db
-      .query("quoteVersions")
-      .withIndex("by_quote_file", (q) =>
-        q.eq("quoteId", args.quoteId).eq("fileItemId", args.fileItemId),
-      )
-      .first();
-
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        fileName: args.fileName,
-        fileSize: args.fileSize,
-        fileCreatedAt: args.fileCreatedAt,
-        title: `Wersja z pliku: ${args.fileName}`,
-        valueNetto: args.valueNetto,
-        valueVat: args.valueVat,
-        valueBrutto: args.valueBrutto,
-        vatRate: args.vatRate,
-        items: args.items,
-        additionalData: args.additionalData,
-        createdAt: Date.now(),
-      });
-      return existing._id;
-    }
-
-    const versionNumber = await nextVersionNumber(ctx as any, args.quoteId);
-    const id = await ctx.db.insert("quoteVersions", {
-      quoteId: args.quoteId,
-      versionNumber,
-      source: "ocr",
-      fileItemId: args.fileItemId,
-      fileName: args.fileName,
-      fileSize: args.fileSize,
-      fileCreatedAt: args.fileCreatedAt,
-      title: `Wersja z pliku: ${args.fileName}`,
-      valueNetto: args.valueNetto,
-      valueVat: args.valueVat,
-      valueBrutto: args.valueBrutto,
-      vatRate: args.vatRate,
-      items: args.items,
-      additionalData: args.additionalData,
-      notes: undefined,
-      status: "draft",
-      createdAt: Date.now(),
-      createdBy: args.createdBy,
-    });
-    return id;
+    return saveOcrVersionCore(ctx, args);
   },
-
 });
 
 // ─── Public mutations ────────────────────────────────────────────────────────
