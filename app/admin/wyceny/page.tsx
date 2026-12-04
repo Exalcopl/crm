@@ -106,7 +106,7 @@ function WycenyView({
   view: WycenyViewMode;
   groupByStatus?: boolean;
 }) {
-  const convexQuotes = useQuery(api.quotes.list) ?? [];
+  const convexQuotes = useQuery(api.quotes.listSummary) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const setStatusMutation = useMutation(api.quotes.setStatus);
   const archiveQuoteMutation = useMutation(api.quotes.archive);
@@ -201,6 +201,7 @@ function WycenyView({
           quotes={localQuotes}
           setQuotes={setLocalQuotes}
           filteredQuotes={finalFilteredQuotes}
+          projectTypes={projectTypes}
           onStatusChange={handleStatusChange}
           onArchive={handleArchiveQuote}
           archivingId={archivingId}
@@ -223,6 +224,7 @@ function WycenyKanbanBoard({
   quotes,
   setQuotes,
   filteredQuotes,
+  projectTypes,
   onStatusChange,
   onArchive,
   archivingId,
@@ -232,6 +234,7 @@ function WycenyKanbanBoard({
   quotes: Quote[];
   setQuotes: (updater: Quote[] | ((prev: Quote[]) => Quote[])) => void;
   filteredQuotes: Quote[];
+  projectTypes: Array<{ name: string; color: string }>;
   onStatusChange: (id: Id<"quotes">, status: QuoteStatus) => void;
   onArchive: (quote: Quote) => void;
   archivingId: Id<"quotes"> | null;
@@ -368,6 +371,7 @@ function WycenyKanbanBoard({
             status={status}
             color={QUOTE_STATUS_COLORS[status]}
             quotes={byStatus[status]}
+            projectTypes={projectTypes}
             groupMetaMap={groupMetaMap}
             onArchive={onArchive}
             archivingId={archivingId}
@@ -378,6 +382,7 @@ function WycenyKanbanBoard({
         {activeQuote ? (
           <KanbanCardView
             quote={activeQuote}
+            projectTypes={projectTypes}
             groupInfo={activeQuote.groupId ? groupMetaMap.get(activeQuote.groupId) : undefined}
             overlay
           />
@@ -391,6 +396,7 @@ function KanbanColumn({
   status,
   color,
   quotes,
+  projectTypes,
   groupMetaMap,
   onArchive,
   archivingId,
@@ -398,6 +404,7 @@ function KanbanColumn({
   status: QuoteStatus;
   color: string;
   quotes: Quote[];
+  projectTypes: Array<{ name: string; color: string }>;
   groupMetaMap: Map<string, { count: number; codes: string[] }>;
   onArchive: (quote: Quote) => void;
   archivingId: Id<"quotes"> | null;
@@ -418,6 +425,7 @@ function KanbanColumn({
             <SortableKanbanCard
               key={q.id}
               quote={q}
+              projectTypes={projectTypes}
               groupInfo={q.groupId ? groupMetaMap.get(q.groupId) : undefined}
               onArchive={onArchive}
               isArchiving={archivingId === q._id}
@@ -431,11 +439,13 @@ function KanbanColumn({
 
 function SortableKanbanCard({
   quote,
+  projectTypes,
   groupInfo,
   onArchive,
   isArchiving,
 }: {
   quote: Quote;
+  projectTypes: Array<{ name: string; color: string }>;
   groupInfo?: { count: number; codes: string[] };
   onArchive: (quote: Quote) => void;
   isArchiving: boolean;
@@ -471,6 +481,7 @@ function SortableKanbanCard({
     >
       <KanbanCardContent
         quote={quote}
+        projectTypes={projectTypes}
         groupInfo={groupInfo}
         onArchive={onArchive}
         isArchiving={isArchiving}
@@ -481,34 +492,37 @@ function SortableKanbanCard({
 
 function KanbanCardView({
   quote,
+  projectTypes,
   groupInfo,
   overlay,
 }: {
   quote: Quote;
+  projectTypes: Array<{ name: string; color: string }>;
   groupInfo?: { count: number; codes: string[] };
   overlay?: boolean;
 }) {
   return (
     <div className={`kanban-card${overlay ? " is-overlay" : ""}`}>
-      <KanbanCardContent quote={quote} groupInfo={groupInfo} overlay={overlay} />
+      <KanbanCardContent quote={quote} projectTypes={projectTypes} groupInfo={groupInfo} overlay={overlay} />
     </div>
   );
 }
 
 function KanbanCardContent({
   quote,
+  projectTypes,
   groupInfo,
   overlay,
   onArchive,
   isArchiving,
 }: {
   quote: Quote;
+  projectTypes: Array<{ name: string; color: string }>;
   groupInfo?: { count: number; codes: string[] };
   overlay?: boolean;
   onArchive?: (quote: Quote) => void;
   isArchiving?: boolean;
 }) {
-  const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const primaryType = quote.projectType[0];
   const primaryStyle = primaryType ? getProjectTypeStyle(projectTypes, primaryType) : null;
   const hasValue = quote.value !== null;

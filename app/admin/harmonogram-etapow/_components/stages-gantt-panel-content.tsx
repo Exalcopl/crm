@@ -1,15 +1,23 @@
 "use client";
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search, Calendar, Landmark, User, Clock, UserCheck, Coins, Truck, SlidersHorizontal, X, Link2 } from "lucide-react";
 import { useMemo } from "react";
-import { OrderPreProdGantt } from "../../_components/order-pre-prod-gantt";
 import { KanbanCustomLabel } from "../../_components/kanban-custom-label";
-import { StageKompletacjaDrawer } from "./stage-kompletacja-drawer";
+
+const OrderPreProdGantt = dynamic(
+  () => import("../../_components/order-pre-prod-gantt").then((m) => m.OrderPreProdGantt),
+  { ssr: false }
+);
+const StageKompletacjaDrawer = dynamic(
+  () => import("./stage-kompletacja-drawer").then((m) => m.StageKompletacjaDrawer),
+  { ssr: false }
+);
 import {
   localDateStr,
   addDays,
@@ -228,7 +236,7 @@ export function StagesGanttPanelContent({
   onOpenOrder: (id: Id<"orders">) => void;
 }) {
   const orders = useQuery(api.orders.list) ?? [];
-  const quotes = useQuery(api.quotes.list) ?? [];
+  const quotes = useQuery(api.quotes.listSummary) ?? [];
   const productionStages = useQuery(api.orderProductionStages.listAllForGantt) ?? [];
   const kompletacjaSummary = useQuery(api.orderStageKompletacja.listSummaryForGantt) ?? {};
   const updateDates = useMutation(api.orders.updateDates);
@@ -2944,27 +2952,14 @@ export function StagesGanttPanelContent({
                       key={`grid-client-${row.clientName}-${idx}`}
                       style={{
                         height: 28,
-                        background: "#161b22",
+                        width: TOTAL_TIMELINE_DAYS * dayWidth,
+                        backgroundColor: "#161b22",
+                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
                         borderTop: idx === 0 ? "none" : "2px solid #30363d",
                         borderBottom: "1px solid #21262d",
-                        display: "flex",
                         position: "relative",
                       }}
-                    >
-                      {days.map((day) => (
-                        <div
-                          key={day.dateStr}
-                          style={{
-                            width: dayWidth,
-                            height: "100%",
-                            flexShrink: 0,
-                            borderRight: "1px solid #21262d",
-                            background: "transparent",
-                            pointerEvents: "none",
-                          }}
-                        />
-                      ))}
-                    </div>
+                    />
                   );
                 }
 
@@ -3090,8 +3085,10 @@ export function StagesGanttPanelContent({
                       key={`grid-item-stage-${itemStage._id}`}
                       style={{
                         height: ITEM_STAGE_ROW_HEIGHT,
+                        width: TOTAL_TIMELINE_DAYS * dayWidth,
                         borderBottom: "1px solid #21262d",
-                        background: isPlanning ? "rgba(14, 165, 233, 0.06)" : "rgba(11, 16, 23, 0.7)",
+                        backgroundColor: isPlanning ? "rgba(14, 165, 233, 0.06)" : "rgba(11, 16, 23, 0.7)",
+                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
                         display: "flex",
                         position: "relative",
                         cursor: isPlanning ? "crosshair" : "default",
@@ -3142,20 +3139,6 @@ export function StagesGanttPanelContent({
                         }
                       }}
                     >
-                      {days.map((day) => (
-                        <div
-                          key={day.dateStr}
-                          style={{
-                            width: dayWidth,
-                            height: "100%",
-                            flexShrink: 0,
-                            borderRight: "1px solid #21262d",
-                            background: day.isWeekend ? "rgba(255,255,255,0.012)" : "transparent",
-                            pointerEvents: "none",
-                          }}
-                        />
-                      ))}
-
                       {stageConnectors.map((conn, cIdx) => (
                         <div
                           key={`item-stage-conn-${cIdx}`}
@@ -3538,18 +3521,22 @@ export function StagesGanttPanelContent({
                           : undefined,
                       display: "flex",
                       position: "relative",
-                      background: isAxisTarget
+                      width: TOTAL_TIMELINE_DAYS * dayWidth,
+                      backgroundColor: isAxisTarget
                         ? "rgba(56, 189, 248, 0.05)"
                         : isSelectionTarget
                           ? "rgba(56, 189, 248, 0.035)"
                           : "#0d1117",
+                      backgroundImage: isAxisTarget
+                        ? undefined
+                        : `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
                       opacity: isAxisOther ? 0.35 : 1,
                       overflow: "hidden",
                       transition: "opacity 0.15s, background 0.15s",
                     }}
                   >
-                    {/* Background day columns (interactive when axisPlan targets this row) */}
-                    {days.map((day) => (
+                    {/* Background day columns (rendered as DOM only when axisPlan targets this row) */}
+                    {isAxisTarget && days.map((day) => (
                       <div
                         key={day.dateStr}
                         data-gantt-interactive={isAxisTarget ? "true" : undefined}

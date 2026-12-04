@@ -679,7 +679,8 @@ export default defineSchema({
     .index("by_orderNumber", ["orderNumber"])
     .index("by_archived", ["archived"])
     .index("by_partner", ["partnerId"])
-    .index("by_group", ["groupId"]),
+    .index("by_group", ["groupId"])
+    .index("by_requires_paint_shop", ["requiresPaintShop"]),
 
   checklistTemplates: defineTable({
     name: v.string(),

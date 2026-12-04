@@ -30,6 +30,48 @@ export const list = query({
   },
 });
 
+export const listSummaryForGantt = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+
+    const docs = await ctx.db.query("orders").collect();
+    return docs
+      .filter((d) => d.archived !== true)
+      .map((d) => ({
+        _id: d._id,
+        _creationTime: d._creationTime,
+        createdAt: d.createdAt,
+        orderNumber: d.orderNumber,
+        status: d.status,
+        quoteId: d.quoteId,
+        clientId: d.clientId,
+        clientName: d.clientName,
+        projectType: d.projectType,
+        customLabel: d.customLabel,
+        groupId: d.groupId,
+        groupName: d.groupName,
+        ownerId: d.ownerId,
+        hideInGantt: d.hideInGantt,
+        deliveryDate: d.deliveryDate,
+        acceptanceDate: d.acceptanceDate,
+        productionStartDate: d.productionStartDate,
+        productionEndDate: d.productionEndDate,
+        assemblyStartDate: d.assemblyStartDate,
+        assemblyEndDate: d.assemblyEndDate,
+        kompletacjaStartDate: d.kompletacjaStartDate,
+        kompletacjaEndDate: d.kompletacjaEndDate,
+        readyForReleaseStartDate: d.readyForReleaseStartDate,
+        readyForReleaseEndDate: d.readyForReleaseEndDate,
+        requiresPaintShop: d.requiresPaintShop,
+        paintShopStartDate: d.paintShopStartDate,
+        paintShopPickupDate: d.paintShopPickupDate,
+        paintShopPickedUp: d.paintShopPickedUp,
+      }));
+  },
+});
+
 export const listForApp = query({
   args: { currentUserId: v.optional(v.string()) },
   handler: async (ctx) => {
@@ -810,11 +852,11 @@ export const listArchived = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 
-    const docs = await ctx.db
+    return await ctx.db
       .query("orders")
+      .withIndex("by_archived", (q) => q.eq("archived", true))
       .order("desc")
       .collect();
-    return docs.filter((d) => d.archived === true);
   },
 });
 
@@ -1398,9 +1440,12 @@ export const listPaintShopOrders = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 
-    const allOrders = await ctx.db.query("orders").collect();
-    return allOrders
-      .filter((o) => o.archived !== true && o.requiresPaintShop === true)
+    const paintShopOrders = await ctx.db
+      .query("orders")
+      .withIndex("by_requires_paint_shop", (q) => q.eq("requiresPaintShop", true))
+      .collect();
+    return paintShopOrders
+      .filter((o) => o.archived !== true)
       .sort((a, b) => {
         const aPicked = Boolean(a.paintShopPickedUp);
         const bPicked = Boolean(b.paintShopPickedUp);
@@ -1415,7 +1460,25 @@ export const listPaintShopOrders = query({
         if (aDate !== bDate) return aDate.localeCompare(bDate);
 
         return b.createdAt - a.createdAt;
-      });
+      })
+      .map((o) => ({
+        _id: o._id,
+        _creationTime: o._creationTime,
+        createdAt: o.createdAt,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        clientId: o.clientId,
+        clientName: o.clientName,
+        customLabel: o.customLabel,
+        requiresPaintShop: o.requiresPaintShop,
+        paintShopDetails: o.paintShopDetails,
+        paintShopStartDate: o.paintShopStartDate,
+        paintShopPickupDate: o.paintShopPickupDate,
+        paintShopPickedUp: o.paintShopPickedUp,
+        paintShopPickedUpAt: o.paintShopPickedUpAt,
+        deliveryDate: o.deliveryDate,
+        ownerId: o.ownerId,
+      }));
   },
 });
 

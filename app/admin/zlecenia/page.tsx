@@ -141,7 +141,7 @@ function ZleceniaRibbon({
 export default function ZleceniaPage() {
   const [view, setView] = useState<ZleceniaViewMode>("kanban");
   const convexOrders = useQuery(api.orders.list) ?? [];
-  const quotes = useQuery(api.quotes.list) ?? [];
+  const quotes = useQuery(api.quotes.listSummary) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
   const allUsersRaw = useQuery(api.users.listAllAssignable) ?? [];
   const checklistProgressMap = useQuery(api.orderPreProdSteps.progressByOrder) ?? {};
@@ -174,7 +174,7 @@ export default function ZleceniaPage() {
     });
   }, [allUsersRaw]);
 
-  const quotesMap = useMemo(() => new Map<Id<"quotes">, Doc<"quotes">>(quotes.map((q: Doc<"quotes">) => [q._id, q])), [quotes]);
+  const quotesMap = useMemo(() => new Map(quotes.map((q) => [q._id, q])), [quotes]);
   const usersMap = useMemo(() => new Map<Id<"users">, string>(allUsersRaw.map((u: any) => [u._id, u.name || u.email || ""])), [allUsersRaw]);
 
   const [filter, setFilter] = useState<ProjectTypeFilter>("Wszystkie");

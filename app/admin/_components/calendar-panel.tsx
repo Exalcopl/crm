@@ -1424,17 +1424,21 @@ export function CalendarPanel() {
     }
   });
 
-  // ─── Dynamic Calendar Categories ─────────────────────────────────────────
-  const categoriesRaw = useQuery(api.calendarCategories.list) ?? [];
+  // ─── Dynamic Calendar Categories (lazy: only subscribe when any calendar UI is open) ──
+  const isCalendarActive = open || isCompanyOpen || isDrawerOpen || isTaskDrawerOpen;
+  const categoriesRaw = useQuery(
+    api.calendarCategories.list,
+    isCalendarActive ? {} : "skip"
+  ) ?? [];
   const seedCategories = useMutation(api.calendarCategories.checkAndSeed);
   const seededRef = useRef(false);
 
   useEffect(() => {
-    if (!seededRef.current) {
+    if (isCalendarActive && !seededRef.current) {
       seededRef.current = true;
       seedCategories().catch(() => {});
     }
-  }, [seedCategories]);
+  }, [isCalendarActive, seedCategories]);
 
   const companyCategories: CategoryStyle[] = categoriesRaw.map((c: any) => ({
     id: c.code || c._id,
@@ -1453,7 +1457,10 @@ export function CalendarPanel() {
     [companyCategories],
   );
 
-  const allUsersRaw = useQuery(api.users.listAllAssignable) ?? [];
+  const allUsersRaw = useQuery(
+    api.users.listAllAssignable,
+    isCalendarActive ? {} : "skip"
+  ) ?? [];
   const currentUser = allUsersRaw.find((u: any) => u.isCurrentUser);
   const currentUserId = currentUser?._id;
 
@@ -1493,7 +1500,7 @@ export function CalendarPanel() {
   const dateStr = dateToString(selectedDate);
   const events = useQuery(
     api.calendarEvents.listByDateAndUsers,
-    selectedUserIds.length > 0 ? { date: dateStr, userIds: selectedUserIds } : "skip"
+    open && selectedUserIds.length > 0 ? { date: dateStr, userIds: selectedUserIds } : "skip"
   );
 
   const [companyViewMode, setCompanyViewMode] = useState<"week" | "month">("week");

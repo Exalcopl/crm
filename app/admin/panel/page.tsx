@@ -114,7 +114,6 @@ export default function PanelPage() {
   const { user, isLoading } = usePermissions();
   const greeting = useGreeting();
   const tasksRaw = useQuery(api.tasks.listMine);
-  const assigneesRaw = useQuery(api.users.listAssignable);
   const allUsersRaw = useQuery(api.users.listAllAssignable);
   const setStatus = useMutation(api.tasks.setStatus);
   const setPreProdStatus = useMutation(api.orderPreProdSteps.updateStatus);
@@ -189,7 +188,7 @@ export default function PanelPage() {
     });
   }, [tasksRaw, preProdRaw]);
 
-  if (tasksRaw === undefined || assigneesRaw === undefined || allUsersRaw === undefined || preProdRaw === undefined || isLoading) {
+  if (tasksRaw === undefined || allUsersRaw === undefined || preProdRaw === undefined || isLoading) {
     return (
       <main className="fluent-content panel-page">
         <div style={{ padding: 45, textAlign: "center", color: "var(--fg-muted)", fontSize: "0.9rem" }}>
@@ -200,7 +199,7 @@ export default function PanelPage() {
   }
 
   const tasks = tasksRaw as TaskWithQuote[];
-  const assignees = assigneesRaw as AssignableUser[];
+  const assignees = allUsersRaw as AssignableUser[];
   const currentUserId = assignees.find((u) => u._id === user?._id)?._id; // or from user context
 
   const allUsers = [...allUsersRaw].sort((a, b) => {

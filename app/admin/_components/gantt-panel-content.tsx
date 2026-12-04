@@ -1,14 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search, Calendar, Landmark, User, Clock, UserCheck, Coins, Truck, SlidersHorizontal, X, Link2 } from "lucide-react";
 import { useMemo } from "react";
-import { OrderPreProdGantt } from "./order-pre-prod-gantt";
 import { KanbanCustomLabel } from "./kanban-custom-label";
+
+const OrderPreProdGantt = dynamic(
+  () => import("./order-pre-prod-gantt").then((m) => m.OrderPreProdGantt),
+  { ssr: false }
+);
 import {
   localDateStr,
   addDays,
@@ -226,8 +231,8 @@ export function GanttPanelContent({
   onClose?: () => void;
   onOpenOrder: (id: Id<"orders">) => void;
 }) {
-  const orders = useQuery(api.orders.list) ?? [];
-  const quotes = useQuery(api.quotes.list) ?? [];
+  const orders = useQuery(api.orders.listSummaryForGantt) ?? [];
+  const quotes = useQuery(api.quotes.listSummary) ?? [];
   const updateDates = useMutation(api.orders.updateDates);
   const projectTypes = useQuery(api.projectTypes.list) ?? [];
   const allUsers = useQuery(api.users.listAllAssignable) ?? [];
@@ -2473,27 +2478,14 @@ export function GanttPanelContent({
                       key={`grid-client-${row.clientName}-${idx}`}
                       style={{
                         height: 28,
-                        background: "#161b22",
+                        width: TOTAL_TIMELINE_DAYS * dayWidth,
+                        backgroundColor: "#161b22",
+                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
                         borderTop: idx === 0 ? "none" : "2px solid #30363d",
                         borderBottom: "1px solid #21262d",
-                        display: "flex",
                         position: "relative",
                       }}
-                    >
-                      {days.map((day) => (
-                        <div
-                          key={day.dateStr}
-                          style={{
-                            width: dayWidth,
-                            height: "100%",
-                            flexShrink: 0,
-                            borderRight: "1px solid #21262d",
-                            background: "transparent",
-                            pointerEvents: "none",
-                          }}
-                        />
-                      ))}
-                    </div>
+                    />
                   );
                 }
 
@@ -2676,18 +2668,22 @@ export function GanttPanelContent({
                           : undefined,
                       display: "flex",
                       position: "relative",
-                      background: isAxisTarget
+                      width: TOTAL_TIMELINE_DAYS * dayWidth,
+                      backgroundColor: isAxisTarget
                         ? "rgba(56, 189, 248, 0.05)"
                         : isSelectionTarget
                           ? "rgba(56, 189, 248, 0.035)"
                           : "#0d1117",
+                      backgroundImage: isAxisTarget
+                        ? undefined
+                        : `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
                       opacity: isAxisOther ? 0.35 : 1,
                       overflow: "hidden",
                       transition: "opacity 0.15s, background 0.15s",
                     }}
                   >
-                    {/* Background day columns (interactive when axisPlan targets this row) */}
-                    {days.map((day) => (
+                    {/* Background day columns (rendered as DOM only when axisPlan targets this row) */}
+                    {isAxisTarget && days.map((day) => (
                       <div
                         key={day.dateStr}
                         data-gantt-interactive={isAxisTarget ? "true" : undefined}

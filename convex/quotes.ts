@@ -131,6 +131,30 @@ function toClientQuote(doc: any) {
   return { ...doc, id: doc.code as string };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function toClientQuoteSummary(doc: any) {
+  return {
+    _id: doc._id,
+    _creationTime: doc._creationTime,
+    id: doc.code as string,
+    code: doc.code,
+    status: doc.status,
+    clientId: doc.clientId,
+    contact: doc.contact,
+    investment: doc.investment,
+    value: doc.value,
+    deadline: doc.deadline,
+    projectType: doc.projectType,
+    ownerId: doc.ownerId,
+    ownerLegacy: doc.ownerLegacy,
+    groupId: doc.groupId,
+    groupName: doc.groupName,
+    customLabel: doc.customLabel,
+    createdAt: doc.createdAt,
+    archived: doc.archived,
+  };
+}
+
 export const list = query({
   args: {},
   handler: async (ctx) => {
@@ -144,7 +168,7 @@ export const list = query({
   },
 });
 
-export const listArchived = query({
+export const listSummary = query({
   args: {},
   handler: async (ctx) => {
     const docs = await ctx.db
@@ -152,8 +176,20 @@ export const listArchived = query({
       .order("desc")
       .collect();
     return docs
-      .filter((d) => d.archived === true)
-      .map(toClientQuote);
+      .filter((d) => d.archived !== true)
+      .map(toClientQuoteSummary);
+  },
+});
+
+export const listArchived = query({
+  args: {},
+  handler: async (ctx) => {
+    const docs = await ctx.db
+      .query("quotes")
+      .withIndex("by_archived", (q) => q.eq("archived", true))
+      .order("desc")
+      .collect();
+    return docs.map(toClientQuote);
   },
 });
 

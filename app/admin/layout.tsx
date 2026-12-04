@@ -1,16 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Toaster } from "sonner";
 import { AdministracjaRibbon } from "./_components/administracja-ribbon";
-import { CalendarPanel } from "./_components/calendar-panel";
-import { SearchCommandPalette } from "./_components/search-command-palette";
 import { NotificationCenter } from "./_components/NotificationCenter";
 import { ModuleSwitcher } from "./_components/module-switcher";
 import { I } from "./_lib/icons";
+
+const CalendarPanel = dynamic(
+  () => import("./_components/calendar-panel").then((m) => m.CalendarPanel),
+  { ssr: false }
+);
+const SearchCommandPalette = dynamic(
+  () => import("./_components/search-command-palette").then((m) => m.SearchCommandPalette),
+  { ssr: false }
+);
 
 import {
   PermissionGate,
@@ -206,10 +214,12 @@ function AdminShell({ children }: { children: ReactNode }) {
           <span className="kbd">⌘K</span>
         </div>
 
-        <SearchCommandPalette
-          isOpen={isSearchOpen}
-          onClose={() => setIsSearchOpen(false)}
-        />
+        {isSearchOpen && (
+          <SearchCommandPalette
+            isOpen={isSearchOpen}
+            onClose={() => setIsSearchOpen(false)}
+          />
+        )}
 
         <div className="global-actions">
           <NotificationCenter />
