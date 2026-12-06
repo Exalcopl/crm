@@ -332,18 +332,7 @@ export function GanttPanelContent({
     return availableClients.filter((c) => c.name.toLowerCase().includes(q));
   }, [availableClients, clientQuery]);
 
-  const [hoveredOrder, setHoveredOrder] = useState<any | null>(null);
-  const activeGroupId: string | null = pinnedGroupId ?? hoveredRowGroupId ?? hoveredOrder?.groupId ?? null;
-  const [hoveredType, setHoveredType] = useState<StageKind | null>(null);
-  const [tooltipPos, setTooltipPos] = useState<{
-    x: number;
-    y: number;
-    anchorTop: number;
-    anchorBottom: number;
-    placement: "top" | "bottom";
-  } | null>(null);
-  const tooltipRef = useRef<HTMLDivElement>(null);
-  const closeTimeoutRef = useRef<any>(null);
+  const activeGroupId: string | null = pinnedGroupId ?? hoveredRowGroupId ?? null;
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const filterPopoverRef = useRef<HTMLDivElement>(null);
 
@@ -382,58 +371,6 @@ export function GanttPanelContent({
     };
   }, [isFilterOpen]);
 
-  const openBarTooltip = (rect: DOMRect, order: any, type: StageKind) => {
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    const viewportMargin = 12;
-    const estimatedWidth = 300;
-    const estimatedHeight = 320;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    const placement: "top" | "bottom" =
-      spaceBelow < estimatedHeight + viewportMargin && spaceAbove > spaceBelow ? "top" : "bottom";
-    const x = Math.max(
-      viewportMargin,
-      Math.min(rect.left + rect.width / 2 - estimatedWidth / 2, window.innerWidth - estimatedWidth - viewportMargin),
-    );
-    setHoveredOrder(order);
-    setHoveredType(type);
-    setTooltipPos({
-      x,
-      y: placement === "top" ? rect.top - 8 : rect.bottom + 8,
-      anchorTop: rect.top,
-      anchorBottom: rect.bottom,
-      placement,
-    });
-  };
-
-  useLayoutEffect(() => {
-    const el = tooltipRef.current;
-    if (!el || !tooltipPos) return;
-    const viewportMargin = 12;
-    const h = el.offsetHeight;
-    const w = el.offsetWidth;
-    const spaceBelow = window.innerHeight - tooltipPos.anchorBottom - 8;
-    const spaceAbove = tooltipPos.anchorTop - 8;
-
-    let nextPlacement = tooltipPos.placement;
-    if (tooltipPos.placement === "bottom" && h > spaceBelow - viewportMargin && spaceAbove > spaceBelow) {
-      nextPlacement = "top";
-    } else if (tooltipPos.placement === "top" && h > spaceAbove - viewportMargin && spaceBelow > spaceAbove) {
-      nextPlacement = "bottom";
-    }
-
-    const nextY = nextPlacement === "top" ? tooltipPos.anchorTop - 8 : tooltipPos.anchorBottom + 8;
-    const nextX = Math.max(viewportMargin, Math.min(tooltipPos.x, window.innerWidth - w - viewportMargin));
-
-    if (nextPlacement !== tooltipPos.placement || nextY !== tooltipPos.y || nextX !== tooltipPos.x) {
-      setTooltipPos({
-        ...tooltipPos,
-        x: nextX,
-        y: nextY,
-        placement: nextPlacement,
-      });
-    }
-  }, [hoveredOrder, hoveredType, tooltipPos]);
   const dayWidth = 48;
   const leftColWidth = 320;
   const rowHeight = 58; // single row with stacked bars
@@ -460,13 +397,6 @@ export function GanttPanelContent({
     return formatDateStr(d);
   });
   const timelineStartRef = useRef(timelineStart);
-
-  // Clean up timer on unmount
-  useEffect(() => {
-    return () => {
-      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    };
-  }, []);
 
   // Apply scroll compensation synchronously before paint when timelineStart shifts
   useLayoutEffect(() => {
@@ -1011,8 +941,6 @@ export function GanttPanelContent({
   const handleSelectStageToPlan = (order: any, stage: StageKind) => {
     setPlanMenu(null);
     setStageSelection(null);
-    setHoveredOrder(null);
-    setTooltipPos(null);
     setAxisPlan({
       orderId: order._id,
       orderLabel: order.customLabel || order.orderNumber,
@@ -1047,8 +975,6 @@ export function GanttPanelContent({
         return nextStages.length === 0 ? null : { ...prev, stages: nextStages };
       });
       toast.success(`Usunięto termin: ${STAGE_META[stage].label}`);
-      setHoveredOrder(null);
-      setTooltipPos(null);
     } catch {
       toast.error(`Błąd usuwania terminu (${STAGE_META[stage].label})`);
     }
@@ -1084,11 +1010,6 @@ export function GanttPanelContent({
     if (axisPlan || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    setHoveredOrder(null);
-    setHoveredType(null);
-    setTooltipPos(null);
 
     const effectiveType = stage === "delivery" ? "move" : type;
     const isPartOfSelection =
@@ -1309,10 +1230,6 @@ export function GanttPanelContent({
 
     e.preventDefault();
     e.stopPropagation();
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    setHoveredOrder(null);
-    setHoveredType(null);
-    setTooltipPos(null);
 
     const rect = container.getBoundingClientRect();
     const startContentX = Math.max(leftColWidth, e.clientX - rect.left + container.scrollLeft);
@@ -1483,10 +1400,6 @@ export function GanttPanelContent({
     if (!container) return;
 
     e.preventDefault();
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-    setHoveredOrder(null);
-    setHoveredType(null);
-    setTooltipPos(null);
 
     panStateRef.current = {
       startX: e.clientX,
@@ -2813,18 +2726,6 @@ export function GanttPanelContent({
                             overflow: "hidden",
                           }}
                           onMouseDown={(e) => handleStageBarMouseDown(e, bar.stage, "move", order._id)}
-                          onMouseEnter={(e) => {
-                            if (!axisPlan && !stageDrag) {
-                              openBarTooltip(e.currentTarget.getBoundingClientRect(), order, bar.stage);
-                            }
-                          }}
-                          onMouseLeave={() => {
-                            closeTimeoutRef.current = setTimeout(() => {
-                              setHoveredOrder(null);
-                              setHoveredType(null);
-                              setTooltipPos(null);
-                            }, 250);
-                          }}
                         >
                           {!isSingle && (
                             <div
@@ -2980,294 +2881,6 @@ export function GanttPanelContent({
 
       </div>
 
-      {/* Hover Tooltip / Popover */}
-      {hoveredOrder && tooltipPos && (() => {
-        const ownerName = hoveredOrder.ownerId ? usersMap.get(hoveredOrder.ownerId) || "" : "";
-        const dates = localDates[hoveredOrder._id] || { start: hoveredOrder.productionStartDate, end: hoveredOrder.productionEndDate };
-        const duration = (dates.start && dates.end) ? getDaysDiff(dates.start, dates.end) + 1 : 0;
-        
-        return (
-          <div
-            ref={tooltipRef}
-            onMouseEnter={() => {
-              if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-            }}
-            onMouseLeave={() => {
-              setHoveredOrder(null);
-              setHoveredType(null);
-              setTooltipPos(null);
-            }}
-            style={{
-              position: "fixed",
-              left: tooltipPos.x,
-              top: tooltipPos.y,
-              transform: tooltipPos.placement === "top" ? "translateY(-100%)" : undefined,
-              maxHeight: "calc(100vh - 24px)",
-              overflowY: "auto",
-              background: "rgba(22, 27, 34, 0.95)",
-              backdropFilter: "blur(8px)",
-              border: "1px solid #30363d",
-              borderRadius: 8,
-              padding: "12px 14px",
-              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.5)",
-              zIndex: 1000,
-              minWidth: 260,
-              maxWidth: 320,
-              pointerEvents: "auto",
-              display: "flex",
-              flexDirection: "column",
-              gap: 8,
-              fontSize: 12,
-              color: "#c9d1d9",
-              fontFamily: "inherit"
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, borderBottom: "1px solid #21262d", paddingBottom: 6 }}>
-              {hoveredOrder.customLabel ? (
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: 13.5,
-                      fontWeight: 700,
-                      color: "#f0f6fc",
-                      borderLeft: "2.5px solid #d41d3c",
-                      paddingLeft: 7,
-                      lineHeight: 1.3,
-                      wordBreak: "break-word",
-                    }}
-                  >
-                    {hoveredOrder.customLabel}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: 11,
-                      fontWeight: 500,
-                      color: "#8b949e",
-                      marginTop: 2,
-                      paddingLeft: 9.5,
-                    }}
-                  >
-                    {hoveredOrder.orderNumber}
-                  </div>
-                </div>
-              ) : (
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#58a6ff" }}>{hoveredOrder.orderNumber}</span>
-              )}
-              {duration > 0 && (
-                <span style={{ flexShrink: 0, background: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", fontSize: 10, padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
-                  {duration} dni
-                </span>
-              )}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <div>Klient: <strong style={{ color: "#f0f6fc" }}>{hoveredOrder.clientName}</strong></div>
-              {(() => {
-                const kDates =
-                  localKompletacjaDates[hoveredOrder._id] ||
-                  (hoveredOrder.kompletacjaStartDate && hoveredOrder.kompletacjaEndDate
-                    ? { start: hoveredOrder.kompletacjaStartDate, end: hoveredOrder.kompletacjaEndDate }
-                    : null);
-                if (!kDates) return null;
-                const isSelected = hoveredType === "kompletacja";
-                return (
-                  <div style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    color: isSelected ? "#ffffff" : "#fde047",
-                    fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? "rgba(234, 179, 8, 0.2)" : "transparent",
-                    padding: isSelected ? "2px 6px" : "0",
-                    borderRadius: 4,
-                  }}>
-                    <Calendar size={11} style={{ color: "#facc15" }} />
-                    <span>Kompletacja: <strong style={{ color: "#fde047", fontWeight: 700 }}>{formatTooltipDate(kDates.start)} – {formatTooltipDate(kDates.end)}</strong></span>
-                  </div>
-                );
-              })()}
-              {dates.start && dates.end && (
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 4,
-                  color: hoveredType === "production" ? "#ffffff" : "#8b949e",
-                  fontWeight: hoveredType === "production" ? 700 : 400,
-                  background: hoveredType === "production" ? "rgba(249, 115, 22, 0.14)" : "transparent",
-                  padding: hoveredType === "production" ? "2px 6px" : "0",
-                  borderRadius: 4,
-                }}>
-                  <Calendar size={11} style={{ color: hoveredType === "production" ? "#fb923c" : "#8b949e" }} />
-                  <span>Produkcja: <strong style={{ color: hoveredType === "production" ? "#fb923c" : "#f0f6fc", fontWeight: 700 }}>{formatTooltipDate(dates.start)} – {formatTooltipDate(dates.end)}</strong></span>
-                </div>
-              )}
-              {(() => {
-                const rDates =
-                  localReadyDates[hoveredOrder._id] ||
-                  (hoveredOrder.readyForReleaseStartDate && hoveredOrder.readyForReleaseEndDate
-                    ? { start: hoveredOrder.readyForReleaseStartDate, end: hoveredOrder.readyForReleaseEndDate }
-                    : null);
-                if (!rDates) return null;
-                const isSelected = hoveredType === "readyForRelease";
-                return (
-                  <div style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    color: isSelected ? "#ffffff" : "#5eead4",
-                    fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? "rgba(20, 184, 166, 0.18)" : "transparent",
-                    padding: isSelected ? "2px 6px" : "0",
-                    borderRadius: 4,
-                  }}>
-                    <Calendar size={11} style={{ color: "#2dd4bf" }} />
-                    <span>Gotowe do wydania: <strong style={{ color: "#2dd4bf", fontWeight: 700 }}>{formatTooltipDate(rDates.start)} – {formatTooltipDate(rDates.end)}</strong></span>
-                  </div>
-                );
-              })()}
-              {(localDeliveryDates[hoveredOrder._id] || hoveredOrder.deliveryDate) && (() => {
-                const effDelivery = localDeliveryDates[hoveredOrder._id] || hoveredOrder.deliveryDate;
-                const isSelected = hoveredType === "delivery";
-                return (
-                  <div style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    color: isSelected ? "#ffffff" : "#7dd3fc",
-                    fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? "rgba(14, 165, 233, 0.18)" : "transparent",
-                    padding: isSelected ? "2px 6px" : "0",
-                    borderRadius: 4,
-                  }}>
-                    <Truck size={11} style={{ color: "#38bdf8" }} />
-                    <span>
-                      Odbiór: <strong style={{ color: "#38bdf8", fontWeight: 700 }}>{formatTooltipDate(effDelivery)}</strong>
-                    </span>
-                  </div>
-                );
-              })()}
-              {(() => {
-                const aDates = localAssemblyDates[hoveredOrder._id] || (hoveredOrder.assemblyStartDate && hoveredOrder.assemblyEndDate ? { start: hoveredOrder.assemblyStartDate, end: hoveredOrder.assemblyEndDate } : null);
-                if (!aDates) return null;
-                const isSelected = hoveredType === "assembly";
-                return (
-                  <div style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                    color: isSelected ? "#ffffff" : "#34d399",
-                    fontWeight: isSelected ? 700 : 400,
-                    background: isSelected ? "rgba(16, 185, 129, 0.16)" : "transparent",
-                    padding: isSelected ? "2px 6px" : "0",
-                    borderRadius: 4,
-                  }}>
-                    <Calendar size={11} style={{ color: isSelected ? "#34d399" : "#10b981" }} />
-                    <span>Montaż: <strong style={{ color: isSelected ? "#6ee7b7" : "#34d399", fontWeight: 700 }}>{formatTooltipDate(aDates.start)} – {formatTooltipDate(aDates.end)}</strong></span>
-                  </div>
-                );
-              })()}
-              {ownerName && (
-                <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#8b949e" }}>
-                  <UserCheck size={11} />
-                  <span>Opiekun: <strong style={{ color: "#f0f6fc" }}>{ownerName}</strong></span>
-                </div>
-              )}
-              <div style={{ display: "flex", alignItems: "center", gap: 4, color: "#8b949e" }}>
-                <Coins size={11} />
-                <span>Wartość Netto: <strong style={{ color: "#3fb950" }}>{formatCurrency(hoveredOrder.valueNetto || 0)}</strong></span>
-              </div>
-            </div>
-
-            {hoveredOrder.projectType && hoveredOrder.projectType.length > 0 && (
-              <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 2 }}>
-                {hoveredOrder.projectType.map((t: string) => (
-                  <span key={t} style={{ fontSize: 9, background: "#21262d", color: "#8b949e", padding: "1px 6px", borderRadius: 10, border: "1px solid #30363d" }}>
-                    {t}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {hoveredOrder.groupId && (() => {
-              const siblings = (groupSiblingsMap.get(hoveredOrder.groupId) ?? []).filter(
-                (s) => s._id !== hoveredOrder._id,
-              );
-              return (
-                <div style={{ borderTop: "1px solid #21262d", paddingTop: 6, display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10.5, fontWeight: 600, color: "#79c0ff" }}>
-                    <Link2 size={11} />
-                    <span>Grupa: {hoveredOrder.groupName || "Powiązane zlecenia"}</span>
-                  </div>
-                  {siblings.length > 0 ? (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 16 }}>
-                      {siblings.map((sib) => (
-                        <div key={sib._id} style={{ fontSize: 10.5, color: "#c9d1d9", display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontFamily: "var(--mono)", color: "#8b949e" }}>{sib.orderNumber}</span>
-                          {sib.projectType.length > 0 && (
-                            <span style={{ color: "#8b949e" }}>· {sib.projectType.join(", ")}</span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 10, color: "#6e7681", paddingLeft: 16 }}>
-                      Brak innych powiązanych zleceń w tym filtrze
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-
-            {hoveredOrder.notes && (
-              <div style={{ borderTop: "1px solid #21262d", paddingTop: 6, fontSize: 11, color: "#8b949e", fontStyle: "italic", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>
-                {hoveredOrder.notes}
-              </div>
-            )}
-
-            {/* Remove hovered stage date or jump to axis planning */}
-            {hoveredType && (
-              <div style={{ borderTop: "1px solid #21262d", paddingTop: 8, marginTop: 2, display: "flex", flexDirection: "column", gap: 5 }}>
-                <button
-                  type="button"
-                  onClick={() => handleSelectStageToPlan(hoveredOrder, hoveredType)}
-                  style={{
-                    width: "100%",
-                    background: "rgba(56, 139, 253, 0.12)",
-                    color: "#79c0ff",
-                    border: "1px solid rgba(56, 139, 253, 0.3)",
-                    borderRadius: 4,
-                    padding: "5px 10px",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  ✎ Wyznacz nowy termin na osi ({STAGE_META[hoveredType].label})
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => handleRemoveStageDates(e, hoveredOrder._id, hoveredType)}
-                  style={{
-                    width: "100%",
-                    background: "rgba(248, 81, 73, 0.1)",
-                    color: "#f85149",
-                    border: "1px solid rgba(248, 81, 73, 0.25)",
-                    borderRadius: 4,
-                    padding: "5px 10px",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  ✕ Usuń termin ({STAGE_META[hoveredType].label})
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
       {/* "+ Zaplanuj" Stage Picker Popover */}
       {planMenu && (() => {
         const targetOrder = productionOrders.find((o) => o._id === planMenu.orderId);
@@ -3337,56 +2950,99 @@ export function GanttPanelContent({
             {stageRows.map(({ stage, sub }) => {
               const meta = STAGE_META[stage];
               return (
-                <button
+                <div
                   key={stage}
-                  type="button"
-                  onClick={() => handleSelectStageToPlan(targetOrder, stage)}
                   style={{
-                    width: "100%",
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    padding: "7px 8px",
-                    background: "transparent",
-                    border: "none",
-                    borderRadius: 6,
-                    color: "#f0f6fc",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "#21262d";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "transparent";
+                    gap: 4,
                   }}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <span
-                      style={{
-                        width: 9,
-                        height: 9,
-                        borderRadius: meta.isSingleDay ? "50%" : 2,
-                        background: meta.border,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span>{meta.label}</span>
-                  </span>
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => handleSelectStageToPlan(targetOrder, stage)}
                     style={{
-                      fontSize: 10.5,
-                      fontWeight: 500,
-                      fontFamily: sub ? "var(--mono)" : "inherit",
-                      color: sub ? meta.color : "#6e7681",
+                      flex: 1,
+                      minWidth: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      padding: "7px 8px",
+                      background: "transparent",
+                      border: "none",
+                      borderRadius: 6,
+                      color: "#f0f6fc",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      textAlign: "left",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "#21262d";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "transparent";
                     }}
                   >
-                    {sub ?? "wskaż na osi →"}
-                  </span>
-                </button>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                      <span
+                        style={{
+                          width: 9,
+                          height: 9,
+                          borderRadius: meta.isSingleDay ? "50%" : 2,
+                          background: meta.border,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>{meta.label}</span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 500,
+                        fontFamily: sub ? "var(--mono)" : "inherit",
+                        color: sub ? meta.color : "#6e7681",
+                      }}
+                    >
+                      {sub ?? "wskaż na osi →"}
+                    </span>
+                  </button>
+                  {sub && (
+                    <button
+                      type="button"
+                      title={`Usuń termin (${meta.label})`}
+                      onClick={(e) => {
+                        void handleRemoveStageDates(e, targetOrder._id, stage);
+                        setPlanMenu(null);
+                      }}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: 24,
+                        height: 24,
+                        borderRadius: 5,
+                        border: "none",
+                        background: "transparent",
+                        color: "#8b949e",
+                        fontSize: 12,
+                        cursor: "pointer",
+                        flexShrink: 0,
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = "rgba(248, 81, 73, 0.14)";
+                        e.currentTarget.style.color = "#f85149";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = "transparent";
+                        e.currentTarget.style.color = "#8b949e";
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
