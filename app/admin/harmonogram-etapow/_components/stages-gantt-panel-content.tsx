@@ -6,7 +6,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search, Calendar, Landmark, User, Clock, UserCheck, Coins, Truck, SlidersHorizontal, X, Link2 } from "lucide-react";
+import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search, Calendar, Crosshair, Landmark, User, Clock, UserCheck, Coins, Truck, SlidersHorizontal, X, Link2 } from "lucide-react";
 import { useMemo } from "react";
 import { KanbanCustomLabel } from "../../_components/kanban-custom-label";
 
@@ -636,6 +636,14 @@ export function StagesGanttPanelContent({
   };
 
   const [planMenu, setPlanMenu] = useState<{ orderId: Id<"orders">; x: number; y: number } | null>(null);
+  const [planMenuDateEdit, setPlanMenuDateEdit] = useState<{
+    stage: StageKind;
+    start: string;
+    end: string;
+  } | null>(null);
+  useEffect(() => {
+    setPlanMenuDateEdit(null);
+  }, [planMenu]);
   const planMenuRef = useRef<HTMLDivElement>(null);
   const [axisPlan, setAxisPlan] = useState<AxisPlanState | null>(null);
   const axisPlanRef = useRef<AxisPlanState | null>(null);
@@ -714,6 +722,14 @@ export function StagesGanttPanelContent({
     x: number;
     y: number;
   } | null>(null);
+  const [itemStageMenuDateEdit, setItemStageMenuDateEdit] = useState<{
+    phase: StageKind;
+    start: string;
+    end: string;
+  } | null>(null);
+  useEffect(() => {
+    setItemStageMenuDateEdit(null);
+  }, [itemStagePlanMenu]);
   const [itemStageAxisPlan, setItemStageAxisPlan] = useState<{
     stageId: Id<"orderProductionStages">;
     orderId: Id<"orders">;
@@ -862,6 +878,43 @@ export function StagesGanttPanelContent({
     void updateItemStageDatesMut(payload)
       .then(() => toast.success(`Wyczyszczono fazę ${STAGE_META[phase].label}`))
       .catch((err) => toast.error(err instanceof Error ? err.message : "Błąd czyszczenia fazy"))
+      .finally(() => setMutatingItemStageId(null));
+  };
+
+  const saveItemStagePhase = (
+    stageId: Id<"orderProductionStages">,
+    phase: StageKind,
+    start: string,
+    end: string
+  ) => {
+    const finalEnd = phase === "delivery" ? start : end;
+    setLocalItemStagePhases((prev) => ({
+      ...prev,
+      [stageId]: {
+        ...(prev[stageId] ?? {}),
+        [phase]: { start, end: finalEnd },
+      },
+    }));
+    setMutatingItemStageId(stageId);
+    const payload: Parameters<typeof updateItemStageDatesMut>[0] = { id: stageId };
+    if (phase === "kompletacja") {
+      payload.kompletacjaStartDate = start;
+      payload.kompletacjaEndDate = finalEnd;
+    } else if (phase === "production") {
+      payload.productionStartDate = start;
+      payload.productionEndDate = finalEnd;
+    } else if (phase === "readyForRelease") {
+      payload.readyForReleaseStartDate = start;
+      payload.readyForReleaseEndDate = finalEnd;
+    } else if (phase === "delivery") {
+      payload.deliveryDate = start;
+    } else if (phase === "assembly") {
+      payload.assemblyStartDate = start;
+      payload.assemblyEndDate = finalEnd;
+    }
+    void updateItemStageDatesMut(payload)
+      .then(() => toast.success(`Zapisano fazę ${STAGE_META[phase].label}`))
+      .catch((err) => toast.error(err instanceof Error ? err.message : "Błąd zapisu fazy"))
       .finally(() => setMutatingItemStageId(null));
   };
 
@@ -3978,6 +4031,7 @@ export function StagesGanttPanelContent({
           "assembly",
           "delivery",
         ];
+        const todayFallback = localDateStr(new Date());
         return (
           <div
             data-item-stage-plan-menu="1"
@@ -3985,7 +4039,7 @@ export function StagesGanttPanelContent({
               position: "fixed",
               left: itemStagePlanMenu.x,
               top: itemStagePlanMenu.y,
-              width: 225,
+              width: 300,
               background: "#161b22",
               border: "1px solid #30363d",
               borderRadius: 8,
@@ -3994,73 +4048,343 @@ export function StagesGanttPanelContent({
               zIndex: 1300,
               color: "#e6edf3",
               fontSize: 12,
+              display: "flex",
+              flexDirection: "column",
+              gap: 2,
             }}
           >
-            <div style={{ padding: "4px 6px 6px", fontSize: 10.5, fontWeight: 700, color: "#8b949e", borderBottom: "1px solid #21262d", marginBottom: 4 }}>
+            <div style={{ padding: "4px 8px 6px", fontSize: 10.5, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid #21262d", marginBottom: 2 }}>
               Zaplanuj fazę: {itemStagePlanMenu.name}
             </div>
             {menuPhases.map((pk) => {
               const meta = STAGE_META[pk];
               const existing = phases[pk];
+              const isEditingThis = itemStageMenuDateEdit?.phase === pk;
               return (
                 <div
                   key={pk}
                   style={{
                     display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "4px 6px",
-                    borderRadius: 5,
-                    cursor: "pointer",
-                  }}
-                  onClick={() => {
-                    setItemStageAxisPlan({
-                      stageId: itemStagePlanMenu.stageId,
-                      orderId: itemStagePlanMenu.orderId,
-                      name: itemStagePlanMenu.name,
-                      phase: pk,
-                      anchorDate: null,
-                      hoverDate: null,
-                      isDragging: false,
-                    });
-                    setItemStagePlanMenu(null);
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(56, 139, 253, 0.12)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "transparent";
+                    flexDirection: "column",
+                    borderRadius: 6,
+                    background: isEditingThis ? "rgba(255, 255, 255, 0.03)" : "transparent",
                   }}
                 >
-                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: meta.color, flexShrink: 0 }} />
-                  <span style={{ flex: 1, fontWeight: 600 }}>{meta.label}</span>
-                  {existing && (
-                    <>
-                      <span style={{ fontSize: 10, color: "#7dd3fc" }}>
-                        {pk === "delivery"
-                          ? formatShortDayMonth(existing.start)
-                          : `${formatShortDayMonth(existing.start)}–${formatShortDayMonth(existing.end)}`}
-                      </span>
-                      <button
-                        type="button"
-                        title={`Wyczyść fazę ${meta.label}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          clearItemStagePhase(itemStagePlanMenu.stageId, pk);
-                        }}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 6,
+                      padding: "6px 8px",
+                      borderRadius: 6,
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
+                      <span
                         style={{
-                          background: "transparent",
-                          border: "none",
-                          color: "#f85149",
-                          cursor: "pointer",
-                          fontSize: 12,
-                          lineHeight: 1,
-                          padding: "0 3px",
+                          width: 9,
+                          height: 9,
+                          borderRadius: meta.isSingleDay ? "50%" : 2,
+                          background: meta.border,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ fontSize: 12, fontWeight: 600, color: "#f0f6fc", whiteSpace: "nowrap" }}>
+                        {meta.label}
+                      </span>
+                    </span>
+                    {existing && (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 500,
+                          fontFamily: "var(--mono)",
+                          color: meta.color,
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
                         }}
                       >
-                        ×
+                        {pk === "delivery"
+                          ? formatShortDayMonth(existing.start)
+                          : `${formatShortDayMonth(existing.start)} – ${formatShortDayMonth(existing.end)}`}
+                      </span>
+                    )}
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        title={`Wskaż termin na osi (${meta.label})`}
+                        onClick={() => {
+                          setItemStageAxisPlan({
+                            stageId: itemStagePlanMenu.stageId,
+                            orderId: itemStagePlanMenu.orderId,
+                            name: itemStagePlanMenu.name,
+                            phase: pk,
+                            anchorDate: null,
+                            hoverDate: null,
+                            isDragging: false,
+                          });
+                          setItemStageMenuDateEdit(null);
+                          setItemStagePlanMenu(null);
+                        }}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 24,
+                          height: 24,
+                          borderRadius: 5,
+                          border: "1px solid rgba(255, 255, 255, 0.08)",
+                          background: "rgba(255, 255, 255, 0.03)",
+                          color: "#8b949e",
+                          cursor: "pointer",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = "rgba(56, 139, 253, 0.16)";
+                          e.currentTarget.style.borderColor = "rgba(56, 139, 253, 0.4)";
+                          e.currentTarget.style.color = "#79c0ff";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
+                          e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
+                          e.currentTarget.style.color = "#8b949e";
+                        }}
+                      >
+                        <Crosshair size={13} />
                       </button>
-                    </>
+                      <button
+                        type="button"
+                        title={`Ustaw czas ręcznie (${meta.label})`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isEditingThis) {
+                            setItemStageMenuDateEdit(null);
+                          } else {
+                            setItemStageMenuDateEdit({
+                              phase: pk,
+                              start: existing?.start || todayFallback,
+                              end: existing?.end || existing?.start || todayFallback,
+                            });
+                          }
+                        }}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 24,
+                          height: 24,
+                          borderRadius: 5,
+                          border: `1px solid ${
+                            isEditingThis ? "rgba(56, 139, 253, 0.45)" : "rgba(255, 255, 255, 0.08)"
+                          }`,
+                          background: isEditingThis
+                            ? "rgba(56, 139, 253, 0.18)"
+                            : "rgba(255, 255, 255, 0.03)",
+                          color: isEditingThis ? "#79c0ff" : "#8b949e",
+                          cursor: "pointer",
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isEditingThis) {
+                            e.currentTarget.style.background = "rgba(56, 139, 253, 0.16)";
+                            e.currentTarget.style.borderColor = "rgba(56, 139, 253, 0.4)";
+                            e.currentTarget.style.color = "#79c0ff";
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isEditingThis) {
+                            e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
+                            e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
+                            e.currentTarget.style.color = "#8b949e";
+                          }
+                        }}
+                      >
+                        <Calendar size={13} />
+                      </button>
+                      {existing && (
+                        <button
+                          type="button"
+                          title={`Wyczyść fazę ${meta.label}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            clearItemStagePhase(itemStagePlanMenu.stageId, pk);
+                            setItemStageMenuDateEdit(null);
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: 24,
+                            height: 24,
+                            borderRadius: 5,
+                            border: "none",
+                            background: "transparent",
+                            color: "#8b949e",
+                            fontSize: 12,
+                            cursor: "pointer",
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = "rgba(248, 81, 73, 0.14)";
+                            e.currentTarget.style.color = "#f85149";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                            e.currentTarget.style.color = "#8b949e";
+                          }}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {isEditingThis && itemStageMenuDateEdit && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        padding: "6px 8px 8px",
+                        borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <label
+                          style={{
+                            flex: 1,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 2,
+                            fontSize: 10,
+                            color: "#8b949e",
+                          }}
+                        >
+                          <span>{meta.isSingleDay ? "Data" : "Od"}</span>
+                          <input
+                            type="date"
+                            value={itemStageMenuDateEdit.start}
+                            onClick={(e) => {
+                              try {
+                                (e.currentTarget as HTMLInputElement).showPicker?.();
+                              } catch {}
+                            }}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setItemStageMenuDateEdit((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      start: v,
+                                      end:
+                                        meta.isSingleDay || (prev.end && v && prev.end < v)
+                                          ? v
+                                          : prev.end,
+                                    }
+                                  : null
+                              );
+                            }}
+                            style={{
+                              width: "100%",
+                              background: "#0d1117",
+                              border: "1px solid #30363d",
+                              color: "#e6edf3",
+                              borderRadius: 5,
+                              padding: "3px 6px",
+                              fontSize: 11.5,
+                              colorScheme: "dark",
+                              cursor: "pointer",
+                            }}
+                          />
+                        </label>
+                        {!meta.isSingleDay && (
+                          <label
+                            style={{
+                              flex: 1,
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 2,
+                              fontSize: 10,
+                              color: "#8b949e",
+                            }}
+                          >
+                            <span>Do</span>
+                            <input
+                              type="date"
+                              value={itemStageMenuDateEdit.end}
+                              onClick={(e) => {
+                                try {
+                                  (e.currentTarget as HTMLInputElement).showPicker?.();
+                                } catch {}
+                              }}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setItemStageMenuDateEdit((prev) =>
+                                  prev ? { ...prev, end: v } : null
+                                );
+                              }}
+                              style={{
+                                width: "100%",
+                                background: "#0d1117",
+                                border: "1px solid #30363d",
+                                color: "#e6edf3",
+                                borderRadius: 5,
+                                padding: "3px 6px",
+                                fontSize: 11.5,
+                                colorScheme: "dark",
+                                cursor: "pointer",
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => setItemStageMenuDateEdit(null)}
+                          style={{
+                            padding: "3px 8px",
+                            borderRadius: 5,
+                            border: "1px solid #30363d",
+                            background: "transparent",
+                            color: "#8b949e",
+                            fontSize: 11,
+                            fontWeight: 500,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Anuluj
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = itemStageMenuDateEdit.start;
+                            const endVal = meta.isSingleDay ? s : itemStageMenuDateEdit.end || s;
+                            if (!s) {
+                              toast.error("Wybierz datę.");
+                              return;
+                            }
+                            if (endVal < s) {
+                              toast.error("Data końcowa nie może być wcześniejsza niż początkowa.");
+                              return;
+                            }
+                            saveItemStagePhase(itemStagePlanMenu.stageId, pk, s, endVal);
+                            setItemStageMenuDateEdit(null);
+                            setItemStagePlanMenu(null);
+                          }}
+                          style={{
+                            padding: "3px 10px",
+                            borderRadius: 5,
+                            border: "1px solid rgba(255, 255, 255, 0.14)",
+                            background: "#f0f6fc",
+                            color: "#0d1117",
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Zapisz
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               );
@@ -4079,28 +4403,39 @@ export function StagesGanttPanelContent({
         const aD = localAssemblyDates[targetOrder._id];
         const dD = localDeliveryDates[targetOrder._id];
 
-        const stageRows: Array<{ stage: StageKind; sub: string | null }> = [
+        const stageRows: Array<{
+          stage: StageKind;
+          sub: string | null;
+          range: { start: string; end: string } | null;
+        }> = [
           {
             stage: "kompletacja",
             sub: kD ? `${formatShortDayMonth(kD.start)} – ${formatShortDayMonth(kD.end)}` : null,
+            range: kD ? { start: kD.start, end: kD.end } : null,
           },
           {
             stage: "production",
             sub: pD ? `${formatShortDayMonth(pD.start)} – ${formatShortDayMonth(pD.end)}` : null,
+            range: pD ? { start: pD.start, end: pD.end } : null,
           },
           {
             stage: "readyForRelease",
             sub: rD ? `${formatShortDayMonth(rD.start)} – ${formatShortDayMonth(rD.end)}` : null,
+            range: rD ? { start: rD.start, end: rD.end } : null,
           },
           {
             stage: "assembly",
             sub: aD ? `${formatShortDayMonth(aD.start)} – ${formatShortDayMonth(aD.end)}` : null,
+            range: aD ? { start: aD.start, end: aD.end } : null,
           },
           {
             stage: "delivery",
             sub: dD ? formatShortDayMonth(dD) : null,
+            range: dD ? { start: dD, end: dD } : null,
           },
         ];
+
+        const todayFallback = localDateStr(new Date());
 
         return (
           <div
@@ -4109,7 +4444,7 @@ export function StagesGanttPanelContent({
               position: "fixed",
               left: planMenu.x,
               top: planMenu.y,
-              width: 230,
+              width: 300,
               background: "#161b22",
               border: "1px solid #30363d",
               borderRadius: 8,
@@ -4133,47 +4468,40 @@ export function StagesGanttPanelContent({
                 marginBottom: 2,
               }}
             >
-              Wybierz etap do zaplanowania na osi
+              Zaplanuj etap
             </div>
-            {stageRows.map(({ stage, sub }) => {
+            {stageRows.map(({ stage, sub, range }) => {
               const meta = STAGE_META[stage];
+              const isEditingThis = planMenuDateEdit?.stage === stage;
               return (
                 <div
                   key={stage}
                   style={{
                     display: "flex",
-                    alignItems: "center",
-                    gap: 4,
+                    flexDirection: "column",
+                    borderRadius: 6,
+                    background: isEditingThis ? "rgba(255, 255, 255, 0.03)" : "transparent",
                   }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleSelectStageToPlan(targetOrder, stage)}
+                  <div
                     style={{
-                      flex: 1,
-                      minWidth: 0,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
-                      gap: 8,
-                      padding: "7px 8px",
-                      background: "transparent",
-                      border: "none",
+                      gap: 6,
+                      padding: "6px 8px",
                       borderRadius: 6,
-                      color: "#f0f6fc",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      textAlign: "left",
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "#21262d";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "transparent";
                     }}
                   >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        minWidth: 0,
+                        flex: 1,
+                      }}
+                    >
                       <span
                         style={{
                           width: 9,
@@ -4183,52 +4511,305 @@ export function StagesGanttPanelContent({
                           flexShrink: 0,
                         }}
                       />
-                      <span>{meta.label}</span>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: "#f0f6fc",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {meta.label}
+                      </span>
                     </span>
-                    <span
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 500,
-                        fontFamily: sub ? "var(--mono)" : "inherit",
-                        color: sub ? meta.color : "#6e7681",
-                      }}
-                    >
-                      {sub ?? "wskaż na osi →"}
-                    </span>
-                  </button>
-                  {sub && (
-                    <button
-                      type="button"
-                      title={`Usuń termin (${meta.label})`}
-                      onClick={(e) => {
-                        void handleRemoveStageDates(e, targetOrder._id, stage);
-                        setPlanMenu(null);
-                      }}
+
+                    {sub && (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 500,
+                          fontFamily: "var(--mono)",
+                          color: meta.color,
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {sub}
+                      </span>
+                    )}
+
+                    <div
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        justifyContent: "center",
-                        width: 24,
-                        height: 24,
-                        borderRadius: 5,
-                        border: "none",
-                        background: "transparent",
-                        color: "#8b949e",
-                        fontSize: 12,
-                        cursor: "pointer",
+                        gap: 3,
                         flexShrink: 0,
                       }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = "rgba(248, 81, 73, 0.14)";
-                        e.currentTarget.style.color = "#f85149";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = "transparent";
-                        e.currentTarget.style.color = "#8b949e";
+                    >
+                      <button
+                        type="button"
+                        title={`Wskaż termin na osi (${meta.label})`}
+                        onClick={() => handleSelectStageToPlan(targetOrder, stage)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 24,
+                          height: 24,
+                          borderRadius: 5,
+                          border: "1px solid rgba(255, 255, 255, 0.08)",
+                          background: "rgba(255, 255, 255, 0.03)",
+                          color: "#8b949e",
+                          cursor: "pointer",
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background = "rgba(56, 139, 253, 0.16)";
+                          e.currentTarget.style.borderColor = "rgba(56, 139, 253, 0.4)";
+                          e.currentTarget.style.color = "#79c0ff";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
+                          e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
+                          e.currentTarget.style.color = "#8b949e";
+                        }}
+                      >
+                        <Crosshair size={13} />
+                      </button>
+
+                      <button
+                        type="button"
+                        title={`Ustaw czas ręcznie (${meta.label})`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isEditingThis) {
+                            setPlanMenuDateEdit(null);
+                          } else {
+                            setPlanMenuDateEdit({
+                              stage,
+                              start: range?.start || todayFallback,
+                              end: range?.end || range?.start || todayFallback,
+                            });
+                          }
+                        }}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: 24,
+                          height: 24,
+                          borderRadius: 5,
+                          border: `1px solid ${
+                            isEditingThis ? "rgba(56, 139, 253, 0.45)" : "rgba(255, 255, 255, 0.08)"
+                          }`,
+                          background: isEditingThis
+                            ? "rgba(56, 139, 253, 0.18)"
+                            : "rgba(255, 255, 255, 0.03)",
+                          color: isEditingThis ? "#79c0ff" : "#8b949e",
+                          cursor: "pointer",
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isEditingThis) {
+                            e.currentTarget.style.background = "rgba(56, 139, 253, 0.16)";
+                            e.currentTarget.style.borderColor = "rgba(56, 139, 253, 0.4)";
+                            e.currentTarget.style.color = "#79c0ff";
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isEditingThis) {
+                            e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
+                            e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
+                            e.currentTarget.style.color = "#8b949e";
+                          }
+                        }}
+                      >
+                        <Calendar size={13} />
+                      </button>
+
+                      {sub && (
+                        <button
+                          type="button"
+                          title={`Usuń termin (${meta.label})`}
+                          onClick={(e) => {
+                            void handleRemoveStageDates(e, targetOrder._id, stage);
+                            setPlanMenu(null);
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: 24,
+                            height: 24,
+                            borderRadius: 5,
+                            border: "none",
+                            background: "transparent",
+                            color: "#8b949e",
+                            fontSize: 12,
+                            cursor: "pointer",
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = "rgba(248, 81, 73, 0.14)";
+                            e.currentTarget.style.color = "#f85149";
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = "transparent";
+                            e.currentTarget.style.color = "#8b949e";
+                          }}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isEditingThis && planMenuDateEdit && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        padding: "6px 8px 8px",
+                        borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
                       }}
                     >
-                      ✕
-                    </button>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <label
+                          style={{
+                            flex: 1,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 2,
+                            fontSize: 10,
+                            color: "#8b949e",
+                          }}
+                        >
+                          <span>{meta.isSingleDay ? "Data" : "Od"}</span>
+                          <input
+                            type="date"
+                            value={planMenuDateEdit.start}
+                            onClick={(e) => {
+                              try {
+                                (e.currentTarget as HTMLInputElement).showPicker?.();
+                              } catch {}
+                            }}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setPlanMenuDateEdit((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      start: v,
+                                      end:
+                                        meta.isSingleDay || (prev.end && v && prev.end < v)
+                                          ? v
+                                          : prev.end,
+                                    }
+                                  : null
+                              );
+                            }}
+                            style={{
+                              width: "100%",
+                              background: "#0d1117",
+                              border: "1px solid #30363d",
+                              color: "#e6edf3",
+                              borderRadius: 5,
+                              padding: "3px 6px",
+                              fontSize: 11.5,
+                              colorScheme: "dark",
+                              cursor: "pointer",
+                            }}
+                          />
+                        </label>
+                        {!meta.isSingleDay && (
+                          <label
+                            style={{
+                              flex: 1,
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 2,
+                              fontSize: 10,
+                              color: "#8b949e",
+                            }}
+                          >
+                            <span>Do</span>
+                            <input
+                              type="date"
+                              value={planMenuDateEdit.end}
+                              onClick={(e) => {
+                                try {
+                                  (e.currentTarget as HTMLInputElement).showPicker?.();
+                                } catch {}
+                              }}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setPlanMenuDateEdit((prev) =>
+                                  prev ? { ...prev, end: v } : null
+                                );
+                              }}
+                              style={{
+                                width: "100%",
+                                background: "#0d1117",
+                                border: "1px solid #30363d",
+                                color: "#e6edf3",
+                                borderRadius: 5,
+                                padding: "3px 6px",
+                                fontSize: 11.5,
+                                colorScheme: "dark",
+                                cursor: "pointer",
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => setPlanMenuDateEdit(null)}
+                          style={{
+                            padding: "3px 8px",
+                            borderRadius: 5,
+                            border: "1px solid #30363d",
+                            background: "transparent",
+                            color: "#8b949e",
+                            fontSize: 11,
+                            fontWeight: 500,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Anuluj
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = planMenuDateEdit.start;
+                            const endVal = meta.isSingleDay ? s : planMenuDateEdit.end || s;
+                            if (!s) {
+                              toast.error("Wybierz datę.");
+                              return;
+                            }
+                            if (endVal < s) {
+                              toast.error("Data końcowa nie może być wcześniejsza niż początkowa.");
+                              return;
+                            }
+                            void commitStageDates(targetOrder._id, stage, s, endVal);
+                            setPlanMenuDateEdit(null);
+                            setPlanMenu(null);
+                          }}
+                          style={{
+                            padding: "3px 10px",
+                            borderRadius: 5,
+                            border: "1px solid rgba(255, 255, 255, 0.14)",
+                            background: "#f0f6fc",
+                            color: "#0d1117",
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Zapisz
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
               );
