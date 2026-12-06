@@ -1355,6 +1355,22 @@ export default defineSchema({
     .index("by_stage", ["stageId"])
     .index("by_stage_item", ["stageId", "itemLp"])
     .index("by_order", ["orderId"]),
+
+  // Checklista rzeczy do przygotowania na montaż dla danego etapu produkcji
+  orderStageAssemblyChecklistItems: defineTable({
+    orderId: v.id("orders"),
+    stageId: v.id("orderProductionStages"),
+    label: v.string(),
+    quantity: v.optional(v.number()),
+    unit: v.optional(v.string()),
+    checked: v.boolean(),
+    notes: v.optional(v.string()),
+    order: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_stage", ["stageId"])
+    .index("by_order", ["orderId"]),
 });
 
 

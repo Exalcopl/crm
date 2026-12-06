@@ -18,6 +18,10 @@ const StageKompletacjaDrawer = dynamic(
   () => import("./stage-kompletacja-drawer").then((m) => m.StageKompletacjaDrawer),
   { ssr: false }
 );
+const StageAssemblyChecklistDrawer = dynamic(
+  () => import("./stage-assembly-checklist-drawer").then((m) => m.StageAssemblyChecklistDrawer),
+  { ssr: false }
+);
 import {
   localDateStr,
   addDays,
@@ -239,13 +243,19 @@ export function StagesGanttPanelContent({
   const quotes = useQuery(api.quotes.listSummary) ?? [];
   const productionStages = useQuery(api.orderProductionStages.listAllForGantt) ?? [];
   const kompletacjaSummary = useQuery(api.orderStageKompletacja.listSummaryForGantt) ?? {};
+  const assemblyChecklistSummary =
+    useQuery(api.orderStageAssemblyChecklist.listSummaryForGantt) ?? {};
   const updateDates = useMutation(api.orders.updateDates);
   const updateItemStageDatesMut = useMutation(api.orderProductionStages.updateStageDates);
   const [kompletacjaDrawer, setKompletacjaDrawer] = useState<{
     stage: (typeof productionStages)[number];
     order: any;
   } | null>(null);
-  const kompletacjaClickRef = useRef<{ x: number; y: number } | null>(null);
+  const [assemblyDrawer, setAssemblyDrawer] = useState<{
+    stage: (typeof productionStages)[number];
+    order: any;
+  } | null>(null);
+  const kompletacjaClickRef = useRef<{ x: number; y: number; phase: "kompletacja" | "assembly" } | null>(null);
   const projectTypes = useQuery(api.projectTypes.list) ?? [];
   const allUsers = useQuery(api.users.listAllAssignable) ?? [];
   const usersMap = useMemo(() => new Map(allUsers.map((u: any) => [u._id, u.name])), [allUsers]);
@@ -3250,13 +3260,23 @@ export function StagesGanttPanelContent({
                           <div
                             key={`item-stage-bar-${bar.phase}`}
                             data-item-stage-bar="1"
-                            title={bar.phase === "kompletacja" ? "Kliknij, aby otworzyć elementy kompletacji etapu" : undefined}
+                            title={
+                              bar.phase === "kompletacja"
+                                ? "Kliknij, aby otworzyć elementy kompletacji etapu"
+                                : bar.phase === "assembly"
+                                  ? "Kliknij, aby otworzyć checklistę przygotowania na montaż"
+                                  : undefined
+                            }
                             onMouseDown={(e) => {
                               if (e.button !== 0 || isPlanning) return;
                               e.stopPropagation();
                               setHoveredItemStage(null);
-                              if (bar.phase === "kompletacja") {
-                                kompletacjaClickRef.current = { x: e.clientX, y: e.clientY };
+                              if (bar.phase === "kompletacja" || bar.phase === "assembly") {
+                                kompletacjaClickRef.current = {
+                                  x: e.clientX,
+                                  y: e.clientY,
+                                  phase: bar.phase,
+                                };
                               } else {
                                 kompletacjaClickRef.current = null;
                               }
@@ -3269,13 +3289,22 @@ export function StagesGanttPanelContent({
                               });
                             }}
                             onMouseUp={(e) => {
-                              if (bar.phase === "kompletacja" && kompletacjaClickRef.current) {
+                              if (
+                                (bar.phase === "kompletacja" || bar.phase === "assembly") &&
+                                kompletacjaClickRef.current &&
+                                kompletacjaClickRef.current.phase === bar.phase
+                              ) {
                                 const dx = Math.abs(e.clientX - kompletacjaClickRef.current.x);
                                 const dy = Math.abs(e.clientY - kompletacjaClickRef.current.y);
+                                const clickedPhase = kompletacjaClickRef.current.phase;
                                 kompletacjaClickRef.current = null;
                                 if (dx < 4 && dy < 4) {
                                   setHoveredItemStage(null);
-                                  setKompletacjaDrawer({ stage: itemStage, order: stageOrder });
+                                  if (clickedPhase === "kompletacja") {
+                                    setKompletacjaDrawer({ stage: itemStage, order: stageOrder });
+                                  } else {
+                                    setAssemblyDrawer({ stage: itemStage, order: stageOrder });
+                                  }
                                 }
                               }
                             }}
@@ -3360,6 +3389,12 @@ export function StagesGanttPanelContent({
                                   const sum = kompletacjaSummary[itemStage._id];
                                   if (sum && sum.total > 0) {
                                     return `${baseLabel} ${sum.ready}/${sum.total}`;
+                                  }
+                                }
+                                if (bar.phase === "assembly") {
+                                  const sum = assemblyChecklistSummary[itemStage._id];
+                                  if (sum && sum.total > 0) {
+                                    return `${baseLabel} ${sum.checked}/${sum.total}`;
                                   }
                                 }
                                 return baseLabel;
@@ -4835,6 +4870,15 @@ export function StagesGanttPanelContent({
         stage={kompletacjaDrawer.stage}
         order={kompletacjaDrawer.order}
         onClose={() => setKompletacjaDrawer(null)}
+      />
+    )}
+
+    {/* Assembly checklist drawer for stage */}
+    {assemblyDrawer && (
+      <StageAssemblyChecklistDrawer
+        stage={assemblyDrawer.stage}
+        order={assemblyDrawer.order}
+        onClose={() => setAssemblyDrawer(null)}
       />
     )}
     </>

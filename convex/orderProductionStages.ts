@@ -357,6 +357,14 @@ export async function removeOrderProductionStageCore(
     await ctx.db.delete(kItem._id);
   }
 
+  const assemblyChecklistItems = await ctx.db
+    .query("orderStageAssemblyChecklistItems")
+    .withIndex("by_stage", (q) => q.eq("stageId", args.id))
+    .collect();
+  for (const aItem of assemblyChecklistItems) {
+    await ctx.db.delete(aItem._id);
+  }
+
   await ctx.db.delete(args.id);
 
   await logStageActivity(
