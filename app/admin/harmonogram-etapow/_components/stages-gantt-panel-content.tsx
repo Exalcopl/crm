@@ -3400,6 +3400,36 @@ export function StagesGanttPanelContent({
                                 return baseLabel;
                               })()}
                             </span>
+                            {bar.phase === "assembly" && (() => {
+                              const sum = assemblyChecklistSummary[itemStage._id];
+                              if (!sum || sum.total === 0) return null;
+                              const pct = Math.round((sum.checked / sum.total) * 100);
+                              return (
+                                <div
+                                  style={{
+                                    position: "absolute",
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    height: 4,
+                                    background: "rgba(0, 0, 0, 0.3)",
+                                    pointerEvents: "none",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      width: `${pct}%`,
+                                      height: "100%",
+                                      background:
+                                        sum.checked === sum.total
+                                          ? "#a7f3d0"
+                                          : "rgba(255, 255, 255, 0.9)",
+                                      transition: "width 0.2s ease",
+                                    }}
+                                  />
+                                </div>
+                              );
+                            })()}
                             {!isSingle && (
                               <div
                                 onMouseDown={(e) => {
