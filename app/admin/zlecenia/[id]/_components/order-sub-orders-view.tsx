@@ -3,8 +3,8 @@
 import React, { useMemo, useState } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, FileUp } from "lucide-react";
-import { MOCK_MATERIAL_ORDERS } from "./mock-material-orders";
+import { Check, ChevronDown, ChevronRight, FileUp } from "lucide-react";
+import { MOCK_MATERIAL_ORDERS, type MaterialOrderDocument } from "./mock-material-orders";
 
 function formatNum(value: number, decimals = 2): string {
   return value.toLocaleString("pl-PL", {
@@ -18,8 +18,9 @@ function formatPLN(value: number): string {
 }
 
 export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
-  const orders = MOCK_MATERIAL_ORDERS;
+  const [orders, setOrders] = useState<MaterialOrderDocument[]>(MOCK_MATERIAL_ORDERS);
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
+  const [onlyPickedUp, setOnlyPickedUp] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(MOCK_MATERIAL_ORDERS.map((o) => [o.id, true]))
   );
@@ -32,15 +33,37 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
     return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
   }, [orders]);
 
+  const pickedUpCount = useMemo(
+    () => orders.filter((o) => o.pickedUp).length,
+    [orders]
+  );
+
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
       if (supplierFilter !== "all" && o.supplierName !== supplierFilter) return false;
+      if (onlyPickedUp && !o.pickedUp) return false;
       return true;
     });
-  }, [orders, supplierFilter]);
+  }, [orders, supplierFilter, onlyPickedUp]);
 
   function toggleExpand(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function togglePickedUp(id: string, e: React.MouseEvent) {
+    e.stopPropagation();
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== id) return o;
+        const nextVal = !o.pickedUp;
+        toast.success(
+          nextVal
+            ? `Oznaczono ${o.orderNumber} jako odebrane`
+            : `Cofnięto odbiór ${o.orderNumber}`
+        );
+        return { ...o, pickedUp: nextVal };
+      })
+    );
   }
 
   return (
@@ -64,47 +87,80 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
           padding: "2px 0",
         }}
       >
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setSupplierFilter("all")}
+              style={{
+                padding: "4px 9px",
+                borderRadius: 6,
+                border: "none",
+                background: supplierFilter === "all" ? "rgba(255, 255, 255, 0.08)" : "transparent",
+                color: supplierFilter === "all" ? "#f0f6fc" : "#8b949e",
+                fontSize: 12,
+                fontWeight: supplierFilter === "all" ? 600 : 500,
+                cursor: "pointer",
+              }}
+            >
+              Wszyscy
+              <span style={{ marginLeft: 5, opacity: 0.5, fontSize: 11 }}>{orders.length}</span>
+            </button>
+            {suppliers.map((sup) => {
+              const active = supplierFilter === sup.name;
+              return (
+                <button
+                  key={sup.name}
+                  type="button"
+                  onClick={() => setSupplierFilter(sup.name)}
+                  style={{
+                    padding: "4px 9px",
+                    borderRadius: 6,
+                    border: "none",
+                    background: active ? "rgba(255, 255, 255, 0.08)" : "transparent",
+                    color: active ? "#f0f6fc" : "#8b949e",
+                    fontSize: 12,
+                    fontWeight: active ? 600 : 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  {sup.name}
+                  <span style={{ marginLeft: 5, opacity: 0.5, fontSize: 11 }}>{sup.count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span
+            style={{
+              width: 1,
+              height: 14,
+              background: "rgba(255, 255, 255, 0.08)",
+            }}
+          />
+
+          {/* Single "Odebrano" Filter Toggle */}
           <button
             type="button"
-            onClick={() => setSupplierFilter("all")}
+            onClick={() => setOnlyPickedUp((prev) => !prev)}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
               padding: "4px 9px",
               borderRadius: 6,
               border: "none",
-              background: supplierFilter === "all" ? "rgba(255, 255, 255, 0.08)" : "transparent",
-              color: supplierFilter === "all" ? "#f0f6fc" : "#8b949e",
+              background: onlyPickedUp ? "rgba(16, 185, 129, 0.14)" : "transparent",
+              color: onlyPickedUp ? "#6ee7b7" : "#8b949e",
               fontSize: 12,
-              fontWeight: supplierFilter === "all" ? 600 : 500,
+              fontWeight: onlyPickedUp ? 600 : 500,
               cursor: "pointer",
             }}
           >
-            Wszyscy
-            <span style={{ marginLeft: 5, opacity: 0.5, fontSize: 11 }}>{orders.length}</span>
+            <Check size={12} style={{ opacity: onlyPickedUp ? 1 : 0.6 }} />
+            Odebrano
+            <span style={{ marginLeft: 2, opacity: 0.6, fontSize: 11 }}>{pickedUpCount}</span>
           </button>
-          {suppliers.map((sup) => {
-            const active = supplierFilter === sup.name;
-            return (
-              <button
-                key={sup.name}
-                type="button"
-                onClick={() => setSupplierFilter(sup.name)}
-                style={{
-                  padding: "4px 9px",
-                  borderRadius: 6,
-                  border: "none",
-                  background: active ? "rgba(255, 255, 255, 0.08)" : "transparent",
-                  color: active ? "#f0f6fc" : "#8b949e",
-                  fontSize: 12,
-                  fontWeight: active ? 600 : 500,
-                  cursor: "pointer",
-                }}
-              >
-                {sup.name}
-                <span style={{ marginLeft: 5, opacity: 0.5, fontSize: 11 }}>{sup.count}</span>
-              </button>
-            );
-          })}
         </div>
 
         {/* Subtle Upload PDF Action */}
@@ -246,27 +302,60 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                     </span>
                   </div>
 
-                  {/* Right: Quiet Inline Totals */}
+                  {/* Right: Quiet Inline Totals + Minimal "Odebrano" Toggle */}
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 8,
-                      fontFamily: "var(--mono)",
-                      fontSize: 12,
-                      color: "#8b949e",
+                      gap: 14,
                       flexShrink: 0,
                     }}
                   >
-                    <span>{order.totals.quantity} szt.</span>
-                    <span style={{ opacity: 0.3 }}>·</span>
-                    <span>{formatNum(order.totals.areaTotalM2)} m²</span>
-                    <span style={{ opacity: 0.3 }}>·</span>
-                    <span>{formatNum(order.totals.weightTotalKg)} kg</span>
-                    <span style={{ opacity: 0.3 }}>·</span>
-                    <span style={{ color: "#e6edf3", fontWeight: 600 }}>
-                      {formatPLN(order.totals.priceTotal)}
-                    </span>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        fontFamily: "var(--mono)",
+                        fontSize: 12,
+                        color: "#8b949e",
+                      }}
+                    >
+                      <span>{order.totals.quantity} szt.</span>
+                      <span style={{ opacity: 0.3 }}>·</span>
+                      <span>{formatNum(order.totals.areaTotalM2)} m²</span>
+                      <span style={{ opacity: 0.3 }}>·</span>
+                      <span>{formatNum(order.totals.weightTotalKg)} kg</span>
+                      <span style={{ opacity: 0.3 }}>·</span>
+                      <span style={{ color: "#e6edf3", fontWeight: 600 }}>
+                        {formatPLN(order.totals.priceTotal)}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      title={order.pickedUp ? "Cofnij odbiór" : "Oznacz jako odebrane"}
+                      onClick={(e) => togglePickedUp(order.id, e)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "3px 8px",
+                        borderRadius: 5,
+                        border: "none",
+                        background: order.pickedUp
+                          ? "rgba(16, 185, 129, 0.12)"
+                          : "rgba(255, 255, 255, 0.03)",
+                        color: order.pickedUp ? "#6ee7b7" : "#6e7681",
+                        fontSize: 11.5,
+                        fontWeight: 500,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <Check size={12} style={{ opacity: order.pickedUp ? 1 : 0.45 }} />
+                      Odebrano
+                    </button>
                   </div>
                 </div>
 
