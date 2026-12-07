@@ -10,6 +10,7 @@ export interface MaterialOrderItem {
   pricePerUnit: number;
   priceTotal: number;
   glassPosition: string;
+  pickedUp: boolean;
 }
 
 export interface MaterialOrderDocument {
@@ -65,6 +66,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 437.41,
         priceTotal: 437.41,
         glassPosition: "ST-260806724-produkcja:1:2",
+        pickedUp: false,
       },
       {
         lp: 2,
@@ -78,6 +80,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 446.81,
         priceTotal: 893.61,
         glassPosition: "ST-260806724-produkcja:1:4",
+        pickedUp: false,
       },
       {
         lp: 3,
@@ -91,6 +94,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 497.5,
         priceTotal: 497.5,
         glassPosition: "ST-260806724-produkcja:1:6",
+        pickedUp: false,
       },
     ],
     totals: {
@@ -128,6 +132,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 35.64,
         priceTotal: 35.64,
         glassPosition: "ST-260806724-produkcja:1:1",
+        pickedUp: false,
       },
       {
         lp: 2,
@@ -141,6 +146,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 36.54,
         priceTotal: 73.08,
         glassPosition: "ST-260806724-produkcja:1:3",
+        pickedUp: false,
       },
       {
         lp: 3,
@@ -154,6 +160,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 40.68,
         priceTotal: 40.68,
         glassPosition: "ST-260806724-produkcja:1:5",
+        pickedUp: false,
       },
     ],
     totals: {
@@ -190,6 +197,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 32.4,
         priceTotal: 32.4,
         glassPosition: "ST-260806724-produkcja:1:1",
+        pickedUp: true,
       },
       {
         lp: 2,
@@ -203,6 +211,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 32.4,
         priceTotal: 32.4,
         glassPosition: "ST-260806724-produkcja:1:1",
+        pickedUp: true,
       },
       {
         lp: 3,
@@ -216,6 +225,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 33.22,
         priceTotal: 66.43,
         glassPosition: "ST-260806724-produkcja:1:3",
+        pickedUp: true,
       },
       {
         lp: 4,
@@ -229,6 +239,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 33.22,
         priceTotal: 66.43,
         glassPosition: "ST-260806724-produkcja:1:3",
+        pickedUp: true,
       },
       {
         lp: 5,
@@ -242,6 +253,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 36.99,
         priceTotal: 36.99,
         glassPosition: "ST-260806724-produkcja:1:5",
+        pickedUp: true,
       },
       {
         lp: 6,
@@ -255,6 +267,7 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
         pricePerUnit: 36.99,
         priceTotal: 36.99,
         glassPosition: "ST-260806724-produkcja:1:5",
+        pickedUp: true,
       },
     ],
     totals: {

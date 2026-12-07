@@ -50,7 +50,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function togglePickedUp(id: string, e: React.MouseEvent) {
+  function toggleOrderPickedUp(id: string, e: React.MouseEvent) {
     e.stopPropagation();
     setOrders((prev) =>
       prev.map((o) => {
@@ -61,7 +61,28 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
             ? `Oznaczono ${o.orderNumber} jako odebrane`
             : `Cofnięto odbiór ${o.orderNumber}`
         );
-        return { ...o, pickedUp: nextVal };
+        return {
+          ...o,
+          pickedUp: nextVal,
+          items: o.items.map((it) => ({ ...it, pickedUp: nextVal })),
+        };
+      })
+    );
+  }
+
+  function toggleItemPickedUp(orderDocId: string, lp: number) {
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderDocId) return o;
+        const nextItems = o.items.map((it) =>
+          it.lp === lp ? { ...it, pickedUp: !it.pickedUp } : it
+        );
+        const allPicked = nextItems.length > 0 && nextItems.every((it) => it.pickedUp);
+        return {
+          ...o,
+          pickedUp: allPicked,
+          items: nextItems,
+        };
       })
     );
   }
@@ -207,6 +228,9 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {filteredOrders.map((order) => {
             const isExpanded = Boolean(expandedIds[order.id]);
+            const pickedItemsCount = order.items.filter((it) => it.pickedUp).length;
+            const totalItemsCount = order.items.length;
+            const isPartial = pickedItemsCount > 0 && pickedItemsCount < totalItemsCount;
 
             return (
               <section
@@ -302,7 +326,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                     </span>
                   </div>
 
-                  {/* Right: Quiet Inline Totals + Minimal "Odebrano" Toggle */}
+                  {/* Right: Quiet Inline Totals + Minimal "Odebrano" Bulk Toggle */}
                   <div
                     style={{
                       display: "flex",
@@ -334,8 +358,12 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
 
                     <button
                       type="button"
-                      title={order.pickedUp ? "Cofnij odbiór" : "Oznacz jako odebrane"}
-                      onClick={(e) => togglePickedUp(order.id, e)}
+                      title={
+                        order.pickedUp
+                          ? "Cofnij odbiór całego zamówienia"
+                          : "Oznacz całe zamówienie jako odebrane"
+                      }
+                      onClick={(e) => toggleOrderPickedUp(order.id, e)}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -346,7 +374,11 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         background: order.pickedUp
                           ? "rgba(16, 185, 129, 0.12)"
                           : "rgba(255, 255, 255, 0.03)",
-                        color: order.pickedUp ? "#6ee7b7" : "#6e7681",
+                        color: order.pickedUp
+                          ? "#6ee7b7"
+                          : isPartial
+                            ? "#c9d1d9"
+                            : "#6e7681",
                         fontSize: 11.5,
                         fontWeight: 500,
                         cursor: "pointer",
@@ -354,7 +386,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                       }}
                     >
                       <Check size={12} style={{ opacity: order.pickedUp ? 1 : 0.45 }} />
-                      Odebrano
+                      {isPartial ? `Odebrano ${pickedItemsCount}/${totalItemsCount}` : "Odebrano"}
                     </button>
                   </div>
                 </div>
@@ -391,8 +423,11 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                           <th style={{ padding: "8px 10px", textAlign: "right" }}>Cena/m²</th>
                           <th style={{ padding: "8px 10px", textAlign: "right" }}>Za szt.</th>
                           <th style={{ padding: "8px 10px", textAlign: "right" }}>Razem</th>
-                          <th style={{ padding: "8px 14px 8px 10px", textAlign: "left" }}>
+                          <th style={{ padding: "8px 10px", textAlign: "left" }}>
                             Położenie szkła
+                          </th>
+                          <th style={{ padding: "8px 14px 8px 10px", textAlign: "right" }}>
+                            Status
                           </th>
                         </tr>
                       </thead>
@@ -402,7 +437,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                             key={`${order.id}-${item.lp}`}
                             style={{
                               borderBottom: "1px solid rgba(255, 255, 255, 0.035)",
-                              color: "#c9d1d9",
+                              color: item.pickedUp ? "#8b949e" : "#c9d1d9",
                             }}
                           >
                             <td
@@ -419,7 +454,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               style={{
                                 padding: "8px 10px",
                                 fontFamily: "var(--mono)",
-                                color: "#e6edf3",
+                                color: item.pickedUp ? "#8b949e" : "#e6edf3",
                                 whiteSpace: "nowrap",
                               }}
                             >
@@ -431,7 +466,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                                 padding: "8px 10px",
                                 textAlign: "right",
                                 fontFamily: "var(--mono)",
-                                color: "#e6edf3",
+                                color: item.pickedUp ? "#8b949e" : "#e6edf3",
                               }}
                             >
                               {item.quantity}
@@ -451,7 +486,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                                 padding: "8px 10px",
                                 textAlign: "right",
                                 fontFamily: "var(--mono)",
-                                color: "#c9d1d9",
+                                color: item.pickedUp ? "#8b949e" : "#c9d1d9",
                               }}
                             >
                               {formatNum(item.areaTotalM2)}
@@ -491,7 +526,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                                 padding: "8px 10px",
                                 textAlign: "right",
                                 fontFamily: "var(--mono)",
-                                color: "#e6edf3",
+                                color: item.pickedUp ? "#8b949e" : "#e6edf3",
                                 fontWeight: 500,
                               }}
                             >
@@ -499,7 +534,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                             </td>
                             <td
                               style={{
-                                padding: "8px 14px 8px 10px",
+                                padding: "8px 10px",
                                 fontFamily: "var(--mono)",
                                 fontSize: 11.5,
                                 color: "#8b949e",
@@ -507,6 +542,41 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               }}
                             >
                               {item.glassPosition}
+                            </td>
+                            <td
+                              style={{
+                                padding: "6px 14px 6px 10px",
+                                textAlign: "right",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => toggleItemPickedUp(order.id, item.lp)}
+                                title={
+                                  item.pickedUp
+                                    ? "Cofnij odbiór pozycji"
+                                    : "Oznacz pozycję jako odebraną"
+                                }
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  padding: "2px 8px",
+                                  borderRadius: 5,
+                                  border: "none",
+                                  background: item.pickedUp
+                                    ? "rgba(16, 185, 129, 0.12)"
+                                    : "rgba(255, 255, 255, 0.03)",
+                                  color: item.pickedUp ? "#6ee7b7" : "#6e7681",
+                                  fontSize: 11,
+                                  fontWeight: 500,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
+                                Odebrano
+                              </button>
                             </td>
                           </tr>
                         ))}
@@ -579,7 +649,17 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                           >
                             {formatPLN(order.totals.priceTotal)}
                           </td>
-                          <td style={{ padding: "8px 14px 8px 10px" }} />
+                          <td style={{ padding: "8px 10px" }} />
+                          <td
+                            style={{
+                              padding: "8px 14px 8px 10px",
+                              textAlign: "right",
+                              color: order.pickedUp ? "#6ee7b7" : "#6e7681",
+                              fontWeight: order.pickedUp ? 600 : 500,
+                            }}
+                          >
+                            {pickedItemsCount}/{totalItemsCount}
+                          </td>
                         </tr>
                       </tfoot>
                     </table>
