@@ -2096,6 +2096,369 @@ export const uploadPartnerFileToOrder = internalAction({
   },
 });
 
+function parseLocaleNumber(val: unknown): number | undefined {
+  if (typeof val === "number") {
+    return Number.isFinite(val) ? val : undefined;
+  }
+  if (typeof val !== "string") return undefined;
+  const cleaned = val
+    .replace(/\u00a0/g, " ")
+    .replace(/[^0-9,.\-]/g, "")
+    .replace(/\s+/g, "")
+    .replace(",", ".");
+  if (!cleaned) return undefined;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export const runMaterialOrderOcrForFile = action({
+  args: {
+    orderId: v.id("orders"),
+    fileItemId: v.string(),
+    fileName: v.string(),
+    sourceType: v.union(v.literal("quote"), v.literal("order")),
+  },
+  handler: async (
+    ctx,
+    { orderId, fileItemId, fileName, sourceType },
+  ): Promise<{
+    id: string;
+    orderNumber: string;
+    supplierName: string;
+    materialName: string;
+    positionsCount: number;
+    priceTotal: number;
+    updated: boolean;
+  }> => {
+    const order = (await ctx.runQuery(api.orders.get, { id: orderId })) as {
+      _id: string;
+      quoteId?: string;
+      sharepoint?: { driveId?: string };
+    } | null;
+    if (!order) throw new Error("Zlecenie nie istnieje.");
+
+    let driveId: string | undefined;
+    if (sourceType === "quote" && order.quoteId) {
+      const quote = (await ctx.runQuery(api.quotes.get, {
+        id: order.quoteId as any,
+      })) as { sharepoint?: { driveId?: string } } | null;
+      driveId = quote?.sharepoint?.driveId;
+    } else {
+      driveId = order.sharepoint?.driveId;
+    }
+
+    if (!driveId) {
+      throw new Error("Brak skonfigurowanego folderu SharePoint dla tego zlecenia.");
+    }
+
+    const tenantId = process.env.MS_TENANT_ID;
+    const clientId = process.env.MS_CLIENT_ID;
+    const clientSecret = process.env.MS_CLIENT_SECRET;
+    if (!tenantId || !clientId || !clientSecret) {
+      throw new Error("SharePoint nie jest skonfigurowany.");
+    }
+
+    const ocrProvider = await ctx.runQuery(api.systemSettings.getOcrProvider);
+    const anthropicKey = process.env.ANTHROPIC_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
+
+    if (ocrProvider === "gemini") {
+      if (!geminiKey) throw new Error("Brak klucza GEMINI_API_KEY w konfiguracji Convex.");
+    } else {
+      if (!anthropicKey) throw new Error("Brak klucza ANTHROPIC_API_KEY w konfiguracji Convex.");
+    }
+
+    const token = await getGraphToken(tenantId, clientId, clientSecret);
+    const fileRes = await fetch(
+      `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${fileItemId}/content`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!fileRes.ok) {
+      throw new Error(`Nie można pobrać pliku z SharePoint (${fileRes.status})`);
+    }
+
+    const buffer = await fileRes.arrayBuffer();
+    if (buffer.byteLength > 10 * 1024 * 1024) {
+      throw new Error("Plik jest za duży do OCR (max 10 MB).");
+    }
+    const base64 = Buffer.from(buffer).toString("base64");
+
+    const promptText = `Jesteś ekspertem od odczytu dokumentów zamówień materiałów budowlanych / szkła / wypełnień (np. zestawienia typu ZM_GLASS).
+Przeanalizuj załączony dokument PDF (wszystkie niepuste strony) i wyodrębnij z niego dokładne dane zamówienia.
+
+ZASADY:
+- Liczby zwracaj jako czyste liczby z kropką dziesiętną (np. 1828.52, 0.65), bez spacji, jednostek i walut.
+- Wymiary (szerokosc_mm, wysokosc_mm) podawaj jako liczby całkowite w mm (np. 804, 1876).
+- Zachowaj wszystkie wiersze tabeli dokładnie w kolejności L.p. (nie scalaj identycznych wierszy!).
+- Jeśli jakiegoś pola nie ma w dokumencie — ustaw null.
+
+Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
+{
+  "numer_zamowienia": "np. ZM_GLASS 0007/12/2026/SGG Lubartów",
+  "data_dokumentu": "np. 07.12.2026 lub null",
+  "dostawca": {
+    "nazwa": "nazwa dostawcy",
+    "telefon": "telefon lub null",
+    "email": "email lub null"
+  },
+  "odbiorca": {
+    "nazwa": "nazwa odbiorcy lub null",
+    "adres": "adres odbiorcy lub null"
+  },
+  "material": {
+    "nazwa": "główna nazwa materiału/wypełnienia",
+    "wariant": "dodatkowy opis/wariant obok nazwy lub null",
+    "grubosc": "np. 24 mm, 0,5 mm lub null"
+  },
+  "pozycje": [
+    {
+      "lp": 1,
+      "szerokosc_mm": 804,
+      "wysokosc_mm": 1876,
+      "ilosc": 1,
+      "powierzchnia_poj_m2": 1.51,
+      "powierzchnia_razem_m2": 1.51,
+      "masa_razem_kg": 46.13,
+      "cena_za_m2": 290.0,
+      "cena_za_szt": 437.41,
+      "cena_razem": 437.41,
+      "polozenie_szkla": "np. ST-260806724-produkcja:1:2 lub null"
+    }
+  ],
+  "podsumowanie": {
+    "ilosc": 4,
+    "powierzchnia_razem_m2": 6.31,
+    "masa_razem_kg": 192.82,
+    "cena_razem": 1828.52,
+    "liczba_pozycji": 3
+  }
+}`;
+
+    let rawText = "";
+
+    async function executeGeminiOcr(): Promise<string> {
+      if (!geminiKey) throw new Error("Brak klucza GEMINI_API_KEY w konfiguracji Convex.");
+      const geminiModels = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"];
+      let geminiRes: Response | null = null;
+      let geminiErrText = "";
+
+      for (const gModel of geminiModels) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { inlineData: { mimeType: "application/pdf", data: base64 } },
+                    { text: promptText },
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0,
+                maxOutputTokens: 16000,
+              },
+            }),
+          },
+        );
+        if (res.ok) {
+          geminiRes = res;
+          break;
+        }
+        geminiErrText = await res.text();
+        if (res.status === 404 || geminiErrText.includes("NOT_FOUND")) continue;
+        break;
+      }
+
+      if (!geminiRes || !geminiRes.ok) {
+        throw new Error(`Błąd API Gemini: ${geminiErrText.slice(0, 250)}`);
+      }
+      const geminiData = (await geminiRes.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      return geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    }
+
+    if (ocrProvider === "gemini") {
+      rawText = await executeGeminiOcr();
+    } else {
+      const modelsToTry = [
+        "claude-sonnet-4-5-20250929",
+        "claude-sonnet-4-6",
+        "claude-haiku-4-5-20251001",
+        "claude-3-7-sonnet-20250219",
+      ];
+      let anthropicRes: Response | null = null;
+      let lastErrorText = "";
+
+      for (const model of modelsToTry) {
+        try {
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "x-api-key": anthropicKey!,
+              "anthropic-version": "2023-06-01",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 8000,
+              messages: [
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "document",
+                      source: {
+                        type: "base64",
+                        media_type: "application/pdf",
+                        data: base64,
+                      },
+                    },
+                    { type: "text", text: promptText },
+                  ],
+                },
+              ],
+            }),
+          });
+          if (res.ok) {
+            anthropicRes = res;
+            break;
+          }
+          const text = await res.text();
+          lastErrorText = text;
+          if (res.status === 404 || text.includes("not_found_error")) continue;
+          break;
+        } catch (err) {
+          console.warn(`[sharepoint] Błąd modelu ${model}:`, err);
+        }
+      }
+
+      if (!anthropicRes || !anthropicRes.ok) {
+        if (geminiKey) {
+          rawText = await executeGeminiOcr();
+        } else {
+          throw new Error(`Błąd API Anthropic: ${lastErrorText.slice(0, 250)}`);
+        }
+      } else {
+        const anthropicData = (await anthropicRes.json()) as {
+          content: Array<{ type: string; text: string }>;
+        };
+        rawText = anthropicData.content.find((c) => c.type === "text")?.text ?? "";
+      }
+    }
+
+    function parseOcrJson(raw: string): Record<string, any> {
+      try {
+        return JSON.parse(raw);
+      } catch {}
+      const cleaned = raw
+        .replace(/^```[a-z]*\s*/im, "")
+        .replace(/\s*```$/im, "")
+        .trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch {}
+      const firstBrace = raw.indexOf("{");
+      const lastBrace = raw.lastIndexOf("}");
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        try {
+          return JSON.parse(raw.slice(firstBrace, lastBrace + 1));
+        } catch {}
+      }
+      throw new Error("OCR nie zwrócił poprawnego formatu JSON dla tego pliku.");
+    }
+
+    const parsed = parseOcrJson(rawText);
+    const rawItems = Array.isArray(parsed.pozycje) ? parsed.pozycje : [];
+
+    const items = rawItems.map((row: Record<string, unknown>, idx: number) => ({
+      lp: parseLocaleNumber(row.lp) ?? idx + 1,
+      widthMm: parseLocaleNumber(row.szerokosc_mm),
+      heightMm: parseLocaleNumber(row.wysokosc_mm),
+      quantity: parseLocaleNumber(row.ilosc) ?? 1,
+      areaUnitM2: parseLocaleNumber(row.powierzchnia_poj_m2),
+      areaTotalM2: parseLocaleNumber(row.powierzchnia_razem_m2),
+      weightTotalKg: parseLocaleNumber(row.masa_razem_kg),
+      pricePerM2: parseLocaleNumber(row.cena_za_m2),
+      pricePerUnit: parseLocaleNumber(row.cena_za_szt),
+      priceTotal: parseLocaleNumber(row.cena_razem) ?? 0,
+      glassPosition:
+        typeof row.polozenie_szkla === "string" && row.polozenie_szkla.trim()
+          ? row.polozenie_szkla.trim()
+          : undefined,
+    }));
+
+    const summary = (parsed.podsumowanie ?? {}) as Record<string, unknown>;
+    const supplier = (parsed.dostawca ?? {}) as Record<string, unknown>;
+    const recipient = (parsed.odbiorca ?? {}) as Record<string, unknown>;
+    const material = (parsed.material ?? {}) as Record<string, unknown>;
+
+    const saved = await ctx.runMutation(internal.orderMaterialOrders._upsertFromOcr, {
+      orderId,
+      fileItemId,
+      fileName,
+      orderNumber:
+        typeof parsed.numer_zamowienia === "string" && parsed.numer_zamowienia.trim()
+          ? parsed.numer_zamowienia.trim()
+          : fileName.replace(/\.pdf$/i, ""),
+      documentDate:
+        typeof parsed.data_dokumentu === "string" && parsed.data_dokumentu.trim()
+          ? parsed.data_dokumentu.trim()
+          : undefined,
+      supplierName:
+        typeof supplier.nazwa === "string" && supplier.nazwa.trim()
+          ? supplier.nazwa.trim()
+          : "Nieznany dostawca",
+      supplierPhone:
+        typeof supplier.telefon === "string" && supplier.telefon.trim()
+          ? supplier.telefon.trim()
+          : undefined,
+      supplierEmail:
+        typeof supplier.email === "string" && supplier.email.trim()
+          ? supplier.email.trim()
+          : undefined,
+      recipientName:
+        typeof recipient.nazwa === "string" && recipient.nazwa.trim()
+          ? recipient.nazwa.trim()
+          : undefined,
+      recipientAddress:
+        typeof recipient.adres === "string" && recipient.adres.trim()
+          ? recipient.adres.trim()
+          : undefined,
+      materialName:
+        typeof material.nazwa === "string" && material.nazwa.trim()
+          ? material.nazwa.trim()
+          : fileName.replace(/\.pdf$/i, ""),
+      materialVariant:
+        typeof material.wariant === "string" && material.wariant.trim()
+          ? material.wariant.trim()
+          : undefined,
+      thicknessLabel:
+        typeof material.grubosc === "string" && material.grubosc.trim()
+          ? material.grubosc.trim()
+          : undefined,
+      items,
+      totals: {
+        quantity: parseLocaleNumber(summary.ilosc),
+        areaTotalM2: parseLocaleNumber(summary.powierzchnia_razem_m2),
+        weightTotalKg: parseLocaleNumber(summary.masa_razem_kg),
+        priceTotal: parseLocaleNumber(summary.cena_razem),
+        positionsCount: parseLocaleNumber(summary.liczba_pozycji),
+      },
+    });
+
+    return {
+      ...saved,
+      id: String(saved.id),
+    };
+  },
+});
+
 
 
 

@@ -2492,7 +2492,7 @@ export default function OrderDetailPage({
       )}
       {activeView === "zamowienia" && (
         <main className="fluent-content" style={{ padding: "16px 24px" }}>
-          <OrderSubOrdersView orderId={orderId} />
+          <OrderSubOrdersView orderId={orderId} order={order} quote={quote} />
         </main>
       )}
       <main className="fluent-content" style={{ padding: "16px 24px", display: activeView === "szczegoly" ? "flex" : "none", flexDirection: "column", gap: 20 }}>
@@ -2529,8 +2529,10 @@ export default function OrderDetailPage({
             <OrderItemsManager orderId={orderId} order={order} />
           </div>
 
-          {/* Kolumna 4: Terminy (zwijane, domyślnie zwinięte) nad Historia i Aktywność (zwijane, domyślnie zwinięte) */}
+          {/* Kolumna 4: Finanse nad Terminy i Historia i Aktywność */}
           <div className="quote-widget-item quote-widget-span-1" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
+
             <OrderDeadlines orderId={orderId} order={order} />
 
             <CollapsibleSection title="Historia i Aktywność" icon={<I.clock s={14} />} defaultOpen={false}>
@@ -2553,8 +2555,6 @@ export default function OrderDetailPage({
                 )}
               </div>
             </CollapsibleSection>
-
-            <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
           </div>
         </div>
       </main>

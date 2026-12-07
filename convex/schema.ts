@@ -1372,6 +1372,53 @@ export default defineSchema({
   })
     .index("by_stage", ["stageId"])
     .index("by_order", ["orderId"]),
+
+  // Zestawienia zamówień materiałów (np. ZM_GLASS) odczytane z plików PDF ze SharePointa przez OCR
+  orderMaterialOrders: defineTable({
+    orderId: v.id("orders"),
+    fileItemId: v.optional(v.string()),
+    fileName: v.optional(v.string()),
+    orderNumber: v.string(),
+    documentDate: v.optional(v.string()),
+    supplierName: v.string(),
+    supplierPhone: v.optional(v.string()),
+    supplierEmail: v.optional(v.string()),
+    recipientName: v.optional(v.string()),
+    recipientAddress: v.optional(v.string()),
+    materialName: v.string(),
+    materialVariant: v.optional(v.string()),
+    thicknessLabel: v.optional(v.string()),
+    pickedUp: v.boolean(),
+    pickedUpAt: v.optional(v.number()),
+    items: v.array(
+      v.object({
+        lp: v.number(),
+        widthMm: v.optional(v.number()),
+        heightMm: v.optional(v.number()),
+        quantity: v.number(),
+        areaUnitM2: v.optional(v.number()),
+        areaTotalM2: v.optional(v.number()),
+        weightTotalKg: v.optional(v.number()),
+        pricePerM2: v.optional(v.number()),
+        pricePerUnit: v.optional(v.number()),
+        priceTotal: v.number(),
+        glassPosition: v.optional(v.string()),
+        pickedUp: v.boolean(),
+        pickedUpAt: v.optional(v.number()),
+      })
+    ),
+    totals: v.object({
+      quantity: v.number(),
+      areaTotalM2: v.number(),
+      weightTotalKg: v.number(),
+      priceTotal: v.number(),
+      positionsCount: v.number(),
+    }),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_order_file", ["orderId", "fileItemId"]),
 });
 
 

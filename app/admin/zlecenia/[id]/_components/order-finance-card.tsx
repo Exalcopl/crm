@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { ArrowUpRight, Pencil } from "lucide-react";
-import { MOCK_MATERIAL_ORDERS } from "./mock-material-orders";
 
 function formatPLN(value: number): string {
   return `${value.toLocaleString("pl-PL", {
@@ -32,17 +31,22 @@ export function OrderFinanceCard({
   const valueBrutto =
     order.valueBrutto ?? Math.round(valueNetto * (1 + vatRate / 100) * 100) / 100;
 
+  const materialOrders = useQuery(api.orderMaterialOrders.listByOrder, { orderId: order._id });
+
   const { totalCosts, costRows } = useMemo(() => {
-    const rows = MOCK_MATERIAL_ORDERS.map((o) => ({
-      id: o.id,
-      supplier: o.supplierName,
-      material: o.materialName,
-      amount: o.totals.priceTotal,
-    })).sort((a, b) => b.amount - a.amount);
+    const list = materialOrders ?? [];
+    const rows = list
+      .map((o) => ({
+        id: o._id,
+        supplier: o.supplierName,
+        material: o.materialName,
+        amount: o.totals.priceTotal,
+      }))
+      .sort((a, b) => b.amount - a.amount);
 
     const sum = Math.round(rows.reduce((acc, r) => acc + r.amount, 0) * 100) / 100;
     return { totalCosts: sum, costRows: rows };
-  }, []);
+  }, [materialOrders]);
 
   const remaining = Math.round((valueNetto - totalCosts) * 100) / 100;
   const costRatioPct = valueNetto > 0 ? Math.min(100, Math.round((totalCosts / valueNetto) * 1000) / 10) : 0;
@@ -257,45 +261,51 @@ export function OrderFinanceCard({
           </button>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {costRows.map((row) => (
-            <div
-              key={row.id}
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                justifyContent: "space-between",
-                gap: 10,
-                fontSize: 12,
-              }}
-            >
+        {costRows.length === 0 ? (
+          <div style={{ fontSize: 12, color: "#6e7681" }}>
+            Brak wczytanych zamówień.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {costRows.map((row) => (
               <div
+                key={row.id}
                 style={{
-                  minWidth: 0,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  color: "#c9d1d9",
+                  display: "flex",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  fontSize: 12,
                 }}
-                title={`${row.supplier} · ${row.material}`}
               >
-                <span>{row.supplier}</span>
-                <span style={{ color: "#6e7681", marginLeft: 5, fontSize: 11 }}>
-                  · {row.material}
+                <div
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    color: "#c9d1d9",
+                  }}
+                  title={`${row.supplier} · ${row.material}`}
+                >
+                  <span>{row.supplier}</span>
+                  <span style={{ color: "#6e7681", marginLeft: 5, fontSize: 11 }}>
+                    · {row.material}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    fontFamily: "var(--mono)",
+                    color: "#8b949e",
+                    flexShrink: 0,
+                  }}
+                >
+                  {formatPLN(row.amount)}
                 </span>
               </div>
-              <span
-                style={{
-                  fontFamily: "var(--mono)",
-                  color: "#8b949e",
-                  flexShrink: 0,
-                }}
-              >
-                {formatPLN(row.amount)}
-              </span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         <div
           style={{

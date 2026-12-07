@@ -1,0 +1,702 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { useAction } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
+import { toast } from "sonner";
+import {
+  Check,
+  CheckSquare,
+  ChevronRight,
+  FileText,
+  Folder,
+  Loader2,
+  RefreshCw,
+  Square,
+  X,
+} from "lucide-react";
+
+type SharePointEntry = {
+  id: string;
+  name: string;
+  isFolder: boolean;
+  size: number;
+  lastModifiedDateTime: string;
+  mimeType: string;
+  childCount: number;
+};
+
+type SelectedFile = {
+  id: string;
+  name: string;
+  size: number;
+  folderPath: string;
+};
+
+type FileOcrStatus = {
+  file: SelectedFile;
+  state: "pending" | "running" | "done" | "error";
+  orderNumber?: string;
+  supplierName?: string;
+  positionsCount?: number;
+  priceTotal?: number;
+  error?: string;
+};
+
+type BreadcrumbNode = {
+  id: string | undefined;
+  name: string;
+};
+
+function isPdfEntry(entry: SharePointEntry): boolean {
+  if (entry.isFolder) return false;
+  const lower = entry.name.toLowerCase();
+  return lower.endsWith(".pdf") || entry.mimeType.toLowerCase() === "application/pdf";
+}
+
+function formatSize(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatPln(val: number): string {
+  return `${val.toLocaleString("pl-PL", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} zł`;
+}
+
+export function OrderSharePointOcrModal({
+  order,
+  quote,
+  importedFileIds,
+  onClose,
+}: {
+  order: Doc<"orders">;
+  quote?: {
+    _id: Doc<"quotes">["_id"];
+    sharepoint?: { subfolderItemId?: string; driveId?: string };
+  } | null;
+  importedFileIds: Set<string>;
+  onClose: () => void;
+}) {
+  const listQuoteFolder = useAction(api.sharepoint.listFolderContents);
+  const listOrderFolder = useAction(api.sharepoint.listOrderFolderContents);
+  const runMaterialOrderOcr = useAction(api.sharepoint.runMaterialOrderOcrForFile);
+
+  const hasQuoteSp = Boolean(quote?.sharepoint?.subfolderItemId && quote?.sharepoint?.driveId);
+  const hasOrderSp = Boolean(order.sharepoint?.subfolderItemId && order.sharepoint?.driveId);
+  const sourceType: "quote" | "order" | null = hasQuoteSp
+    ? "quote"
+    : hasOrderSp
+      ? "order"
+      : null;
+
+  const rootLabel = sourceType === "quote" ? "Folder wyceny" : "Folder zlecenia";
+
+  const [step, setStep] = useState<"select" | "results">("select");
+  const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbNode[]>([
+    { id: undefined, name: rootLabel },
+  ]);
+  const [entries, setEntries] = useState<SharePointEntry[]>([]);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [folderError, setFolderError] = useState<string | null>(null);
+  const [selectedMap, setSelectedMap] = useState<Map<string, SelectedFile>>(() => new Map());
+  const [fileStatuses, setFileStatuses] = useState<FileOcrStatus[]>([]);
+  const [processing, setProcessing] = useState(false);
+
+  const currentFolder = breadcrumbs[breadcrumbs.length - 1];
+  const currentPathLabel = breadcrumbs.map((b) => b.name).join(" / ");
+  const currentRequestKey = `${sourceType ?? "none"}:${currentFolder.id ?? "root"}:${refreshNonce}`;
+  const loadingFolder = Boolean(sourceType) && loadedKey !== currentRequestKey;
+
+  useEffect(() => {
+    if (!sourceType) return;
+    let cancelled = false;
+    const targetKey = `${sourceType}:${currentFolder.id ?? "root"}:${refreshNonce}`;
+
+    const promise =
+      sourceType === "quote" && quote
+        ? listQuoteFolder({ quoteId: quote._id, folderId: currentFolder.id })
+        : listOrderFolder({ orderId: order._id, folderId: currentFolder.id });
+
+    promise
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res) ? (res as SharePointEntry[]) : [];
+        setFolderError(null);
+        setEntries(list);
+        setLoadedKey(targetKey);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setFolderError(
+          err instanceof Error ? err.message : "Nie udało się pobrać plików z SharePointa."
+        );
+        setEntries([]);
+        setLoadedKey(targetKey);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceType, currentFolder.id, refreshNonce, listQuoteFolder, listOrderFolder, order._id, quote]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !processing) onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose, processing]);
+
+  const selectedFiles = useMemo(() => Array.from(selectedMap.values()), [selectedMap]);
+
+  function toggleFileSelection(entry: SharePointEntry) {
+    if (!isPdfEntry(entry)) return;
+    setSelectedMap((prev) => {
+      const next = new Map(prev);
+      if (next.has(entry.id)) {
+        next.delete(entry.id);
+      } else {
+        next.set(entry.id, {
+          id: entry.id,
+          name: entry.name,
+          size: entry.size,
+          folderPath: currentPathLabel,
+        });
+      }
+      return next;
+    });
+  }
+
+  function removeSelected(fileId: string) {
+    setSelectedMap((prev) => {
+      const next = new Map(prev);
+      next.delete(fileId);
+      return next;
+    });
+  }
+
+  function enterFolder(entry: SharePointEntry) {
+    setBreadcrumbs((prev) => [...prev, { id: entry.id, name: entry.name }]);
+  }
+
+  function navigateBreadcrumb(idx: number) {
+    setBreadcrumbs((prev) => prev.slice(0, idx + 1));
+  }
+
+  async function handleStartOcr() {
+    if (selectedFiles.length === 0 || !sourceType) return;
+
+    setStep("results");
+    setProcessing(true);
+    setFileStatuses(selectedFiles.map((file) => ({ file, state: "pending" })));
+
+    let successCount = 0;
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i];
+      setFileStatuses((prev) =>
+        prev.map((s, idx) => (idx === i ? { ...s, state: "running" } : s))
+      );
+
+      try {
+        const res = await runMaterialOrderOcr({
+          orderId: order._id,
+          fileItemId: file.id,
+          fileName: file.name,
+          sourceType,
+        });
+        successCount += 1;
+        setFileStatuses((prev) =>
+          prev.map((s, idx) =>
+            idx === i
+              ? {
+                  ...s,
+                  state: "done",
+                  orderNumber: res.orderNumber,
+                  supplierName: res.supplierName,
+                  positionsCount: res.positionsCount,
+                  priceTotal: res.priceTotal,
+                }
+              : s
+          )
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Błąd podczas analizy OCR";
+        setFileStatuses((prev) =>
+          prev.map((s, idx) => (idx === i ? { ...s, state: "error", error: message } : s))
+        );
+      }
+    }
+
+    setProcessing(false);
+    if (successCount > 0) {
+      toast.success(
+        successCount === 1
+          ? "Wczytano 1 zamówienie przez OCR"
+          : `Wczytano ${successCount} zamówień przez OCR`
+      );
+    } else {
+      toast.error("Nie udało się odczytać żadnego z wybranych plików.");
+    }
+  }
+
+  return (
+    <div
+      onClick={() => {
+        if (!processing) onClose();
+      }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1000,
+        background: "rgba(0, 0, 0, 0.72)",
+        backdropFilter: "blur(3px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 20,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "100%",
+          maxWidth: 760,
+          maxHeight: "85vh",
+          background: "#11161d",
+          border: "1px solid rgba(255, 255, 255, 0.1)",
+          borderRadius: 12,
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          boxShadow: "0 24px 60px rgba(0, 0, 0, 0.6)",
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            padding: "14px 18px",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.07)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "#f0f6fc" }}>
+              Odczytaj zamówienia z SharePoint (OCR)
+            </div>
+            <div style={{ fontSize: 12, color: "#8b949e", marginTop: 2 }}>
+              {step === "select"
+                ? "Wybierz jeden lub więcej plików PDF z zestawieniami zamówień."
+                : "Trwa odczyt wybranych plików PDF i zapis do zlecenia."}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={processing}
+            onClick={onClose}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 6,
+              border: "none",
+              background: "transparent",
+              color: "#8b949e",
+              cursor: processing ? "not-allowed" : "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Body */}
+        {step === "select" ? (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flex: 1,
+              minHeight: 0,
+              overflow: "hidden",
+            }}
+          >
+            {!sourceType ? (
+              <div style={{ padding: "36px 20px", textAlign: "center", color: "#8b949e", fontSize: 13 }}>
+                To zlecenie nie ma jeszcze skonfigurowanego folderu SharePoint.
+              </div>
+            ) : (
+              <>
+                {/* Breadcrumbs & Refresh */}
+                <div
+                  style={{
+                    padding: "10px 18px",
+                    borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    background: "rgba(255, 255, 255, 0.015)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      flexWrap: "wrap",
+                      fontSize: 12,
+                    }}
+                  >
+                    {breadcrumbs.map((bc, idx) => {
+                      const isLast = idx === breadcrumbs.length - 1;
+                      return (
+                        <React.Fragment key={`${bc.id ?? "root"}-${idx}`}>
+                          {idx > 0 && <ChevronRight size={13} style={{ color: "#484f58" }} />}
+                          <button
+                            type="button"
+                            onClick={() => navigateBreadcrumb(idx)}
+                            style={{
+                              padding: "2px 6px",
+                              borderRadius: 4,
+                              border: "none",
+                              background: "transparent",
+                              color: isLast ? "#f0f6fc" : "#8b949e",
+                              fontWeight: isLast ? 600 : 500,
+                              cursor: "pointer",
+                              fontSize: 12,
+                            }}
+                          >
+                            {bc.name}
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRefreshNonce((n) => n + 1)}
+                    title="Odśwież folder"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "3px 8px",
+                      borderRadius: 5,
+                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      background: "transparent",
+                      color: "#8b949e",
+                      fontSize: 11.5,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <RefreshCw size={11} />
+                    Odśwież
+                  </button>
+                </div>
+
+                {/* Folder Entries */}
+                <div style={{ flex: 1, overflowY: "auto", padding: "8px 12px" }}>
+                  {loadingFolder ? (
+                    <div
+                      style={{
+                        padding: "36px 16px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                        color: "#8b949e",
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <Loader2 size={15} className="animate-spin" />
+                      Ładowanie zawartości folderu…
+                    </div>
+                  ) : folderError ? (
+                    <div style={{ padding: "24px 16px", textAlign: "center", color: "#f87171", fontSize: 12.5 }}>
+                      {folderError}
+                    </div>
+                  ) : entries.length === 0 ? (
+                    <div style={{ padding: "32px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+                      Folder jest pusty.
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                      {entries.map((entry) => {
+                        const pdf = isPdfEntry(entry);
+                        const selected = selectedMap.has(entry.id);
+                        const alreadyImported = importedFileIds.has(entry.id);
+
+                        return (
+                          <div
+                            key={entry.id}
+                            onClick={() => {
+                              if (entry.isFolder) enterFolder(entry);
+                              else if (pdf) toggleFileSelection(entry);
+                            }}
+                            style={{
+                              padding: "8px 10px",
+                              borderRadius: 7,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 10,
+                              cursor: entry.isFolder || pdf ? "pointer" : "default",
+                              background: selected ? "rgba(56, 189, 248, 0.1)" : "transparent",
+                              opacity: !entry.isFolder && !pdf ? 0.45 : 1,
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                              {entry.isFolder ? (
+                                <Folder size={15} style={{ color: "#fbbf24", flexShrink: 0 }} />
+                              ) : pdf ? (
+                                selected ? (
+                                  <CheckSquare size={15} style={{ color: "#38bdf8", flexShrink: 0 }} />
+                                ) : (
+                                  <Square size={15} style={{ color: "#6e7681", flexShrink: 0 }} />
+                                )
+                              ) : (
+                                <FileText size={15} style={{ color: "#6e7681", flexShrink: 0 }} />
+                              )}
+
+                              <span
+                                style={{
+                                  fontSize: 13,
+                                  color: entry.isFolder || pdf ? "#e6edf3" : "#8b949e",
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                }}
+                              >
+                                {entry.name}
+                              </span>
+
+                              {alreadyImported && (
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 3,
+                                    fontSize: 10.5,
+                                    padding: "1px 6px",
+                                    borderRadius: 4,
+                                    background: "rgba(16, 185, 129, 0.12)",
+                                    color: "#6ee7b7",
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  <Check size={10} />
+                                  Wczytano
+                                </span>
+                              )}
+                            </div>
+
+                            <div
+                              style={{
+                                fontSize: 11.5,
+                                color: "#6e7681",
+                                fontFamily: "var(--mono)",
+                                flexShrink: 0,
+                              }}
+                            >
+                              {entry.isFolder ? `${entry.childCount} elem.` : formatSize(entry.size)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Selected Files Chips */}
+                {selectedFiles.length > 0 && (
+                  <div
+                    style={{
+                      padding: "10px 18px",
+                      borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                      background: "rgba(255, 255, 255, 0.02)",
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 6,
+                    }}
+                  >
+                    {selectedFiles.map((f) => (
+                      <span
+                        key={f.id}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "3px 8px",
+                          borderRadius: 5,
+                          background: "rgba(56, 189, 248, 0.12)",
+                          border: "1px solid rgba(56, 189, 248, 0.25)",
+                          color: "#7dd3fc",
+                          fontSize: 11.5,
+                        }}
+                      >
+                        <span>{f.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeSelected(f.id)}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#7dd3fc",
+                            cursor: "pointer",
+                            padding: 0,
+                            display: "inline-flex",
+                          }}
+                        >
+                          <X size={11} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          /* Step 2: Sequential OCR Progress */
+          <div style={{ flex: 1, overflowY: "auto", padding: "14px 18px", display: "flex", flexDirection: "column", gap: 8 }}>
+            {fileStatuses.map((st) => (
+              <div
+                key={st.file.id}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  border: "1px solid rgba(255, 255, 255, 0.07)",
+                  background: "rgba(255, 255, 255, 0.02)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: "#f0f6fc" }}>
+                    {st.file.name}
+                  </div>
+                  {st.state === "done" && (
+                    <div style={{ fontSize: 11.5, color: "#8b949e", marginTop: 2 }}>
+                      {st.supplierName} · {st.orderNumber} · {st.positionsCount} poz. ·{" "}
+                      <span style={{ color: "#6ee7b7", fontFamily: "var(--mono)" }}>
+                        {formatPln(st.priceTotal ?? 0)}
+                      </span>
+                    </div>
+                  )}
+                  {st.state === "error" && (
+                    <div style={{ fontSize: 11.5, color: "#f87171", marginTop: 2 }}>
+                      {st.error}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ flexShrink: 0, fontSize: 11.5 }}>
+                  {st.state === "pending" && <span style={{ color: "#6e7681" }}>Oczekuje</span>}
+                  {st.state === "running" && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#38bdf8" }}>
+                      <Loader2 size={13} className="animate-spin" />
+                      Analizuję OCR…
+                    </span>
+                  )}
+                  {st.state === "done" && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#6ee7b7", fontWeight: 600 }}>
+                      <Check size={13} />
+                      Zapisano
+                    </span>
+                  )}
+                  {st.state === "error" && <span style={{ color: "#f87171", fontWeight: 600 }}>Błąd</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Footer */}
+        <div
+          style={{
+            padding: "12px 18px",
+            borderTop: "1px solid rgba(255, 255, 255, 0.07)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 8,
+          }}
+        >
+          {step === "select" ? (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  background: "transparent",
+                  color: "#8b949e",
+                  fontSize: 12.5,
+                  cursor: "pointer",
+                }}
+              >
+                Anuluj
+              </button>
+              <button
+                type="button"
+                disabled={selectedFiles.length === 0 || !sourceType}
+                onClick={() => void handleStartOcr()}
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: 6,
+                  border: "none",
+                  background: selectedFiles.length > 0 ? "#f0f6fc" : "rgba(255, 255, 255, 0.08)",
+                  color: selectedFiles.length > 0 ? "#0d1117" : "#6e7681",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: selectedFiles.length > 0 ? "pointer" : "not-allowed",
+                }}
+              >
+                Odczytaj wybrane ({selectedFiles.length})
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={processing}
+              onClick={onClose}
+              style={{
+                padding: "6px 14px",
+                borderRadius: 6,
+                border: "none",
+                background: processing ? "rgba(255, 255, 255, 0.08)" : "#f0f6fc",
+                color: processing ? "#6e7681" : "#0d1117",
+                fontSize: 12.5,
+                fontWeight: 600,
+                cursor: processing ? "not-allowed" : "pointer",
+              }}
+            >
+              {processing ? "Przetwarzanie…" : "Gotowe"}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

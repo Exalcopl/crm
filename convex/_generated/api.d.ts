@@ -29,6 +29,7 @@ import type * as http from "../http.js";
 import type * as materials from "../materials.js";
 import type * as notifications from "../notifications.js";
 import type * as orderActivity from "../orderActivity.js";
+import type * as orderMaterialOrders from "../orderMaterialOrders.js";
 import type * as orderNotes from "../orderNotes.js";
 import type * as orderPreProdSteps from "../orderPreProdSteps.js";
 import type * as orderProductionStages from "../orderProductionStages.js";
@@ -69,6 +70,7 @@ import type * as testing_dashboard_paint_shop from "../testing_dashboard_paint_s
 import type * as testing_gantt_calendar from "../testing_gantt_calendar.js";
 import type * as testing_notifications from "../testing_notifications.js";
 import type * as testing_ocr_normalize from "../testing_ocr_normalize.js";
+import type * as testing_order_material_orders from "../testing_order_material_orders.js";
 import type * as testing_order_production_stages from "../testing_order_production_stages.js";
 import type * as testing_order_stage_assembly_checklist from "../testing_order_stage_assembly_checklist.js";
 import type * as testing_order_stage_dates from "../testing_order_stage_dates.js";
@@ -118,6 +120,7 @@ declare const fullApi: ApiFromModules<{
   materials: typeof materials;
   notifications: typeof notifications;
   orderActivity: typeof orderActivity;
+  orderMaterialOrders: typeof orderMaterialOrders;
   orderNotes: typeof orderNotes;
   orderPreProdSteps: typeof orderPreProdSteps;
   orderProductionStages: typeof orderProductionStages;
@@ -158,6 +161,7 @@ declare const fullApi: ApiFromModules<{
   testing_gantt_calendar: typeof testing_gantt_calendar;
   testing_notifications: typeof testing_notifications;
   testing_ocr_normalize: typeof testing_ocr_normalize;
+  testing_order_material_orders: typeof testing_order_material_orders;
   testing_order_production_stages: typeof testing_order_production_stages;
   testing_order_stage_assembly_checklist: typeof testing_order_stage_assembly_checklist;
   testing_order_stage_dates: typeof testing_order_stage_dates;

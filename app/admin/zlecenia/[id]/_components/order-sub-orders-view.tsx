@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import type { Id } from "@/convex/_generated/dataModel";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, FileUp } from "lucide-react";
-import { MOCK_MATERIAL_ORDERS, type MaterialOrderDocument } from "./mock-material-orders";
+import { Check, ChevronDown, ChevronRight, FileUp, Trash2 } from "lucide-react";
+import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
 
-function formatNum(value: number, decimals = 2): string {
+function formatNum(value: number | undefined, decimals = 2): string {
+  if (value === undefined || value === null) return "—";
   return value.toLocaleString("pl-PL", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -17,13 +20,37 @@ function formatPLN(value: number): string {
   return `${formatNum(value, 2)} zł`;
 }
 
-export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
-  const [orders, setOrders] = useState<MaterialOrderDocument[]>(MOCK_MATERIAL_ORDERS);
+export function OrderSubOrdersView({
+  orderId,
+  order,
+  quote,
+}: {
+  orderId: Id<"orders">;
+  order: Doc<"orders">;
+  quote?: {
+    _id: Doc<"quotes">["_id"];
+    sharepoint?: { subfolderItemId?: string; driveId?: string };
+  } | null;
+}) {
+  const materialOrders = useQuery(api.orderMaterialOrders.listByOrder, { orderId });
+  const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
+  const toggleItemPickedUpMut = useMutation(api.orderMaterialOrders.toggleItemPickedUp);
+  const removeOrderMut = useMutation(api.orderMaterialOrders.remove);
+
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [onlyPickedUp, setOnlyPickedUp] = useState(false);
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(MOCK_MATERIAL_ORDERS.map((o) => [o.id, true]))
-  );
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const [showOcrModal, setShowOcrModal] = useState(false);
+
+  const orders = useMemo(() => materialOrders ?? [], [materialOrders]);
+
+  const importedFileIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const o of orders) {
+      if (o.fileItemId) set.add(o.fileItemId);
+    }
+    return set;
+  }, [orders]);
 
   const suppliers = useMemo(() => {
     const map = new Map<string, number>();
@@ -47,44 +74,50 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
   }, [orders, supplierFilter, onlyPickedUp]);
 
   function toggleExpand(id: string) {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function toggleOrderPickedUp(id: string, e: React.MouseEvent) {
+  async function handleToggleOrderPickedUp(
+    id: Id<"orderMaterialOrders">,
+    orderNumber: string,
+    currentVal: boolean,
+    e: React.MouseEvent
+  ) {
     e.stopPropagation();
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== id) return o;
-        const nextVal = !o.pickedUp;
-        toast.success(
-          nextVal
-            ? `Oznaczono ${o.orderNumber} jako odebrane`
-            : `Cofnięto odbiór ${o.orderNumber}`
-        );
-        return {
-          ...o,
-          pickedUp: nextVal,
-          items: o.items.map((it) => ({ ...it, pickedUp: nextVal })),
-        };
-      })
-    );
+    const nextVal = !currentVal;
+    try {
+      await toggleOrderPickedUpMut({ id, pickedUp: nextVal });
+      toast.success(
+        nextVal
+          ? `Oznaczono ${orderNumber} jako odebrane`
+          : `Cofnięto odbiór ${orderNumber}`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji odbioru");
+    }
   }
 
-  function toggleItemPickedUp(orderDocId: string, lp: number) {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderDocId) return o;
-        const nextItems = o.items.map((it) =>
-          it.lp === lp ? { ...it, pickedUp: !it.pickedUp } : it
-        );
-        const allPicked = nextItems.length > 0 && nextItems.every((it) => it.pickedUp);
-        return {
-          ...o,
-          pickedUp: allPicked,
-          items: nextItems,
-        };
-      })
-    );
+  async function handleToggleItemPickedUp(id: Id<"orderMaterialOrders">, lp: number) {
+    try {
+      await toggleItemPickedUpMut({ id, lp });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji pozycji");
+    }
+  }
+
+  async function handleRemoveOrder(
+    id: Id<"orderMaterialOrders">,
+    orderNumber: string,
+    e: React.MouseEvent
+  ) {
+    e.stopPropagation();
+    if (!window.confirm(`Usunąć wczytane zamówienie „${orderNumber}”?`)) return;
+    try {
+      await removeOrderMut({ id });
+      toast.success(`Usunięto ${orderNumber}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd usuwania zamówienia");
+    }
   }
 
   return (
@@ -152,44 +185,45 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
             })}
           </div>
 
-          <span
-            style={{
-              width: 1,
-              height: 14,
-              background: "rgba(255, 255, 255, 0.08)",
-            }}
-          />
+          {orders.length > 0 && (
+            <>
+              <span
+                style={{
+                  width: 1,
+                  height: 14,
+                  background: "rgba(255, 255, 255, 0.08)",
+                }}
+              />
 
-          {/* Single "Odebrano" Filter Toggle */}
-          <button
-            type="button"
-            onClick={() => setOnlyPickedUp((prev) => !prev)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              padding: "4px 9px",
-              borderRadius: 6,
-              border: "none",
-              background: onlyPickedUp ? "rgba(16, 185, 129, 0.14)" : "transparent",
-              color: onlyPickedUp ? "#6ee7b7" : "#8b949e",
-              fontSize: 12,
-              fontWeight: onlyPickedUp ? 600 : 500,
-              cursor: "pointer",
-            }}
-          >
-            <Check size={12} style={{ opacity: onlyPickedUp ? 1 : 0.6 }} />
-            Odebrano
-            <span style={{ marginLeft: 2, opacity: 0.6, fontSize: 11 }}>{pickedUpCount}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setOnlyPickedUp((prev) => !prev)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "4px 9px",
+                  borderRadius: 6,
+                  border: "none",
+                  background: onlyPickedUp ? "rgba(16, 185, 129, 0.14)" : "transparent",
+                  color: onlyPickedUp ? "#6ee7b7" : "#8b949e",
+                  fontSize: 12,
+                  fontWeight: onlyPickedUp ? 600 : 500,
+                  cursor: "pointer",
+                }}
+              >
+                <Check size={12} style={{ opacity: onlyPickedUp ? 1 : 0.6 }} />
+                Odebrano
+                <span style={{ marginLeft: 2, opacity: 0.6, fontSize: 11 }}>{pickedUpCount}</span>
+              </button>
+            </>
+          )}
         </div>
 
-        {/* Subtle Upload PDF Action */}
+        {/* SharePoint OCR Action */}
         <button
           type="button"
-          onClick={() =>
-            toast.info("Import zestawień PDF zostanie podpięty w kolejnym etapie.")
-          }
+          onClick={() => setShowOcrModal(true)}
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -205,12 +239,12 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
           }}
         >
           <FileUp size={13} style={{ opacity: 0.75 }} />
-          Wgraj PDF
+          Odczytaj z SharePoint (OCR)
         </button>
       </div>
 
-      {/* Minimalist Order Sections */}
-      {filteredOrders.length === 0 ? (
+      {/* Content */}
+      {materialOrders === undefined ? (
         <div
           style={{
             padding: "32px 16px",
@@ -222,19 +256,63 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
             background: "#11161d",
           }}
         >
-          Brak pasujących zamówień.
+          Ładowanie zamówień…
+        </div>
+      ) : filteredOrders.length === 0 ? (
+        <div
+          style={{
+            padding: "36px 16px",
+            textAlign: "center",
+            color: "#6e7681",
+            fontSize: 12.5,
+            border: "1px solid rgba(255, 255, 255, 0.06)",
+            borderRadius: 8,
+            background: "#11161d",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <div>
+            {orders.length === 0
+              ? "Brak wczytanych zamówień dla tego zlecenia."
+              : "Brak pasujących zamówień."}
+          </div>
+          {orders.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setShowOcrModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 12px",
+                borderRadius: 6,
+                border: "1px solid rgba(255, 255, 255, 0.12)",
+                background: "rgba(255, 255, 255, 0.04)",
+                color: "#e6edf3",
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              <FileUp size={13} />
+              Wybierz pliki PDF z SharePoint
+            </button>
+          )}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {filteredOrders.map((order) => {
-            const isExpanded = Boolean(expandedIds[order.id]);
-            const pickedItemsCount = order.items.filter((it) => it.pickedUp).length;
-            const totalItemsCount = order.items.length;
+          {filteredOrders.map((matOrder) => {
+            const isExpanded = !collapsedIds[matOrder._id];
+            const pickedItemsCount = matOrder.items.filter((it) => it.pickedUp).length;
+            const totalItemsCount = matOrder.items.length;
             const isPartial = pickedItemsCount > 0 && pickedItemsCount < totalItemsCount;
 
             return (
               <section
-                key={order.id}
+                key={matOrder._id}
                 style={{
                   background: "#11161d",
                   border: "1px solid rgba(255, 255, 255, 0.06)",
@@ -244,7 +322,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
               >
                 {/* Compact Single-Row Header */}
                 <div
-                  onClick={() => toggleExpand(order.id)}
+                  onClick={() => toggleExpand(matOrder._id)}
                   style={{
                     padding: "11px 14px",
                     display: "flex",
@@ -286,22 +364,24 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         letterSpacing: "-0.01em",
                       }}
                     >
-                      {order.materialName}
+                      {matOrder.materialName}
                     </span>
 
-                    <span
-                      style={{
-                        fontFamily: "var(--mono)",
-                        fontSize: 11.5,
-                        color: "#8b949e",
-                      }}
-                    >
-                      {order.thicknessLabel}
-                    </span>
+                    {matOrder.thicknessLabel && (
+                      <span
+                        style={{
+                          fontFamily: "var(--mono)",
+                          fontSize: 11.5,
+                          color: "#8b949e",
+                        }}
+                      >
+                        {matOrder.thicknessLabel}
+                      </span>
+                    )}
 
                     <span style={{ color: "rgba(255,255,255,0.14)" }}>·</span>
 
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>{order.supplierName}</span>
+                    <span style={{ fontSize: 12, color: "#8b949e" }}>{matOrder.supplierName}</span>
 
                     <span style={{ color: "rgba(255,255,255,0.14)" }}>·</span>
 
@@ -312,26 +392,28 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         color: "#6e7681",
                       }}
                     >
-                      {order.orderNumber}
+                      {matOrder.orderNumber}
                     </span>
 
-                    <span
-                      style={{
-                        fontFamily: "var(--mono)",
-                        fontSize: 11,
-                        color: "#484f58",
-                      }}
-                    >
-                      {order.documentDate}
-                    </span>
+                    {matOrder.documentDate && (
+                      <span
+                        style={{
+                          fontFamily: "var(--mono)",
+                          fontSize: 11,
+                          color: "#484f58",
+                        }}
+                      >
+                        {matOrder.documentDate}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Right: Quiet Inline Totals + Minimal "Odebrano" Bulk Toggle */}
+                  {/* Right: Quiet Inline Totals + Minimal "Odebrano" Bulk Toggle + Remove */}
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 14,
+                      gap: 12,
                       flexShrink: 0,
                     }}
                   >
@@ -345,25 +427,32 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         color: "#8b949e",
                       }}
                     >
-                      <span>{order.totals.quantity} szt.</span>
+                      <span>{matOrder.totals.quantity} szt.</span>
                       <span style={{ opacity: 0.3 }}>·</span>
-                      <span>{formatNum(order.totals.areaTotalM2)} m²</span>
+                      <span>{formatNum(matOrder.totals.areaTotalM2)} m²</span>
                       <span style={{ opacity: 0.3 }}>·</span>
-                      <span>{formatNum(order.totals.weightTotalKg)} kg</span>
+                      <span>{formatNum(matOrder.totals.weightTotalKg)} kg</span>
                       <span style={{ opacity: 0.3 }}>·</span>
                       <span style={{ color: "#e6edf3", fontWeight: 600 }}>
-                        {formatPLN(order.totals.priceTotal)}
+                        {formatPLN(matOrder.totals.priceTotal)}
                       </span>
                     </div>
 
                     <button
                       type="button"
                       title={
-                        order.pickedUp
+                        matOrder.pickedUp
                           ? "Cofnij odbiór całego zamówienia"
                           : "Oznacz całe zamówienie jako odebrane"
                       }
-                      onClick={(e) => toggleOrderPickedUp(order.id, e)}
+                      onClick={(e) =>
+                        void handleToggleOrderPickedUp(
+                          matOrder._id,
+                          matOrder.orderNumber,
+                          matOrder.pickedUp,
+                          e
+                        )
+                      }
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -371,10 +460,10 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         padding: "3px 8px",
                         borderRadius: 5,
                         border: "none",
-                        background: order.pickedUp
+                        background: matOrder.pickedUp
                           ? "rgba(16, 185, 129, 0.12)"
                           : "rgba(255, 255, 255, 0.03)",
-                        color: order.pickedUp
+                        color: matOrder.pickedUp
                           ? "#6ee7b7"
                           : isPartial
                             ? "#c9d1d9"
@@ -385,8 +474,30 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         whiteSpace: "nowrap",
                       }}
                     >
-                      <Check size={12} style={{ opacity: order.pickedUp ? 1 : 0.45 }} />
+                      <Check size={12} style={{ opacity: matOrder.pickedUp ? 1 : 0.45 }} />
                       {isPartial ? `Odebrano ${pickedItemsCount}/${totalItemsCount}` : "Odebrano"}
+                    </button>
+
+                    <button
+                      type="button"
+                      title="Usuń zamówienie"
+                      onClick={(e) =>
+                        void handleRemoveOrder(matOrder._id, matOrder.orderNumber, e)
+                      }
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        width: 24,
+                        height: 24,
+                        borderRadius: 5,
+                        border: "none",
+                        background: "transparent",
+                        color: "#484f58",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
@@ -432,9 +543,9 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {order.items.map((item) => (
+                        {matOrder.items.map((item) => (
                           <tr
-                            key={`${order.id}-${item.lp}`}
+                            key={`${matOrder._id}-${item.lp}`}
                             style={{
                               borderBottom: "1px solid rgba(255, 255, 255, 0.035)",
                               color: item.pickedUp ? "#8b949e" : "#c9d1d9",
@@ -458,8 +569,14 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                                 whiteSpace: "nowrap",
                               }}
                             >
-                              {item.widthMm} × {item.heightMm}
-                              <span style={{ color: "#484f58", marginLeft: 4 }}>mm</span>
+                              {item.widthMm !== undefined && item.heightMm !== undefined ? (
+                                <>
+                                  {item.widthMm} × {item.heightMm}
+                                  <span style={{ color: "#484f58", marginLeft: 4 }}>mm</span>
+                                </>
+                              ) : (
+                                "—"
+                              )}
                             </td>
                             <td
                               style={{
@@ -541,7 +658,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                                 whiteSpace: "nowrap",
                               }}
                             >
-                              {item.glassPosition}
+                              {item.glassPosition || "—"}
                             </td>
                             <td
                               style={{
@@ -552,7 +669,9 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                             >
                               <button
                                 type="button"
-                                onClick={() => toggleItemPickedUp(order.id, item.lp)}
+                                onClick={() =>
+                                  void handleToggleItemPickedUp(matOrder._id, item.lp)
+                                }
                                 title={
                                   item.pickedUp
                                     ? "Cofnij odbiór pozycji"
@@ -598,7 +717,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               color: "#6e7681",
                             }}
                           >
-                            Razem · {order.totals.positionsCount} poz.
+                            Razem · {matOrder.totals.positionsCount} poz.
                           </td>
                           <td
                             style={{
@@ -608,7 +727,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               fontWeight: 600,
                             }}
                           >
-                            {order.totals.quantity}
+                            {matOrder.totals.quantity}
                           </td>
                           <td style={{ padding: "8px 10px", textAlign: "right", color: "#484f58" }}>
                             —
@@ -621,7 +740,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               fontWeight: 600,
                             }}
                           >
-                            {formatNum(order.totals.areaTotalM2)}
+                            {formatNum(matOrder.totals.areaTotalM2)}
                           </td>
                           <td
                             style={{
@@ -631,7 +750,7 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               fontWeight: 600,
                             }}
                           >
-                            {formatNum(order.totals.weightTotalKg)}
+                            {formatNum(matOrder.totals.weightTotalKg)}
                           </td>
                           <td style={{ padding: "8px 10px", textAlign: "right", color: "#484f58" }}>
                             —
@@ -647,15 +766,15 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
                               fontWeight: 600,
                             }}
                           >
-                            {formatPLN(order.totals.priceTotal)}
+                            {formatPLN(matOrder.totals.priceTotal)}
                           </td>
                           <td style={{ padding: "8px 10px" }} />
                           <td
                             style={{
                               padding: "8px 14px 8px 10px",
                               textAlign: "right",
-                              color: order.pickedUp ? "#6ee7b7" : "#6e7681",
-                              fontWeight: order.pickedUp ? 600 : 500,
+                              color: matOrder.pickedUp ? "#6ee7b7" : "#6e7681",
+                              fontWeight: matOrder.pickedUp ? 600 : 500,
                             }}
                           >
                             {pickedItemsCount}/{totalItemsCount}
@@ -669,6 +788,15 @@ export function OrderSubOrdersView({ orderId }: { orderId: Id<"orders"> }) {
             );
           })}
         </div>
+      )}
+
+      {showOcrModal && (
+        <OrderSharePointOcrModal
+          order={order}
+          quote={quote}
+          importedFileIds={importedFileIds}
+          onClose={() => setShowOcrModal(false)}
+        />
       )}
     </div>
   );
