@@ -261,6 +261,7 @@ export default defineSchema({
     vatRate: v.optional(v.number()),
     requiresPaintShop: v.optional(v.boolean()),
     paintShopDetails: v.optional(v.string()),
+    // legacy (unused)
     requiresInfills: v.optional(v.boolean()),
     infillsDetails: v.optional(v.string()),
     infillsItems: v.optional(
@@ -662,6 +663,7 @@ export default defineSchema({
     paintShopPickupDate: v.optional(v.string()),    // YYYY-MM-DD (termin odbioru z lakierni)
     paintShopPickedUp: v.optional(v.boolean()),     // czy potwierdzono odbiór z lakierni
     paintShopPickedUpAt: v.optional(v.number()),    // timestamp potwierdzenia odbioru
+    // legacy (unused)
     requiresInfills: v.optional(v.boolean()),
     infillsDetails: v.optional(v.string()),
     infillsItems: v.optional(
@@ -670,17 +672,17 @@ export default defineSchema({
           id: v.string(),
           description: v.string(),
           itemLps: v.optional(v.array(v.number())),
-          orderDate: v.optional(v.string()),       // YYYY-MM-DD (data zamówienia wypełnienia)
-          pickupDate: v.optional(v.string()),      // YYYY-MM-DD (termin odbioru wypełnienia)
-          pickedUp: v.optional(v.boolean()),       // czy potwierdzono odbiór wypełnienia
-          pickedUpAt: v.optional(v.number()),      // timestamp potwierdzenia odbioru wypełnienia
+          orderDate: v.optional(v.string()),
+          pickupDate: v.optional(v.string()),
+          pickedUp: v.optional(v.boolean()),
+          pickedUpAt: v.optional(v.number()),
         })
       )
     ),
-    infillsOrderDate: v.optional(v.string()),       // YYYY-MM-DD (data zamówienia wypełnień)
-    infillsPickupDate: v.optional(v.string()),      // YYYY-MM-DD (termin odbioru wypełnień)
-    infillsPickedUp: v.optional(v.boolean()),       // czy potwierdzono odbiór wypełnień
-    infillsPickedUpAt: v.optional(v.number()),      // timestamp potwierdzenia odbioru wypełnień
+    infillsOrderDate: v.optional(v.string()),
+    infillsPickupDate: v.optional(v.string()),
+    infillsPickedUp: v.optional(v.boolean()),
+    infillsPickedUpAt: v.optional(v.number()),
     groupId: v.optional(v.string()),
     groupName: v.optional(v.string()),
     ownerId: v.optional(v.id("users")),
@@ -710,8 +712,7 @@ export default defineSchema({
     .index("by_archived", ["archived"])
     .index("by_partner", ["partnerId"])
     .index("by_group", ["groupId"])
-    .index("by_requires_paint_shop", ["requiresPaintShop"])
-    .index("by_requires_infills", ["requiresInfills"]),
+    .index("by_requires_paint_shop", ["requiresPaintShop"]),
 
   checklistTemplates: defineTable({
     name: v.string(),

@@ -1038,9 +1038,6 @@ export default function DashboardPage() {
   );
   const updatePaintShopSchedule = useMutation(api.orders.updatePaintShopSchedule);
 
-  const infillsOrders = useQuery(api.orders.listInfillsOrders);
-  const updateInfillItemSchedule = useMutation(api.orders.updateInfillItemSchedule);
-
   const paintShopExpandableOrders = useMemo<ExpandableOrderView[] | undefined>(() => {
     if (!paintShopOrders) return undefined;
     return paintShopOrders.map((o) => ({
@@ -1060,25 +1057,6 @@ export default function DashboardPage() {
       ],
     }));
   }, [paintShopOrders]);
-
-  const infillsExpandableOrders = useMemo<ExpandableOrderView[] | undefined>(() => {
-    if (!infillsOrders) return undefined;
-    return infillsOrders.map((o) => ({
-      _id: o._id,
-      orderNumber: o.orderNumber,
-      clientName: o.clientName,
-      items: o.infillsItems.map((it) => ({
-        id: it.id,
-        description: it.description,
-        startDate: it.orderDate,
-        pickupDate: it.pickupDate,
-        pickedUp: it.pickedUp,
-        pickedUpAt: it.pickedUpAt,
-        stages: it.stages,
-        inBacklog: it.inBacklog,
-      })),
-    }));
-  }, [infillsOrders]);
 
   return (
     <main className="fluent-content">
@@ -1121,37 +1099,6 @@ export default function DashboardPage() {
             }}
           />
         )}
-
-        <DashboardExpandableCard
-          title="Wypełnienia"
-          accentColor="#38bdf8"
-          accentBarColor="rgba(56, 189, 248, 0.65)"
-          orders={infillsExpandableOrders}
-          startLabel="Zamówiono"
-          pickupLabel="Odbiór"
-          dateTriggerTitle="Ustaw lub zmień datę zamówienia i odbioru wypełnienia"
-          emptyOrdersText="Brak zleceń z wypełnieniami."
-          emptyFilteredText="Brak pasujących wypełnień."
-          invalidDatesError="Data zamówienia wypełnienia nie może być późniejsza niż termin odbioru."
-          savedDatesSuccess="Zapisano terminy wypełnienia"
-          pickedUpSuccess="Potwierdzono odbiór wypełnienia"
-          undoPickedUpSuccess="Cofnięto potwierdzenie odbioru wypełnienia"
-          onSaveItemDates={async (orderId, itemId, orderDate, pickupDate) => {
-            await updateInfillItemSchedule({
-              id: orderId,
-              itemId,
-              orderDate,
-              pickupDate,
-            });
-          }}
-          onToggleItemPickedUp={async (orderId, itemId, nextVal) => {
-            await updateInfillItemSchedule({
-              id: orderId,
-              itemId,
-              pickedUp: nextVal,
-            });
-          }}
-        />
       </div>
     </main>
   );

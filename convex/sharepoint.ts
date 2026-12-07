@@ -993,14 +993,6 @@ LAKIERNIA (LAKIEROWANIE PROSZKOWE):
 - Jeśli brak wyraźnego określenia "Lakierowanie" w ofercie — ustaw "lakiernia.zaplanowana": false oraz "lakiernia.szczegoly": null.
 - "lakiernia.szczegoly": krótki opis wykrytego lakierowania (np. "Lakierowanie niestandardowe RAL 9005 dr str", "Lakierowanie bikolor RAL 7016/9016") albo null.
 
-WYPEŁNIENIA (SZYBY / PANELE / PAKIETY SZKLANE):
-- Przeanalizuj KAŻDĄ pozycję oferty (w szczególności pole/sekcję "Wypełnienia", opisy pozycji, specyfikacje techniczne) i wypisz wypełnienie dla KAŻDEJ pozycji jako OSOBNY obiekt w tablicy "wypelnienia.lista" (np. pakiety szybowe / szyby zespolone typu 4/16/4, 44.2, GS 6 TM/15Ar/..., ESG, VSG, szkło matowe/mleczne/przeźroczyste, panele aluminiowe, panele warstwowe/termoizolacyjne, płyty HPL, poliwęglan itp.).
-- BARDZO WAŻNE — NIE SCALAJ I NIE DEDUPLIKUJ WYPEŁNIEŃ MIĘDZY POZYCJAMI! Jeśli 5 różnych pozycji (np. lp 1, 2, 3, 4, 5) ma identyczny pakiet szybowy, zwróć 5 OSOBNYCH obiektów w "wypelnienia.lista" — po jednym dla każdej pozycji (każdy z pojedynczym "pozycje_lp": [1], [2], [3], [4], [5]). Każda pozycja wymaga osobnego zamówienia wypełnienia (ma inne wymiary / etap).
-- Jeśli w jednej pozycji występują 2 różne wypełnienia (np. szyba i panel), zwróć je jako 2 osobne obiekty z tym samym "pozycje_lp": [lp].
-- Pomiń pozycje czysto usługowe bez wypełnień (np. montaż, transport, wynajem manipulatora).
-- "wypelnienia.wystepuja": true jeśli w ofercie występują jakiekolwiek wypełnienia (i tablica "lista" jest niepusta), false jeśli oferta wyraźnie dotyczy wyłącznie samych profili/ram/usług bez wypełnień, null jeśli nie da się tego jednoznacznie określić.
-- "wypelnienia.lista": tablica obiektów { "opis": "czytelny opis wypełnienia", "pozycje_lp": [1] }, gdzie "pozycje_lp" zawiera numer "lp" konkretnej pozycji z tablicy "pozycje".
-
 Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokładnie w tej strukturze:
 
 {
@@ -1018,19 +1010,10 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
   "lakiernia": {
     "zaplanowana": true_lub_false_lub_null,
     "szczegoly": "opis lub null"
-  },
-  "wypelnienia": {
-    "wystepuja": true_lub_false_lub_null,
-    "lista": [
-      {
-        "opis": "opis wypełnienia 1",
-        "pozycje_lp": [1]
-      }
-    ]
   }
 }
 
-Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}, "wypelnienia": {"wystepuja": null, "lista": []}}`;
+Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}}`;
 
     let rawText = "";
 
