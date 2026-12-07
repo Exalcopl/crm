@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
@@ -95,7 +95,7 @@ export function OrderSharePointOcrModal({
       ? "order"
       : null;
 
-  const rootLabel = sourceType === "quote" ? "Folder wyceny" : "Folder zlecenia";
+  const rootLabel = "Folder zlecenia";
 
   const [step, setStep] = useState<"select" | "results">("select");
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbNode[]>([
@@ -105,6 +105,7 @@ export function OrderSharePointOcrModal({
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [folderError, setFolderError] = useState<string | null>(null);
+  const didAutoEnterOrdersFolderRef = useRef(false);
   const [selectedMap, setSelectedMap] = useState<Map<string, SelectedFile>>(() => new Map());
   const [fileStatuses, setFileStatuses] = useState<FileOcrStatus[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -129,6 +130,27 @@ export function OrderSharePointOcrModal({
         if (cancelled) return;
         const list = Array.isArray(res) ? (res as SharePointEntry[]) : [];
         setFolderError(null);
+
+        if (!didAutoEnterOrdersFolderRef.current && currentFolder.id === undefined) {
+          didAutoEnterOrdersFolderRef.current = true;
+          const ordersFolder = list.find((item) => {
+            if (!item.isFolder) return false;
+            const norm = item.name
+              .trim()
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "");
+            return norm === "zamowienia";
+          });
+          if (ordersFolder) {
+            setBreadcrumbs([
+              { id: undefined, name: rootLabel },
+              { id: ordersFolder.id, name: ordersFolder.name },
+            ]);
+            return;
+          }
+        }
+
         setEntries(list);
         setLoadedKey(targetKey);
       })
