@@ -1029,8 +1029,13 @@ function DashboardExpandableCard({
   );
 }
 
+const SHOW_PAINT_SHOP_CARD = false;
+
 export default function DashboardPage() {
-  const paintShopOrders = useQuery(api.orders.listPaintShopOrders);
+  const paintShopOrders = useQuery(
+    api.orders.listPaintShopOrders,
+    SHOW_PAINT_SHOP_CARD ? {} : "skip"
+  );
   const updatePaintShopSchedule = useMutation(api.orders.updatePaintShopSchedule);
 
   const infillsOrders = useQuery(api.orders.listInfillsOrders);
@@ -1086,34 +1091,36 @@ export default function DashboardPage() {
           gap: 20,
         }}
       >
-        <DashboardExpandableCard
-          title="Lakiernia"
-          accentColor="#f59e0b"
-          accentBarColor="rgba(245, 158, 11, 0.65)"
-          orders={paintShopExpandableOrders}
-          startLabel="Lakiernia"
-          pickupLabel="Odbiór"
-          dateTriggerTitle="Ustaw lub zmień termin lakierni i odbioru"
-          emptyOrdersText="Brak zleceń wymagających lakierni."
-          emptyFilteredText="Brak pasujących zleceń."
-          invalidDatesError="Termin lakierni nie może być późniejszy niż termin odbioru."
-          savedDatesSuccess="Zapisano terminy lakierni"
-          pickedUpSuccess="Potwierdzono odbiór z lakierni"
-          undoPickedUpSuccess="Cofnięto potwierdzenie odbioru"
-          onSaveItemDates={async (orderId, _itemId, startDate, pickupDate) => {
-            await updatePaintShopSchedule({
-              id: orderId,
-              paintShopStartDate: startDate,
-              paintShopPickupDate: pickupDate,
-            });
-          }}
-          onToggleItemPickedUp={async (orderId, _itemId, nextVal) => {
-            await updatePaintShopSchedule({
-              id: orderId,
-              paintShopPickedUp: nextVal,
-            });
-          }}
-        />
+        {SHOW_PAINT_SHOP_CARD && (
+          <DashboardExpandableCard
+            title="Lakiernia"
+            accentColor="#f59e0b"
+            accentBarColor="rgba(245, 158, 11, 0.65)"
+            orders={paintShopExpandableOrders}
+            startLabel="Lakiernia"
+            pickupLabel="Odbiór"
+            dateTriggerTitle="Ustaw lub zmień termin lakierni i odbioru"
+            emptyOrdersText="Brak zleceń wymagających lakierni."
+            emptyFilteredText="Brak pasujących zleceń."
+            invalidDatesError="Termin lakierni nie może być późniejszy niż termin odbioru."
+            savedDatesSuccess="Zapisano terminy lakierni"
+            pickedUpSuccess="Potwierdzono odbiór z lakierni"
+            undoPickedUpSuccess="Cofnięto potwierdzenie odbioru"
+            onSaveItemDates={async (orderId, _itemId, startDate, pickupDate) => {
+              await updatePaintShopSchedule({
+                id: orderId,
+                paintShopStartDate: startDate,
+                paintShopPickupDate: pickupDate,
+              });
+            }}
+            onToggleItemPickedUp={async (orderId, _itemId, nextVal) => {
+              await updatePaintShopSchedule({
+                id: orderId,
+                paintShopPickedUp: nextVal,
+              });
+            }}
+          />
+        )}
 
         <DashboardExpandableCard
           title="Wypełnienia"
