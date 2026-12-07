@@ -1,0 +1,384 @@
+"use client";
+
+import React, { useMemo, useRef, useState } from "react";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Doc } from "@/convex/_generated/dataModel";
+import { toast } from "sonner";
+import { ArrowUpRight, Pencil } from "lucide-react";
+import { MOCK_MATERIAL_ORDERS } from "./mock-material-orders";
+
+function formatPLN(value: number): string {
+  return `${value.toLocaleString("pl-PL", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} zł`;
+}
+
+export function OrderFinanceCard({
+  order,
+  onOpenOrdersTab,
+}: {
+  order: Doc<"orders">;
+  onOpenOrdersTab: () => void;
+}) {
+  const updateValueNetto = useMutation(api.orders.updateValueNetto);
+  const [isEditingValue, setIsEditingValue] = useState(false);
+  const [tempValue, setTempValue] = useState("");
+  const ignoreBlurRef = useRef(false);
+
+  const vatRate = order.vatRate ?? 23;
+  const valueNetto = order.valueNetto ?? 0;
+  const valueBrutto =
+    order.valueBrutto ?? Math.round(valueNetto * (1 + vatRate / 100) * 100) / 100;
+
+  const { totalCosts, costRows } = useMemo(() => {
+    const rows = MOCK_MATERIAL_ORDERS.map((o) => ({
+      id: o.id,
+      supplier: o.supplierName,
+      material: o.materialName,
+      amount: o.totals.priceTotal,
+    })).sort((a, b) => b.amount - a.amount);
+
+    const sum = Math.round(rows.reduce((acc, r) => acc + r.amount, 0) * 100) / 100;
+    return { totalCosts: sum, costRows: rows };
+  }, []);
+
+  const remaining = Math.round((valueNetto - totalCosts) * 100) / 100;
+  const costRatioPct = valueNetto > 0 ? Math.min(100, Math.round((totalCosts / valueNetto) * 1000) / 10) : 0;
+  const marginPct = valueNetto > 0 ? Math.round((remaining / valueNetto) * 1000) / 10 : 0;
+  const isOverBudget = valueNetto > 0 && remaining < 0;
+
+  async function handleSaveValue() {
+    if (tempValue.trim() === "") {
+      setIsEditingValue(false);
+      return;
+    }
+    const cleanVal = tempValue.replace(/\s/g, "").replace(",", ".");
+    const parsed = Number(cleanVal);
+    if (isNaN(parsed) || parsed < 0) {
+      toast.error("Podaj poprawną wartość nieujemną");
+      return;
+    }
+    if (parsed === order.valueNetto) {
+      setIsEditingValue(false);
+      return;
+    }
+    setIsEditingValue(false);
+    try {
+      await updateValueNetto({ id: order._id, valueNetto: parsed });
+      toast.success("Zaktualizowano wartość zlecenia");
+    } catch {
+      toast.error("Błąd zapisu wartości");
+    }
+  }
+
+  return (
+    <section
+      style={{
+        background: "#11161d",
+        border: "1px solid rgba(255, 255, 255, 0.09)",
+        borderRadius: 10,
+        overflow: "hidden",
+      }}
+    >
+      {/* Highlighted Hero: Wartość zlecenia */}
+      <div
+        style={{
+          padding: "16px 16px 14px",
+          background:
+            "linear-gradient(180deg, rgba(56, 189, 248, 0.08) 0%, rgba(17, 22, 29, 0) 100%)",
+          borderTop: "2px solid rgba(56, 189, 248, 0.6)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            marginBottom: 8,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 10.5,
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              color: "#7dd3fc",
+            }}
+          >
+            Wartość zlecenia (netto)
+          </span>
+          {!isEditingValue && (
+            <button
+              type="button"
+              title="Edytuj wartość netto"
+              onClick={() => {
+                ignoreBlurRef.current = false;
+                setTempValue(String(valueNetto));
+                setIsEditingValue(true);
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "2px 6px",
+                borderRadius: 5,
+                border: "none",
+                background: "transparent",
+                color: "#6e7681",
+                fontSize: 11,
+                cursor: "pointer",
+              }}
+            >
+              <Pencil size={11} />
+              Edytuj
+            </button>
+          )}
+        </div>
+
+        {isEditingValue ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <input
+              type="text"
+              value={tempValue}
+              onChange={(e) => setTempValue(e.target.value)}
+              onBlur={() => {
+                if (ignoreBlurRef.current) return;
+                void handleSaveValue();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleSaveValue();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  ignoreBlurRef.current = true;
+                  setIsEditingValue(false);
+                }
+              }}
+              placeholder="Kwota netto..."
+              className="fluent-input"
+              style={{
+                padding: "5px 8px",
+                fontSize: 18,
+                fontWeight: 700,
+                fontFamily: "var(--mono)",
+                width: "100%",
+                textAlign: "right",
+              }}
+              autoFocus
+            />
+            <span style={{ fontSize: 13, color: "#8b949e", fontWeight: 600 }}>zł</span>
+          </div>
+        ) : (
+          <div
+            onClick={() => {
+              ignoreBlurRef.current = false;
+              setTempValue(String(valueNetto));
+              setIsEditingValue(true);
+            }}
+            title="Kliknij, aby edytować wartość netto"
+            style={{
+              fontFamily: "var(--mono)",
+              fontSize: 24,
+              fontWeight: 700,
+              color: "#f0f6fc",
+              letterSpacing: "-0.02em",
+              lineHeight: 1.15,
+              cursor: "pointer",
+            }}
+          >
+            {formatPLN(valueNetto)}
+          </div>
+        )}
+
+        <div
+          style={{
+            marginTop: 6,
+            fontSize: 11.5,
+            color: "#6e7681",
+            fontFamily: "var(--mono)",
+          }}
+        >
+          Brutto: {formatPLN(valueBrutto)} · VAT {vatRate}%
+        </div>
+      </div>
+
+      {/* Section Underneath: Koszty z zamówień */}
+      <div
+        style={{
+          borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+          padding: "13px 16px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 600,
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              color: "#8b949e",
+            }}
+          >
+            Koszty z zamówień
+          </span>
+          <button
+            type="button"
+            onClick={onOpenOrdersTab}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 3,
+              padding: 0,
+              border: "none",
+              background: "transparent",
+              color: "#7dd3fc",
+              fontSize: 11.5,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            Zamówienia
+            <ArrowUpRight size={12} />
+          </button>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {costRows.map((row) => (
+            <div
+              key={row.id}
+              style={{
+                display: "flex",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                gap: 10,
+                fontSize: 12,
+              }}
+            >
+              <div
+                style={{
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  color: "#c9d1d9",
+                }}
+                title={`${row.supplier} · ${row.material}`}
+              >
+                <span>{row.supplier}</span>
+                <span style={{ color: "#6e7681", marginLeft: 5, fontSize: 11 }}>
+                  · {row.material}
+                </span>
+              </div>
+              <span
+                style={{
+                  fontFamily: "var(--mono)",
+                  color: "#8b949e",
+                  flexShrink: 0,
+                }}
+              >
+                {formatPLN(row.amount)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div
+          style={{
+            borderTop: "1px solid rgba(255, 255, 255, 0.05)",
+            paddingTop: 8,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            fontSize: 12.5,
+          }}
+        >
+          <span style={{ color: "#8b949e", fontWeight: 500 }}>Suma kosztów</span>
+          <span
+            style={{
+              fontFamily: "var(--mono)",
+              fontWeight: 600,
+              color: "#f59e0b",
+            }}
+          >
+            − {formatPLN(totalCosts)}
+          </span>
+        </div>
+      </div>
+
+      {/* Footer: Pozostaje / Udział kosztów */}
+      {valueNetto > 0 && (
+        <div
+          style={{
+            borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+            padding: "11px 16px 13px",
+            background: "rgba(255, 255, 255, 0.015)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <div
+            style={{
+              height: 4,
+              borderRadius: 999,
+              background: "rgba(255, 255, 255, 0.07)",
+              overflow: "hidden",
+            }}
+            title={`Koszty stanowią ${costRatioPct}% wartości zlecenia`}
+          >
+            <div
+              style={{
+                width: `${costRatioPct}%`,
+                height: "100%",
+                borderRadius: 999,
+                background: isOverBudget ? "#f87171" : "#f59e0b",
+                transition: "width 0.2s ease",
+              }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <span style={{ fontSize: 12, color: "#8b949e", fontWeight: 500 }}>
+              Pozostaje{" "}
+              <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681" }}>
+                ({marginPct.toLocaleString("pl-PL")}%)
+              </span>
+            </span>
+            <span
+              style={{
+                fontFamily: "var(--mono)",
+                fontSize: 14,
+                fontWeight: 700,
+                color: isOverBudget ? "#f87171" : "#34d399",
+              }}
+            >
+              {formatPLN(remaining)}
+            </span>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -15,6 +15,7 @@ import { QuoteFileBrowser } from "../../wyceny/[id]/_components/quote-file-brows
 import { OrderFileBrowser } from "./_components/order-file-browser";
 import { OrderSubOrdersView } from "./_components/order-sub-orders-view";
 import { OrderNotesFeed } from "./_components/order-notes-feed";
+import { OrderFinanceCard } from "./_components/order-finance-card";
 import { OrderPreProdGantt } from "../../_components/order-pre-prod-gantt";
 import { InvestmentModal } from "../../wyceny/[id]/_components/investment-section";
 import { CustomChecklistsHeader, type CustomList, COLOR_PALETTE } from "../../_components/CustomChecklistsHeader";
@@ -574,7 +575,6 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
   onOpenInvestmentModal?: () => void;
 }) {
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
-  const updateValueNetto = useMutation(api.orders.updateValueNetto);
   const owners = (useQuery(
     api.users.getByIds,
     order.ownerId ? { userIds: [order.ownerId] } : "skip",
@@ -584,10 +584,7 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
     : "Nieprzypisany";
 
   const [copied, setCopied] = useState(false);
-  const [isEditingValue, setIsEditingValue] = useState(false);
-  const [tempValue, setTempValue] = useState("");
   const [isInvestmentOpen, setIsInvestmentOpen] = useState(false);
-  const ignoreBlurValueRef = useRef(false);
 
   const events = (useQuery(api.calendarEvents.listByOrder, { orderId: order._id }) as { date: string }[] | undefined) ?? [];
   const nextDate = nextEventDate(events);
@@ -603,21 +600,6 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
       setTimeout(() => setCopied(false), 1400);
     } catch {
       toast.error("Nie udało się skopiować");
-    }
-  }
-
-  async function handleSaveValue() {
-    if (tempValue.trim() === "") { setIsEditingValue(false); return; }
-    const cleanVal = tempValue.replace(/\s/g, "").replace(",", ".");
-    const parsed = Number(cleanVal);
-    if (isNaN(parsed) || parsed < 0) { toast.error("Podaj poprawną wartość nieujemną"); return; }
-    if (parsed === order.valueNetto) { setIsEditingValue(false); return; }
-    setIsEditingValue(false);
-    try {
-      await updateValueNetto({ id: order._id, valueNetto: parsed });
-      toast.success("Zaktualizowano wartość zlecenia");
-    } catch {
-      toast.error("Błąd zapisu");
     }
   }
 
@@ -781,32 +763,6 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
           </div>
         </div>
         <div className="quote-detail-header-meta" style={{ gap: 12, alignItems: "center" }}>
-          <div className="quote-detail-meta-item">
-            <div className="quote-detail-meta-label" style={{ fontSize: 10 }}>Wartość netto</div>
-            <div className="quote-detail-meta-value">
-              {isEditingValue ? (
-                <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
-                  <input type="text" value={tempValue} onChange={(e) => setTempValue(e.target.value)}
-                    onBlur={() => { if (ignoreBlurValueRef.current) return; void handleSaveValue(); }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") { e.preventDefault(); void handleSaveValue(); }
-                      else if (e.key === "Escape") { e.preventDefault(); ignoreBlurValueRef.current = true; setIsEditingValue(false); }
-                    }}
-                    placeholder="Kwota..." className="fluent-input"
-                    style={{ padding: "2px 5px", fontSize: "11px", width: "80px", textAlign: "right" }} autoFocus />
-                  <span style={{ fontSize: "10px", color: "var(--text-muted)", marginRight: "2px" }}>PLN</span>
-                </div>
-              ) : (
-                <div onClick={() => { ignoreBlurValueRef.current = false; setTempValue(String(order.valueNetto)); setIsEditingValue(true); }}
-                  style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer", padding: "1px 4px", borderRadius: "4px" }}
-                  title="Kliknij, aby edytować wartość netto">
-                  <span className="quote-detail-meta-num" style={{ fontSize: 14, fontWeight: 700 }}>{formatPLN(order.valueNetto)}</span>
-                  <span className="quote-detail-meta-unit" style={{ fontSize: 11 }}>PLN</span>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="quote-detail-meta-divider" />
           <div className="quote-detail-meta-item">
             <div className="quote-detail-meta-label" style={{ fontSize: 10 }}>Opiekun</div>
             <OrderOwnerEditor order={order} ownerName={ownerName} />
@@ -2597,6 +2553,8 @@ export default function OrderDetailPage({
                 )}
               </div>
             </CollapsibleSection>
+
+            <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
           </div>
         </div>
       </main>
