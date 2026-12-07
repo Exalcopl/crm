@@ -7,14 +7,12 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../../_lib/icons";
 import { usePermissions } from "../../_lib/permissions";
-import { CheckSquare, Square, Package, Factory, Eye, EyeOff, GripVertical, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Plus } from "lucide-react";
+import { CheckSquare, Square, Package, Eye, EyeOff, GripVertical, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Plus } from "lucide-react";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
 import { toast } from "sonner";
 import Link from "next/link";
 import { QuoteFileBrowser } from "../../wyceny/[id]/_components/quote-file-browser";
 import { OrderFileBrowser } from "./_components/order-file-browser";
-import { OrderRwView } from "./_components/order-rw-view";
-import { OrderProductionView } from "./_components/order-production-view";
 import { OrderSubOrdersView } from "./_components/order-sub-orders-view";
 import { OrderNotesFeed } from "./_components/order-notes-feed";
 import { OrderPreProdGantt } from "../../_components/order-pre-prod-gantt";
@@ -2344,7 +2342,7 @@ export default function OrderDetailPage({
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
-  const [activeView, setActiveView] = useState<"szczegoly" | "pozycje" | "rw" | "zamowienia" | "produkcja">("szczegoly");
+  const [activeView, setActiveView] = useState<"szczegoly" | "pozycje" | "zamowienia">("szczegoly");
   const [showPreProdGantt, setShowPreProdGantt] = useState(false);
 
   // Liczba zadań przedprodukcyjnych dla tego zlecenia
@@ -2499,18 +2497,6 @@ export default function OrderDetailPage({
             onClick={() => setShowPreProdGantt(true)}
           />
           <RibbonBtn
-            icon={<I.rw s={22} />}
-            label="Rozchód (RW)"
-            active={activeView === "rw"}
-            onClick={() => setActiveView("rw")}
-          />
-          <RibbonBtn
-            icon={<Factory size={22} />}
-            label="Produkcja"
-            active={activeView === "produkcja"}
-            onClick={() => setActiveView("produkcja")}
-          />
-          <RibbonBtn
             icon={<Package size={22} />}
             label="Zamówienia"
             active={activeView === "zamowienia"}
@@ -2546,21 +2532,6 @@ export default function OrderDetailPage({
       {activeView === "pozycje" && (
         <main className="fluent-content" style={{ padding: "16px 24px" }}>
           <OrderItemsManager orderId={orderId} order={order} />
-        </main>
-      )}
-      {activeView === "rw" && (
-        <main className="fluent-content" style={{ padding: "16px 24px" }}>
-          <OrderRwView orderId={orderId} />
-        </main>
-      )}
-      {activeView === "produkcja" && (
-        <main className="fluent-content" style={{ padding: "16px 24px" }}>
-          <OrderProductionView
-            orderId={orderId}
-            orderNumber={order.orderNumber}
-            orderValueNetto={order.valueNetto ?? 0}
-            customLabel={order.customLabel}
-          />
         </main>
       )}
       {activeView === "zamowienia" && (
