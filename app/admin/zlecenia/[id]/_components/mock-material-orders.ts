@@ -1,5 +1,3 @@
-export type MaterialOrderStatus = "do_zamowienia" | "zamowiono" | "odebrane";
-
 export interface MaterialOrderItem {
   lp: number;
   widthMm: number;
@@ -28,7 +26,6 @@ export interface MaterialOrderDocument {
   materialName: string;
   materialVariant?: string;
   thicknessLabel: string;
-  status: MaterialOrderStatus;
   accentColor: string;
   items: MaterialOrderItem[];
   totals: {
@@ -52,7 +49,6 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
     recipientEmail: "exalco@exalco.pl",
     materialName: "33.1/14Ar/33.1TM ramka Ciepła Czarna",
     thicknessLabel: "24 mm",
-    status: "zamowiono",
     accentColor: "#38bdf8",
     items: [
       {
@@ -115,7 +111,6 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
     materialName: "Cosmoterm 24mm",
     materialVariant: "Cosmoterm 24mm- jako 23",
     thicknessLabel: "23 mm",
-    status: "do_zamowienia",
     accentColor: "#f59e0b",
     items: [
       {
@@ -177,7 +172,6 @@ export const MOCK_MATERIAL_ORDERS: MaterialOrderDocument[] = [
     recipientEmail: "exalco@exalco.pl",
     materialName: "Blacha 0,5mm",
     thicknessLabel: "0,5 mm",
-    status: "odebrane",
     accentColor: "#a78bfa",
     items: [
       {
