@@ -148,46 +148,48 @@ export const verifyOrderMaterialOrders = mutation({
         throw new Error("Usunięcie zamówienia nie powiodło się.");
       }
 
-      // 6. Manual order creation + addItem + removeItem
+      // 6. Manual order creation + addItem (unique items without glassPosition/dimensions) + removeItem
       const manualId = await createManualCore(
         ctx,
         {
           orderId,
-          materialName: "Panel aluminiowy RAL 7016",
-          supplierName: "DOMORAMA",
-          thicknessLabel: "24 mm",
+          materialName: "Dodatki montażowe i usługi",
+          supplierName: "Dostawca Własny",
         },
         null
       );
       const lp1 = await addItemCore(ctx, {
         id: manualId,
-        widthMm: 1000,
-        heightMm: 1500,
+        description: "Obróbka blacharska niestandardowa RAL 7016",
+        unit: "kpl.",
         quantity: 2,
-        pricePerM2: 200,
         pricePerUnit: 300,
         priceTotal: 600,
-        glassPosition: "ST-TEST:1:1",
       });
       const lp2 = await addItemCore(ctx, {
         id: manualId,
+        description: "Usługa transportu HDS",
+        unit: "usł.",
         quantity: 1,
         pricePerUnit: 150,
         priceTotal: 150,
-        glassPosition: "Transport",
       });
 
       const manualDoc = await ctx.db.get(manualId);
       if (
         !manualDoc ||
+        manualDoc.sourceType !== "manual" ||
         lp1 !== 1 ||
         lp2 !== 2 ||
         manualDoc.items.length !== 2 ||
+        manualDoc.items[0].description !== "Obróbka blacharska niestandardowa RAL 7016" ||
+        manualDoc.items[0].unit !== "kpl." ||
+        manualDoc.items[0].glassPosition !== undefined ||
         manualDoc.totals.quantity !== 3 ||
-        manualDoc.totals.areaTotalM2 !== 3 ||
+        manualDoc.totals.areaTotalM2 !== 0 ||
         manualDoc.totals.priceTotal !== 750
       ) {
-        throw new Error("Ręczne dodanie zamówienia lub pozycji nie przeliczyło poprawnie sum.");
+        throw new Error("Ręczne dodanie zamówienia lub unikalnej pozycji nie zapisało się poprawnie.");
       }
 
       await removeItemCore(ctx, { id: manualId, lp: 1 });

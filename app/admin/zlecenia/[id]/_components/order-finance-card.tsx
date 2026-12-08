@@ -48,10 +48,10 @@ export function OrderFinanceCard({
     return { totalCosts: sum, costRows: rows };
   }, [materialOrders]);
 
-  const remaining = Math.round((valueNetto - totalCosts) * 100) / 100;
+  const marginAmount = Math.round((valueNetto - totalCosts) * 100) / 100;
   const costRatioPct = valueNetto > 0 ? Math.min(100, Math.round((totalCosts / valueNetto) * 1000) / 10) : 0;
-  const marginPct = valueNetto > 0 ? Math.round((remaining / valueNetto) * 1000) / 10 : 0;
-  const isOverBudget = valueNetto > 0 && remaining < 0;
+  const marginPct = valueNetto > 0 ? Math.round((marginAmount / valueNetto) * 1000) / 10 : 0;
+  const isOverBudget = valueNetto > 0 && marginAmount < 0;
 
   async function handleSaveValue() {
     if (tempValue.trim() === "") {
@@ -330,7 +330,7 @@ export function OrderFinanceCard({
         </div>
       </div>
 
-      {/* Footer: Pozostaje / Udział kosztów */}
+      {/* Footer: Marża / Udział kosztów */}
       {valueNetto > 0 && (
         <div
           style={{
@@ -349,7 +349,7 @@ export function OrderFinanceCard({
               background: "rgba(255, 255, 255, 0.07)",
               overflow: "hidden",
             }}
-            title={`Koszty stanowią ${costRatioPct}% wartości zlecenia`}
+            title={`Koszty: ${costRatioPct.toLocaleString("pl-PL")}% · Marża: ${marginPct.toLocaleString("pl-PL")}%`}
           >
             <div
               style={{
@@ -369,9 +369,10 @@ export function OrderFinanceCard({
               justifyContent: "space-between",
               gap: 8,
             }}
+            title="Wartość netto minus suma kosztów z zamówień"
           >
             <span style={{ fontSize: 12, color: "#8b949e", fontWeight: 500 }}>
-              Pozostaje{" "}
+              Marża{" "}
               <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681" }}>
                 ({marginPct.toLocaleString("pl-PL")}%)
               </span>
@@ -384,7 +385,7 @@ export function OrderFinanceCard({
                 color: isOverBudget ? "#f87171" : "#34d399",
               }}
             >
-              {formatPLN(remaining)}
+              {formatPLN(marginAmount)}
             </span>
           </div>
         </div>

@@ -5,6 +5,8 @@ import type { Id } from "./_generated/dataModel";
 
 export const materialOrderItemValidator = v.object({
   lp: v.number(),
+  description: v.optional(v.string()),
+  unit: v.optional(v.string()),
   widthMm: v.optional(v.number()),
   heightMm: v.optional(v.number()),
   quantity: v.number(),
@@ -142,6 +144,7 @@ export async function upsertFromOcrCore(ctx: MutationCtx, args: UpsertFromOcrArg
 
   const payload = {
     orderId: args.orderId,
+    sourceType: "ocr" as const,
     ...(args.fileItemId ? { fileItemId: args.fileItemId } : {}),
     ...(args.fileName ? { fileName: args.fileName } : {}),
     orderNumber: args.orderNumber.trim() || args.fileName || "Zamówienie",
@@ -358,6 +361,7 @@ export async function createManualCore(
 
   const id = await ctx.db.insert("orderMaterialOrders", {
     orderId: args.orderId,
+    sourceType: "manual",
     orderNumber,
     documentDate: args.documentDate?.trim() || defaultDate,
     supplierName,
@@ -410,6 +414,8 @@ export async function addItemCore(
   ctx: MutationCtx,
   args: {
     id: Id<"orderMaterialOrders">;
+    description?: string;
+    unit?: string;
     widthMm?: number;
     heightMm?: number;
     quantity: number;
@@ -444,6 +450,8 @@ export async function addItemCore(
 
   const newItem = {
     lp: nextLp,
+    ...(args.description?.trim() ? { description: args.description.trim() } : {}),
+    ...(args.unit?.trim() ? { unit: args.unit.trim() } : {}),
     ...(args.widthMm !== undefined ? { widthMm: Math.round(args.widthMm) } : {}),
     ...(args.heightMm !== undefined ? { heightMm: Math.round(args.heightMm) } : {}),
     quantity: qty,
@@ -474,6 +482,8 @@ export async function addItemCore(
 export const addItem = mutation({
   args: {
     id: v.id("orderMaterialOrders"),
+    description: v.optional(v.string()),
+    unit: v.optional(v.string()),
     widthMm: v.optional(v.number()),
     heightMm: v.optional(v.number()),
     quantity: v.number(),

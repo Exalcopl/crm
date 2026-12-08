@@ -1376,6 +1376,7 @@ export default defineSchema({
   // Zestawienia zamówień materiałów (np. ZM_GLASS) odczytane z plików PDF ze SharePointa przez OCR
   orderMaterialOrders: defineTable({
     orderId: v.id("orders"),
+    sourceType: v.optional(v.union(v.literal("ocr"), v.literal("manual"))),
     fileItemId: v.optional(v.string()),
     fileName: v.optional(v.string()),
     orderNumber: v.string(),
@@ -1393,6 +1394,8 @@ export default defineSchema({
     items: v.array(
       v.object({
         lp: v.number(),
+        description: v.optional(v.string()),
+        unit: v.optional(v.string()),
         widthMm: v.optional(v.number()),
         heightMm: v.optional(v.number()),
         quantity: v.number(),
