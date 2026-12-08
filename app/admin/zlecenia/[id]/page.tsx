@@ -2463,8 +2463,11 @@ export default function OrderDetailPage({
           <RibbonBtn
             icon={<I.link s={22} />}
             label="Otwórz folder"
-            disabled={!order.sharepoint?.webUrl}
-            onClick={() => order.sharepoint?.webUrl && window.open(order.sharepoint.webUrl, "_blank")}
+            disabled={!(quote?.sharepoint?.webUrl || order.sharepoint?.webUrl)}
+            onClick={() => {
+              const url = quote?.sharepoint?.webUrl || order.sharepoint?.webUrl;
+              if (url) window.open(url, "_blank");
+            }}
           />
           <RibbonBtn
             icon={order.hideInGantt ? <EyeOff size={22} /> : <Eye size={22} />}
