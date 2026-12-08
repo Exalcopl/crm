@@ -37,6 +37,7 @@ export function SupplierCombobox({
       (s) =>
         s.name.toLowerCase().includes(query) ||
         (s.category ?? "").toLowerCase().includes(query) ||
+        (s.orderCategories ?? []).some((c) => c.name.toLowerCase().includes(query)) ||
         (s.city ?? "").toLowerCase().includes(query) ||
         (s.nip ?? "").toLowerCase().includes(query)
     );
@@ -264,7 +265,11 @@ export function SupplierCombobox({
               filtered.map((s, idx) => {
                 const isSelected = s.name.trim().toLowerCase() === query;
                 const isHighlighted = idx === highlightedIdx;
-                const meta = [s.category, s.city, s.nip ? `NIP ${s.nip}` : null]
+                const catNames =
+                  s.orderCategories && s.orderCategories.length > 0
+                    ? s.orderCategories.map((c) => c.name).join(", ")
+                    : s.category;
+                const meta = [catNames, s.city, s.nip ? `NIP ${s.nip}` : null]
                   .filter(Boolean)
                   .join(" · ");
 

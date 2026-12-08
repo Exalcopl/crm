@@ -910,6 +910,17 @@ export default defineSchema({
     .index("by_client", ["clientId"])
     .index("by_active", ["isActive"]),
 
+  orderCategories: defineTable({
+    name: v.string(),             // np. "Szkło", "Profile aluminiowe", "Okucia", "Transport"
+    nameNormalized: v.string(),   // trim().toLowerCase() do sprawdzania unikalności
+    color: v.optional(v.string()),
+    description: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_name", ["name"])
+    .index("by_name_normalized", ["nameNormalized"]),
+
   suppliers: defineTable({
     nip: v.string(),              // NIP (wymagany, unikalny)
     nipNormalized: v.string(),    // Cyfry tylko, do wyszukiwania
@@ -921,7 +932,8 @@ export default defineSchema({
     email: v.optional(v.string()),
     iban: v.optional(v.string()),        // Numer konta IBAN
     paymentDays: v.optional(v.number()), // Termin płatności w dniach
-    category: v.optional(v.string()),    // Kategoria / branża
+    category: v.optional(v.string()),    // Kategoria / branża (legacy tekst)
+    orderCategoryIds: v.optional(v.array(v.id("orderCategories"))), // Powiązane kategorie zamówień
     notes: v.optional(v.string()),
     isActive: v.boolean(),
     clientId: v.optional(v.id("clients")), // Powiązany klient CRM

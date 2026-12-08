@@ -18,9 +18,11 @@ import {
   ToggleLeft,
   ToggleRight,
   Building2,
+  Tag,
 } from "lucide-react";
 import { SupplierFormModal } from "./SupplierFormModal";
 import { SupplierDetailPanel } from "./SupplierDetailPanel";
+import { OrderCategoriesModal } from "./OrderCategoriesModal";
 
 type SortField = "name" | "nip" | "city" | "createdAt";
 type SortDir = "asc" | "desc";
@@ -30,9 +32,11 @@ export function SuppliersTab() {
   const [sortField, setSortField] = useState<SortField>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [onlyActive, setOnlyActive] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<Id<"orderCategories"> | null>(null);
 
   // Modals
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [editingId, setEditingId] = useState<Id<"suppliers"> | null>(null);
   const [detailId, setDetailId] = useState<Id<"suppliers"> | null>(null);
   const [deletingSupplier, setDeletingSupplier] = useState<{
@@ -40,7 +44,13 @@ export function SuppliersTab() {
     name: string;
   } | null>(null);
 
-  const suppliers = useQuery(api.suppliers.list, { search, onlyActive }) ?? [];
+  const orderCategories = useQuery(api.orderCategories.list, {}) ?? [];
+  const suppliers =
+    useQuery(api.suppliers.list, {
+      search,
+      onlyActive,
+      orderCategoryId: selectedCategoryId ?? undefined,
+    }) ?? [];
   const removeMut = useMutation(api.suppliers.remove);
 
   // Lokalne sortowanie
@@ -149,7 +159,7 @@ export function SuppliersTab() {
           />
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {/* Filtr aktywny */}
           <button
             type="button"
@@ -171,6 +181,41 @@ export function SuppliersTab() {
           >
             {onlyActive ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
             Tylko aktywni
+          </button>
+
+          {/* Kategorie zamówień */}
+          <button
+            type="button"
+            id="suppliers-categories-btn"
+            onClick={() => setIsCategoriesOpen(true)}
+            style={{
+              background: "rgba(56, 189, 248, 0.08)",
+              border: "1px solid rgba(56, 189, 248, 0.25)",
+              borderRadius: 6,
+              color: "#7dd3fc",
+              fontSize: 11.5,
+              fontWeight: 600,
+              padding: "6px 12px",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <Tag size={13} />
+            Kategorie zamówień
+            {orderCategories.length > 0 && (
+              <span
+                style={{
+                  background: "rgba(56, 189, 248, 0.16)",
+                  borderRadius: 999,
+                  padding: "0 6px",
+                  fontSize: 10,
+                }}
+              >
+                {orderCategories.length}
+              </span>
+            )}
           </button>
 
           {/* Add button */}
@@ -201,6 +246,76 @@ export function SuppliersTab() {
           </button>
         </div>
       </div>
+
+      {/* Category filter bar */}
+      {orderCategories.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ fontSize: 11, color: "#6e7681", marginRight: 2 }}>
+            Kategoria zamówienia:
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedCategoryId(null)}
+            style={{
+              padding: "3px 10px",
+              borderRadius: 999,
+              border: `1px solid ${selectedCategoryId === null ? "rgba(255,255,255,0.22)" : "#30363d"}`,
+              background: selectedCategoryId === null ? "rgba(255,255,255,0.08)" : "transparent",
+              color: selectedCategoryId === null ? "#f0f6fc" : "#8b949e",
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            Wszystkie
+          </button>
+          {orderCategories.map((cat) => {
+            const active = selectedCategoryId === cat._id;
+            const c = cat.color ?? "#38bdf8";
+            return (
+              <button
+                key={cat._id}
+                type="button"
+                onClick={() =>
+                  setSelectedCategoryId((prev) => (prev === cat._id ? null : cat._id))
+                }
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "3px 10px",
+                  borderRadius: 999,
+                  border: `1px solid ${active ? c : "#30363d"}`,
+                  background: active ? `${c}22` : "transparent",
+                  color: active ? "#f0f6fc" : "#8b949e",
+                  fontSize: 11,
+                  fontWeight: active ? 600 : 500,
+                  cursor: "pointer",
+                }}
+              >
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: "50%",
+                    background: c,
+                    flexShrink: 0,
+                  }}
+                />
+                {cat.name}
+                <span style={{ fontSize: 10, opacity: 0.7 }}>{cat.supplierCount}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Stats bar */}
       <div
@@ -411,7 +526,41 @@ export function SuppliersTab() {
 
                     {/* Kategoria */}
                     <td style={tdStyle}>
-                      {s.category ? (
+                      {s.orderCategories && s.orderCategories.length > 0 ? (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                          {s.orderCategories.map((cat) => {
+                            const c = cat.color ?? "#38bdf8";
+                            return (
+                              <span
+                                key={cat._id}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  background: `${c}1f`,
+                                  border: `1px solid ${c}44`,
+                                  borderRadius: 4,
+                                  padding: "2px 7px",
+                                  fontSize: 10,
+                                  fontWeight: 600,
+                                  color: c,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    width: 5,
+                                    height: 5,
+                                    borderRadius: "50%",
+                                    background: c,
+                                  }}
+                                />
+                                {cat.name}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      ) : s.category ? (
                         <span
                           style={{
                             background: "rgba(139,92,246,0.12)",
@@ -576,6 +725,10 @@ export function SuppliersTab() {
             setDetailId(id);
           }}
         />
+      )}
+
+      {isCategoriesOpen && (
+        <OrderCategoriesModal onClose={() => setIsCategoriesOpen(false)} />
       )}
 
       {/* Delete confirmation */}

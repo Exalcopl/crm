@@ -338,7 +338,60 @@ export function SupplierDetailPanel({
           Dodatkowe
         </div>
 
-        <Row icon={<Tag size={13} />} label="Kategoria / branża" value={supplier.category} />
+        {supplier.orderCategories && supplier.orderCategories.length > 0 ? (
+          <div
+            style={{
+              display: "flex",
+              gap: 12,
+              padding: "8px 0",
+              borderBottom: "1px solid #21262d",
+              alignItems: "flex-start",
+            }}
+          >
+            <div style={{ color: "#8b949e", paddingTop: 2, flexShrink: 0 }}>
+              <Tag size={13} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 10, color: "#8b949e", fontWeight: 600, marginBottom: 4 }}>
+                Kategorie zamówienia
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {supplier.orderCategories.map((cat) => {
+                  const c = cat.color ?? "#38bdf8";
+                  return (
+                    <span
+                      key={cat._id}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        background: `${c}1f`,
+                        border: `1px solid ${c}44`,
+                        borderRadius: 4,
+                        padding: "2px 7px",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: c,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: "50%",
+                          background: c,
+                        }}
+                      />
+                      {cat.name}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <Row icon={<Tag size={13} />} label="Kategoria / branża" value={supplier.category} />
+        )}
         <Row icon={<FileText size={13} />} label="Notatki" value={supplier.notes} />
 
         {/* Powiązany klient */}

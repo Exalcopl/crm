@@ -26,17 +26,37 @@ export const list = query({
   args: {
     search: v.optional(v.string()),
     onlyActive: v.optional(v.boolean()),
+    orderCategoryId: v.optional(v.id("orderCategories")),
   },
-  handler: async (ctx, { search, onlyActive }) => {
+  handler: async (ctx, { search, onlyActive, orderCategoryId }) => {
     await getAuthUserId(ctx);
 
-    let suppliers = await ctx.db
-      .query("suppliers")
-      .withIndex("by_name")
-      .collect();
+    const [allSuppliers, allCategories] = await Promise.all([
+      ctx.db.query("suppliers").withIndex("by_name").collect(),
+      ctx.db.query("orderCategories").collect(),
+    ]);
+
+    const categoryMap = new Map(allCategories.map((c) => [c._id, c]));
+
+    let suppliers = allSuppliers.map((s) => {
+      const orderCategories = (s.orderCategoryIds ?? [])
+        .map((cid) => categoryMap.get(cid))
+        .filter((c): c is NonNullable<typeof c> => Boolean(c))
+        .map((c) => ({ _id: c._id, name: c.name, color: c.color }));
+      return {
+        ...s,
+        orderCategories,
+      };
+    });
 
     if (onlyActive) {
       suppliers = suppliers.filter((s) => s.isActive);
+    }
+
+    if (orderCategoryId) {
+      suppliers = suppliers.filter((s) =>
+        (s.orderCategoryIds ?? []).includes(orderCategoryId)
+      );
     }
 
     if (search && search.trim()) {
@@ -46,7 +66,8 @@ export const list = query({
           s.name.toLowerCase().includes(q) ||
           s.nip.includes(q) ||
           (s.city ?? "").toLowerCase().includes(q) ||
-          (s.category ?? "").toLowerCase().includes(q)
+          (s.category ?? "").toLowerCase().includes(q) ||
+          s.orderCategories.some((c) => c.name.toLowerCase().includes(q))
       );
     }
 
@@ -58,7 +79,20 @@ export const get = query({
   args: { id: v.id("suppliers") },
   handler: async (ctx, { id }) => {
     await getAuthUserId(ctx);
-    return await ctx.db.get(id);
+    const supplier = await ctx.db.get(id);
+    if (!supplier) return null;
+
+    const categoryDocs = await Promise.all(
+      (supplier.orderCategoryIds ?? []).map((cid) => ctx.db.get(cid))
+    );
+    const orderCategories = categoryDocs
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .map((c) => ({ _id: c._id, name: c.name, color: c.color }));
+
+    return {
+      ...supplier,
+      orderCategories,
+    };
   },
 });
 
@@ -88,6 +122,7 @@ export const create = mutation({
     iban: v.optional(v.string()),
     paymentDays: v.optional(v.number()),
     category: v.optional(v.string()),
+    orderCategoryIds: v.optional(v.array(v.id("orderCategories"))),
     notes: v.optional(v.string()),
     isActive: v.optional(v.boolean()),
     clientId: v.optional(v.id("clients")),
@@ -110,6 +145,10 @@ export const create = mutation({
       throw new Error(`Dostawca z NIP ${args.nip} już istnieje.`);
     }
 
+    const uniqueCategoryIds = args.orderCategoryIds
+      ? Array.from(new Set(args.orderCategoryIds))
+      : undefined;
+
     const now = Date.now();
     return await ctx.db.insert("suppliers", {
       nip: args.nip,
@@ -123,6 +162,7 @@ export const create = mutation({
       iban: args.iban,
       paymentDays: args.paymentDays,
       category: args.category,
+      orderCategoryIds: uniqueCategoryIds,
       notes: args.notes,
       isActive: args.isActive ?? true,
       clientId: args.clientId,
@@ -145,17 +185,21 @@ export const update = mutation({
     iban: v.optional(v.string()),
     paymentDays: v.optional(v.number()),
     category: v.optional(v.string()),
+    orderCategoryIds: v.optional(v.array(v.id("orderCategories"))),
     notes: v.optional(v.string()),
     isActive: v.optional(v.boolean()),
     clientId: v.optional(v.id("clients")),
   },
-  handler: async (ctx, { id, nip, ...fields }) => {
+  handler: async (ctx, { id, nip, orderCategoryIds, ...fields }) => {
     await getAuthUserId(ctx);
 
     const existing = await ctx.db.get(id);
     if (!existing) throw new Error("Dostawca nie istnieje.");
 
     const patch: Record<string, unknown> = { ...fields, updatedAt: Date.now() };
+    if (orderCategoryIds !== undefined) {
+      patch.orderCategoryIds = Array.from(new Set(orderCategoryIds));
+    }
 
     if (nip !== undefined) {
       const nipNorm = normalizeNip(nip);

@@ -20,6 +20,8 @@ import {
   Tag,
   FileText,
   Link2,
+  Plus,
+  Check,
 } from "lucide-react";
 
 interface Props {
@@ -62,9 +64,11 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
     api.suppliers.get,
     editingId ? { id: editingId } : "skip"
   );
+  const orderCategories = useQuery(api.orderCategories.list, {}) ?? [];
 
   const createMut = useMutation(api.suppliers.create);
   const updateMut = useMutation(api.suppliers.update);
+  const createCategoryMut = useMutation(api.orderCategories.create);
   const fetchFromGus = useAction(api.suppliers.fetchFromGus);
 
   // Form state
@@ -78,6 +82,10 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
   const [iban, setIban] = useState("");
   const [paymentDays, setPaymentDays] = useState("");
   const [category, setCategory] = useState("");
+  const [orderCategoryIds, setOrderCategoryIds] = useState<Id<"orderCategories">[]>([]);
+  const [showQuickCat, setShowQuickCat] = useState(false);
+  const [quickCatName, setQuickCatName] = useState("");
+  const [creatingCat, setCreatingCat] = useState(false);
   const [notes, setNotes] = useState("");
   const [isActive, setIsActive] = useState(true);
 
@@ -101,6 +109,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
       setIban(existing.iban ?? "");
       setPaymentDays(existing.paymentDays?.toString() ?? "");
       setCategory(existing.category ?? "");
+      setOrderCategoryIds(existing.orderCategoryIds ?? []);
       setNotes(existing.notes ?? "");
       setIsActive(existing.isActive);
     }
@@ -156,6 +165,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
         iban: iban || undefined,
         paymentDays: paymentDays ? parseInt(paymentDays) : undefined,
         category: category || undefined,
+        orderCategoryIds,
         notes: notes || undefined,
         isActive,
       };
@@ -446,38 +456,199 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
               />
             </div>
 
-            {/* Płatność + Kategoria */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <div style={fieldStyle}>
-                <label style={labelStyle}>
-                  <Clock size={12} />
-                  Termin płatności (dni)
-                </label>
-                <input
-                  id="supplier-payment-days"
-                  type="number"
-                  value={paymentDays}
-                  onChange={(e) => setPaymentDays(e.target.value)}
-                  placeholder="30"
-                  min={0}
-                  max={365}
-                  style={inputStyle}
-                />
-              </div>
-              <div style={fieldStyle}>
-                <label style={labelStyle}>
+            {/* Płatność */}
+            <div style={fieldStyle}>
+              <label style={labelStyle}>
+                <Clock size={12} />
+                Termin płatności (dni)
+              </label>
+              <input
+                id="supplier-payment-days"
+                type="number"
+                value={paymentDays}
+                onChange={(e) => setPaymentDays(e.target.value)}
+                placeholder="30"
+                min={0}
+                max={365}
+                style={{ ...inputStyle, maxWidth: 200 }}
+              />
+            </div>
+
+            {/* Kategorie zamówienia */}
+            <div style={fieldStyle}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginBottom: 6,
+                }}
+              >
+                <label style={{ ...labelStyle, marginBottom: 0 }}>
                   <Tag size={12} />
-                  Kategoria / branża
+                  Kategorie zamówienia
                 </label>
-                <input
-                  id="supplier-category"
-                  type="text"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  placeholder="np. Elektronika, Transport"
-                  style={inputStyle}
-                />
+                <button
+                  type="button"
+                  onClick={() => setShowQuickCat((v) => !v)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    background: "transparent",
+                    border: "none",
+                    color: "#7dd3fc",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  <Plus size={12} />
+                  Nowa kategoria
+                </button>
               </div>
+
+              {showQuickCat && (
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 6,
+                    marginBottom: 8,
+                    padding: 8,
+                    borderRadius: 6,
+                    background: "#0d1117",
+                    border: "1px solid #30363d",
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={quickCatName}
+                    onChange={(e) => setQuickCatName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (!quickCatName.trim() || creatingCat) return;
+                        setCreatingCat(true);
+                        void createCategoryMut({ name: quickCatName.trim() })
+                          .then((newId) => {
+                            setOrderCategoryIds((prev) =>
+                              prev.includes(newId) ? prev : [...prev, newId]
+                            );
+                            toast.success(`Dodano kategorię „${quickCatName.trim()}”`);
+                            setQuickCatName("");
+                            setShowQuickCat(false);
+                          })
+                          .catch((err) => {
+                            toast.error(
+                              err instanceof Error ? err.message : "Błąd tworzenia kategorii"
+                            );
+                          })
+                          .finally(() => setCreatingCat(false));
+                      }
+                    }}
+                    placeholder="Nazwa kategorii (np. Szkło, Profile, Transport)"
+                    style={{ ...inputStyle, padding: "6px 8px" }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!quickCatName.trim() || creatingCat}
+                    onClick={async () => {
+                      if (!quickCatName.trim() || creatingCat) return;
+                      setCreatingCat(true);
+                      try {
+                        const newId = await createCategoryMut({ name: quickCatName.trim() });
+                        setOrderCategoryIds((prev) =>
+                          prev.includes(newId) ? prev : [...prev, newId]
+                        );
+                        toast.success(`Dodano kategorię „${quickCatName.trim()}”`);
+                        setQuickCatName("");
+                        setShowQuickCat(false);
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error ? err.message : "Błąd tworzenia kategorii"
+                        );
+                      } finally {
+                        setCreatingCat(false);
+                      }
+                    }}
+                    style={{
+                      background: "#238636",
+                      border: "none",
+                      borderRadius: 6,
+                      padding: "6px 12px",
+                      color: "#fff",
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: !quickCatName.trim() || creatingCat ? "not-allowed" : "pointer",
+                      opacity: !quickCatName.trim() || creatingCat ? 0.55 : 1,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {creatingCat ? "…" : "Dodaj"}
+                  </button>
+                </div>
+              )}
+
+              {orderCategories.length === 0 ? (
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    color: "#6e7681",
+                    padding: "8px 10px",
+                    borderRadius: 6,
+                    background: "#0d1117",
+                    border: "1px dashed #30363d",
+                  }}
+                >
+                  Brak kategorii zamówień — kliknij „+ Nowa kategoria”, aby utworzyć pierwszą.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {orderCategories.map((cat) => {
+                    const selected = orderCategoryIds.includes(cat._id);
+                    const c = cat.color ?? "#38bdf8";
+                    return (
+                      <button
+                        key={cat._id}
+                        type="button"
+                        onClick={() =>
+                          setOrderCategoryIds((prev) =>
+                            prev.includes(cat._id)
+                              ? prev.filter((id) => id !== cat._id)
+                              : [...prev, cat._id]
+                          )
+                        }
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          padding: "5px 10px",
+                          borderRadius: 999,
+                          border: `1px solid ${selected ? c : "#30363d"}`,
+                          background: selected ? `${c}24` : "#0d1117",
+                          color: selected ? "#f0f6fc" : "#8b949e",
+                          fontSize: 11.5,
+                          fontWeight: selected ? 600 : 500,
+                          cursor: "pointer",
+                          transition: "all 0.12s ease",
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: "50%",
+                            background: c,
+                          }}
+                        />
+                        {cat.name}
+                        {selected && <Check size={12} style={{ color: c }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Notatki */}
