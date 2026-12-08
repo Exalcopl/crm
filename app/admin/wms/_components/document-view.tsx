@@ -1162,7 +1162,7 @@ export function DocumentDetailView({
                     )}
                   </div>
                   {line.note && <div style={{ fontSize: 11, color: C.muted }}>{line.note}</div>}
-                  {line.customAttributes && (
+                  {type !== "PZ" && line.customAttributes && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 2 }}>
                       {Object.entries(line.customAttributes as Record<string, unknown>).map(([k, v]) => (
                         <span key={k} style={{ fontSize: 10, color: C.muted, background: "rgba(255,255,255,0.05)", padding: "1px 4px", borderRadius: 2 }}>
