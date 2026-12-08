@@ -6,6 +6,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { I } from "@/app/admin/_lib/icons";
 import { RibbonBtn, RibbonGroup } from "@/app/admin/_components/ribbon";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Building2, Home, Package, PenTool, Search, Plus, X, Tag, Lock, Edit2, Check, Image as ImageIcon, Calendar, CheckCircle2, Clock } from "lucide-react";
@@ -314,6 +315,8 @@ export default function ZamowienieGanttPage({ params }: { params: Promise<{ id: 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const [showOrderNumModal, setShowOrderNumModal] = useState(false);
+  const [pendingDeleteItemId, setPendingDeleteItemId] = useState<Id<"subOrderItems"> | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
   const [externalNumberInput, setExternalNumberInput] = useState("");
 
   const [numberMode, setNumberMode] = useState<"internal" | "external">("internal");
@@ -417,13 +420,21 @@ export default function ZamowienieGanttPage({ params }: { params: Promise<{ id: 
     }
   };
 
-  const handleRemove = async (itemId: Id<"subOrderItems">) => {
-    if (!confirm("Na pewno usunąć tę pozycję?")) return;
+  const handleRemove = (itemId: Id<"subOrderItems">) => {
+    setPendingDeleteItemId(itemId);
+  };
+
+  const confirmRemoveItem = async () => {
+    if (!pendingDeleteItemId || deletingItem) return;
+    setDeletingItem(true);
     try {
-      await removeItem({ itemId });
+      await removeItem({ itemId: pendingDeleteItemId });
       toast.success("Usunięto pozycję");
-    } catch (e: any) {
+      setPendingDeleteItemId(null);
+    } catch {
       toast.error("Błąd usuwania");
+    } finally {
+      setDeletingItem(false);
     }
   };
 
@@ -1335,6 +1346,18 @@ export default function ZamowienieGanttPage({ params }: { params: Promise<{ id: 
               </div>
             </div>
           )}
+
+          <ConfirmModal
+            open={pendingDeleteItemId !== null}
+            title="Usuń pozycję"
+            description="Czy na pewno chcesz usunąć tę pozycję z zamówienia?"
+            confirmLabel="Tak, usuń"
+            loading={deletingItem}
+            onCancel={() => {
+              if (!deletingItem) setPendingDeleteItemId(null);
+            }}
+            onConfirm={confirmRemoveItem}
+          />
         </div>
       </div>
     </div>

@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 type ProductType = "product" | "service" | "outsourcing";
 
@@ -32,6 +33,8 @@ export function ProductsTab() {
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>("all");
   const [onlyActive, setOnlyActive] = useState(false);
   const [selectedModalImage, setSelectedModalImage] = useState<{ url: string; name: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: Id<"products">; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const suppliers = useQuery(api.suppliers.list, { onlyActive: true });
   const products = useQuery(api.products.list, {
@@ -43,14 +46,22 @@ export function ProductsTab() {
 
   const removeProduct = useMutation(api.products.remove);
 
-  const handleDelete = async (id: Id<"products">, name: string) => {
-    if (!confirm(`Czy na pewno chcesz usunąć pozycję: "${name}"?`)) return;
+  const handleDelete = (id: Id<"products">, name: string) => {
+    setPendingDelete({ id, name });
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
     try {
-      await removeProduct({ id });
+      await removeProduct({ id: pendingDelete.id });
       toast.success("Pozycja została usunięta.");
+      setPendingDelete(null);
     } catch (err) {
       console.error(err);
       toast.error("Błąd podczas usuwania pozycji.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -475,6 +486,21 @@ export function ProductsTab() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={pendingDelete !== null}
+        title="Usuń pozycję"
+        description={
+          <>
+            Czy na pewno chcesz usunąć pozycję <strong>„{pendingDelete?.name}”</strong>?
+          </>
+        }
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) setPendingDelete(null);
+        }}
+        onConfirm={confirmDelete}
+      />
     </>
   );
 }

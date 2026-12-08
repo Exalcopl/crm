@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
 import { I } from "../_lib/icons";
 import { usePermissions } from "../_lib/permissions";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 export default function UstawieniaPage() {
   const { user, isLoading } = usePermissions();
@@ -28,6 +29,7 @@ export default function UstawieniaPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [savingNotif, setSavingNotif] = useState(false);
   const [clearingNotifs, setClearingNotifs] = useState(false);
+  const [showClearNotifsModal, setShowClearNotifsModal] = useState(false);
   const [notifMessage, setNotifMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
   // Sync state with db queries
@@ -105,10 +107,12 @@ export default function UstawieniaPage() {
     }
   }
 
-  async function handleClearAllNotifs() {
-    if (!window.confirm("Czy na pewno usunąć WSZYSTKIE powiadomienia dla wszystkich użytkowników i zostawić wyłącznie powiadomienia od ADK?")) {
-      return;
-    }
+  function handleClearAllNotifs() {
+    setShowClearNotifsModal(true);
+  }
+
+  async function confirmClearAllNotifs() {
+    if (clearingNotifs) return;
     setClearingNotifs(true);
     setNotifMessage(null);
     try {
@@ -119,6 +123,7 @@ export default function UstawieniaPage() {
       const msg = `Wyczyszczono ${res.deletedCount} powiadomień dla wszystkich użytkowników. Aktywne: wyłącznie wiadomości od ADK.`;
       setNotifMessage({ text: msg, type: "success" });
       toast.success(msg);
+      setShowClearNotifsModal(false);
     } catch (e: any) {
       const errMsg = e.message || "Błąd podczas czyszczenia powiadomień.";
       setNotifMessage({ text: errMsg, type: "error" });
@@ -472,6 +477,18 @@ export default function UstawieniaPage() {
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        open={showClearNotifsModal}
+        title="Wyczyść wszystkie powiadomienia"
+        description="Czy na pewno usunąć WSZYSTKIE powiadomienia dla wszystkich użytkowników i zostawić wyłącznie powiadomienia od ADK?"
+        confirmLabel="Tak, wyczyść"
+        loading={clearingNotifs}
+        onCancel={() => {
+          if (!clearingNotifs) setShowClearNotifsModal(false);
+        }}
+        onConfirm={confirmClearAllNotifs}
+      />
     </main>
   );
 }

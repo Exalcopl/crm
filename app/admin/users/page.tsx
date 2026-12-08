@@ -6,6 +6,8 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "../_lib/icons";
 import { usePermissions } from "../_lib/permissions";
+import { toast } from "sonner";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import "./users.css";
 
 const PAGE_SIZE = 20;
@@ -250,6 +252,7 @@ function UserRowView({
   const removeUser = useMutation(api.users.remove);
   const setAssignable = useMutation(api.users.setAssignable);
   const [working, setWorking] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   async function toggleAssignable() {
     if (working) return;
@@ -257,7 +260,7 @@ function UserRowView({
     try {
       await setAssignable({ userId: user._id, isAssignable: !user.isAssignable });
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Błąd");
+      toast.error(e instanceof Error ? e.message : "Błąd");
     } finally {
       setWorking(false);
     }
@@ -269,7 +272,7 @@ function UserRowView({
     try {
       await setActive({ userId: user._id, isActive: !user.isActive });
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Błąd");
+      toast.error(e instanceof Error ? e.message : "Błąd");
     } finally {
       setWorking(false);
     }
@@ -284,27 +287,34 @@ function UserRowView({
         roleId: roleId === "" ? null : (roleId as Id<"roles">),
       });
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Błąd");
+      toast.error(e instanceof Error ? e.message : "Błąd");
     } finally {
       setWorking(false);
     }
   }
 
-  async function deleteUser() {
-    if (!window.confirm(`Czy na pewno chcesz bezpowrotnie usunąć użytkownika ${user.name || user.email || ""}?`)) return;
+  function deleteUser() {
+    if (working) return;
+    setShowDeleteModal(true);
+  }
+
+  async function confirmDeleteUser() {
     if (working) return;
     setWorking(true);
     try {
       await removeUser({ userId: user._id });
+      toast.success("Użytkownik został usunięty");
+      setShowDeleteModal(false);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Błąd");
+      toast.error(e instanceof Error ? e.message : "Błąd");
     } finally {
       setWorking(false);
     }
   }
 
   return (
-    <tr>
+    <>
+      <tr>
       <td>
         <div className="users-cell-user">
           <div className="users-cell-avatar">
@@ -382,7 +392,23 @@ function UserRowView({
           )}
         </td>
       ) : null}
-    </tr>
+      </tr>
+      <ConfirmModal
+        open={showDeleteModal}
+        title="Usuń użytkownika"
+        description={
+          <>
+            Czy na pewno chcesz bezpowrotnie usunąć użytkownika{" "}
+            <strong>{user.name || user.email || ""}</strong>?
+          </>
+        }
+        loading={working}
+        onCancel={() => {
+          if (!working) setShowDeleteModal(false);
+        }}
+        onConfirm={confirmDeleteUser}
+      />
+    </>
   );
 }
 

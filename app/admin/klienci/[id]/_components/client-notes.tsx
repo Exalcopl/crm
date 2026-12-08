@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "@/app/admin/_lib/icons";
 import { usePermissions } from "@/app/admin/_lib/permissions";
 import { ownerInitials } from "@/app/admin/_lib/quotes";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 function formatTimestamp(ts: number): string {
   return new Date(ts).toLocaleString("pl-PL", {
@@ -26,6 +27,8 @@ export function ClientNotes({ clientId }: { clientId: Id<"clients"> }) {
   const { user } = usePermissions();
   const [draft, setDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<Id<"clientNotes"> | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function handleAdd() {
     const text = draft.trim();
@@ -45,12 +48,20 @@ export function ClientNotes({ clientId }: { clientId: Id<"clients"> }) {
     }
   }
 
-  async function handleRemove(id: Id<"clientNotes">) {
-    if (!window.confirm("Usunąć notatkę?")) return;
+  function handleRemove(id: Id<"clientNotes">) {
+    setPendingDeleteId(id);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDeleteId || deleting) return;
+    setDeleting(true);
     try {
-      await remove({ id });
+      await remove({ id: pendingDeleteId });
+      setPendingDeleteId(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Nie udało się usunąć");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -135,6 +146,17 @@ export function ClientNotes({ clientId }: { clientId: Id<"clients"> }) {
               </article>
             ))}
       </div>
+
+      <ConfirmModal
+        open={pendingDeleteId !== null}
+        title="Usuń notatkę"
+        description="Czy na pewno chcesz usunąć tę notatkę?"
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) setPendingDeleteId(null);
+        }}
+        onConfirm={confirmRemove}
+      />
     </section>
   );
 }

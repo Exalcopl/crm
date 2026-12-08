@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { I } from "../_lib/icons";
 import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 // ─── Stałe ─────────────────────────────────────────────────────────────────────
 const CATEGORIES = [
@@ -136,6 +137,8 @@ export default function MaterialyPage() {
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<Id<"materials"> | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<Id<"materials"> | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const materials = useQuery(api.materials.list, {
     search: search || undefined,
@@ -170,13 +173,21 @@ export default function MaterialyPage() {
     }
   }
 
-  async function handleRemove(id: Id<"materials">) {
-    if (!confirm("Na pewno usunąć ten materiał z cennika?")) return;
+  function handleRemove(id: Id<"materials">) {
+    setPendingDeleteId(id);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDeleteId || deleting) return;
+    setDeleting(true);
     try {
-      await removeMaterial({ id });
+      await removeMaterial({ id: pendingDeleteId });
       toast.success("Materiał usunięty");
+      setPendingDeleteId(null);
     } catch (e: any) {
       toast.error(e.message || "Błąd usuwania");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -348,6 +359,17 @@ export default function MaterialyPage() {
           </div>
         )}
       </main>
+
+      <ConfirmModal
+        open={pendingDeleteId !== null}
+        title="Usuń materiał"
+        description="Czy na pewno chcesz usunąć ten materiał z cennika?"
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) setPendingDeleteId(null);
+        }}
+        onConfirm={confirmRemove}
+      />
     </>
   );
 }

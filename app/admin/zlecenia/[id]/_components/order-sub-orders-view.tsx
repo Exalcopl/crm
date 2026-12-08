@@ -7,6 +7,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucide-react";
 import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 function formatNum(value: number | undefined, decimals = 2): string {
   if (value === undefined || value === null) return "—";
@@ -102,6 +103,13 @@ export function OrderSubOrdersView({
   const [addingForOrderId, setAddingForOrderId] = useState<Id<"orderMaterialOrders"> | null>(null);
   const [draftItem, setDraftItem] = useState<DraftItemState>(EMPTY_DRAFT_ITEM);
   const [savingItem, setSavingItem] = useState(false);
+
+  // Confirm delete modal state
+  const [pendingDeleteOrder, setPendingDeleteOrder] = useState<{
+    id: Id<"orderMaterialOrders">;
+    orderNumber: string;
+  } | null>(null);
+  const [deletingOrder, setDeletingOrder] = useState(false);
 
   const orders = useMemo(() => materialOrders ?? [], [materialOrders]);
 
@@ -283,18 +291,26 @@ export function OrderSubOrdersView({
     }
   }
 
-  async function handleRemoveOrder(
+  function handleRemoveOrder(
     id: Id<"orderMaterialOrders">,
     orderNumber: string,
     e: React.MouseEvent
   ) {
     e.stopPropagation();
-    if (!window.confirm(`Usunąć zamówienie „${orderNumber}”?`)) return;
+    setPendingDeleteOrder({ id, orderNumber });
+  }
+
+  async function confirmRemoveOrder() {
+    if (!pendingDeleteOrder || deletingOrder) return;
+    setDeletingOrder(true);
     try {
-      await removeOrderMut({ id });
-      toast.success(`Usunięto ${orderNumber}`);
+      await removeOrderMut({ id: pendingDeleteOrder.id });
+      toast.success(`Usunięto ${pendingDeleteOrder.orderNumber}`);
+      setPendingDeleteOrder(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd usuwania zamówienia");
+    } finally {
+      setDeletingOrder(false);
     }
   }
 
@@ -1811,6 +1827,23 @@ export function OrderSubOrdersView({
           onClose={() => setShowOcrModal(false)}
         />
       )}
+
+      <ConfirmModal
+        open={pendingDeleteOrder !== null}
+        title="Usuń zamówienie"
+        description={
+          <>
+            Czy na pewno chcesz usunąć zamówienie{" "}
+            <strong>„{pendingDeleteOrder?.orderNumber}”</strong>?
+          </>
+        }
+        confirmLabel="Tak, usuń"
+        loading={deletingOrder}
+        onCancel={() => {
+          if (!deletingOrder) setPendingDeleteOrder(null);
+        }}
+        onConfirm={confirmRemoveOrder}
+      />
     </div>
   );
 }

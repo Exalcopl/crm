@@ -32,6 +32,7 @@ import {
 import { toast } from "sonner";
 import { I } from "../../_lib/icons";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -48,6 +49,8 @@ export default function ProductDetailPage() {
   const [showImageModal, setShowImageModal] = useState(false);
   const [supplierIdState, setSupplierIdState] = useState<string>("");
   const [isSavingSupplier, setIsSavingSupplier] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletingProduct, setDeletingProduct] = useState(false);
 
   const openSupplierModal = () => {
     setSupplierIdState(product?.supplierId ?? "");
@@ -94,15 +97,23 @@ export default function ProductDetailPage() {
     );
   }
 
-  const handleDelete = async () => {
-    if (!confirm(`Czy na pewno chcesz usunąć tę pozycję: "${product.name}"?`)) return;
+  const handleDelete = () => {
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (deletingProduct) return;
+    setDeletingProduct(true);
     try {
       await removeProduct({ id: productId });
       toast.success("Pozycja została usunięta.");
+      setShowDeleteModal(false);
       router.push("/admin/konfiguracje?tab=produkty");
     } catch (err) {
       console.error(err);
       toast.error("Błąd podczas usuwania.");
+    } finally {
+      setDeletingProduct(false);
     }
   };
 
@@ -651,6 +662,21 @@ export default function ProductDetailPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={showDeleteModal}
+        title="Usuń pozycję"
+        description={
+          <>
+            Czy na pewno chcesz usunąć pozycję <strong>„{product.name}”</strong>?
+          </>
+        }
+        loading={deletingProduct}
+        onCancel={() => {
+          if (!deletingProduct) setShowDeleteModal(false);
+        }}
+        onConfirm={confirmDelete}
+      />
     </>
   );
 }

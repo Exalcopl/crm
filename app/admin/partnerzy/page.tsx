@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { I } from "../_lib/icons";
 import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 // ─── Stałe ─────────────────────────────────────────────────────────────────────
 const VAT_RATES = [0, 5, 8, 23];
@@ -235,6 +236,10 @@ export default function PartnerzyPage() {
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<Id<"partners"> | null>(null);
   const [newApiKey, setNewApiKey] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    { type: "regenerate" | "delete"; id: Id<"partners"> } | null
+  >(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const editingPartner = editId ? partners.find((p: any) => p._id === editId) : null;
 
@@ -273,24 +278,34 @@ export default function PartnerzyPage() {
     }
   }
 
-  async function handleRegenerate(id: Id<"partners">) {
-    if (!confirm("Na pewno zregenerować klucz API? Stary klucz przestanie działać natychmiast.")) return;
-    try {
-      const result = await regenerateKey({ id });
-      setNewApiKey(result.apiKey);
-      toast.success("Klucz API zregenerowany. Skopiuj nowy klucz!");
-    } catch (e: any) {
-      toast.error(e.message || "Błąd regeneracji klucza");
-    }
+  function handleRegenerate(id: Id<"partners">) {
+    setPendingAction({ type: "regenerate", id });
   }
 
-  async function handleDelete(id: Id<"partners">) {
-    if (!confirm("Na pewno usunąć tego Partnera? Jego klucz API przestanie działać.")) return;
+  function handleDelete(id: Id<"partners">) {
+    setPendingAction({ type: "delete", id });
+  }
+
+  async function confirmPendingAction() {
+    if (!pendingAction || actionLoading) return;
+    setActionLoading(true);
     try {
-      await removePartner({ id });
-      toast.success("Partner usunięty");
+      if (pendingAction.type === "regenerate") {
+        const result = await regenerateKey({ id: pendingAction.id });
+        setNewApiKey(result.apiKey);
+        toast.success("Klucz API zregenerowany. Skopiuj nowy klucz!");
+      } else {
+        await removePartner({ id: pendingAction.id });
+        toast.success("Partner usunięty");
+      }
+      setPendingAction(null);
     } catch (e: any) {
-      toast.error(e.message || "Błąd usuwania");
+      toast.error(
+        e.message ||
+          (pendingAction.type === "regenerate" ? "Błąd regeneracji klucza" : "Błąd usuwania")
+      );
+    } finally {
+      setActionLoading(false);
     }
   }
 
@@ -298,6 +313,22 @@ export default function PartnerzyPage() {
     <>
       {/* Modal klucza API */}
       {newApiKey && <ApiKeyModal apiKey={newApiKey} onClose={() => setNewApiKey(null)} />}
+
+      <ConfirmModal
+        open={pendingAction !== null}
+        title={pendingAction?.type === "regenerate" ? "Zregeneruj klucz API" : "Usuń Partnera"}
+        description={
+          pendingAction?.type === "regenerate"
+            ? "Czy na pewno chcesz zregenerować klucz API? Stary klucz przestanie działać natychmiast."
+            : "Czy na pewno chcesz usunąć tego Partnera? Jego klucz API przestanie działać."
+        }
+        confirmLabel={pendingAction?.type === "regenerate" ? "Tak, zregeneruj" : "Tak, usuń"}
+        loading={actionLoading}
+        onCancel={() => {
+          if (!actionLoading) setPendingAction(null);
+        }}
+        onConfirm={confirmPendingAction}
+      />
 
       {/* Ribbon */}
       <div className="fluent-ribbon">

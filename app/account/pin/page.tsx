@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { usePermissions } from "../../admin/_lib/permissions";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 export default function AccountPinPage() {
   const { user, isLoading } = usePermissions();
@@ -13,6 +14,7 @@ export default function AccountPinPage() {
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [working, setWorking] = useState(false);
+  const [showRemoveModal, setShowRemoveModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -47,9 +49,13 @@ export default function AccountPinPage() {
     }
   }
 
-  async function onRemove() {
+  function onRemove() {
     if (working) return;
-    if (!confirm("Czy na pewno chcesz usunąć kod PIN dla swojego konta?")) return;
+    setShowRemoveModal(true);
+  }
+
+  async function confirmRemovePin() {
+    if (working) return;
     setError(null);
     setSuccess(null);
     setWorking(true);
@@ -58,6 +64,7 @@ export default function AccountPinPage() {
       setSuccess("Kod PIN został usunięty.");
       setPin("");
       setConfirmPin("");
+      setShowRemoveModal(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Błąd podczas usuwania PIN-u");
     } finally {
@@ -151,6 +158,17 @@ export default function AccountPinPage() {
           </div>
         </form>
       </section>
+
+      <ConfirmModal
+        open={showRemoveModal}
+        title="Usuń kod PIN"
+        description="Czy na pewno chcesz usunąć kod PIN dla swojego konta?"
+        loading={working}
+        onCancel={() => {
+          if (!working) setShowRemoveModal(false);
+        }}
+        onConfirm={confirmRemovePin}
+      />
     </main>
   );
 }

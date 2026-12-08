@@ -7,6 +7,8 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "../_lib/icons";
 import { usePermissions } from "../_lib/permissions";
+import { toast } from "sonner";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import "../users/users.css";
 
 type RoleRow = {
@@ -96,26 +98,34 @@ function RoleRowView({
 }) {
   const remove = useMutation(api.roles.remove);
   const [working, setWorking] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  async function onDelete() {
+  function onDelete() {
     if (role.isSystem) return;
     if (role.userCount > 0) {
-      alert("Najpierw przepnij użytkowników na inną rolę");
+      toast.error("Najpierw przepnij użytkowników na inną rolę");
       return;
     }
-    if (!confirm(`Usunąć rolę "${role.displayName}"?`)) return;
+    setShowDeleteModal(true);
+  }
+
+  async function confirmDelete() {
+    if (working) return;
     setWorking(true);
     try {
       await remove({ roleId: role._id });
+      toast.success(`Usunięto rolę „${role.displayName}”`);
+      setShowDeleteModal(false);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Błąd");
+      toast.error(e instanceof Error ? e.message : "Błąd");
     } finally {
       setWorking(false);
     }
   }
 
   return (
-    <tr>
+    <>
+      <tr>
       <td>
         <div className="users-cell-name">{role.displayName}</div>
       </td>
@@ -153,7 +163,22 @@ function RoleRowView({
           </button>
         ) : null}
       </td>
-    </tr>
+      </tr>
+      <ConfirmModal
+        open={showDeleteModal}
+        title="Usuń rolę"
+        description={
+          <>
+            Czy na pewno chcesz usunąć rolę <strong>„{role.displayName}”</strong>?
+          </>
+        }
+        loading={working}
+        onCancel={() => {
+          if (!working) setShowDeleteModal(false);
+        }}
+        onConfirm={confirmDelete}
+      />
+    </>
   );
 }
 
