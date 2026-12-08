@@ -295,13 +295,8 @@ export function PzCsvDropzone({
         });
       }
 
-      const rackNames = parsed.racks
-        .map((r) => r.rackNumber)
-        .filter((r) => r !== "BEZ STOJAKA")
-        .join(", ");
       const notesSummary = [
         `Import pliku: ${rawCsv.fileName}`,
-        rackNames ? `Stojaki: ${rackNames}` : null,
         `Suma: ${fmtNum(parsed.totals.totalM2, 2)} m², ${fmtNum(parsed.totals.totalKg, 2)} kg`,
       ]
         .filter(Boolean)
@@ -311,7 +306,6 @@ export function PzCsvDropzone({
         documentId,
         supplier: supplier.trim() || undefined,
         externalDocNumber: externalDocNumber.trim() || undefined,
-        expectedBundles: parsed.totals.rackCount || undefined,
         notes: notesSummary,
         defaultMaterialId:
           materialId !== "__AUTO__" ? (materialId as Id<"materials">) : undefined,
@@ -357,12 +351,10 @@ export function PzCsvDropzone({
             thicknessMm: l.thicknessMm,
             weightKg: l.weightKg,
             ssccCode: l.ssccCode,
-            heatNumber: l.rackNumber,
             externalCode: l.externalCode,
             customAttributes: {
               glazingType: l.description,
               areaM2: l.areaM2,
-              rackNumber: l.rackNumber,
               recipientOrderNumber: l.recipientOrderNumber,
               supplierOrderNumber: l.supplierOrderNumber,
               positionNo: l.positionNo,
@@ -745,7 +737,6 @@ export function PzCsvDropzone({
                       <thead>
                         <tr style={{ background: C.head, textAlign: "left", color: C.muted }}>
                           <th style={{ padding: "8px 10px" }}>#</th>
-                          <th style={{ padding: "8px 10px" }}>Stojak</th>
                           <th style={{ padding: "8px 10px" }}>Zlecenie (CSV)</th>
                           <th style={{ padding: "8px 10px" }}>Wymiary (mm)</th>
                           <th style={{ padding: "8px 10px" }}>Szt</th>
@@ -805,9 +796,6 @@ export function PzCsvDropzone({
                               style={{ borderTop: `1px solid ${C.border}`, color: C.text }}
                             >
                               <td style={{ padding: "7px 10px", color: C.muted }}>{line.rowIndex}</td>
-                              <td style={{ padding: "7px 10px", fontFamily: "monospace" }}>
-                                {line.rackNumber ?? "—"}
-                              </td>
                               <td style={{ padding: "7px 10px", whiteSpace: "nowrap" }}>
                                 {line.productionJob ?? line.recipientOrderNumber ?? "—"}
                                 {line.positionNo ? (

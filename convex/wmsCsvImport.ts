@@ -336,12 +336,12 @@ Twoim zadaniem jest ZMAPOWANIE dokładnych nazw kolumn z pliku CSV na schemat do
 
 Zwróć WYŁĄCZNIE poprawny JSON (bez znaczników markdown) o strukturze:
 {
-  "profileName": "krótka nazwa formatu np. Saint-Gobain Stojaki",
+  "profileName": "krótka nazwa formatu np. Saint-Gobain Szyby",
   "suggestedSupplier": "nazwa dostawcy jeśli wynika z danych/nazwy pliku lub null",
   "dimensionUnit": "mm" | "cm" | "m",
   "decimalSeparator": "," | ".",
   "columns": {
-    "rackNumber": "dokładna nazwa kolumny lub null",
+    "rackNumber": null,
     "recipientOrderNumber": "dokładna nazwa kolumny lub null",
     "supplierOrderNumber": "dokładna nazwa kolumny lub null",
     "positionNo": "dokładna nazwa kolumny lub null",
@@ -355,12 +355,13 @@ Zwróć WYŁĄCZNIE poprawny JSON (bez znaczników markdown) o strukturze:
     "ssccCode": "dokładna nazwa kolumny lub null",
     "externalCode": "dokładna nazwa kolumny lub null",
     "producedAt": "dokładna nazwa kolumny lub null",
-    "rackTotalM2": "dokładna nazwa kolumny lub null",
-    "rackTotalPieces": "dokładna nazwa kolumny lub null"
+    "rackTotalM2": null,
+    "rackTotalPieces": null
   },
   "extractThicknessFromDescription": true,
   "warnings": ["lista ewentualnych uwag lub niejednoznaczności"]
-}`;
+}
+WAŻNE: Kolumny stojaków (Nr stojaka, M2/stojak, Szt/stojak) należy ZAWSZE pomijać (zwracaj null dla rackNumber, rackTotalM2, rackTotalPieces).`;
 
     const userContent = JSON.stringify({
       fileName: args.fileName,

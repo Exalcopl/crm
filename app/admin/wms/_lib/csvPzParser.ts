@@ -191,12 +191,12 @@ export function parseCsvRaw(
 }
 
 export const PILKINGTON_GLASS_PRESET: CsvMappingSchema = {
-  profileName: "Pilkington / Specyfikacja stojakowa (CSV)",
+  profileName: "Pilkington / Specyfikacja szyb (CSV)",
   suggestedSupplier: "Pilkington",
   dimensionUnit: "mm",
   decimalSeparator: ",",
   columns: {
-    rackNumber: "Nr stojaka",
+    rackNumber: null,
     recipientOrderNumber: "Nr zam. wg odb.",
     supplierOrderNumber: "Nr zam. wg dost.",
     positionNo: "Pozycja",
@@ -210,8 +210,8 @@ export const PILKINGTON_GLASS_PRESET: CsvMappingSchema = {
     ssccCode: "KOD SZYBY",
     externalCode: "Kod",
     producedAt: "S",
-    rackTotalM2: "M2/stojak",
-    rackTotalPieces: "Szt/stojak",
+    rackTotalM2: null,
+    rackTotalPieces: null,
   },
   extractThicknessFromDescription: true,
 };
@@ -227,7 +227,7 @@ function normHeader(h: string): string {
 
 export function matchPresetSchema(headers: string[]): CsvMappingSchema | null {
   const normalized = new Set(headers.map(normHeader));
-  const requiredPilkington = ["nr stojaka", "szer", "wys", "kod szyby"];
+  const requiredPilkington = ["szer", "wys", "kod szyby"];
   if (requiredPilkington.every((r) => normalized.has(r))) {
     return PILKINGTON_GLASS_PRESET;
   }
@@ -249,7 +249,7 @@ export function heuristicSchemaFromHeaders(headers: string[]): CsvMappingSchema 
     dimensionUnit: "mm",
     decimalSeparator: ",",
     columns: {
-      rackNumber: findCol([/stojak/, /rack/, /palet/]),
+      rackNumber: null,
       recipientOrderNumber: findCol([/wg odb/, /zlecenie/, /order/]),
       supplierOrderNumber: findCol([/wg dost/, /wz/, /dostaw/]),
       positionNo: findCol([/^poz/, /pozycja/, /pos/]),
@@ -263,8 +263,8 @@ export function heuristicSchemaFromHeaders(headers: string[]): CsvMappingSchema 
       ssccCode: findCol([/kod szyby/, /sscc/, /barcode/, /ean/]),
       externalCode: findCol([/^kod$/, /sku/, /indeks/]),
       producedAt: findCol([/^s$/, /data/, /date/]),
-      rackTotalM2: findCol([/m2\/stojak/]),
-      rackTotalPieces: findCol([/szt\/stojak/]),
+      rackTotalM2: null,
+      rackTotalPieces: null,
     },
     extractThicknessFromDescription: true,
     warnings: ["Użyto heurystycznego dopasowania kolumn na podstawie nazw nagłówków."],
@@ -363,21 +363,10 @@ export function applyMappingToCsv(
   const duplicateSsccInFile = new Set<string>();
   let missingDescriptionCount = 0;
 
-  const rackMap = new Map<
-    string,
-    {
-      piecesCount: number;
-      declaredPieces?: number;
-      sumM2: number;
-      declaredM2?: number;
-      sumKg: number;
-    }
-  >();
   const supplierOrdersSet = new Set<string>();
   const recipientOrdersSet = new Set<string>();
 
   rows.forEach((row, idx) => {
-    const rackNumber = getCell(row, schema.columns.rackNumber);
     const recipientOrderNumber = getCell(row, schema.columns.recipientOrderNumber);
     const supplierOrderNumber = getCell(row, schema.columns.supplierOrderNumber);
     const positionNo = getCell(row, schema.columns.positionNo);
@@ -410,15 +399,6 @@ export function applyMappingToCsv(
     const producedAt = getCell(row, schema.columns.producedAt);
     const productionJob = getCell(row, jobCol);
 
-    const rackTotalM2 = parseLocaleNumber(
-      getCell(row, schema.columns.rackTotalM2),
-      schema.decimalSeparator,
-    );
-    const rackTotalPieces = parseLocaleNumber(
-      getCell(row, schema.columns.rackTotalPieces),
-      schema.decimalSeparator,
-    );
-
     if (!description) missingDescriptionCount++;
     if (ssccCode) {
       if (ssccSeen.has(ssccCode)) duplicateSsccInFile.add(ssccCode);
@@ -428,28 +408,13 @@ export function applyMappingToCsv(
     if (supplierOrderNumber) supplierOrdersSet.add(supplierOrderNumber);
     if (recipientOrderNumber) recipientOrdersSet.add(recipientOrderNumber);
 
-    const rackKey = rackNumber ?? "BEZ STOJAKA";
-    const rackEntry = rackMap.get(rackKey) ?? {
-      piecesCount: 0,
-      sumM2: 0,
-      sumKg: 0,
-    };
-    rackEntry.piecesCount += quantityPieces;
-    rackEntry.sumM2 += areaM2 ?? 0;
-    rackEntry.sumKg += weightKg ?? 0;
-    if (rackTotalPieces !== undefined) rackEntry.declaredPieces = Math.round(rackTotalPieces);
-    if (rackTotalM2 !== undefined) rackEntry.declaredM2 = rackTotalM2;
-    rackMap.set(rackKey, rackEntry);
-
     const noteParts = [
-      rackNumber ? `Stojak: ${rackNumber}` : null,
       recipientOrderNumber ? `Zam: ${recipientOrderNumber}` : null,
       positionNo ? `Poz: ${positionNo}` : null,
     ].filter(Boolean);
 
     lines.push({
       rowIndex: idx + 1,
-      rackNumber,
       recipientOrderNumber,
       supplierOrderNumber,
       positionNo,
@@ -479,30 +444,13 @@ export function applyMappingToCsv(
     );
   }
 
-  const racks: RackSummary[] = Array.from(rackMap.entries()).map(([rackNumber, r]) => {
-    let mismatchWarning: string | undefined;
-    if (r.declaredPieces !== undefined && r.declaredPieces !== r.piecesCount) {
-      mismatchWarning = `Stojak ${rackNumber}: w pliku jest ${r.piecesCount} szt., a kolumna Szt/stojak deklaruje ${r.declaredPieces} szt.`;
-      warnings.push(mismatchWarning);
-    }
-    return {
-      rackNumber,
-      piecesCount: r.piecesCount,
-      declaredPieces: r.declaredPieces,
-      sumM2: Number(r.sumM2.toFixed(2)),
-      declaredM2: r.declaredM2,
-      sumKg: Number(r.sumKg.toFixed(2)),
-      mismatchWarning,
-    };
-  });
-
   const totalPieces = lines.reduce((acc, l) => acc + l.quantityPieces, 0);
   const totalM2 = Number(lines.reduce((acc, l) => acc + (l.areaM2 ?? 0), 0).toFixed(2));
   const totalKg = Number(lines.reduce((acc, l) => acc + (l.weightKg ?? 0), 0).toFixed(2));
 
   return {
     lines,
-    racks,
+    racks: [],
     supplierOrders: Array.from(supplierOrdersSet),
     recipientOrders: Array.from(recipientOrdersSet),
     totals: {
@@ -510,7 +458,7 @@ export function applyMappingToCsv(
       totalPieces,
       totalM2,
       totalKg,
-      rackCount: racks.filter((r) => r.rackNumber !== "BEZ STOJAKA").length,
+      rackCount: 0,
     },
     warnings,
   };
