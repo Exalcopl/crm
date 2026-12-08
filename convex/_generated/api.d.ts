@@ -11,6 +11,7 @@
 import type * as _lib_ocrNormalize from "../_lib/ocrNormalize.js";
 import type * as _lib_orderChecklistProgress from "../_lib/orderChecklistProgress.js";
 import type * as _lib_phone from "../_lib/phone.js";
+import type * as _lib_pzOrderMatcher from "../_lib/pzOrderMatcher.js";
 import type * as _lib_wmsCore from "../_lib/wmsCore.js";
 import type * as account from "../account.js";
 import type * as auth from "../auth.js";
@@ -81,6 +82,7 @@ import type * as testing_orders from "../testing_orders.js";
 import type * as testing_paint_shop_ocr from "../testing_paint_shop_ocr.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_perf_projections from "../testing_perf_projections.js";
+import type * as testing_pz_order_matching from "../testing_pz_order_matching.js";
 import type * as testing_question_lists from "../testing_question_lists.js";
 import type * as testing_quote_archive from "../testing_quote_archive.js";
 import type * as testing_quote_groups from "../testing_quote_groups.js";
@@ -106,6 +108,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/ocrNormalize": typeof _lib_ocrNormalize;
   "_lib/orderChecklistProgress": typeof _lib_orderChecklistProgress;
   "_lib/phone": typeof _lib_phone;
+  "_lib/pzOrderMatcher": typeof _lib_pzOrderMatcher;
   "_lib/wmsCore": typeof _lib_wmsCore;
   account: typeof account;
   auth: typeof auth;
@@ -176,6 +179,7 @@ declare const fullApi: ApiFromModules<{
   testing_paint_shop_ocr: typeof testing_paint_shop_ocr;
   testing_partners: typeof testing_partners;
   testing_perf_projections: typeof testing_perf_projections;
+  testing_pz_order_matching: typeof testing_pz_order_matching;
   testing_question_lists: typeof testing_question_lists;
   testing_quote_archive: typeof testing_quote_archive;
   testing_quote_groups: typeof testing_quote_groups;

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
@@ -985,58 +986,119 @@ export function OrderSubOrdersView({
                                   <div
                                     style={{
                                       display: "inline-flex",
-                                      alignItems: "center",
+                                      flexDirection: "column",
+                                      alignItems: "flex-end",
                                       gap: 4,
                                     }}
                                   >
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        void handleToggleItemPickedUp(matOrder._id, item.lp)
-                                      }
-                                      title={
-                                        item.pickedUp
-                                          ? "Cofnij odbiór pozycji"
-                                          : "Oznacz pozycję jako odebraną"
-                                      }
+                                    <div
                                       style={{
                                         display: "inline-flex",
                                         alignItems: "center",
                                         gap: 4,
-                                        padding: "2px 8px",
-                                        borderRadius: 5,
-                                        border: "none",
-                                        background: item.pickedUp
-                                          ? "rgba(16, 185, 129, 0.12)"
-                                          : "rgba(255, 255, 255, 0.03)",
-                                        color: item.pickedUp ? "#6ee7b7" : "#6e7681",
-                                        fontSize: 11,
-                                        fontWeight: 500,
-                                        cursor: "pointer",
                                       }}
                                     >
-                                      <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
-                                      Odebrano
-                                    </button>
-                                    <button
-                                      type="button"
-                                      title="Usuń pozycję"
-                                      onClick={() => void handleRemoveItem(matOrder._id, item.lp)}
-                                      style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        width: 20,
-                                        height: 20,
-                                        borderRadius: 4,
-                                        border: "none",
-                                        background: "transparent",
-                                        color: "#484f58",
-                                        cursor: "pointer",
-                                      }}
-                                    >
-                                      <X size={11} />
-                                    </button>
+                                      {!item.pickedUp &&
+                                        (item.pickedUpQuantity ?? 0) > 0 && (
+                                          <span
+                                            title={`Częściowo odebrano: ${item.pickedUpQuantity}/${item.quantity} szt.`}
+                                            style={{
+                                              padding: "2px 6px",
+                                              borderRadius: 5,
+                                              background: "rgba(245, 158, 11, 0.14)",
+                                              color: "#f59e0b",
+                                              fontFamily: "var(--mono)",
+                                              fontSize: 10.5,
+                                              fontWeight: 600,
+                                            }}
+                                          >
+                                            {item.pickedUpQuantity}/{item.quantity}
+                                          </span>
+                                        )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void handleToggleItemPickedUp(matOrder._id, item.lp)
+                                        }
+                                        title={
+                                          item.pickedUp
+                                            ? "Cofnij odbiór pozycji"
+                                            : "Oznacz pozycję jako odebraną"
+                                        }
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 4,
+                                          padding: "2px 8px",
+                                          borderRadius: 5,
+                                          border: "none",
+                                          background: item.pickedUp
+                                            ? "rgba(16, 185, 129, 0.12)"
+                                            : "rgba(255, 255, 255, 0.03)",
+                                          color: item.pickedUp ? "#6ee7b7" : "#6e7681",
+                                          fontSize: 11,
+                                          fontWeight: 500,
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
+                                        Odebrano
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Usuń pozycję"
+                                        onClick={() => void handleRemoveItem(matOrder._id, item.lp)}
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          justifyContent: "center",
+                                          width: 20,
+                                          height: 20,
+                                          borderRadius: 4,
+                                          border: "none",
+                                          background: "transparent",
+                                          color: "#484f58",
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        <X size={11} />
+                                      </button>
+                                    </div>
+                                    {item.pzReceipts && item.pzReceipts.length > 0 && (
+                                      <div
+                                        style={{
+                                          display: "inline-flex",
+                                          flexWrap: "wrap",
+                                          justifyContent: "flex-end",
+                                          gap: 4,
+                                        }}
+                                      >
+                                        {item.pzReceipts.map((r) => (
+                                          <Link
+                                            key={`${r.documentId}-${r.receivedAt}`}
+                                            href={`/admin/wms/pz/${r.documentId}`}
+                                            title={`Otwórz dokument ${r.documentNumber} w WMS (+${r.quantity} szt.)`}
+                                            style={{
+                                              display: "inline-flex",
+                                              alignItems: "center",
+                                              gap: 3,
+                                              padding: "1px 6px",
+                                              borderRadius: 4,
+                                              background: "rgba(56, 189, 248, 0.1)",
+                                              border: "1px solid rgba(56, 189, 248, 0.25)",
+                                              color: "#7dd3fc",
+                                              fontFamily: "var(--mono)",
+                                              fontSize: 10,
+                                              fontWeight: 600,
+                                              textDecoration: "none",
+                                              whiteSpace: "nowrap",
+                                            }}
+                                          >
+                                            {r.documentNumber} ↗
+                                          </Link>
+                                        ))}
+                                      </div>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
@@ -1444,58 +1506,119 @@ export function OrderSubOrdersView({
                                 <div
                                   style={{
                                     display: "inline-flex",
-                                    alignItems: "center",
+                                    flexDirection: "column",
+                                    alignItems: "flex-end",
                                     gap: 4,
                                   }}
                                 >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleToggleItemPickedUp(matOrder._id, item.lp)
-                                    }
-                                    title={
-                                      item.pickedUp
-                                        ? "Cofnij odbiór pozycji"
-                                        : "Oznacz pozycję jako odebraną"
-                                    }
+                                  <div
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
                                       gap: 4,
-                                      padding: "2px 8px",
-                                      borderRadius: 5,
-                                      border: "none",
-                                      background: item.pickedUp
-                                        ? "rgba(16, 185, 129, 0.12)"
-                                        : "rgba(255, 255, 255, 0.03)",
-                                      color: item.pickedUp ? "#6ee7b7" : "#6e7681",
-                                      fontSize: 11,
-                                      fontWeight: 500,
-                                      cursor: "pointer",
                                     }}
                                   >
-                                    <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
-                                    Odebrano
-                                  </button>
-                                  <button
-                                    type="button"
-                                    title="Usuń pozycję"
-                                    onClick={() => void handleRemoveItem(matOrder._id, item.lp)}
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      width: 20,
-                                      height: 20,
-                                      borderRadius: 4,
-                                      border: "none",
-                                      background: "transparent",
-                                      color: "#484f58",
-                                      cursor: "pointer",
-                                    }}
-                                  >
-                                    <X size={11} />
-                                  </button>
+                                    {!item.pickedUp &&
+                                      (item.pickedUpQuantity ?? 0) > 0 && (
+                                        <span
+                                          title={`Częściowo odebrano: ${item.pickedUpQuantity}/${item.quantity} szt.`}
+                                          style={{
+                                            padding: "2px 6px",
+                                            borderRadius: 5,
+                                            background: "rgba(245, 158, 11, 0.14)",
+                                            color: "#f59e0b",
+                                            fontFamily: "var(--mono)",
+                                            fontSize: 10.5,
+                                            fontWeight: 600,
+                                          }}
+                                        >
+                                          {item.pickedUpQuantity}/{item.quantity}
+                                        </span>
+                                      )}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleToggleItemPickedUp(matOrder._id, item.lp)
+                                      }
+                                      title={
+                                        item.pickedUp
+                                          ? "Cofnij odbiór pozycji"
+                                          : "Oznacz pozycję jako odebraną"
+                                      }
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 4,
+                                        padding: "2px 8px",
+                                        borderRadius: 5,
+                                        border: "none",
+                                        background: item.pickedUp
+                                          ? "rgba(16, 185, 129, 0.12)"
+                                          : "rgba(255, 255, 255, 0.03)",
+                                        color: item.pickedUp ? "#6ee7b7" : "#6e7681",
+                                        fontSize: 11,
+                                        fontWeight: 500,
+                                        cursor: "pointer",
+                                      }}
+                                    >
+                                      <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
+                                      Odebrano
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title="Usuń pozycję"
+                                      onClick={() => void handleRemoveItem(matOrder._id, item.lp)}
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        width: 20,
+                                        height: 20,
+                                        borderRadius: 4,
+                                        border: "none",
+                                        background: "transparent",
+                                        color: "#484f58",
+                                        cursor: "pointer",
+                                      }}
+                                    >
+                                      <X size={11} />
+                                    </button>
+                                  </div>
+                                  {item.pzReceipts && item.pzReceipts.length > 0 && (
+                                    <div
+                                      style={{
+                                        display: "inline-flex",
+                                        flexWrap: "wrap",
+                                        justifyContent: "flex-end",
+                                        gap: 4,
+                                      }}
+                                    >
+                                      {item.pzReceipts.map((r) => (
+                                        <Link
+                                          key={`${r.documentId}-${r.receivedAt}`}
+                                          href={`/admin/wms/pz/${r.documentId}`}
+                                          title={`Otwórz dokument ${r.documentNumber} w WMS (+${r.quantity} szt.)`}
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 3,
+                                            padding: "1px 6px",
+                                            borderRadius: 4,
+                                            background: "rgba(56, 189, 248, 0.1)",
+                                            border: "1px solid rgba(56, 189, 248, 0.25)",
+                                            color: "#7dd3fc",
+                                            fontFamily: "var(--mono)",
+                                            fontSize: 10,
+                                            fontWeight: 600,
+                                            textDecoration: "none",
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          {r.documentNumber} ↗
+                                        </Link>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                               </td>
                             </tr>

@@ -1,5 +1,9 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import {
+  applyPzReceiptsToMaterialOrders,
+  revertPzReceiptsFromMaterialOrders,
+} from "./pzOrderMatcher";
 
 /**
  * Rdzeń logiki WMS (MVP). Funkcje przyjmują `ctx` i `userId`, dzięki czemu
@@ -337,6 +341,14 @@ export async function deleteDocumentCore(
           );
         }
       }
+
+      // 2b. Cofnij odbiory w powiązanych zamówieniach materiałowych zleceń
+      await revertPzReceiptsFromMaterialOrders(
+        ctx,
+        documentId,
+        doc.number,
+        doc.approvedBy ?? doc.createdBy,
+      );
 
       // 3. Usuń ruchy magazynowe powiązane z tym dokumentem
       const docMovements = await ctx.db
@@ -783,6 +795,11 @@ export async function approveDocument(
     approvedBy: userId,
     approvedAt: now,
   });
+
+  if (doc.type === "PZ") {
+    await applyPzReceiptsToMaterialOrders(ctx, documentId, doc.number, userId);
+  }
+
   return { warnings };
 }
 

@@ -421,6 +421,10 @@ export function DocumentDetailView({
   const lots = useQuery(api.wms.listLots, { includeDepleted: false });
   const suppliers = useQuery(api.suppliers.list, {}) ?? [];
   const orders = useQuery(api.orders.list, {}) ?? [];
+  const orderMatchOptions = useQuery(
+    api.wmsCsvImport.listOrderMatchOptions,
+    type === "PZ" ? {} : "skip",
+  );
 
   const approve = useMutation(api.wms.approve);
   const cancel = useMutation(api.wms.cancel);
@@ -429,6 +433,7 @@ export function DocumentDetailView({
   const addLine = useMutation(api.wms.addLine);
   const removeLine = useMutation(api.wms.removeLine);
   const generateUploadUrl = useMutation(api.wms.generateUploadUrl);
+  const updateDocumentLineMatch = useMutation(api.wmsCsvImport.updateDocumentLineMatch);
 
   const [busy, setBusy] = useState(false);
   const [showAddLine, setShowAddLine] = useState(false);
@@ -1077,6 +1082,54 @@ export function DocumentDetailView({
         <PzCsvDropzone documentId={doc._id} compact />
       )}
 
+      {/* Powiązane zlecenia (PZ) */}
+      {type === "PZ" && data.linkedOrders && data.linkedOrders.length > 0 && (
+        <Card title={`Powiązane zlecenia (${data.linkedOrders.length})`}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {data.linkedOrders.map((lo) => (
+              <Link
+                key={lo.orderId}
+                href={`/admin/zlecenia/${lo.orderId}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "7px 12px",
+                  borderRadius: 8,
+                  border: `1px solid ${C.border}`,
+                  background: "rgba(56, 189, 248, 0.07)",
+                  color: C.text,
+                  textDecoration: "none",
+                  fontSize: 12,
+                }}
+              >
+                <span style={{ fontWeight: 700, color: "#7dd3fc", fontFamily: "monospace" }}>
+                  {lo.orderNumber} ↗
+                </span>
+                <span style={{ color: C.muted }}>{lo.clientName}</span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    padding: "1px 6px",
+                    borderRadius: 999,
+                    background: "rgba(52, 211, 153, 0.14)",
+                    color: "#34d399",
+                    fontWeight: 600,
+                  }}
+                >
+                  {lo.piecesCount} szt. ({lo.linesCount} poz.)
+                </span>
+              </Link>
+            ))}
+          </div>
+          {isDraft && (
+            <div style={{ marginTop: 8, fontSize: 11.5, color: C.muted }}>
+              Po zatwierdzeniu dokumentu PZ powiązane pozycje zamówień w powyższych zleceniach zostaną automatycznie oznaczone jako „Odebrano”.
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card title={`Pozycje dokumentu (${lines.length})`} pad={false}>
         {lines.length === 0 ? (
           <Empty title="Dokument nie zawiera pozycji" text={isDraft ? "Użyj przycisku powyżej, aby dodać pozycje." : ""} />
@@ -1088,6 +1141,7 @@ export function DocumentDetailView({
               "Wymiary / Parametry",
               "Ilość",
               "Cechy (kolor/partia)",
+              ...(type === "PZ" ? ["Powiązanie ze zleceniem"] : []),
               "Atest",
               "Kontrola jakości",
               ...(isDraft ? [""] : []),
@@ -1129,6 +1183,91 @@ export function DocumentDetailView({
                   {line.surfaceType && <div style={{ fontSize: 11, color: C.muted }}>{SURFACE_LABEL[line.surfaceType]}</div>}
                   {line.heatNumber && <div style={{ fontSize: 10, color: C.muted, fontFamily: "monospace" }}>Partia: {line.heatNumber}</div>}
                 </Td>
+                {type === "PZ" && (
+                  <Td>
+                    {isDraft ? (
+                      <select
+                        value={
+                          line.matchedOrderId &&
+                          line.matchedMaterialOrderId &&
+                          line.matchedItemLp !== undefined
+                            ? `${line.matchedOrderId}|${line.matchedMaterialOrderId}|${line.matchedItemLp}`
+                            : ""
+                        }
+                        onChange={async (e) => {
+                          const val = e.target.value;
+                          try {
+                            if (!val) {
+                              await updateDocumentLineMatch({
+                                lineId: line._id,
+                                clear: true,
+                              });
+                              toast.success("Odpięto powiązanie ze zleceniem");
+                            } else {
+                              const [oid, moid, lpStr] = val.split("|");
+                              await updateDocumentLineMatch({
+                                lineId: line._id,
+                                matchedOrderId: oid as Id<"orders">,
+                                matchedMaterialOrderId: moid as Id<"orderMaterialOrders">,
+                                matchedItemLp: Number(lpStr),
+                              });
+                              toast.success("Zaktualizowano powiązanie ze zleceniem");
+                            }
+                          } catch (err) {
+                            toast.error(errMsg(err));
+                          }
+                        }}
+                        style={{
+                          maxWidth: 220,
+                          background: "#0d1117",
+                          border: `1px solid ${C.border}`,
+                          borderRadius: 5,
+                          padding: "3px 6px",
+                          color: C.text,
+                          fontSize: 11,
+                        }}
+                      >
+                        <option value="">Bez powiązania</option>
+                        {(orderMatchOptions ?? []).map((ord) => (
+                          <optgroup
+                            key={ord.orderId}
+                            label={`${ord.orderNumber} — ${ord.clientName}`}
+                          >
+                            {ord.materialOrders.flatMap((mo) =>
+                              mo.items.map((it) => (
+                                <option
+                                  key={`${mo.id}|${it.lp}`}
+                                  value={`${ord.orderId}|${mo.id}|${it.lp}`}
+                                >
+                                  {mo.materialName} · {it.label}
+                                </option>
+                              )),
+                            )}
+                          </optgroup>
+                        ))}
+                      </select>
+                    ) : line.matchedOrderId && line.matchedOrderNumber ? (
+                      <Link
+                        href={`/admin/zlecenia/${line.matchedOrderId}`}
+                        style={{
+                          display: "inline-flex",
+                          flexDirection: "column",
+                          gap: 2,
+                          textDecoration: "none",
+                        }}
+                      >
+                        <span style={{ color: "#7dd3fc", fontWeight: 600, fontSize: 11.5, fontFamily: "monospace" }}>
+                          {line.matchedOrderNumber} ↗
+                        </span>
+                        <span style={{ color: C.muted, fontSize: 10.5 }}>
+                          {line.matchedMaterialName ?? "Zamówienie"} · LP {line.matchedItemLp}
+                        </span>
+                      </Link>
+                    ) : (
+                      <span style={{ color: C.muted, fontSize: 11 }}>Bez powiązania</span>
+                    )}
+                  </Td>
+                )}
                 <Td>
                   {line.certificateUrl ? (
                     <a href={line.certificateUrl} target="_blank" rel="noreferrer" style={{ color: C.accent, fontSize: 12 }}>

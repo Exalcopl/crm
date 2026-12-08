@@ -4,12 +4,21 @@ import { action, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { createDocument } from "./_lib/wmsCore";
+import { matchCsvLinesCore, type MatchConfidence } from "./_lib/pzOrderMatcher";
 
 async function requireUser(ctx: { auth: QueryCtx["auth"] }) {
   const userId = await getAuthUserId(ctx);
   if (!userId) throw new Error("Wymagane zalogowanie.");
   return userId;
 }
+
+const matchConfidenceValidator = v.union(
+  v.literal("EXACT"),
+  v.literal("DIMENSION_EXACT"),
+  v.literal("DIMENSION_TOLERANCE"),
+  v.literal("MANUAL"),
+  v.literal("UNMATCHED"),
+);
 
 const csvLineInput = v.object({
   quantityPieces: v.number(),
@@ -22,6 +31,10 @@ const csvLineInput = v.object({
   externalCode: v.optional(v.string()),
   customAttributes: v.optional(v.any()),
   note: v.optional(v.string()),
+  matchedOrderId: v.optional(v.id("orders")),
+  matchedMaterialOrderId: v.optional(v.id("orderMaterialOrders")),
+  matchedItemLp: v.optional(v.number()),
+  matchConfidence: v.optional(matchConfidenceValidator),
 });
 
 export const getProfileBySignature = query({
@@ -183,6 +196,10 @@ export async function importPzFromCsvCore(
       externalCode?: string;
       customAttributes?: unknown;
       note?: string;
+      matchedOrderId?: Id<"orders">;
+      matchedMaterialOrderId?: Id<"orderMaterialOrders">;
+      matchedItemLp?: number;
+      matchConfidence?: MatchConfidence;
     }>;
   },
 ): Promise<{
@@ -265,6 +282,10 @@ export async function importPzFromCsvCore(
       customAttributes: line.customAttributes,
       toLocationId: args.defaultToLocationId,
       note: line.note,
+      matchedOrderId: line.matchedOrderId,
+      matchedMaterialOrderId: line.matchedMaterialOrderId,
+      matchedItemLp: line.matchedItemLp,
+      matchConfidence: line.matchConfidence,
     });
     insertedCount++;
   }
@@ -404,5 +425,126 @@ Zwróć WYŁĄCZNIE poprawny JSON (bez znaczników markdown) o strukturze:
       schema: null,
       message: `Nie udało się przeanalizować pliku przez AI (${lastErr.slice(0, 120)}). Użyto dopasowania lokalnego.`,
     };
+  },
+});
+
+async function buildOrderMatchOptions(ctx: QueryCtx) {
+  const [orders, matOrders] = await Promise.all([
+    ctx.db.query("orders").order("desc").take(200),
+    ctx.db.query("orderMaterialOrders").collect(),
+  ]);
+
+  const byOrder = new Map<Id<"orders">, typeof matOrders>();
+  for (const mo of matOrders) {
+    const arr = byOrder.get(mo.orderId);
+    if (arr) arr.push(mo);
+    else byOrder.set(mo.orderId, [mo]);
+  }
+
+  return orders
+    .map((o) => {
+      const mos = byOrder.get(o._id) ?? [];
+      if (mos.length === 0) return null;
+      return {
+        orderId: o._id,
+        orderNumber: o.orderNumber,
+        clientName: o.clientName,
+        materialOrders: mos.map((mo) => ({
+          id: mo._id,
+          orderNumber: mo.orderNumber,
+          materialName: mo.materialName,
+          supplierName: mo.supplierName,
+          pickedUp: mo.pickedUp,
+          items: mo.items.map((it) => ({
+            lp: it.lp,
+            label:
+              it.widthMm && it.heightMm
+                ? `LP ${it.lp} · ${it.widthMm}×${it.heightMm} mm (${it.pickedUpQuantity ?? (it.pickedUp ? it.quantity : 0)}/${it.quantity} szt.)`
+                : `LP ${it.lp} · ${it.description || "Pozycja"} (${it.pickedUpQuantity ?? (it.pickedUp ? it.quantity : 0)}/${it.quantity} szt.)`,
+            quantity: it.quantity,
+            pickedUpQuantity: it.pickedUpQuantity ?? (it.pickedUp ? it.quantity : 0),
+            pickedUp: it.pickedUp,
+          })),
+        })),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+}
+
+export const matchCsvLinesToOrders = query({
+  args: {
+    supplierHint: v.optional(v.string()),
+    lines: v.array(
+      v.object({
+        rowIndex: v.number(),
+        productionJob: v.optional(v.string()),
+        recipientOrderNumber: v.optional(v.string()),
+        supplierOrderNumber: v.optional(v.string()),
+        positionNo: v.optional(v.string()),
+        widthMm: v.optional(v.number()),
+        heightMm: v.optional(v.number()),
+        quantityPieces: v.number(),
+        ssccCode: v.optional(v.string()),
+        description: v.optional(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, { lines, supplierHint }) => {
+    const [result, orderOptions] = await Promise.all([
+      matchCsvLinesCore(ctx, lines, supplierHint),
+      buildOrderMatchOptions(ctx),
+    ]);
+    return {
+      ...result,
+      orderOptions,
+    };
+  },
+});
+
+export const listOrderMatchOptions = query({
+  args: {},
+  handler: async (ctx) => {
+    return await buildOrderMatchOptions(ctx);
+  },
+});
+
+export const updateDocumentLineMatch = mutation({
+  args: {
+    lineId: v.id("wms_document_lines"),
+    matchedOrderId: v.optional(v.id("orders")),
+    matchedMaterialOrderId: v.optional(v.id("orderMaterialOrders")),
+    matchedItemLp: v.optional(v.number()),
+    clear: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    const line = await ctx.db.get(args.lineId);
+    if (!line) throw new Error("Pozycja dokumentu PZ nie istnieje.");
+    const doc = await ctx.db.get(line.documentId);
+    if (!doc) throw new Error("Dokument nie istnieje.");
+    if (doc.status !== "DRAFT") {
+      throw new Error("Powiązania można zmieniać wyłącznie w szkicu dokumentu PZ.");
+    }
+
+    if (args.clear || !args.matchedMaterialOrderId || args.matchedItemLp === undefined) {
+      await ctx.db.patch(args.lineId, {
+        matchedOrderId: undefined,
+        matchedMaterialOrderId: undefined,
+        matchedItemLp: undefined,
+        matchConfidence: "UNMATCHED",
+      });
+      return { ok: true };
+    }
+
+    const matOrder = await ctx.db.get(args.matchedMaterialOrderId);
+    if (!matOrder) throw new Error("Wybrane zamówienie materiałowe nie istnieje.");
+
+    await ctx.db.patch(args.lineId, {
+      matchedOrderId: args.matchedOrderId ?? matOrder.orderId,
+      matchedMaterialOrderId: args.matchedMaterialOrderId,
+      matchedItemLp: args.matchedItemLp,
+      matchConfidence: "MANUAL",
+    });
+    return { ok: true };
   },
 });

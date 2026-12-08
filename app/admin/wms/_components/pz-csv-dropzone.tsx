@@ -62,6 +62,17 @@ export function PzCsvDropzone({
   const [materialId, setMaterialId] = useState<string>("__AUTO__");
   const [toLocationId, setToLocationId] = useState<string>("");
   const [saveProfile, setSaveProfile] = useState(true);
+  const [manualMatchOverrides, setManualMatchOverrides] = useState<
+    Record<
+      number,
+      | {
+          orderId: Id<"orders">;
+          materialOrderId: Id<"orderMaterialOrders">;
+          itemLp: number;
+        }
+      | { clear: true }
+    >
+  >({});
 
   const activeSchema = schema;
 
@@ -69,6 +80,74 @@ export function PzCsvDropzone({
     if (!rawCsv || !activeSchema) return null;
     return applyMappingToCsv(rawCsv.headers, rawCsv.rows, activeSchema);
   }, [rawCsv, activeSchema]);
+
+  const matchQueryLines = useMemo(
+    () =>
+      parsed
+        ? parsed.lines.map((l) => ({
+            rowIndex: l.rowIndex,
+            productionJob: l.productionJob,
+            recipientOrderNumber: l.recipientOrderNumber,
+            supplierOrderNumber: l.supplierOrderNumber,
+            positionNo: l.positionNo,
+            widthMm: l.widthMm,
+            heightMm: l.heightMm,
+            quantityPieces: l.quantityPieces,
+            ssccCode: l.ssccCode,
+            description: l.description,
+          }))
+        : [],
+    [parsed],
+  );
+
+  const matchData = useQuery(
+    api.wmsCsvImport.matchCsvLinesToOrders,
+    matchQueryLines.length > 0
+      ? {
+          lines: matchQueryLines,
+          supplierHint: supplier.trim() || activeSchema?.suggestedSupplier || undefined,
+        }
+      : "skip",
+  );
+
+  const matchByRow = useMemo(() => {
+    const map = new Map<
+      number,
+      NonNullable<typeof matchData>["matches"][number]
+    >();
+    for (const m of matchData?.matches ?? []) {
+      map.set(m.rowIndex, m);
+    }
+    return map;
+  }, [matchData]);
+
+  const effectiveSummary = useMemo(() => {
+    if (!parsed) return null;
+    let matched = 0;
+    let unmatched = 0;
+    let warnings = 0;
+    let dupSscc = 0;
+    const orderIds = new Set<string>();
+    for (const line of parsed.lines) {
+      const auto = matchByRow.get(line.rowIndex);
+      const ov = manualMatchOverrides[line.rowIndex];
+      if (auto?.duplicateSscc) dupSscc++;
+      if (ov && "clear" in ov) {
+        unmatched++;
+      } else if (ov && "materialOrderId" in ov) {
+        matched++;
+        orderIds.add(ov.orderId);
+      } else if (auto && auto.matchedMaterialOrderId && auto.matchedItemLp !== undefined && !auto.duplicateSscc) {
+        matched++;
+        if (auto.matchedOrderId) orderIds.add(auto.matchedOrderId);
+        if (auto.warning) warnings++;
+      } else {
+        unmatched++;
+        if (auto?.warning) warnings++;
+      }
+    }
+    return { matched, unmatched, warnings, dupSscc, ordersCount: orderIds.size };
+  }, [parsed, matchByRow, manualMatchOverrides]);
 
   const ssccList = useMemo(
     () => (parsed ? parsed.lines.map((l) => l.ssccCode).filter(Boolean) as string[] : []),
@@ -114,6 +193,7 @@ export function PzCsvDropzone({
       setSupplier("");
       setMaterialId(defaultGlassMaterial?._id ?? "__AUTO__");
       setToLocationId("");
+      setManualMatchOverrides({});
 
       const preset = matchPresetSchema(raw.headers);
       if (preset) {
@@ -238,27 +318,64 @@ export function PzCsvDropzone({
         defaultToLocationId: toLocationId
           ? (toLocationId as Id<"wms_locations">)
           : undefined,
-        lines: parsed.lines.map((l) => ({
-          quantityPieces: l.quantityPieces,
-          widthMm: l.widthMm,
-          heightMm: l.heightMm,
-          thicknessMm: l.thicknessMm,
-          weightKg: l.weightKg,
-          ssccCode: l.ssccCode,
-          heatNumber: l.rackNumber,
-          externalCode: l.externalCode,
-          customAttributes: {
-            glazingType: l.description,
-            areaM2: l.areaM2,
-            rackNumber: l.rackNumber,
-            recipientOrderNumber: l.recipientOrderNumber,
-            supplierOrderNumber: l.supplierOrderNumber,
-            positionNo: l.positionNo,
-            productionJob: l.productionJob,
-            producedAt: l.producedAt,
-          },
-          note: l.note,
-        })),
+        lines: parsed.lines.map((l) => {
+          const auto = matchByRow.get(l.rowIndex);
+          const ov = manualMatchOverrides[l.rowIndex];
+          let matchedOrderId: Id<"orders"> | undefined;
+          let matchedMaterialOrderId: Id<"orderMaterialOrders"> | undefined;
+          let matchedItemLp: number | undefined;
+          let matchConfidence:
+            | "EXACT"
+            | "DIMENSION_EXACT"
+            | "DIMENSION_TOLERANCE"
+            | "MANUAL"
+            | "UNMATCHED" = "UNMATCHED";
+
+          if (ov && "clear" in ov) {
+            matchConfidence = "UNMATCHED";
+          } else if (ov && "materialOrderId" in ov) {
+            matchedOrderId = ov.orderId;
+            matchedMaterialOrderId = ov.materialOrderId;
+            matchedItemLp = ov.itemLp;
+            matchConfidence = "MANUAL";
+          } else if (
+            auto &&
+            !auto.duplicateSscc &&
+            auto.matchedMaterialOrderId &&
+            auto.matchedItemLp !== undefined
+          ) {
+            matchedOrderId = auto.matchedOrderId;
+            matchedMaterialOrderId = auto.matchedMaterialOrderId;
+            matchedItemLp = auto.matchedItemLp;
+            matchConfidence = auto.confidence;
+          }
+
+          return {
+            quantityPieces: l.quantityPieces,
+            widthMm: l.widthMm,
+            heightMm: l.heightMm,
+            thicknessMm: l.thicknessMm,
+            weightKg: l.weightKg,
+            ssccCode: l.ssccCode,
+            heatNumber: l.rackNumber,
+            externalCode: l.externalCode,
+            customAttributes: {
+              glazingType: l.description,
+              areaM2: l.areaM2,
+              rackNumber: l.rackNumber,
+              recipientOrderNumber: l.recipientOrderNumber,
+              supplierOrderNumber: l.supplierOrderNumber,
+              positionNo: l.positionNo,
+              productionJob: l.productionJob,
+              producedAt: l.producedAt,
+            },
+            note: l.note,
+            matchedOrderId,
+            matchedMaterialOrderId,
+            matchedItemLp,
+            matchConfidence,
+          };
+        }),
       });
 
       toast.success(
@@ -574,12 +691,54 @@ export function PzCsvDropzone({
                   )}
 
                   {/* Tabela podglądu */}
+                  {/* Pasek podsumowania dopasowań ze zleceniami */}
+                  {effectiveSummary && (
+                    <div
+                      style={{
+                        marginBottom: 10,
+                        padding: "9px 12px",
+                        borderRadius: 8,
+                        border: `1px solid ${C.border}`,
+                        background: "rgba(56, 189, 248, 0.05)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        flexWrap: "wrap",
+                        fontSize: 12,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                        <strong style={{ color: C.text }}>Dopasowanie do zleceń:</strong>
+                        <span style={{ color: "#34d399", fontWeight: 600 }}>
+                          Dopasowano: {effectiveSummary.matched}/{parsed.lines.length}
+                        </span>
+                        <span style={{ color: C.muted }}>
+                          Zlecenia: <strong style={{ color: C.text }}>{effectiveSummary.ordersCount}</strong>
+                        </span>
+                        {effectiveSummary.unmatched > 0 && (
+                          <span style={{ color: C.amber }}>
+                            Bez powiązania: {effectiveSummary.unmatched}
+                          </span>
+                        )}
+                        {effectiveSummary.dupSscc > 0 && (
+                          <span style={{ color: "#f87171", fontWeight: 600 }}>
+                            Duplikaty KOD SZYBY: {effectiveSummary.dupSscc} (zablokowane)
+                          </span>
+                        )}
+                      </div>
+                      <span style={{ fontSize: 11, color: C.muted }}>
+                        Status „Odebrano” zaktualizuje się automatycznie po zatwierdzeniu PZ.
+                      </span>
+                    </div>
+                  )}
+
                   <div
                     style={{
                       border: `1px solid ${C.border}`,
                       borderRadius: 8,
                       overflow: "auto",
-                      maxHeight: 320,
+                      maxHeight: 340,
                     }}
                   >
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
@@ -587,57 +746,162 @@ export function PzCsvDropzone({
                         <tr style={{ background: C.head, textAlign: "left", color: C.muted }}>
                           <th style={{ padding: "8px 10px" }}>#</th>
                           <th style={{ padding: "8px 10px" }}>Stojak</th>
-                          <th style={{ padding: "8px 10px" }}>Zam. odb.</th>
+                          <th style={{ padding: "8px 10px" }}>Zlecenie (CSV)</th>
                           <th style={{ padding: "8px 10px" }}>Wymiary (mm)</th>
-                          <th style={{ padding: "8px 10px" }}>Opis pakietu</th>
-                          <th style={{ padding: "8px 10px" }}>m²</th>
-                          <th style={{ padding: "8px 10px" }}>kg</th>
                           <th style={{ padding: "8px 10px" }}>Szt</th>
                           <th style={{ padding: "8px 10px" }}>Kod szyby (SSCC)</th>
+                          <th style={{ padding: "8px 10px", minWidth: 260 }}>
+                            Powiązanie ze zleceniem
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {parsed.lines.map((line) => (
-                          <tr
-                            key={line.rowIndex}
-                            style={{ borderTop: `1px solid ${C.border}`, color: C.text }}
-                          >
-                            <td style={{ padding: "7px 10px", color: C.muted }}>{line.rowIndex}</td>
-                            <td style={{ padding: "7px 10px", fontFamily: "monospace" }}>
-                              {line.rackNumber ?? "—"}
-                            </td>
-                            <td style={{ padding: "7px 10px" }}>
-                              {line.recipientOrderNumber ?? "—"}
-                            </td>
-                            <td style={{ padding: "7px 10px", whiteSpace: "nowrap" }}>
-                              {line.widthMm ?? "?"} × {line.heightMm ?? "?"}
-                              {line.thicknessMm ? ` × ${line.thicknessMm}` : ""}
-                            </td>
-                            <td
-                              style={{
-                                padding: "7px 10px",
-                                maxWidth: 260,
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                                color: line.description ? C.text : C.amber,
-                              }}
-                              title={line.description ?? "Brak opisu"}
+                        {parsed.lines.map((line) => {
+                          const auto = matchByRow.get(line.rowIndex);
+                          const ov = manualMatchOverrides[line.rowIndex];
+                          const selectedValue =
+                            ov && "clear" in ov
+                              ? ""
+                              : ov && "materialOrderId" in ov
+                                ? `${ov.orderId}|${ov.materialOrderId}|${ov.itemLp}`
+                                : auto &&
+                                    !auto.duplicateSscc &&
+                                    auto.matchedOrderId &&
+                                    auto.matchedMaterialOrderId &&
+                                    auto.matchedItemLp !== undefined
+                                  ? `${auto.matchedOrderId}|${auto.matchedMaterialOrderId}|${auto.matchedItemLp}`
+                                  : "";
+
+                          const effectiveConfidence =
+                            ov && "clear" in ov
+                              ? "UNMATCHED"
+                              : ov && "materialOrderId" in ov
+                                ? "MANUAL"
+                                : auto?.duplicateSscc
+                                  ? "UNMATCHED"
+                                  : auto?.confidence ?? "UNMATCHED";
+
+                          const confBadge = (() => {
+                            if (auto?.duplicateSscc && !(ov && "materialOrderId" in ov)) {
+                              return { label: "Duplikat SSCC", color: "#f87171", bg: "rgba(248,113,113,0.14)" };
+                            }
+                            switch (effectiveConfidence) {
+                              case "EXACT":
+                                return { label: "100%", color: "#34d399", bg: "rgba(52,211,153,0.14)" };
+                              case "DIMENSION_EXACT":
+                                return { label: "Wymiar", color: "#38bdf8", bg: "rgba(56,189,248,0.14)" };
+                              case "DIMENSION_TOLERANCE":
+                                return { label: "±1 mm", color: "#f59e0b", bg: "rgba(245,158,11,0.14)" };
+                              case "MANUAL":
+                                return { label: "Ręczne", color: "#a78bfa", bg: "rgba(167,139,250,0.14)" };
+                              default:
+                                return { label: "Brak", color: "#8b949e", bg: "rgba(139,148,158,0.12)" };
+                            }
+                          })();
+
+                          return (
+                            <tr
+                              key={line.rowIndex}
+                              style={{ borderTop: `1px solid ${C.border}`, color: C.text }}
                             >
-                              {line.description ?? "(brak opisu)"}
-                            </td>
-                            <td style={{ padding: "7px 10px" }}>
-                              {line.areaM2 !== undefined ? fmtNum(line.areaM2, 2) : "—"}
-                            </td>
-                            <td style={{ padding: "7px 10px" }}>
-                              {line.weightKg !== undefined ? fmtNum(line.weightKg, 2) : "—"}
-                            </td>
-                            <td style={{ padding: "7px 10px" }}>{line.quantityPieces}</td>
-                            <td style={{ padding: "7px 10px", fontFamily: "monospace" }}>
-                              {line.ssccCode ?? "—"}
-                            </td>
-                          </tr>
-                        ))}
+                              <td style={{ padding: "7px 10px", color: C.muted }}>{line.rowIndex}</td>
+                              <td style={{ padding: "7px 10px", fontFamily: "monospace" }}>
+                                {line.rackNumber ?? "—"}
+                              </td>
+                              <td style={{ padding: "7px 10px", whiteSpace: "nowrap" }}>
+                                {line.productionJob ?? line.recipientOrderNumber ?? "—"}
+                                {line.positionNo ? (
+                                  <span style={{ color: C.muted, marginLeft: 5, fontSize: 11 }}>
+                                    poz. {line.positionNo}
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td style={{ padding: "7px 10px", whiteSpace: "nowrap" }}>
+                                {line.widthMm ?? "?"} × {line.heightMm ?? "?"}
+                                {line.thicknessMm ? ` × ${line.thicknessMm}` : ""}
+                              </td>
+                              <td style={{ padding: "7px 10px" }}>{line.quantityPieces}</td>
+                              <td style={{ padding: "7px 10px", fontFamily: "monospace", fontSize: 11 }}>
+                                {line.ssccCode ?? "—"}
+                              </td>
+                              <td style={{ padding: "6px 10px" }}>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                    <span
+                                      style={{
+                                        padding: "1px 6px",
+                                        borderRadius: 4,
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        color: confBadge.color,
+                                        background: confBadge.bg,
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {confBadge.label}
+                                    </span>
+                                    <select
+                                      value={selectedValue}
+                                      onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (!val) {
+                                          setManualMatchOverrides((prev) => ({
+                                            ...prev,
+                                            [line.rowIndex]: { clear: true },
+                                          }));
+                                        } else {
+                                          const [oid, moid, lpStr] = val.split("|");
+                                          setManualMatchOverrides((prev) => ({
+                                            ...prev,
+                                            [line.rowIndex]: {
+                                              orderId: oid as Id<"orders">,
+                                              materialOrderId: moid as Id<"orderMaterialOrders">,
+                                              itemLp: Number(lpStr),
+                                            },
+                                          }));
+                                        }
+                                      }}
+                                      style={{
+                                        flex: 1,
+                                        minWidth: 190,
+                                        background: "#0d1117",
+                                        border: `1px solid ${C.border}`,
+                                        borderRadius: 5,
+                                        padding: "3px 6px",
+                                        color: C.text,
+                                        fontSize: 11,
+                                      }}
+                                    >
+                                      <option value="">Bez powiązania ze zleceniem</option>
+                                      {(matchData?.orderOptions ?? []).map((ord) => (
+                                        <optgroup
+                                          key={ord.orderId}
+                                          label={`${ord.orderNumber} — ${ord.clientName}`}
+                                        >
+                                          {ord.materialOrders.flatMap((mo) =>
+                                            mo.items.map((it) => (
+                                              <option
+                                                key={`${mo.id}|${it.lp}`}
+                                                value={`${ord.orderId}|${mo.id}|${it.lp}`}
+                                              >
+                                                {mo.materialName} · {it.label}
+                                              </option>
+                                            )),
+                                          )}
+                                        </optgroup>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  {auto?.warning && (
+                                    <div style={{ fontSize: 10.5, color: "#f59e0b" }}>
+                                      ⚠ {auto.warning}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

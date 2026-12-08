@@ -1252,7 +1252,22 @@ export default defineSchema({
       }),
     ),
     note: v.optional(v.string()),
-  }).index("by_document", ["documentId"]),
+    // Powiązanie linii PZ z pozycją zamówienia materiałowego w zleceniu
+    matchedOrderId: v.optional(v.id("orders")),
+    matchedMaterialOrderId: v.optional(v.id("orderMaterialOrders")),
+    matchedItemLp: v.optional(v.number()),
+    matchConfidence: v.optional(
+      v.union(
+        v.literal("EXACT"),
+        v.literal("DIMENSION_EXACT"),
+        v.literal("DIMENSION_TOLERANCE"),
+        v.literal("MANUAL"),
+        v.literal("UNMATCHED"),
+      ),
+    ),
+  })
+    .index("by_document", ["documentId"])
+    .index("by_matched_material_order", ["matchedMaterialOrderId"]),
 
   // Dziennik ruchów (append-only). quantityDelta = zmiana ilości w danej partii.
   wms_movements: defineTable({
@@ -1433,6 +1448,18 @@ export default defineSchema({
         glassPosition: v.optional(v.string()),
         pickedUp: v.boolean(),
         pickedUpAt: v.optional(v.number()),
+        pickedUpQuantity: v.optional(v.number()),
+        pzReceipts: v.optional(
+          v.array(
+            v.object({
+              documentId: v.id("wms_documents"),
+              documentNumber: v.string(),
+              quantity: v.number(),
+              ssccCodes: v.optional(v.array(v.string())),
+              receivedAt: v.number(),
+            })
+          )
+        ),
       })
     ),
     totals: v.object({

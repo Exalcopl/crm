@@ -1463,6 +1463,35 @@ export const getDocument = query({
     ]);
     const catsByCode = new Map(Array.from(cats.values()).map((c) => [c.code, c]));
 
+    const matchedOrderIds = Array.from(
+      new Set(
+        lines
+          .map((l) => l.matchedOrderId)
+          .filter((oid): oid is Id<"orders"> => oid !== undefined),
+      ),
+    );
+    const matchedMatOrderIds = Array.from(
+      new Set(
+        lines
+          .map((l) => l.matchedMaterialOrderId)
+          .filter((mid): mid is Id<"orderMaterialOrders"> => mid !== undefined),
+      ),
+    );
+    const [matchedOrderDocs, matchedMatOrderDocs] = await Promise.all([
+      Promise.all(matchedOrderIds.map((oid) => ctx.db.get(oid))),
+      Promise.all(matchedMatOrderIds.map((mid) => ctx.db.get(mid))),
+    ]);
+    const matchedOrderMap = new Map(
+      matchedOrderDocs
+        .filter((o): o is NonNullable<typeof o> => Boolean(o))
+        .map((o) => [o._id, o]),
+    );
+    const matchedMatOrderMap = new Map(
+      matchedMatOrderDocs
+        .filter((m): m is NonNullable<typeof m> => Boolean(m))
+        .map((m) => [m._id, m]),
+    );
+
     const rows = await Promise.all(
       lines.map(async (l) => {
         const lot = l.lotId ? await ctx.db.get(l.lotId) : null;
@@ -1493,6 +1522,11 @@ export const getDocument = query({
           ? `${mats.get(lot.materialId)?.name ?? "—"} · ${obj?.name ?? cat?.objectName ?? "Obiekt"}: ${dimensionsSummary} · ${lot.colorCode ?? "bez koloru"} · stan ${lot.quantityPieces} szt.`
           : null;
 
+        const mOrder = l.matchedOrderId ? matchedOrderMap.get(l.matchedOrderId) : null;
+        const mMatOrder = l.matchedMaterialOrderId
+          ? matchedMatOrderMap.get(l.matchedMaterialOrderId)
+          : null;
+
         return {
           ...l,
           materialName: mat?.name ?? "—",
@@ -1508,9 +1542,54 @@ export const getDocument = query({
           certificateUrl: l.certificateStorageId
             ? await ctx.storage.getUrl(l.certificateStorageId)
             : null,
+          matchedOrderNumber: mOrder?.orderNumber ?? null,
+          matchedClientName: mOrder?.clientName ?? null,
+          matchedMaterialOrderNumber: mMatOrder?.orderNumber ?? null,
+          matchedMaterialName: mMatOrder?.materialName ?? null,
         };
       }),
     );
+
+    const linkedOrderAgg = new Map<
+      Id<"orders">,
+      {
+        orderId: Id<"orders">;
+        orderNumber: string;
+        clientName: string;
+        linesCount: number;
+        piecesCount: number;
+        materialOrderNumbers: Set<string>;
+      }
+    >();
+    for (const r of rows) {
+      if (!r.matchedOrderId) continue;
+      const mOrder = matchedOrderMap.get(r.matchedOrderId);
+      if (!mOrder) continue;
+      const existing = linkedOrderAgg.get(r.matchedOrderId) ?? {
+        orderId: r.matchedOrderId,
+        orderNumber: mOrder.orderNumber,
+        clientName: mOrder.clientName,
+        linesCount: 0,
+        piecesCount: 0,
+        materialOrderNumbers: new Set<string>(),
+      };
+      existing.linesCount += 1;
+      existing.piecesCount += r.quantityPieces;
+      if (r.matchedMaterialOrderNumber) {
+        existing.materialOrderNumbers.add(r.matchedMaterialOrderNumber);
+      }
+      linkedOrderAgg.set(r.matchedOrderId, existing);
+    }
+
+    const linkedOrders = Array.from(linkedOrderAgg.values()).map((x) => ({
+      orderId: x.orderId,
+      orderNumber: x.orderNumber,
+      clientName: x.clientName,
+      linesCount: x.linesCount,
+      piecesCount: x.piecesCount,
+      materialOrderNumbers: Array.from(x.materialOrderNumbers),
+    }));
+
     const creator = await ctx.db.get(doc.createdBy);
     const approver = doc.approvedBy ? await ctx.db.get(doc.approvedBy) : null;
     const order = doc.orderId ? await ctx.db.get(doc.orderId) : null;
@@ -1529,6 +1608,7 @@ export const getDocument = query({
             status: order.status,
           }
         : null,
+      linkedOrders,
       lines: rows,
       createdByName: creator?.name ?? creator?.email ?? "—",
       approvedByName: approver?.name ?? approver?.email ?? null,
