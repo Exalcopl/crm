@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucide-react";
 import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { SupplierCombobox } from "@/components/ui/supplier-combobox";
 
 function formatNum(value: number | undefined, decimals = 2): string {
   if (value === undefined || value === null) return "—";
@@ -484,13 +485,12 @@ export function OrderSubOrdersView({
             autoFocus
             required
           />
-          <input
-            type="text"
+          <SupplierCombobox
             value={manualSupplier}
-            onChange={(e) => setManualSupplier(e.target.value)}
-            placeholder="Dostawca (np. Własne, Firma zewnętrzna)"
-            style={{ ...INLINE_INPUT_STYLE, fontFamily: "inherit", flex: "1.5 1 180px" }}
+            onChange={setManualSupplier}
+            placeholder="Szukaj lub wybierz dostawcę..."
             required
+            style={{ flex: "1.5 1 210px" }}
           />
           <input
             type="text"
