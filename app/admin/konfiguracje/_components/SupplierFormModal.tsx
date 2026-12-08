@@ -20,7 +20,6 @@ import {
   Tag,
   FileText,
   Link2,
-  Plus,
   Check,
 } from "lucide-react";
 
@@ -68,7 +67,6 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
 
   const createMut = useMutation(api.suppliers.create);
   const updateMut = useMutation(api.suppliers.update);
-  const createCategoryMut = useMutation(api.orderCategories.create);
   const fetchFromGus = useAction(api.suppliers.fetchFromGus);
 
   // Form state
@@ -83,9 +81,6 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
   const [paymentDays, setPaymentDays] = useState("");
   const [category, setCategory] = useState("");
   const [orderCategoryIds, setOrderCategoryIds] = useState<Id<"orderCategories">[]>([]);
-  const [showQuickCat, setShowQuickCat] = useState(false);
-  const [quickCatName, setQuickCatName] = useState("");
-  const [creatingCat, setCreatingCat] = useState(false);
   const [notes, setNotes] = useState("");
   const [isActive, setIsActive] = useState(true);
 
@@ -476,119 +471,10 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
 
             {/* Kategorie zamówienia */}
             <div style={fieldStyle}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginBottom: 6,
-                }}
-              >
-                <label style={{ ...labelStyle, marginBottom: 0 }}>
-                  <Tag size={12} />
-                  Kategorie zamówienia
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowQuickCat((v) => !v)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    background: "transparent",
-                    border: "none",
-                    color: "#7dd3fc",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    padding: 0,
-                  }}
-                >
-                  <Plus size={12} />
-                  Nowa kategoria
-                </button>
-              </div>
-
-              {showQuickCat && (
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 6,
-                    marginBottom: 8,
-                    padding: 8,
-                    borderRadius: 6,
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={quickCatName}
-                    onChange={(e) => setQuickCatName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (!quickCatName.trim() || creatingCat) return;
-                        setCreatingCat(true);
-                        void createCategoryMut({ name: quickCatName.trim() })
-                          .then((newId) => {
-                            setOrderCategoryIds((prev) =>
-                              prev.includes(newId) ? prev : [...prev, newId]
-                            );
-                            toast.success(`Dodano kategorię „${quickCatName.trim()}”`);
-                            setQuickCatName("");
-                            setShowQuickCat(false);
-                          })
-                          .catch((err) => {
-                            toast.error(
-                              err instanceof Error ? err.message : "Błąd tworzenia kategorii"
-                            );
-                          })
-                          .finally(() => setCreatingCat(false));
-                      }
-                    }}
-                    placeholder="Nazwa kategorii (np. Szkło, Profile, Transport)"
-                    style={{ ...inputStyle, padding: "6px 8px" }}
-                  />
-                  <button
-                    type="button"
-                    disabled={!quickCatName.trim() || creatingCat}
-                    onClick={async () => {
-                      if (!quickCatName.trim() || creatingCat) return;
-                      setCreatingCat(true);
-                      try {
-                        const newId = await createCategoryMut({ name: quickCatName.trim() });
-                        setOrderCategoryIds((prev) =>
-                          prev.includes(newId) ? prev : [...prev, newId]
-                        );
-                        toast.success(`Dodano kategorię „${quickCatName.trim()}”`);
-                        setQuickCatName("");
-                        setShowQuickCat(false);
-                      } catch (err) {
-                        toast.error(
-                          err instanceof Error ? err.message : "Błąd tworzenia kategorii"
-                        );
-                      } finally {
-                        setCreatingCat(false);
-                      }
-                    }}
-                    style={{
-                      background: "#238636",
-                      border: "none",
-                      borderRadius: 6,
-                      padding: "6px 12px",
-                      color: "#fff",
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      cursor: !quickCatName.trim() || creatingCat ? "not-allowed" : "pointer",
-                      opacity: !quickCatName.trim() || creatingCat ? 0.55 : 1,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {creatingCat ? "…" : "Dodaj"}
-                  </button>
-                </div>
-              )}
+              <label style={{ ...labelStyle, marginBottom: 6 }}>
+                <Tag size={12} />
+                Kategorie zamówienia
+              </label>
 
               {orderCategories.length === 0 ? (
                 <div
@@ -601,7 +487,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                     border: "1px dashed #30363d",
                   }}
                 >
-                  Brak kategorii zamówień — kliknij „+ Nowa kategoria”, aby utworzyć pierwszą.
+                  Brak utworzonych kategorii — dodaj je przyciskiem „Kategorie zamówień” w zakładce Dostawcy.
                 </div>
               ) : (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

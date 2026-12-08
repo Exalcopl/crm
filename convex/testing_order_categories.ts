@@ -3,6 +3,7 @@ import {
   createOrderCategoryCore,
   updateOrderCategoryCore,
   removeOrderCategoryCore,
+  setOrderCategorySuppliersCore,
 } from "./orderCategories";
 
 /**
@@ -21,6 +22,7 @@ export const runOrderCategoriesTest = internalMutation({
     let cat1Id: Awaited<ReturnType<typeof createOrderCategoryCore>> | null = null;
     let cat2Id: Awaited<ReturnType<typeof createOrderCategoryCore>> | null = null;
     let supplierId: Awaited<ReturnType<typeof ctx.db.insert<"suppliers">>> | null = null;
+    let supplier2Id: Awaited<ReturnType<typeof ctx.db.insert<"suppliers">>> | null = null;
 
     try {
       // 1. Tworzenie 2 kategorii
@@ -63,28 +65,46 @@ export const runOrderCategoriesTest = internalMutation({
         throw new Error("Edycja kategorii nie zapisała nowych danych.");
       }
 
-      // 4. Powiązanie dostawcy z obiema kategoriami
+      // 4. Powiązanie dostawców od strony kategorii (setOrderCategorySuppliersCore)
       const now = Date.now();
       supplierId = await ctx.db.insert("suppliers", {
         nip: "5260250995",
-        nipNormalized: `test${uniqueSuffix}`,
-        name: `TEST_Dostawca_${uniqueSuffix}`,
-        orderCategoryIds: [cat1Id, cat2Id],
+        nipNormalized: `test${uniqueSuffix}a`,
+        name: `TEST_Dostawca_A_${uniqueSuffix}`,
+        orderCategoryIds: [cat2Id],
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+      supplier2Id = await ctx.db.insert("suppliers", {
+        nip: "5260250995",
+        nipNormalized: `test${uniqueSuffix}b`,
+        name: `TEST_Dostawca_B_${uniqueSuffix}`,
         isActive: true,
         createdAt: now,
         updatedAt: now,
       });
 
-      const supplierBefore = await ctx.db.get(supplierId);
+      await setOrderCategorySuppliersCore(ctx, cat1Id, [supplierId, supplier2Id]);
+
+      const supplierABefore = await ctx.db.get(supplierId);
+      const supplierBBefore = await ctx.db.get(supplier2Id);
       if (
-        !supplierBefore ||
-        !supplierBefore.orderCategoryIds ||
-        supplierBefore.orderCategoryIds.length !== 2
+        !supplierABefore?.orderCategoryIds?.includes(cat1Id) ||
+        !supplierABefore?.orderCategoryIds?.includes(cat2Id) ||
+        !supplierBBefore?.orderCategoryIds?.includes(cat1Id)
       ) {
-        throw new Error("Powiązanie dostawcy z kategoriami nie zapisało się poprawnie.");
+        throw new Error("setOrderCategorySuppliersCore nie przypiął kategorii do obu dostawców.");
       }
 
-      // 5. Usunięcie kategorii 1 -> automatyczne odpięcie od dostawcy
+      // Odpięcie dostawcy B przez setOrderCategorySuppliersCore
+      await setOrderCategorySuppliersCore(ctx, cat1Id, [supplierId]);
+      const supplierBAfterUnlink = await ctx.db.get(supplier2Id);
+      if (supplierBAfterUnlink?.orderCategoryIds?.includes(cat1Id)) {
+        throw new Error("setOrderCategorySuppliersCore nie odpiął dostawcy B.");
+      }
+
+      // 5. Usunięcie kategorii 1 -> automatyczne odpięcie od dostawcy A
       const removeRes = await removeOrderCategoryCore(ctx, cat1Id);
       cat1Id = null;
 
@@ -99,7 +119,7 @@ export const runOrderCategoriesTest = internalMutation({
         supplierAfter.orderCategoryIds.length !== 1 ||
         supplierAfter.orderCategoryIds[0] !== cat2Id
       ) {
-        throw new Error("Po usunięciu kategorii 1 u dostawcy powinna zostać wyłącznie kategoria 2.");
+        throw new Error("Po usunięciu kategorii 1 u dostawcy A powinna zostać wyłącznie kategoria 2.");
       }
 
       return {
@@ -108,7 +128,7 @@ export const runOrderCategoriesTest = internalMutation({
           "createOrderCategoryCore",
           "duplicateNameBlocked",
           "updateOrderCategoryCore",
-          "supplierOrderCategoryIdsLink",
+          "setOrderCategorySuppliersCoreLinkAndUnlink",
           "removeOrderCategoryAutoUnlink",
         ],
       };
@@ -116,6 +136,9 @@ export const runOrderCategoriesTest = internalMutation({
       // Sprzątanie testowych danych
       if (supplierId) {
         await ctx.db.delete(supplierId);
+      }
+      if (supplier2Id) {
+        await ctx.db.delete(supplier2Id);
       }
       if (cat1Id) {
         await ctx.db.delete(cat1Id);

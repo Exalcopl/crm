@@ -24,6 +24,7 @@ export async function createOrderCategoryCore(
     name: string;
     color?: string;
     description?: string;
+    supplierIds?: Id<"suppliers">[];
   }
 ): Promise<Id<"orderCategories">> {
   const cleanName = args.name.trim().replace(/\s+/g, " ");
@@ -42,7 +43,7 @@ export async function createOrderCategoryCore(
   }
 
   const now = Date.now();
-  return await ctx.db.insert("orderCategories", {
+  const categoryId = await ctx.db.insert("orderCategories", {
     name: cleanName,
     nameNormalized,
     color: args.color?.trim() || DEFAULT_CATEGORY_COLORS[0],
@@ -50,6 +51,47 @@ export async function createOrderCategoryCore(
     createdAt: now,
     updatedAt: now,
   });
+
+  if (args.supplierIds && args.supplierIds.length > 0) {
+    await setOrderCategorySuppliersCore(ctx, categoryId, args.supplierIds);
+  }
+
+  return categoryId;
+}
+
+export async function setOrderCategorySuppliersCore(
+  ctx: MutationCtx,
+  categoryId: Id<"orderCategories">,
+  supplierIds: Id<"suppliers">[]
+): Promise<{ linkedCount: number }> {
+  const category = await ctx.db.get(categoryId);
+  if (!category) {
+    throw new Error("Kategoria zamówienia nie istnieje.");
+  }
+
+  const targetSet = new Set<Id<"suppliers">>(supplierIds);
+  const allSuppliers = await ctx.db.query("suppliers").collect();
+  const now = Date.now();
+
+  for (const s of allSuppliers) {
+    const currentIds = s.orderCategoryIds ?? [];
+    const hasCategory = currentIds.includes(categoryId);
+    const shouldHave = targetSet.has(s._id);
+
+    if (shouldHave && !hasCategory) {
+      await ctx.db.patch(s._id, {
+        orderCategoryIds: [...currentIds, categoryId],
+        updatedAt: now,
+      });
+    } else if (!shouldHave && hasCategory) {
+      await ctx.db.patch(s._id, {
+        orderCategoryIds: currentIds.filter((cid) => cid !== categoryId),
+        updatedAt: now,
+      });
+    }
+  }
+
+  return { linkedCount: targetSet.size };
 }
 
 export async function updateOrderCategoryCore(
@@ -138,17 +180,23 @@ export const list = query({
       ctx.db.query("suppliers").collect(),
     ]);
 
-    const counts = new Map<Id<"orderCategories">, number>();
+    const supplierIdsByCat = new Map<Id<"orderCategories">, Id<"suppliers">[]>();
     for (const s of suppliers) {
       for (const cid of s.orderCategoryIds ?? []) {
-        counts.set(cid, (counts.get(cid) ?? 0) + 1);
+        const list = supplierIdsByCat.get(cid);
+        if (list) list.push(s._id);
+        else supplierIdsByCat.set(cid, [s._id]);
       }
     }
 
-    return categories.map((c) => ({
-      ...c,
-      supplierCount: counts.get(c._id) ?? 0,
-    }));
+    return categories.map((c) => {
+      const linkedIds = supplierIdsByCat.get(c._id) ?? [];
+      return {
+        ...c,
+        supplierIds: linkedIds,
+        supplierCount: linkedIds.length,
+      };
+    });
   },
 });
 
@@ -157,10 +205,22 @@ export const create = mutation({
     name: v.string(),
     color: v.optional(v.string()),
     description: v.optional(v.string()),
+    supplierIds: v.optional(v.array(v.id("suppliers"))),
   },
   handler: async (ctx, args) => {
     await getAuthUserId(ctx);
     return await createOrderCategoryCore(ctx, args);
+  },
+});
+
+export const setSuppliers = mutation({
+  args: {
+    categoryId: v.id("orderCategories"),
+    supplierIds: v.array(v.id("suppliers")),
+  },
+  handler: async (ctx, { categoryId, supplierIds }) => {
+    await getAuthUserId(ctx);
+    return await setOrderCategorySuppliersCore(ctx, categoryId, supplierIds);
   },
 });
 
