@@ -16,6 +16,7 @@ import { OrderFileBrowser } from "./_components/order-file-browser";
 import { OrderSubOrdersView } from "./_components/order-sub-orders-view";
 import { OrderNotesFeed } from "./_components/order-notes-feed";
 import { OrderFinanceCard } from "./_components/order-finance-card";
+import { OrderMaterialsProgressBar } from "./_components/order-materials-progress-bar";
 import { OrderPreProdGantt } from "../../_components/order-pre-prod-gantt";
 import { InvestmentModal } from "../../wyceny/[id]/_components/investment-section";
 import { CustomChecklistsHeader, type CustomList, COLOR_PALETTE } from "../../_components/CustomChecklistsHeader";
@@ -2505,6 +2506,11 @@ export default function OrderDetailPage({
           onStatusChange={handleStatusChange}
           updating={updating}
           onOpenInvestmentModal={() => setIsInvestmentOpen(true)}
+        />
+
+        <OrderMaterialsProgressBar
+          orderId={orderId}
+          onOpenOrdersTab={() => setActiveView("zamowienia")}
         />
 
         {/* Grid 4-kolumnowy (taki sam jak wycena) */}
