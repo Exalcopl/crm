@@ -1,0 +1,408 @@
+import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import { action, mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { createDocument } from "./_lib/wmsCore";
+
+async function requireUser(ctx: { auth: QueryCtx["auth"] }) {
+  const userId = await getAuthUserId(ctx);
+  if (!userId) throw new Error("Wymagane zalogowanie.");
+  return userId;
+}
+
+const csvLineInput = v.object({
+  quantityPieces: v.number(),
+  widthMm: v.optional(v.number()),
+  heightMm: v.optional(v.number()),
+  thicknessMm: v.optional(v.number()),
+  weightKg: v.optional(v.number()),
+  ssccCode: v.optional(v.string()),
+  heatNumber: v.optional(v.string()),
+  externalCode: v.optional(v.string()),
+  customAttributes: v.optional(v.any()),
+  note: v.optional(v.string()),
+});
+
+export const getProfileBySignature = query({
+  args: { headerSignature: v.string() },
+  handler: async (ctx, { headerSignature }) => {
+    if (!headerSignature) return null;
+    return ctx.db
+      .query("wms_csv_import_profiles")
+      .withIndex("by_signature", (q) => q.eq("headerSignature", headerSignature))
+      .first();
+  },
+});
+
+export const saveImportProfile = mutation({
+  args: {
+    name: v.string(),
+    headerSignature: v.string(),
+    supplierName: v.optional(v.string()),
+    delimiter: v.string(),
+    decimalSeparator: v.union(v.literal(","), v.literal(".")),
+    mapping: v.any(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    const now = Date.now();
+    const existing = await ctx.db
+      .query("wms_csv_import_profiles")
+      .withIndex("by_signature", (q) => q.eq("headerSignature", args.headerSignature))
+      .first();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        name: args.name,
+        supplierName: args.supplierName,
+        delimiter: args.delimiter,
+        decimalSeparator: args.decimalSeparator,
+        mapping: args.mapping,
+        updatedAt: now,
+      });
+      return existing._id;
+    }
+
+    return ctx.db.insert("wms_csv_import_profiles", {
+      ...args,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+export const checkDuplicateSscc = query({
+  args: { ssccCodes: v.array(v.string()) },
+  handler: async (ctx, { ssccCodes }) => {
+    const unique = Array.from(new Set(ssccCodes.map((s) => s.trim()).filter(Boolean))).slice(0, 500);
+    const duplicates: string[] = [];
+    for (const code of unique) {
+      const existing = await ctx.db
+        .query("wms_lots")
+        .withIndex("by_sscc", (q) => q.eq("ssccCode", code))
+        .first();
+      if (existing) duplicates.push(code);
+    }
+    return duplicates;
+  },
+});
+
+export const resolveDefaultGlassMaterial = query({
+  args: {},
+  handler: async (ctx) => {
+    const bySku = await ctx.db
+      .query("materials")
+      .withIndex("by_sku", (q) => q.eq("sku", "GLASS-SPEC"))
+      .first();
+    if (bySku) return bySku;
+
+    const glassCat = await ctx.db
+      .query("wms_categories")
+      .withIndex("by_code", (q) => q.eq("code", "GLASS"))
+      .first();
+    if (glassCat) {
+      const all = await ctx.db.query("materials").collect();
+      const match = all.find(
+        (m) => m.isActive !== false && m.wmsCategoryId === glassCat._id,
+      );
+      if (match) return match;
+    }
+    return null;
+  },
+});
+
+export async function ensureDefaultGlassMaterial(ctx: MutationCtx): Promise<{
+  materialId: Id<"materials">;
+  objectId?: Id<"wms_objects">;
+}> {
+  const glassCat = await ctx.db
+    .query("wms_categories")
+    .withIndex("by_code", (q) => q.eq("code", "GLASS"))
+    .first();
+
+  let glassObjId: Id<"wms_objects"> | undefined;
+  if (glassCat) {
+    const obj = await ctx.db
+      .query("wms_objects")
+      .withIndex("by_category", (q) => q.eq("categoryId", glassCat._id))
+      .first();
+    glassObjId = obj?._id;
+  }
+
+  const existing = await ctx.db
+    .query("materials")
+    .withIndex("by_sku", (q) => q.eq("sku", "GLASS-SPEC"))
+    .first();
+
+  if (existing) {
+    return {
+      materialId: existing._id,
+      objectId: existing.wmsObjectId ?? glassObjId,
+    };
+  }
+
+  const now = Date.now();
+  const materialId = await ctx.db.insert("materials", {
+    name: "Szyba zespolona — wg specyfikacji",
+    description: "Indeks zbiorczy dla szyb zespolonych importowanych z CSV na wymiar",
+    unit: "m²",
+    priceUnit: 0,
+    category: "WYPELNIENIA",
+    sku: "GLASS-SPEC",
+    wmsCategoryId: glassCat?._id,
+    wmsObjectId: glassObjId,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return { materialId, objectId: glassObjId };
+}
+
+export async function importPzFromCsvCore(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  args: {
+    documentId?: Id<"wms_documents">;
+    supplier?: string;
+    externalDocNumber?: string;
+    expectedBundles?: number;
+    notes?: string;
+    defaultMaterialId?: Id<"materials">;
+    defaultToLocationId?: Id<"wms_locations">;
+    lines: Array<{
+      quantityPieces: number;
+      widthMm?: number;
+      heightMm?: number;
+      thicknessMm?: number;
+      weightKg?: number;
+      ssccCode?: string;
+      heatNumber?: string;
+      externalCode?: string;
+      customAttributes?: unknown;
+      note?: string;
+    }>;
+  },
+): Promise<{
+  documentId: Id<"wms_documents">;
+  number: string;
+  insertedCount: number;
+}> {
+  if (args.lines.length === 0) {
+    throw new Error("Plik CSV nie zawiera żadnych pozycji do zaimportowania.");
+  }
+
+  let documentId = args.documentId;
+  let docNumber = "";
+
+  if (documentId) {
+    const existingDoc = await ctx.db.get(documentId);
+    if (!existingDoc) throw new Error("Docelowy dokument PZ nie istnieje.");
+    if (existingDoc.type !== "PZ") throw new Error("Import CSV obsługuje wyłącznie dokumenty PZ.");
+    if (existingDoc.status !== "DRAFT") {
+      throw new Error("Nie można dograć pozycji — dokument PZ nie jest w statusie Szkic.");
+    }
+    docNumber = existingDoc.number;
+  } else {
+    const created = await createDocument(ctx, userId, {
+      type: "PZ",
+      supplier: args.supplier?.trim() || "Dostawca CSV",
+      externalDocNumber: args.externalDocNumber?.trim() || undefined,
+      expectedBundles: args.expectedBundles,
+      notes: args.notes?.trim() || undefined,
+    });
+    documentId = created.id;
+    docNumber = created.number;
+  }
+
+  let fallbackMaterialId: Id<"materials"> | undefined = args.defaultMaterialId;
+  let fallbackObjectId: Id<"wms_objects"> | undefined;
+
+  if (fallbackMaterialId) {
+    const mat = await ctx.db.get(fallbackMaterialId);
+    if (!mat) throw new Error("Wybrany indeks materiałowy nie istnieje.");
+    fallbackObjectId = mat.wmsObjectId;
+  } else {
+    const ensured = await ensureDefaultGlassMaterial(ctx);
+    fallbackMaterialId = ensured.materialId;
+    fallbackObjectId = ensured.objectId;
+  }
+
+  // Opcjonalne dopasowanie po SKU z kolumny externalCode (jeśli podano)
+  const externalCodes = Array.from(
+    new Set(args.lines.map((l) => l.externalCode?.trim()).filter(Boolean) as string[]),
+  );
+  const skuMap = new Map<string, { materialId: Id<"materials">; objectId?: Id<"wms_objects"> }>();
+  for (const sku of externalCodes) {
+    const mat = await ctx.db
+      .query("materials")
+      .withIndex("by_sku", (q) => q.eq("sku", sku))
+      .first();
+    if (mat) {
+      skuMap.set(sku, { materialId: mat._id, objectId: mat.wmsObjectId });
+    }
+  }
+
+  let insertedCount = 0;
+  for (const line of args.lines) {
+    const matched = line.externalCode ? skuMap.get(line.externalCode.trim()) : undefined;
+    const materialId = matched?.materialId ?? fallbackMaterialId;
+    const objectId = matched?.objectId ?? fallbackObjectId;
+
+    await ctx.db.insert("wms_document_lines", {
+      documentId,
+      materialId,
+      objectId,
+      quantityPieces: line.quantityPieces > 0 ? Math.round(line.quantityPieces) : 1,
+      widthMm: line.widthMm,
+      heightMm: line.heightMm,
+      thicknessMm: line.thicknessMm,
+      weightKg: line.weightKg,
+      ssccCode: line.ssccCode,
+      heatNumber: line.heatNumber,
+      customAttributes: line.customAttributes,
+      toLocationId: args.defaultToLocationId,
+      note: line.note,
+    });
+    insertedCount++;
+  }
+
+  return { documentId, number: docNumber, insertedCount };
+}
+
+export const importPzFromCsv = mutation({
+  args: {
+    documentId: v.optional(v.id("wms_documents")),
+    supplier: v.optional(v.string()),
+    externalDocNumber: v.optional(v.string()),
+    expectedBundles: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    defaultMaterialId: v.optional(v.id("materials")),
+    defaultToLocationId: v.optional(v.id("wms_locations")),
+    lines: v.array(csvLineInput),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUser(ctx);
+    return importPzFromCsvCore(ctx, userId, args);
+  },
+});
+
+export const analyzeCsvWithAi = action({
+  args: {
+    fileName: v.string(),
+    headers: v.array(v.string()),
+    sampleRows: v.array(v.array(v.string())),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Wymagane zalogowanie.");
+
+    const anthropicKey = process.env.ANTHROPIC_API_KEY;
+    if (!anthropicKey) {
+      return {
+        success: true,
+        isMock: true,
+        schema: null,
+        message: "Brak klucza ANTHROPIC_API_KEY — użyto lokalnego dopasowania kolumn.",
+      };
+    }
+
+    const systemPrompt = `Jesteś ekspertem ds. logistyki magazynowej WMS w branży stolarki otworowej i szkła budowlanego.
+Otrzymujesz nagłówki oraz pierwsze wiersze nieznanego pliku CSV ze specyfikacją dostawy (PZ).
+Twoim zadaniem jest ZMAPOWANIE dokładnych nazw kolumn z pliku CSV na schemat dokumentu PZ w WMS.
+
+Zwróć WYŁĄCZNIE poprawny JSON (bez znaczników markdown) o strukturze:
+{
+  "profileName": "krótka nazwa formatu np. Saint-Gobain Stojaki",
+  "suggestedSupplier": "nazwa dostawcy jeśli wynika z danych/nazwy pliku lub null",
+  "dimensionUnit": "mm" | "cm" | "m",
+  "decimalSeparator": "," | ".",
+  "columns": {
+    "rackNumber": "dokładna nazwa kolumny lub null",
+    "recipientOrderNumber": "dokładna nazwa kolumny lub null",
+    "supplierOrderNumber": "dokładna nazwa kolumny lub null",
+    "positionNo": "dokładna nazwa kolumny lub null",
+    "width": "dokładna nazwa kolumny lub null",
+    "height": "dokładna nazwa kolumny lub null",
+    "thickness": "dokładna nazwa kolumny lub null",
+    "areaM2": "dokładna nazwa kolumny lub null",
+    "weightKg": "dokładna nazwa kolumny lub null",
+    "quantityPieces": "dokładna nazwa kolumny lub null",
+    "description": "dokładna nazwa kolumny lub null",
+    "ssccCode": "dokładna nazwa kolumny lub null",
+    "externalCode": "dokładna nazwa kolumny lub null",
+    "producedAt": "dokładna nazwa kolumny lub null",
+    "rackTotalM2": "dokładna nazwa kolumny lub null",
+    "rackTotalPieces": "dokładna nazwa kolumny lub null"
+  },
+  "extractThicknessFromDescription": true,
+  "warnings": ["lista ewentualnych uwag lub niejednoznaczności"]
+}`;
+
+    const userContent = JSON.stringify({
+      fileName: args.fileName,
+      headers: args.headers,
+      sampleRows: args.sampleRows.slice(0, 5),
+    });
+
+    const modelsToTry = [
+      "claude-sonnet-4-5-20250929",
+      "claude-sonnet-4-6",
+      "claude-haiku-4-5-20251001",
+      "claude-3-5-sonnet-20241022",
+    ];
+
+    let lastErr = "";
+    for (const model of modelsToTry) {
+      try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": anthropicKey,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 1500,
+            system: systemPrompt,
+            messages: [{ role: "user", content: userContent }],
+          }),
+        });
+
+        if (!res.ok) {
+          lastErr = await res.text();
+          continue;
+        }
+
+        const data = (await res.json()) as {
+          content?: Array<{ type: string; text?: string }>;
+        };
+        const rawText = data.content?.find((c) => c.type === "text")?.text ?? "";
+        const cleaned = rawText
+          .replace(/^```json\s*/i, "")
+          .replace(/^```\s*/i, "")
+          .replace(/```$/i, "")
+          .trim();
+        const parsed = JSON.parse(cleaned);
+        return {
+          success: true,
+          isMock: false,
+          schema: parsed,
+          model,
+        };
+      } catch (err) {
+        lastErr = (err as Error).message;
+      }
+    }
+
+    return {
+      success: false,
+      isMock: true,
+      schema: null,
+      message: `Nie udało się przeanalizować pliku przez AI (${lastErr.slice(0, 120)}). Użyto dopasowania lokalnego.`,
+    };
+  },
+});

@@ -25,6 +25,7 @@ import {
   Tr,
   C,
 } from "./ui";
+import { PzCsvDropzone } from "./pz-csv-dropzone";
 
 type DocType = "PZ" | "RW";
 
@@ -1072,6 +1073,10 @@ export function DocumentDetailView({
       )}
 
       {/* Tabela pozycji */}
+      {type === "PZ" && isDraft && (
+        <PzCsvDropzone documentId={doc._id} compact />
+      )}
+
       <Card title={`Pozycje dokumentu (${lines.length})`} pad={false}>
         {lines.length === 0 ? (
           <Empty title="Dokument nie zawiera pozycji" text={isDraft ? "Użyj przycisku powyżej, aby dodać pozycje." : ""} />
@@ -1667,6 +1672,8 @@ export function DocumentListPage({
           </div>
         </Card>
       )}
+
+      {type === "PZ" && <PzCsvDropzone />}
 
       <Card pad={false}>
         {!docs ? (

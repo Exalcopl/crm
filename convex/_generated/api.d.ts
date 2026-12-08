@@ -90,9 +90,11 @@ import type * as testing_search from "../testing_search.js";
 import type * as testing_sub_orders from "../testing_sub_orders.js";
 import type * as testing_super_admin_order_items from "../testing_super_admin_order_items.js";
 import type * as testing_wms from "../testing_wms.js";
+import type * as testing_wms_csv_import from "../testing_wms_csv_import.js";
 import type * as users from "../users.js";
 import type * as webhooks from "../webhooks.js";
 import type * as wms from "../wms.js";
+import type * as wmsCsvImport from "../wmsCsvImport.js";
 
 import type {
   ApiFromModules,
@@ -183,9 +185,11 @@ declare const fullApi: ApiFromModules<{
   testing_sub_orders: typeof testing_sub_orders;
   testing_super_admin_order_items: typeof testing_super_admin_order_items;
   testing_wms: typeof testing_wms;
+  testing_wms_csv_import: typeof testing_wms_csv_import;
   users: typeof users;
   webhooks: typeof webhooks;
   wms: typeof wms;
+  wmsCsvImport: typeof wmsCsvImport;
 }>;
 
 /**

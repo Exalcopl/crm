@@ -1310,6 +1310,19 @@ export default defineSchema({
     value: v.number(),
   }).index("by_key", ["key"]),
 
+  // Zapamiętane schematy mapowania plików CSV dla importu PZ
+  wms_csv_import_profiles: defineTable({
+    name: v.string(),
+    headerSignature: v.string(),
+    supplierName: v.optional(v.string()),
+    delimiter: v.string(),
+    decimalSeparator: v.union(v.literal(","), v.literal(".")),
+    mapping: v.any(),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_signature", ["headerSignature"]),
+
   // Sesje dostępu klientów do udostępnionego harmonogramu
   clientGanttSessions: defineTable({
     clientId: v.id("clients"),
