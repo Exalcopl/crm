@@ -316,3 +316,214 @@ export const remove = mutation({
     return removeCore(ctx, args);
   },
 });
+
+function recalculateTotals(
+  items: Array<{
+    quantity: number;
+    areaTotalM2?: number;
+    weightTotalKg?: number;
+    priceTotal: number;
+  }>
+) {
+  return {
+    quantity: items.reduce((acc, it) => acc + it.quantity, 0),
+    areaTotalM2: round2(items.reduce((acc, it) => acc + (it.areaTotalM2 ?? 0), 0)),
+    weightTotalKg: round2(items.reduce((acc, it) => acc + (it.weightTotalKg ?? 0), 0)),
+    priceTotal: round2(items.reduce((acc, it) => acc + it.priceTotal, 0)),
+    positionsCount: items.length,
+  };
+}
+
+export async function createManualCore(
+  ctx: MutationCtx,
+  args: {
+    orderId: Id<"orders">;
+    materialName: string;
+    supplierName: string;
+    orderNumber?: string;
+    thicknessLabel?: string;
+    documentDate?: string;
+  },
+  authorId: Id<"users"> | null
+) {
+  const materialName = args.materialName.trim();
+  const supplierName = args.supplierName.trim();
+  if (!materialName) throw new Error("Podaj nazwę materiału.");
+  if (!supplierName) throw new Error("Podaj nazwę dostawcy.");
+
+  const now = Date.now();
+  const d = new Date(now);
+  const defaultDate = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+  const orderNumber = args.orderNumber?.trim() || `RĘCZNE / ${supplierName}`;
+
+  const id = await ctx.db.insert("orderMaterialOrders", {
+    orderId: args.orderId,
+    orderNumber,
+    documentDate: args.documentDate?.trim() || defaultDate,
+    supplierName,
+    materialName,
+    ...(args.thicknessLabel?.trim() ? { thicknessLabel: args.thicknessLabel.trim() } : {}),
+    pickedUp: false,
+    items: [],
+    totals: {
+      quantity: 0,
+      areaTotalM2: 0,
+      weightTotalKg: 0,
+      priceTotal: 0,
+      positionsCount: 0,
+    },
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const user = authorId ? await ctx.db.get(authorId) : null;
+  await ctx.db.insert("orderActivity", {
+    orderId: args.orderId,
+    type: "material_order_created",
+    title: "Dodano zamówienie ręczne",
+    detail: `${materialName} (${supplierName})`,
+    authorId,
+    authorName: user?.name || user?.email || "System",
+    createdAt: now,
+  });
+
+  return id;
+}
+
+export const createManual = mutation({
+  args: {
+    orderId: v.id("orders"),
+    materialName: v.string(),
+    supplierName: v.string(),
+    orderNumber: v.optional(v.string()),
+    thicknessLabel: v.optional(v.string()),
+    documentDate: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return createManualCore(ctx, args, userId);
+  },
+});
+
+export async function addItemCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orderMaterialOrders">;
+    widthMm?: number;
+    heightMm?: number;
+    quantity: number;
+    areaUnitM2?: number;
+    areaTotalM2?: number;
+    weightTotalKg?: number;
+    pricePerM2?: number;
+    pricePerUnit?: number;
+    priceTotal: number;
+    glassPosition?: string;
+  }
+) {
+  const doc = await ctx.db.get(args.id);
+  if (!doc) throw new Error("Zamówienie nie istnieje.");
+
+  const nextLp = doc.items.reduce((max, it) => Math.max(max, it.lp), 0) + 1;
+  const qty = Number.isFinite(args.quantity) && args.quantity > 0 ? args.quantity : 1;
+
+  const computedAreaUnit =
+    args.areaUnitM2 !== undefined
+      ? round2(args.areaUnitM2)
+      : args.widthMm !== undefined && args.heightMm !== undefined
+        ? round2((args.widthMm * args.heightMm) / 1_000_000)
+        : undefined;
+
+  const computedAreaTotal =
+    args.areaTotalM2 !== undefined
+      ? round2(args.areaTotalM2)
+      : computedAreaUnit !== undefined
+        ? round2(computedAreaUnit * qty)
+        : undefined;
+
+  const newItem = {
+    lp: nextLp,
+    ...(args.widthMm !== undefined ? { widthMm: Math.round(args.widthMm) } : {}),
+    ...(args.heightMm !== undefined ? { heightMm: Math.round(args.heightMm) } : {}),
+    quantity: qty,
+    ...(computedAreaUnit !== undefined ? { areaUnitM2: computedAreaUnit } : {}),
+    ...(computedAreaTotal !== undefined ? { areaTotalM2: computedAreaTotal } : {}),
+    ...(args.weightTotalKg !== undefined ? { weightTotalKg: round2(args.weightTotalKg) } : {}),
+    ...(args.pricePerM2 !== undefined ? { pricePerM2: round2(args.pricePerM2) } : {}),
+    ...(args.pricePerUnit !== undefined ? { pricePerUnit: round2(args.pricePerUnit) } : {}),
+    priceTotal: round2(Number.isFinite(args.priceTotal) ? args.priceTotal : 0),
+    ...(args.glassPosition?.trim() ? { glassPosition: args.glassPosition.trim() } : {}),
+    pickedUp: false,
+  };
+
+  const nextItems = [...doc.items, newItem];
+  const totals = recalculateTotals(nextItems);
+
+  await ctx.db.patch(args.id, {
+    items: nextItems,
+    totals,
+    pickedUp: false,
+    pickedUpAt: undefined,
+    updatedAt: Date.now(),
+  });
+
+  return nextLp;
+}
+
+export const addItem = mutation({
+  args: {
+    id: v.id("orderMaterialOrders"),
+    widthMm: v.optional(v.number()),
+    heightMm: v.optional(v.number()),
+    quantity: v.number(),
+    areaUnitM2: v.optional(v.number()),
+    areaTotalM2: v.optional(v.number()),
+    weightTotalKg: v.optional(v.number()),
+    pricePerM2: v.optional(v.number()),
+    pricePerUnit: v.optional(v.number()),
+    priceTotal: v.number(),
+    glassPosition: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return addItemCore(ctx, args);
+  },
+});
+
+export async function removeItemCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderMaterialOrders">; lp: number }
+) {
+  const doc = await ctx.db.get(args.id);
+  if (!doc) throw new Error("Zamówienie nie istnieje.");
+
+  const nextItems = doc.items.filter((it) => it.lp !== args.lp);
+  if (nextItems.length === doc.items.length) {
+    throw new Error("Nie znaleziono wskazanej pozycji.");
+  }
+
+  const totals = recalculateTotals(nextItems);
+  const allPicked = nextItems.length > 0 && nextItems.every((it) => it.pickedUp);
+
+  await ctx.db.patch(args.id, {
+    items: nextItems,
+    totals,
+    pickedUp: allPicked,
+    pickedUpAt: allPicked ? (doc.pickedUpAt ?? Date.now()) : undefined,
+    updatedAt: Date.now(),
+  });
+}
+
+export const removeItem = mutation({
+  args: {
+    id: v.id("orderMaterialOrders"),
+    lp: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return removeItemCore(ctx, args);
+  },
+});

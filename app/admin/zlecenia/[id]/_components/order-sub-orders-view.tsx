@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, FileUp, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucide-react";
 import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
 
 function formatNum(value: number | undefined, decimals = 2): string {
@@ -19,6 +19,48 @@ function formatNum(value: number | undefined, decimals = 2): string {
 function formatPLN(value: number): string {
   return `${formatNum(value, 2)} zł`;
 }
+
+function parseInputNum(val: string): number | undefined {
+  const cleaned = val.trim().replace(/\s+/g, "").replace(",", ".");
+  if (!cleaned) return undefined;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+interface DraftItemState {
+  widthMm: string;
+  heightMm: string;
+  quantity: string;
+  weightTotalKg: string;
+  pricePerM2: string;
+  pricePerUnit: string;
+  priceTotal: string;
+  glassPosition: string;
+  totalManuallyEdited: boolean;
+}
+
+const EMPTY_DRAFT_ITEM: DraftItemState = {
+  widthMm: "",
+  heightMm: "",
+  quantity: "1",
+  weightTotalKg: "",
+  pricePerM2: "",
+  pricePerUnit: "",
+  priceTotal: "",
+  glassPosition: "",
+  totalManuallyEdited: false,
+};
+
+const INLINE_INPUT_STYLE: React.CSSProperties = {
+  background: "#0d1117",
+  border: "1px solid rgba(255, 255, 255, 0.1)",
+  color: "#e6edf3",
+  borderRadius: 5,
+  padding: "4px 6px",
+  fontSize: 11.5,
+  fontFamily: "var(--mono)",
+  outline: "none",
+};
 
 export function OrderSubOrdersView({
   orderId,
@@ -36,11 +78,27 @@ export function OrderSubOrdersView({
   const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
   const toggleItemPickedUpMut = useMutation(api.orderMaterialOrders.toggleItemPickedUp);
   const removeOrderMut = useMutation(api.orderMaterialOrders.remove);
+  const createManualMut = useMutation(api.orderMaterialOrders.createManual);
+  const addItemMut = useMutation(api.orderMaterialOrders.addItem);
+  const removeItemMut = useMutation(api.orderMaterialOrders.removeItem);
 
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [onlyPickedUp, setOnlyPickedUp] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [showOcrModal, setShowOcrModal] = useState(false);
+
+  // Manual order creation bar
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualMaterial, setManualMaterial] = useState("");
+  const [manualSupplier, setManualSupplier] = useState("");
+  const [manualThickness, setManualThickness] = useState("");
+  const [manualNumber, setManualNumber] = useState("");
+  const [creatingManual, setCreatingManual] = useState(false);
+
+  // Inline item addition per order card
+  const [addingForOrderId, setAddingForOrderId] = useState<Id<"orderMaterialOrders"> | null>(null);
+  const [draftItem, setDraftItem] = useState<DraftItemState>(EMPTY_DRAFT_ITEM);
+  const [savingItem, setSavingItem] = useState(false);
 
   const orders = useMemo(() => materialOrders ?? [], [materialOrders]);
 
@@ -73,8 +131,121 @@ export function OrderSubOrdersView({
     });
   }, [orders, supplierFilter, onlyPickedUp]);
 
+  const computedDraft = useMemo(() => {
+    const w = parseInputNum(draftItem.widthMm);
+    const h = parseInputNum(draftItem.heightMm);
+    const qty = Math.max(1, parseInputNum(draftItem.quantity) ?? 1);
+    const areaUnit =
+      w !== undefined && h !== undefined && w > 0 && h > 0
+        ? Math.round(((w * h) / 1_000_000) * 100) / 100
+        : undefined;
+    const areaTotal =
+      areaUnit !== undefined ? Math.round(areaUnit * qty * 100) / 100 : undefined;
+
+    const pM2 = parseInputNum(draftItem.pricePerM2);
+    const pUnitInput = parseInputNum(draftItem.pricePerUnit);
+    const pUnit =
+      pUnitInput !== undefined
+        ? pUnitInput
+        : pM2 !== undefined && areaUnit !== undefined
+          ? Math.round(pM2 * areaUnit * 100) / 100
+          : undefined;
+
+    const pTotalInput = parseInputNum(draftItem.priceTotal);
+    const pTotal = draftItem.totalManuallyEdited
+      ? (pTotalInput ?? 0)
+      : pM2 !== undefined && areaTotal !== undefined
+        ? Math.round(pM2 * areaTotal * 100) / 100
+        : pUnit !== undefined
+          ? Math.round(pUnit * qty * 100) / 100
+          : (pTotalInput ?? 0);
+
+    return {
+      widthMm: w,
+      heightMm: h,
+      quantity: qty,
+      areaUnitM2: areaUnit,
+      areaTotalM2: areaTotal,
+      weightTotalKg: parseInputNum(draftItem.weightTotalKg),
+      pricePerM2: pM2,
+      pricePerUnit: pUnit,
+      priceTotal: pTotal,
+    };
+  }, [draftItem]);
+
   function toggleExpand(id: string) {
     setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function openAddItemRow(id: Id<"orderMaterialOrders">) {
+    setCollapsedIds((prev) => ({ ...prev, [id]: false }));
+    setAddingForOrderId(id);
+    setDraftItem(EMPTY_DRAFT_ITEM);
+  }
+
+  async function handleCreateManualOrder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!manualMaterial.trim() || !manualSupplier.trim()) {
+      toast.error("Podaj nazwę materiału i dostawcę.");
+      return;
+    }
+    setCreatingManual(true);
+    try {
+      const newId = await createManualMut({
+        orderId,
+        materialName: manualMaterial.trim(),
+        supplierName: manualSupplier.trim(),
+        thicknessLabel: manualThickness.trim() || undefined,
+        orderNumber: manualNumber.trim() || undefined,
+      });
+      toast.success("Dodano zamówienie");
+      setManualMaterial("");
+      setManualSupplier("");
+      setManualThickness("");
+      setManualNumber("");
+      setShowManualForm(false);
+      openAddItemRow(newId);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd tworzenia zamówienia");
+    } finally {
+      setCreatingManual(false);
+    }
+  }
+
+  async function handleSaveNewItem(matOrderId: Id<"orderMaterialOrders">) {
+    if (savingItem) return;
+    setSavingItem(true);
+    try {
+      await addItemMut({
+        id: matOrderId,
+        widthMm: computedDraft.widthMm,
+        heightMm: computedDraft.heightMm,
+        quantity: computedDraft.quantity,
+        areaUnitM2: computedDraft.areaUnitM2,
+        areaTotalM2: computedDraft.areaTotalM2,
+        weightTotalKg: computedDraft.weightTotalKg,
+        pricePerM2: computedDraft.pricePerM2,
+        pricePerUnit: computedDraft.pricePerUnit,
+        priceTotal: computedDraft.priceTotal,
+        glassPosition: draftItem.glassPosition.trim() || undefined,
+      });
+      toast.success("Dodano pozycję");
+      setDraftItem(EMPTY_DRAFT_ITEM);
+      setAddingForOrderId(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd dodawania pozycji");
+    } finally {
+      setSavingItem(false);
+    }
+  }
+
+  async function handleRemoveItem(matOrderId: Id<"orderMaterialOrders">, lp: number) {
+    try {
+      await removeItemMut({ id: matOrderId, lp });
+      toast.success(`Usunięto pozycję lp ${lp}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd usuwania pozycji");
+    }
   }
 
   async function handleToggleOrderPickedUp(
@@ -220,28 +391,135 @@ export function OrderSubOrdersView({
           )}
         </div>
 
-        {/* SharePoint OCR Action */}
-        <button
-          type="button"
-          onClick={() => setShowOcrModal(true)}
+        {/* Actions */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setShowManualForm((prev) => !prev)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "5px 10px",
+              borderRadius: 6,
+              border: "1px solid rgba(255, 255, 255, 0.08)",
+              background: showManualForm ? "rgba(255, 255, 255, 0.08)" : "transparent",
+              color: showManualForm ? "#f0f6fc" : "#8b949e",
+              fontSize: 12,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            <Plus size={13} />
+            Nowe zamówienie
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowOcrModal(true)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "5px 11px",
+              borderRadius: 6,
+              border: "1px solid rgba(255, 255, 255, 0.1)",
+              background: "rgba(255, 255, 255, 0.03)",
+              color: "#c9d1d9",
+              fontSize: 12,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            <FileUp size={13} style={{ opacity: 0.75 }} />
+            Odczytaj z SharePoint (OCR)
+          </button>
+        </div>
+      </div>
+
+      {/* Minimal Inline Form: Create Manual Order */}
+      {showManualForm && (
+        <form
+          onSubmit={(e) => void handleCreateManualOrder(e)}
           style={{
-            display: "inline-flex",
+            background: "#11161d",
+            border: "1px solid rgba(255, 255, 255, 0.08)",
+            borderRadius: 8,
+            padding: "10px 14px",
+            display: "flex",
             alignItems: "center",
-            gap: 6,
-            padding: "5px 11px",
-            borderRadius: 6,
-            border: "1px solid rgba(255, 255, 255, 0.1)",
-            background: "rgba(255, 255, 255, 0.03)",
-            color: "#c9d1d9",
-            fontSize: 12,
-            fontWeight: 500,
-            cursor: "pointer",
+            gap: 8,
+            flexWrap: "wrap",
           }}
         >
-          <FileUp size={13} style={{ opacity: 0.75 }} />
-          Odczytaj z SharePoint (OCR)
-        </button>
-      </div>
+          <input
+            type="text"
+            value={manualMaterial}
+            onChange={(e) => setManualMaterial(e.target.value)}
+            placeholder="Materiał / nazwa (np. Szyba 4/16/4)"
+            style={{ ...INLINE_INPUT_STYLE, fontFamily: "inherit", flex: "2 1 200px" }}
+            autoFocus
+            required
+          />
+          <input
+            type="text"
+            value={manualSupplier}
+            onChange={(e) => setManualSupplier(e.target.value)}
+            placeholder="Dostawca (np. SGG Lubartów)"
+            style={{ ...INLINE_INPUT_STYLE, fontFamily: "inherit", flex: "1.5 1 160px" }}
+            required
+          />
+          <input
+            type="text"
+            value={manualThickness}
+            onChange={(e) => setManualThickness(e.target.value)}
+            placeholder="Grubość (opcj.)"
+            style={{ ...INLINE_INPUT_STYLE, width: 110 }}
+          />
+          <input
+            type="text"
+            value={manualNumber}
+            onChange={(e) => setManualNumber(e.target.value)}
+            placeholder="Nr zamówienia (opcj.)"
+            style={{ ...INLINE_INPUT_STYLE, width: 170 }}
+          />
+          <button
+            type="submit"
+            disabled={creatingManual}
+            style={{
+              padding: "5px 12px",
+              borderRadius: 5,
+              border: "none",
+              background: "#f0f6fc",
+              color: "#0d1117",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: creatingManual ? "not-allowed" : "pointer",
+            }}
+          >
+            {creatingManual ? "Zapis…" : "Utwórz"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowManualForm(false)}
+            title="Anuluj"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 26,
+              height: 26,
+              borderRadius: 5,
+              border: "none",
+              background: "transparent",
+              color: "#6e7681",
+              cursor: "pointer",
+            }}
+          >
+            <X size={14} />
+          </button>
+        </form>
+      )}
 
       {/* Content */}
       {materialOrders === undefined ? (
@@ -280,26 +558,48 @@ export function OrderSubOrdersView({
               : "Brak pasujących zamówień."}
           </div>
           {orders.length === 0 && (
-            <button
-              type="button"
-              onClick={() => setShowOcrModal(true)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "6px 12px",
-                borderRadius: 6,
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                background: "rgba(255, 255, 255, 0.04)",
-                color: "#e6edf3",
-                fontSize: 12,
-                fontWeight: 500,
-                cursor: "pointer",
-              }}
-            >
-              <FileUp size={13} />
-              Wybierz pliki PDF z SharePoint
-            </button>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => setShowOcrModal(true)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "6px 12px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(255, 255, 255, 0.12)",
+                  background: "rgba(255, 255, 255, 0.04)",
+                  color: "#e6edf3",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                <FileUp size={13} />
+                Wybierz pliki PDF z SharePoint
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowManualForm(true)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "6px 12px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  background: "transparent",
+                  color: "#8b949e",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                <Plus size={13} />
+                Dodaj ręcznie
+              </button>
+            </div>
           )}
         </div>
       ) : (
@@ -309,6 +609,7 @@ export function OrderSubOrdersView({
             const pickedItemsCount = matOrder.items.filter((it) => it.pickedUp).length;
             const totalItemsCount = matOrder.items.length;
             const isPartial = pickedItemsCount > 0 && pickedItemsCount < totalItemsCount;
+            const isAddingHere = addingForOrderId === matOrder._id;
 
             return (
               <section
@@ -667,38 +968,294 @@ export function OrderSubOrdersView({
                                 whiteSpace: "nowrap",
                               }}
                             >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void handleToggleItemPickedUp(matOrder._id, item.lp)
-                                }
-                                title={
-                                  item.pickedUp
-                                    ? "Cofnij odbiór pozycji"
-                                    : "Oznacz pozycję jako odebraną"
-                                }
+                              <div
                                 style={{
                                   display: "inline-flex",
                                   alignItems: "center",
                                   gap: 4,
-                                  padding: "2px 8px",
-                                  borderRadius: 5,
-                                  border: "none",
-                                  background: item.pickedUp
-                                    ? "rgba(16, 185, 129, 0.12)"
-                                    : "rgba(255, 255, 255, 0.03)",
-                                  color: item.pickedUp ? "#6ee7b7" : "#6e7681",
-                                  fontSize: 11,
-                                  fontWeight: 500,
-                                  cursor: "pointer",
                                 }}
                               >
-                                <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
-                                Odebrano
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleToggleItemPickedUp(matOrder._id, item.lp)
+                                  }
+                                  title={
+                                    item.pickedUp
+                                      ? "Cofnij odbiór pozycji"
+                                      : "Oznacz pozycję jako odebraną"
+                                  }
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 4,
+                                    padding: "2px 8px",
+                                    borderRadius: 5,
+                                    border: "none",
+                                    background: item.pickedUp
+                                      ? "rgba(16, 185, 129, 0.12)"
+                                      : "rgba(255, 255, 255, 0.03)",
+                                    color: item.pickedUp ? "#6ee7b7" : "#6e7681",
+                                    fontSize: 11,
+                                    fontWeight: 500,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
+                                  Odebrano
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Usuń pozycję"
+                                  onClick={() => void handleRemoveItem(matOrder._id, item.lp)}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    width: 20,
+                                    height: 20,
+                                    borderRadius: 4,
+                                    border: "none",
+                                    background: "transparent",
+                                    color: "#484f58",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  <X size={11} />
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
+
+                        {/* Inline Manual Item Row */}
+                        {isAddingHere && (
+                          <tr
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void handleSaveNewItem(matOrder._id);
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                setAddingForOrderId(null);
+                              }
+                            }}
+                            style={{
+                              borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                              background: "rgba(56, 189, 248, 0.04)",
+                            }}
+                          >
+                            <td
+                              style={{
+                                padding: "6px 10px 6px 14px",
+                                textAlign: "center",
+                                fontFamily: "var(--mono)",
+                                color: "#38bdf8",
+                                fontSize: 11,
+                              }}
+                            >
+                              +
+                            </td>
+                            <td style={{ padding: "6px 10px", whiteSpace: "nowrap" }}>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="Szer."
+                                  value={draftItem.widthMm}
+                                  onChange={(e) =>
+                                    setDraftItem((p) => ({
+                                      ...p,
+                                      widthMm: e.target.value,
+                                      totalManuallyEdited: false,
+                                    }))
+                                  }
+                                  style={{ ...INLINE_INPUT_STYLE, width: 54, textAlign: "right" }}
+                                  autoFocus
+                                />
+                                <span style={{ color: "#484f58" }}>×</span>
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="Wys."
+                                  value={draftItem.heightMm}
+                                  onChange={(e) =>
+                                    setDraftItem((p) => ({
+                                      ...p,
+                                      heightMm: e.target.value,
+                                      totalManuallyEdited: false,
+                                    }))
+                                  }
+                                  style={{ ...INLINE_INPUT_STYLE, width: 54, textAlign: "right" }}
+                                />
+                              </div>
+                            </td>
+                            <td style={{ padding: "6px 10px", textAlign: "right" }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="1"
+                                value={draftItem.quantity}
+                                onChange={(e) =>
+                                  setDraftItem((p) => ({
+                                    ...p,
+                                    quantity: e.target.value,
+                                    totalManuallyEdited: false,
+                                  }))
+                                }
+                                style={{ ...INLINE_INPUT_STYLE, width: 42, textAlign: "right" }}
+                              />
+                            </td>
+                            <td
+                              style={{
+                                padding: "6px 10px",
+                                textAlign: "right",
+                                fontFamily: "var(--mono)",
+                                color: "#6e7681",
+                              }}
+                            >
+                              {formatNum(computedDraft.areaUnitM2)}
+                            </td>
+                            <td
+                              style={{
+                                padding: "6px 10px",
+                                textAlign: "right",
+                                fontFamily: "var(--mono)",
+                                color: "#c9d1d9",
+                              }}
+                            >
+                              {formatNum(computedDraft.areaTotalM2)}
+                            </td>
+                            <td style={{ padding: "6px 10px", textAlign: "right" }}>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={draftItem.weightTotalKg}
+                                onChange={(e) =>
+                                  setDraftItem((p) => ({ ...p, weightTotalKg: e.target.value }))
+                                }
+                                style={{ ...INLINE_INPUT_STYLE, width: 58, textAlign: "right" }}
+                              />
+                            </td>
+                            <td style={{ padding: "6px 10px", textAlign: "right" }}>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                value={draftItem.pricePerM2}
+                                onChange={(e) =>
+                                  setDraftItem((p) => ({
+                                    ...p,
+                                    pricePerM2: e.target.value,
+                                    pricePerUnit: "",
+                                    totalManuallyEdited: false,
+                                  }))
+                                }
+                                style={{ ...INLINE_INPUT_STYLE, width: 62, textAlign: "right" }}
+                              />
+                            </td>
+                            <td style={{ padding: "6px 10px", textAlign: "right" }}>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder={
+                                  computedDraft.pricePerUnit !== undefined
+                                    ? formatNum(computedDraft.pricePerUnit)
+                                    : "0,00"
+                                }
+                                value={draftItem.pricePerUnit}
+                                onChange={(e) =>
+                                  setDraftItem((p) => ({
+                                    ...p,
+                                    pricePerUnit: e.target.value,
+                                    totalManuallyEdited: false,
+                                  }))
+                                }
+                                style={{ ...INLINE_INPUT_STYLE, width: 66, textAlign: "right" }}
+                              />
+                            </td>
+                            <td style={{ padding: "6px 10px", textAlign: "right" }}>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder={formatNum(computedDraft.priceTotal)}
+                                value={
+                                  draftItem.totalManuallyEdited
+                                    ? draftItem.priceTotal
+                                    : computedDraft.priceTotal > 0
+                                      ? String(computedDraft.priceTotal)
+                                      : ""
+                                }
+                                onChange={(e) =>
+                                  setDraftItem((p) => ({
+                                    ...p,
+                                    priceTotal: e.target.value,
+                                    totalManuallyEdited: true,
+                                  }))
+                                }
+                                style={{
+                                  ...INLINE_INPUT_STYLE,
+                                  width: 74,
+                                  textAlign: "right",
+                                  color: "#f0f6fc",
+                                  fontWeight: 600,
+                                }}
+                              />
+                            </td>
+                            <td style={{ padding: "6px 10px" }}>
+                              <input
+                                type="text"
+                                placeholder="Położenie / opis"
+                                value={draftItem.glassPosition}
+                                onChange={(e) =>
+                                  setDraftItem((p) => ({ ...p, glassPosition: e.target.value }))
+                                }
+                                style={{ ...INLINE_INPUT_STYLE, width: 170 }}
+                              />
+                            </td>
+                            <td style={{ padding: "6px 14px 6px 10px", textAlign: "right", whiteSpace: "nowrap" }}>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                <button
+                                  type="button"
+                                  disabled={savingItem}
+                                  onClick={() => void handleSaveNewItem(matOrder._id)}
+                                  style={{
+                                    padding: "3px 9px",
+                                    borderRadius: 5,
+                                    border: "none",
+                                    background: "#f0f6fc",
+                                    color: "#0d1117",
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    cursor: savingItem ? "not-allowed" : "pointer",
+                                  }}
+                                >
+                                  {savingItem ? "…" : "Dodaj"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setAddingForOrderId(null)}
+                                  title="Anuluj (Esc)"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    width: 22,
+                                    height: 22,
+                                    borderRadius: 4,
+                                    border: "none",
+                                    background: "transparent",
+                                    color: "#8b949e",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                       </tbody>
                       <tfoot>
                         <tr
@@ -717,7 +1274,31 @@ export function OrderSubOrdersView({
                               color: "#6e7681",
                             }}
                           >
-                            Razem · {matOrder.totals.positionsCount} poz.
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                              <span>Razem · {matOrder.totals.positionsCount} poz.</span>
+                              {!isAddingHere && (
+                                <button
+                                  type="button"
+                                  onClick={() => openAddItemRow(matOrder._id)}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 3,
+                                    padding: "2px 7px",
+                                    borderRadius: 5,
+                                    border: "none",
+                                    background: "rgba(255, 255, 255, 0.04)",
+                                    color: "#8b949e",
+                                    fontSize: 11,
+                                    fontWeight: 500,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  <Plus size={11} />
+                                  Dodaj pozycję
+                                </button>
+                              )}
+                            </div>
                           </td>
                           <td
                             style={{

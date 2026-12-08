@@ -1,6 +1,9 @@
 import { mutation } from "./_generated/server";
 import {
+  addItemCore,
+  createManualCore,
   removeCore,
+  removeItemCore,
   toggleItemPickedUpCore,
   toggleOrderPickedUpCore,
   upsertFromOcrCore,
@@ -138,12 +141,66 @@ export const verifyOrderMaterialOrders = mutation({
         throw new Error("Zbiorcze oznaczenie Odebrano nie zaktualizowało wszystkich pozycji.");
       }
 
-      // 5. Remove
+      // 5. Remove OCR order
       await removeCore(ctx, { id: first.id });
       const deleted = await ctx.db.get(first.id);
       if (deleted !== null) {
         throw new Error("Usunięcie zamówienia nie powiodło się.");
       }
+
+      // 6. Manual order creation + addItem + removeItem
+      const manualId = await createManualCore(
+        ctx,
+        {
+          orderId,
+          materialName: "Panel aluminiowy RAL 7016",
+          supplierName: "DOMORAMA",
+          thicknessLabel: "24 mm",
+        },
+        null
+      );
+      const lp1 = await addItemCore(ctx, {
+        id: manualId,
+        widthMm: 1000,
+        heightMm: 1500,
+        quantity: 2,
+        pricePerM2: 200,
+        pricePerUnit: 300,
+        priceTotal: 600,
+        glassPosition: "ST-TEST:1:1",
+      });
+      const lp2 = await addItemCore(ctx, {
+        id: manualId,
+        quantity: 1,
+        pricePerUnit: 150,
+        priceTotal: 150,
+        glassPosition: "Transport",
+      });
+
+      const manualDoc = await ctx.db.get(manualId);
+      if (
+        !manualDoc ||
+        lp1 !== 1 ||
+        lp2 !== 2 ||
+        manualDoc.items.length !== 2 ||
+        manualDoc.totals.quantity !== 3 ||
+        manualDoc.totals.areaTotalM2 !== 3 ||
+        manualDoc.totals.priceTotal !== 750
+      ) {
+        throw new Error("Ręczne dodanie zamówienia lub pozycji nie przeliczyło poprawnie sum.");
+      }
+
+      await removeItemCore(ctx, { id: manualId, lp: 1 });
+      const manualAfterRemove = await ctx.db.get(manualId);
+      if (
+        !manualAfterRemove ||
+        manualAfterRemove.items.length !== 1 ||
+        manualAfterRemove.totals.priceTotal !== 150
+      ) {
+        throw new Error("Usunięcie pozycji nie zaktualizowało poprawnie sum.");
+      }
+
+      await removeCore(ctx, { id: manualId });
 
       return { ok: true, message: "Wszystkie asercje orderMaterialOrders przeszły pomyślnie." };
     } finally {

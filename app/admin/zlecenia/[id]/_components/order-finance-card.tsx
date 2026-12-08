@@ -325,7 +325,7 @@ export function OrderFinanceCard({
               color: "#f59e0b",
             }}
           >
-            − {formatPLN(totalCosts)}
+            {formatPLN(totalCosts)}
           </span>
         </div>
       </div>
