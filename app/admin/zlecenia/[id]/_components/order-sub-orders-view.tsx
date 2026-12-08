@@ -9,6 +9,7 @@ import { Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucid
 import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { SupplierCombobox } from "@/components/ui/supplier-combobox";
+import { OrderCategoryCombobox } from "@/components/ui/order-category-combobox";
 
 function formatNum(value: number | undefined, decimals = 2): string {
   if (value === undefined || value === null) return "—";
@@ -81,6 +82,7 @@ export function OrderSubOrdersView({
   } | null;
 }) {
   const materialOrders = useQuery(api.orderMaterialOrders.listByOrder, { orderId });
+  const activeSuppliers = useQuery(api.suppliers.list, { onlyActive: true });
   const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
   const toggleItemPickedUpMut = useMutation(api.orderMaterialOrders.toggleItemPickedUp);
   const removeOrderMut = useMutation(api.orderMaterialOrders.remove);
@@ -95,6 +97,7 @@ export function OrderSubOrdersView({
 
   // Manual order creation bar
   const [showManualForm, setShowManualForm] = useState(false);
+  const [manualCategoryId, setManualCategoryId] = useState<Id<"orderCategories"> | null>(null);
   const [manualMaterial, setManualMaterial] = useState("");
   const [manualSupplier, setManualSupplier] = useState("");
   const [manualNumber, setManualNumber] = useState("");
@@ -210,6 +213,7 @@ export function OrderSubOrdersView({
         orderNumber: manualNumber.trim() || undefined,
       });
       toast.success("Dodano zamówienie");
+      setManualCategoryId(null);
       setManualMaterial("");
       setManualSupplier("");
       setManualNumber("");
@@ -476,21 +480,43 @@ export function OrderSubOrdersView({
             flexWrap: "wrap",
           }}
         >
-          <input
-            type="text"
+          <OrderCategoryCombobox
             value={manualMaterial}
-            onChange={(e) => setManualMaterial(e.target.value)}
-            placeholder="Nazwa / opis zamówienia (np. Transport, Dodatki montażowe)"
-            style={{ ...INLINE_INPUT_STYLE, fontFamily: "inherit", flex: "2 1 240px" }}
-            autoFocus
+            selectedCategoryId={manualCategoryId}
+            onSelect={(sel) => {
+              const prevCategoryId = manualCategoryId;
+              setManualMaterial(sel.name);
+              setManualCategoryId(sel.id);
+
+              if (sel.id && sel.id !== prevCategoryId) {
+                const matching = (activeSuppliers ?? []).filter((s) =>
+                  (s.orderCategoryIds ?? []).includes(sel.id!)
+                );
+                const currentStillValid = matching.some(
+                  (s) => s.name.trim().toLowerCase() === manualSupplier.trim().toLowerCase()
+                );
+                if (!currentStillValid) {
+                  setManualSupplier(matching.length === 1 ? matching[0]!.name : "");
+                }
+              }
+            }}
+            placeholder="Wybierz kategorię zamówienia..."
             required
+            autoFocus
+            style={{ flex: "1.6 1 220px" }}
           />
           <SupplierCombobox
             value={manualSupplier}
             onChange={setManualSupplier}
-            placeholder="Szukaj lub wybierz dostawcę..."
+            orderCategoryId={manualCategoryId}
+            orderCategoryName={manualMaterial}
+            placeholder={
+              manualCategoryId
+                ? "Wybierz dostawcę z tej kategorii..."
+                : "Szukaj lub wybierz dostawcę..."
+            }
             required
-            style={{ flex: "1.5 1 210px" }}
+            style={{ flex: "1.6 1 220px" }}
           />
           <input
             type="text"

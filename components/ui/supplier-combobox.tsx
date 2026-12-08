@@ -3,11 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { Check, ChevronDown, ExternalLink, Search, X } from "lucide-react";
 
 export interface SupplierComboboxProps {
   value: string;
   onChange: (value: string) => void;
+  orderCategoryId?: Id<"orderCategories"> | null;
+  orderCategoryName?: string;
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
@@ -17,6 +20,8 @@ export interface SupplierComboboxProps {
 export function SupplierCombobox({
   value,
   onChange,
+  orderCategoryId = null,
+  orderCategoryName,
   placeholder = "Szukaj lub wybierz dostawcę...",
   required = false,
   disabled = false,
@@ -25,15 +30,26 @@ export function SupplierCombobox({
   const suppliers = useQuery(api.suppliers.list, { onlyActive: true });
   const [open, setOpen] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(0);
+  const [showAllOverride, setShowAllOverride] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    setShowAllOverride(false);
+  }, [orderCategoryId]);
+
   const query = value.trim().toLowerCase();
+  const isFilteredByCategory = Boolean(orderCategoryId && !showAllOverride);
+
+  const scopedSuppliers = useMemo(() => {
+    const list = suppliers ?? [];
+    if (!isFilteredByCategory || !orderCategoryId) return list;
+    return list.filter((s) => (s.orderCategoryIds ?? []).includes(orderCategoryId));
+  }, [suppliers, isFilteredByCategory, orderCategoryId]);
 
   const filtered = useMemo(() => {
-    const list = suppliers ?? [];
-    if (!query) return list;
-    return list.filter(
+    if (!query) return scopedSuppliers;
+    return scopedSuppliers.filter(
       (s) =>
         s.name.toLowerCase().includes(query) ||
         (s.category ?? "").toLowerCase().includes(query) ||
@@ -41,7 +57,7 @@ export function SupplierCombobox({
         (s.city ?? "").toLowerCase().includes(query) ||
         (s.nip ?? "").toLowerCase().includes(query)
     );
-  }, [suppliers, query]);
+  }, [scopedSuppliers, query]);
 
   const hasExactMatch = useMemo(() => {
     if (!query) return true;
@@ -257,9 +273,37 @@ export function SupplierCombobox({
               </div>
             ) : filtered.length === 0 ? (
               <div style={{ padding: "8px 10px", fontSize: 11.5, color: "#6e7681" }}>
-                {query
-                  ? "Brak pasujących dostawców w bazie."
-                  : "Brak aktywnych dostawców w konfiguracji."}
+                {isFilteredByCategory ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <span>
+                      {query
+                        ? `Brak pasujących dostawców w kategorii „${orderCategoryName || "wybranej"}”.`
+                        : `Brak przypisanych dostawców w kategorii „${orderCategoryName || "wybranej"}”.`}
+                    </span>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setShowAllOverride(true)}
+                      style={{
+                        alignSelf: "flex-start",
+                        background: "rgba(125, 211, 252, 0.1)",
+                        border: "1px solid rgba(125, 211, 252, 0.25)",
+                        borderRadius: 4,
+                        padding: "3px 8px",
+                        color: "#7dd3fc",
+                        fontSize: 11,
+                        fontWeight: 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Pokaż wszystkich dostawców
+                    </button>
+                  </div>
+                ) : query ? (
+                  "Brak pasujących dostawców w bazie."
+                ) : (
+                  "Brak aktywnych dostawców w konfiguracji."
+                )}
               </div>
             ) : (
               filtered.map((s, idx) => {
@@ -371,29 +415,60 @@ export function SupplierCombobox({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: 8,
             }}
           >
-            <span style={{ fontSize: 10.5, color: "#6e7681" }}>
-              Dostawcy z konfiguracji
-            </span>
-            <a
-              href="/admin/konfiguracje?tab=dostawcy"
-              target="_blank"
-              rel="noopener noreferrer"
-              onMouseDown={(e) => e.preventDefault()}
+            <span
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
                 fontSize: 10.5,
-                color: "#7dd3fc",
-                textDecoration: "none",
-                fontWeight: 500,
+                color: "#6e7681",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
               }}
             >
-              Zarządzaj
-              <ExternalLink size={10} />
-            </a>
+              {isFilteredByCategory
+                ? `Kategoria: ${orderCategoryName || "wybrana"} (${scopedSuppliers.length})`
+                : "Wszyscy aktywni dostawcy"}
+            </span>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              {orderCategoryId && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShowAllOverride((prev) => !prev)}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    color: "#7dd3fc",
+                    fontSize: 10.5,
+                    fontWeight: 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  {showAllOverride ? "Tylko z kategorii" : "Pokaż wszystkich"}
+                </button>
+              )}
+              <a
+                href="/admin/konfiguracje?tab=dostawcy"
+                target="_blank"
+                rel="noopener noreferrer"
+                onMouseDown={(e) => e.preventDefault()}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 10.5,
+                  color: "#8b949e",
+                  textDecoration: "none",
+                  fontWeight: 500,
+                }}
+              >
+                Zarządzaj
+                <ExternalLink size={10} />
+              </a>
+            </div>
           </div>
         </div>
       )}
