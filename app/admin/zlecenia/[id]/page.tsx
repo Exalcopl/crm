@@ -15,6 +15,7 @@ import { QuoteFileBrowser } from "../../wyceny/[id]/_components/quote-file-brows
 import { OrderFileBrowser } from "./_components/order-file-browser";
 import { OrderSubOrdersView } from "./_components/order-sub-orders-view";
 import { StageMaterialItemsPicker } from "./_components/stage-material-items-picker";
+import { OrderItemsSharePointOcrModal } from "./_components/order-items-sharepoint-ocr-modal";
 import { OrderNotesFeed } from "./_components/order-notes-feed";
 import { OrderFinanceCard } from "./_components/order-finance-card";
 import { OrderMaterialsProgressBar } from "./_components/order-materials-progress-bar";
@@ -28,6 +29,7 @@ import {
   deadlineDaysFromToday,
   ownerInitials,
   type Quote,
+  type QuoteItem,
 } from "../../_lib/quotes";
 
 type OrderStatus = "nowe" | "akceptacja" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
@@ -816,10 +818,22 @@ interface OrderItem {
   valueNetto: number | null;
 }
 
-function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: any }) {
+function OrderItemsManager({
+  orderId,
+  order,
+  quote,
+}: {
+  orderId: Id<"orders">;
+  order: any;
+  quote?: {
+    _id: Doc<"quotes">["_id"];
+    sharepoint?: { subfolderItemId?: string; driveId?: string };
+  } | null;
+}) {
   const { user } = usePermissions();
   const isSuperAdmin = user?.role?.name === "super_admin";
   const [isEditing, setIsEditing] = useState(false);
+  const [ocrModalOpen, setOcrModalOpen] = useState(false);
   const [items, setItems] = useState<OrderItem[]>([]);
   const updateItems = useMutation(api.orders.updateItems);
   const removeItemMut = useMutation(api.orders.removeItem);
@@ -1063,6 +1077,45 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     }
   }
 
+  const sourceItemsRef = useRef<OrderItem[]>((order.items || []) as OrderItem[]);
+  useEffect(() => {
+    sourceItemsRef.current = (order.items || []) as OrderItem[];
+  }, [order.items]);
+
+  async function handleApplyOcrItems(
+    ocrItems: QuoteItem[],
+    mode: "replace" | "append"
+  ) {
+    const base = mode === "append" ? sourceItemsRef.current : [];
+    const maxLp = base.reduce((max, it) => Math.max(max, it.lp), 0);
+    const appended: OrderItem[] = ocrItems.map((item, idx) => ({
+      lp: maxLp + idx + 1,
+      description: item.description.trim() || "Pozycja bez nazwy",
+      quantity: item.quantity != null ? Number(item.quantity) : null,
+      unit: item.unit ? item.unit.trim() : undefined,
+      priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
+      valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+    }));
+    const merged: OrderItem[] = [
+      ...base.map((item) => ({
+        lp: item.lp,
+        description: item.description.trim() || "Pozycja bez nazwy",
+        quantity: item.quantity != null ? Number(item.quantity) : null,
+        unit: item.unit ? item.unit.trim() : undefined,
+        priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
+        valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+      })),
+      ...appended,
+    ];
+    sourceItemsRef.current = merged;
+    await updateItems({ id: orderId, items: merged });
+    toast.success(
+      mode === "append" && base.length > 0
+        ? `Dopisano ${ocrItems.length} pozycji z OCR`
+        : `Zapisano ${ocrItems.length} pozycji z OCR`
+    );
+  }
+
   const totalNetto = isEditing 
     ? items.reduce((acc, item) => acc + (item.valueNetto || 0), 0)
     : (order.valueNetto || 0);
@@ -1277,6 +1330,17 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           onClose={() => setMaterialPickerStageId(null)}
         />
       )}
+      {ocrModalOpen && (
+        <OrderItemsSharePointOcrModal
+          order={order}
+          quote={quote}
+          existingItemsCount={(order.items || []).length}
+          vatRate={order.vatRate ?? 23}
+          canReplace={isSuperAdmin || (order.items || []).length === 0}
+          onClose={() => setOcrModalOpen(false)}
+          onApplyItems={handleApplyOcrItems}
+        />
+      )}
       <div style={{ padding: "12px 16px", borderBottom: "1px solid #30363d", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#8b949e", textTransform: "uppercase" }}>
@@ -1289,7 +1353,17 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           )}
         </div>
         {!isEditing ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {!order.archived && (
+              <button
+                type="button"
+                className="fluent-btn fluent-btn-primary fluent-btn-sm"
+                onClick={() => setOcrModalOpen(true)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <I.sparkles s={13} /> OCR z SharePoint
+              </button>
+            )}
             <button
               type="button"
               className="fluent-btn fluent-btn-sm"
@@ -2571,7 +2645,7 @@ export default function OrderDetailPage({
 
       {activeView === "pozycje" && (
         <main className="fluent-content" style={{ padding: "16px 24px" }}>
-          <OrderItemsManager orderId={orderId} order={order} />
+          <OrderItemsManager orderId={orderId} order={order} quote={quote} />
         </main>
       )}
       {activeView === "zamowienia" && (
@@ -2615,7 +2689,7 @@ export default function OrderDetailPage({
               <OrderNotesFeed orderId={orderId} archived={order.archived} />
             </div>
             
-            <OrderItemsManager orderId={orderId} order={order} />
+            <OrderItemsManager orderId={orderId} order={order} quote={quote} />
           </div>
 
           {/* Kolumna 4: Finanse nad Terminy i Historia i Aktywność */}

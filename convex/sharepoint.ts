@@ -1,7 +1,7 @@
 "use node";
 
 import { v } from "convex/values";
-import { action, internalAction } from "./_generated/server";
+import { action, internalAction, type ActionCtx } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { normalizeOcrItems, type RawOcrPayload } from "./_lib/ocrNormalize";
@@ -891,67 +891,64 @@ export const listWycenaSubfolderFiles = action({
   },
 });
 
-export const runOcrForFile = action({
-  args: {
-    quoteId: v.id("quotes"),
-    fileItemId: v.string(),
-    fileName: v.string(),
-  },
-  handler: async (ctx, { quoteId, fileItemId, fileName }): Promise<Record<string, unknown>> => {
-    const quote = (await ctx.runQuery(api.quotes.get, { id: quoteId })) as {
-      sharepoint?: { driveId?: string };
-      vatRate?: number;
-    } | null;
-    const sp = quote?.sharepoint;
-    if (!sp?.driveId) throw new Error("Brak folderu SharePoint dla tej wyceny");
+async function extractOfferItemsFromDriveFile(
+  ctx: ActionCtx,
+  {
+    driveId,
+    fileItemId,
+    vatRate,
+  }: {
+    driveId: string;
+    fileItemId: string;
+    vatRate: number;
+  }
+) {
+  const tenantId = process.env.MS_TENANT_ID;
+  const clientId = process.env.MS_CLIENT_ID;
+  const clientSecret = process.env.MS_CLIENT_SECRET;
+  const ocrProvider = await ctx.runQuery(api.systemSettings.getOcrProvider);
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
 
-    const tenantId = process.env.MS_TENANT_ID;
-    const clientId = process.env.MS_CLIENT_ID;
-    const clientSecret = process.env.MS_CLIENT_SECRET;
-    const ocrProvider = await ctx.runQuery(api.systemSettings.getOcrProvider);
-    const anthropicKey = process.env.ANTHROPIC_API_KEY;
-    const geminiKey = process.env.GEMINI_API_KEY;
+  if (!tenantId || !clientId || !clientSecret) {
+    throw new Error("SharePoint nie jest skonfigurowany");
+  }
 
-    if (!tenantId || !clientId || !clientSecret) {
-      throw new Error("SharePoint nie jest skonfigurowany");
+  if (ocrProvider === "gemini") {
+    if (!geminiKey) {
+      throw new Error("Brak klucza GEMINI_API_KEY w konfiguracji Convex");
     }
-
-    if (ocrProvider === "gemini") {
-      if (!geminiKey) {
-        throw new Error("Brak klucza GEMINI_API_KEY w konfiguracji Convex");
-      }
-    } else {
-      if (!anthropicKey) {
-        throw new Error("Brak klucza ANTHROPIC_API_KEY w konfiguracji Convex");
-      }
+  } else {
+    if (!anthropicKey) {
+      throw new Error("Brak klucza ANTHROPIC_API_KEY w konfiguracji Convex");
     }
+  }
 
-    const token = await getGraphToken(tenantId, clientId, clientSecret);
-    const fileRes = await fetch(
-      `https://graph.microsoft.com/v1.0/drives/${sp.driveId}/items/${fileItemId}/content`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    if (!fileRes.ok) {
-      throw new Error(`Nie można pobrać pliku z SharePoint (${fileRes.status})`);
-    }
+  const token = await getGraphToken(tenantId, clientId, clientSecret);
+  const fileRes = await fetch(
+    `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${fileItemId}/content`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!fileRes.ok) {
+    throw new Error(`Nie można pobrać pliku z SharePoint (${fileRes.status})`);
+  }
 
-    const buffer = await fileRes.arrayBuffer();
-    if (buffer.byteLength > 10 * 1024 * 1024) {
-      throw new Error("Plik jest za duży do OCR (max 10 MB)");
-    }
-    const base64 = Buffer.from(buffer).toString("base64");
+  const buffer = await fileRes.arrayBuffer();
+  if (buffer.byteLength > 10 * 1024 * 1024) {
+    throw new Error("Plik jest za duży do OCR (max 10 MB)");
+  }
+  const base64 = Buffer.from(buffer).toString("base64");
 
-    const modelsToTry = [
-      "claude-sonnet-4-5-20250929",
-      "claude-sonnet-4-6",
-      "claude-haiku-4-5-20251001",
-      "claude-opus-4-5-20251101",
-      "claude-3-7-sonnet-20250219",
-      "claude-3-5-sonnet-20241022",
-    ];
+  const modelsToTry = [
+    "claude-sonnet-4-5-20250929",
+    "claude-sonnet-4-6",
+    "claude-haiku-4-5-20251001",
+    "claude-opus-4-5-20251101",
+    "claude-3-7-sonnet-20250219",
+    "claude-3-5-sonnet-20241022",
+  ];
 
-
-    const promptText = `Jesteś ekspertem od analizy ofert handlowych (stolarka aluminiowa, zadaszenia, pergole, osłony okienne, ogrodzenia, montaż).
+  const promptText = `Jesteś ekspertem od analizy ofert handlowych (stolarka aluminiowa, zadaszenia, pergole, osłony okienne, ogrodzenia, montaż).
 Twoim zadaniem jest wyodrębnić z dokumentu WSZYSTKIE pozycje oferty, niezależnie od tego, jak są przedstawione.
 
 GDZIE SZUKAĆ POZYCJI — dokument może mieć dowolną strukturę:
@@ -1015,206 +1012,235 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
 
 Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "cena_calosciowa_netto": null, "lakiernia": {"zaplanowana": null, "szczegoly": null}}`;
 
-    let rawText = "";
+  let rawText = "";
 
-    async function executeGeminiOcr(): Promise<string> {
-      if (!geminiKey) throw new Error("Brak klucza GEMINI_API_KEY w konfiguracji Convex");
-      const geminiModelsToTry = [
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
-        "gemini-1.5-pro",
-      ];
-      let geminiRes: Response | null = null;
-      let geminiErrText = "";
+  async function executeGeminiOcr(): Promise<string> {
+    if (!geminiKey) throw new Error("Brak klucza GEMINI_API_KEY w konfiguracji Convex");
+    const geminiModelsToTry = [
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+      "gemini-1.5-pro",
+    ];
+    let geminiRes: Response | null = null;
+    let geminiErrText = "";
 
-      for (const gModel of geminiModelsToTry) {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`;
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    inlineData: {
-                      mimeType: "application/pdf",
-                      data: base64,
-                    },
+    for (const gModel of geminiModelsToTry) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: "application/pdf",
+                    data: base64,
                   },
-                  {
-                    text: promptText,
-                  },
-                ],
-              },
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0,
-              maxOutputTokens: 16000,
+                },
+                {
+                  text: promptText,
+                },
+              ],
             },
-          }),
-        });
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0,
+            maxOutputTokens: 16000,
+          },
+        }),
+      });
 
+      if (res.ok) {
+        geminiRes = res;
+        break;
+      } else {
+        geminiErrText = await res.text();
+        if (res.status === 404 || geminiErrText.includes("NOT_FOUND")) {
+          console.warn(`Model Gemini ${gModel} niedostępny, próbuję kolejny...`);
+          continue;
+        }
+        break;
+      }
+    }
+
+    if (!geminiRes || !geminiRes.ok) {
+      if (geminiErrText.includes("API_KEY_INVALID") || geminiErrText.includes("API key not valid")) {
+        throw new Error("Klucz GEMINI_API_KEY w konfiguracji Convex jest nieprawidłowy.");
+      }
+      if (geminiErrText.includes("RESOURCE_EXHAUSTED") || geminiErrText.includes("quota")) {
+        throw new Error("Przekroczono limit zapytań (Quota / Credits) dla Gemini API.");
+      }
+      throw new Error(`Błąd API Gemini: ${geminiErrText.slice(0, 250)}`);
+    }
+
+    const geminiData = (await geminiRes.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ text?: string }>;
+        };
+      }>;
+    };
+
+    return geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  }
+
+  if (ocrProvider === "gemini") {
+    rawText = await executeGeminiOcr();
+  } else {
+    let anthropicRes: Response | null = null;
+    let lastErrorText = "";
+
+    async function tryModel(modelName: string): Promise<Response> {
+      return await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "x-api-key": anthropicKey!,
+          "anthropic-version": "2023-06-01",
+          "anthropic-beta": "pdfs-2024-09-25",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: modelName,
+          max_tokens: modelName.includes("3-5-sonnet") ? 8192 : 16000,
+          messages: [
+            {
+              role: "user",
+              content: [
+                {
+                  type: "document",
+                  source: {
+                    type: "base64",
+                    media_type: "application/pdf",
+                    data: base64,
+                  },
+                },
+                {
+                  type: "text",
+                  text: promptText,
+                },
+              ],
+            },
+          ],
+        }),
+      });
+    }
+
+    for (const model of modelsToTry) {
+      try {
+        const res = await tryModel(model);
         if (res.ok) {
-          geminiRes = res;
+          anthropicRes = res;
           break;
         } else {
-          geminiErrText = await res.text();
-          if (res.status === 404 || geminiErrText.includes("NOT_FOUND")) {
-            console.warn(`Model Gemini ${gModel} niedostępny, próbuję kolejny...`);
+          const text = await res.text();
+          lastErrorText = text;
+          console.warn(`[sharepoint] Anthropic model ${model} zwrócił status ${res.status}: ${text}`);
+
+          if (text.includes("credit balance is too low") || text.includes("insufficient_quota")) {
+            throw new Error("Brak środków (kredytów) na koncie Anthropic API. Doładuj saldo w panelu Anthropic (Plans & Billing).");
+          }
+          if (text.includes("invalid_api_key") || text.includes("authentication_error")) {
+            throw new Error("Klucz ANTHROPIC_API_KEY w konfiguracji Convex jest nieprawidłowy.");
+          }
+
+          if (res.status === 404 || text.includes("not_found_error")) {
             continue;
           }
           break;
         }
-      }
-
-      if (!geminiRes || !geminiRes.ok) {
-        if (geminiErrText.includes("API_KEY_INVALID") || geminiErrText.includes("API key not valid")) {
-          throw new Error("Klucz GEMINI_API_KEY w konfiguracji Convex jest nieprawidłowy.");
+      } catch (err: any) {
+        if (err.message && (err.message.includes("Brak środków") || err.message.includes("Klucz ANTHROPIC_API_KEY"))) {
+          throw err;
         }
-        if (geminiErrText.includes("RESOURCE_EXHAUSTED") || geminiErrText.includes("quota")) {
-          throw new Error("Przekroczono limit zapytań (Quota / Credits) dla Gemini API.");
-        }
-        throw new Error(`Błąd API Gemini: ${geminiErrText.slice(0, 250)}`);
+        console.warn(`Nie udało się połączyć z modelem ${model}:`, err);
       }
-
-      const geminiData = (await geminiRes.json()) as {
-        candidates?: Array<{
-          content?: {
-            parts?: Array<{ text?: string }>;
-          };
-        }>;
-      };
-
-      return geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     }
 
-    if (ocrProvider === "gemini") {
-      rawText = await executeGeminiOcr();
-    } else {
-      let anthropicRes: Response | null = null;
-      let lastErrorText = "";
-
-      async function tryModel(modelName: string): Promise<Response> {
-        return await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "x-api-key": anthropicKey!,
-            "anthropic-version": "2023-06-01",
-            "anthropic-beta": "pdfs-2024-09-25",
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: modelName,
-            max_tokens: modelName.includes("3-5-sonnet") ? 8192 : 16000,
-            messages: [
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "document",
-                    source: {
-                      type: "base64",
-                      media_type: "application/pdf",
-                      data: base64,
-                    },
-                  },
-                  {
-                    type: "text",
-                    text: promptText,
-                  },
-                ],
-              },
-            ],
-          }),
-        });
-      }
-
-      for (const model of modelsToTry) {
+    if (!anthropicRes || !anthropicRes.ok) {
+      if (geminiKey) {
+        console.warn("[sharepoint] Próba awaryjnego odczytu przez Gemini API...");
         try {
-          const res = await tryModel(model);
-          if (res.ok) {
-            anthropicRes = res;
-            break;
-          } else {
-            const text = await res.text();
-            lastErrorText = text;
-            console.warn(`[sharepoint] Anthropic model ${model} zwrócił status ${res.status}: ${text}`);
-
-            if (text.includes("credit balance is too low") || text.includes("insufficient_quota")) {
-              throw new Error("Brak środków (kredytów) na koncie Anthropic API. Doładuj saldo w panelu Anthropic (Plans & Billing).");
-            }
-            if (text.includes("invalid_api_key") || text.includes("authentication_error")) {
-              throw new Error("Klucz ANTHROPIC_API_KEY w konfiguracji Convex jest nieprawidłowy.");
-            }
-
-            if (res.status === 404 || text.includes("not_found_error")) {
-              continue;
-            }
-            break;
-          }
-        } catch (err: any) {
-          if (err.message && (err.message.includes("Brak środków") || err.message.includes("Klucz ANTHROPIC_API_KEY"))) {
-            throw err;
-          }
-          console.warn(`Nie udało się połączyć z modelem ${model}:`, err);
-        }
-      }
-
-      if (!anthropicRes || !anthropicRes.ok) {
-        if (geminiKey) {
-          console.warn("[sharepoint] Próba awaryjnego odczytu przez Gemini API...");
-          try {
-            rawText = await executeGeminiOcr();
-          } catch (geminiFallbackErr: any) {
-            throw new Error(`Błąd Anthropic API (${lastErrorText.slice(0, 150)}), a próba użycia Gemini API zwróciła: ${geminiFallbackErr.message}`);
-          }
-        } else {
-          let cleanReason = lastErrorText;
-          try {
-            const parsedErr = JSON.parse(lastErrorText);
-            if (parsedErr.error?.message) cleanReason = parsedErr.error.message;
-          } catch (_) {}
-
-          throw new Error(`Błąd API Anthropic: ${cleanReason || "Nie udało się połączyć z żadnym modelem Anthropic"}`);
+          rawText = await executeGeminiOcr();
+        } catch (geminiFallbackErr: any) {
+          throw new Error(`Błąd Anthropic API (${lastErrorText.slice(0, 150)}), a próba użycia Gemini API zwróciła: ${geminiFallbackErr.message}`);
         }
       } else {
-        const anthropicData = (await anthropicRes.json()) as {
-          content: Array<{ type: string; text: string }>;
-        };
-        rawText = anthropicData.content.find((c) => c.type === "text")?.text ?? "";
-      }
-    }
-
-    function cleanAndParseJson(raw: string): any {
-      try {
-        return JSON.parse(raw);
-      } catch {}
-
-      let cleaned = raw
-        .replace(/^```[a-z]*\s*/im, "")
-        .replace(/\s*```$/im, "")
-        .trim();
-      try {
-        return JSON.parse(cleaned);
-      } catch {}
-
-      const firstBrace = raw.indexOf("{");
-      const lastBrace = raw.lastIndexOf("}");
-      if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-        const substring = raw.slice(firstBrace, lastBrace + 1);
+        let cleanReason = lastErrorText;
         try {
-          return JSON.parse(substring);
-        } catch {}
-      }
+          const parsedErr = JSON.parse(lastErrorText);
+          if (parsedErr.error?.message) cleanReason = parsedErr.error.message;
+        } catch (_) {}
 
-      return { raw };
+        throw new Error(`Błąd API Anthropic: ${cleanReason || "Nie udało się połączyć z żadnym modelem Anthropic"}`);
+      }
+    } else {
+      const anthropicData = (await anthropicRes.json()) as {
+        content: Array<{ type: string; text: string }>;
+      };
+      rawText = anthropicData.content.find((c) => c.type === "text")?.text ?? "";
+    }
+  }
+
+  function cleanAndParseJson(raw: string): any {
+    try {
+      return JSON.parse(raw);
+    } catch {}
+
+    const cleaned = raw
+      .replace(/^```[a-z]*\s*/im, "")
+      .replace(/\s*```$/im, "")
+      .trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch {}
+
+    const firstBrace = raw.indexOf("{");
+    const lastBrace = raw.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+      const substring = raw.slice(firstBrace, lastBrace + 1);
+      try {
+        return JSON.parse(substring);
+      } catch {}
     }
 
-    const ocrJson = cleanAndParseJson(rawText) as Record<string, unknown> & RawOcrPayload;
+    return { raw };
+  }
+
+  const ocrJson = cleanAndParseJson(rawText) as Record<string, unknown> & RawOcrPayload;
+  const normalized = normalizeOcrItems(ocrJson, vatRate);
+  return {
+    ocrJson,
+    fileSize: buffer.byteLength,
+    ...normalized,
+  };
+}
+
+export const runOcrForFile = action({
+  args: {
+    quoteId: v.id("quotes"),
+    fileItemId: v.string(),
+    fileName: v.string(),
+  },
+  handler: async (ctx, { quoteId, fileItemId, fileName }): Promise<Record<string, unknown>> => {
+    const quote = (await ctx.runQuery(api.quotes.get, { id: quoteId })) as {
+      sharepoint?: { driveId?: string };
+      vatRate?: number;
+    } | null;
+    const sp = quote?.sharepoint;
+    if (!sp?.driveId) throw new Error("Brak folderu SharePoint dla tej wyceny");
+
+    const vatRate = quote?.vatRate ?? 23;
+    const { ocrJson, fileSize, items, valueNetto, valueVat, valueBrutto } =
+      await extractOfferItemsFromDriveFile(ctx, {
+        driveId: sp.driveId,
+        fileItemId,
+        vatRate,
+      });
 
     // Save raw OCR result (legacy table kept for backward compat)
     await ctx.runMutation(internal.quoteOcr._saveResult, {
@@ -1223,13 +1249,6 @@ Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "c
       fileName,
       ocrJson,
     });
-
-    // Build structured quoteVersion entry
-    const vatRate = quote?.vatRate ?? 23;
-    const { items, valueNetto, valueVat, valueBrutto } = normalizeOcrItems(
-      ocrJson,
-      vatRate,
-    );
 
     // Extract additional structured data if present
     const {
@@ -1243,7 +1262,7 @@ Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "c
       quoteId,
       fileItemId,
       fileName,
-      fileSize: buffer.byteLength,
+      fileSize,
       fileCreatedAt: Date.now(),
       valueNetto,
       valueVat,
@@ -1251,6 +1270,50 @@ Jeśli dokument nie zawiera żadnych pozycji oferty, zwróć: {"pozycje": [], "c
       vatRate,
       items,
       additionalData,
+    });
+
+    return { ...ocrJson, items, vatRate };
+  },
+});
+
+export const runOrderItemsOcrForFile = action({
+  args: {
+    orderId: v.id("orders"),
+    fileItemId: v.string(),
+    fileName: v.string(),
+  },
+  handler: async (ctx, { orderId, fileItemId, fileName }): Promise<Record<string, unknown>> => {
+    const order = (await ctx.runQuery(api.orders.get, { id: orderId })) as {
+      quoteId?: Id<"quotes">;
+      sharepoint?: { subfolderItemId?: string; driveId?: string };
+      vatRate?: number;
+    } | null;
+    if (!order) throw new Error("Zlecenie nie istnieje");
+
+    const quote = order.quoteId
+      ? ((await ctx.runQuery(api.quotes.get, { id: order.quoteId })) as {
+          sharepoint?: { subfolderItemId?: string; driveId?: string };
+          vatRate?: number;
+        } | null)
+      : null;
+
+    const hasQuoteSp = Boolean(quote?.sharepoint?.subfolderItemId && quote?.sharepoint?.driveId);
+    const driveId = hasQuoteSp ? quote?.sharepoint?.driveId : order.sharepoint?.driveId;
+    if (!driveId) throw new Error("Brak folderu SharePoint dla tego zlecenia");
+
+    const vatRate = order.vatRate ?? quote?.vatRate ?? 23;
+    const { ocrJson, items } = await extractOfferItemsFromDriveFile(ctx, {
+      driveId,
+      fileItemId,
+      vatRate,
+    });
+
+    await ctx.runMutation(internal.orderOcr._saveResult, {
+      orderId,
+      fileItemId,
+      fileName,
+      items,
+      ocrJson,
     });
 
     return { ...ocrJson, items, vatRate };

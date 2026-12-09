@@ -409,6 +409,26 @@ export default defineSchema({
     .index("by_quote", ["quoteId"])
     .index("by_quote_file", ["quoteId", "fileItemId"]),
 
+  orderOcrResults: defineTable({
+    orderId: v.id("orders"),
+    fileItemId: v.string(),
+    fileName: v.string(),
+    items: v.array(
+      v.object({
+        lp: v.number(),
+        description: v.string(),
+        quantity: v.union(v.number(), v.null()),
+        unit: v.optional(v.string()),
+        priceNetto: v.union(v.number(), v.null()),
+        valueNetto: v.union(v.number(), v.null()),
+      })
+    ),
+    ocrJson: v.any(),
+    processedAt: v.number(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_order_file", ["orderId", "fileItemId"]),
+
   quoteActivity: defineTable({
     quoteId: v.id("quotes"),
     type: v.string(),
