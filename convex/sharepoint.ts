@@ -1265,7 +1265,29 @@ async function resolveDriveForOrder(ctx: ActionCtx, orderId: Id<"orders">) {
     ? quote?.sharepoint?.subfolderItemId
     : order.sharepoint?.subfolderItemId;
 
-  return { order, quote, hasQuoteSp, driveId, subfolderItemId };
+  const spLocations: Array<{ driveId: string; subfolderItemId: string }> = [];
+  if (quote?.sharepoint?.driveId && quote?.sharepoint?.subfolderItemId) {
+    spLocations.push({
+      driveId: quote.sharepoint.driveId,
+      subfolderItemId: quote.sharepoint.subfolderItemId,
+    });
+  }
+  if (
+    order.sharepoint?.driveId &&
+    order.sharepoint?.subfolderItemId &&
+    !spLocations.some(
+      (loc) =>
+        loc.driveId === order.sharepoint?.driveId &&
+        loc.subfolderItemId === order.sharepoint?.subfolderItemId
+    )
+  ) {
+    spLocations.push({
+      driveId: order.sharepoint.driveId,
+      subfolderItemId: order.sharepoint.subfolderItemId,
+    });
+  }
+
+  return { order, quote, hasQuoteSp, driveId, subfolderItemId, spLocations };
 }
 
 export const runOcrForFile = action({
@@ -2563,8 +2585,17 @@ export const getOfferPdfForOrder = action({
     ctx,
     { orderId, fileId }
   ): Promise<{ base64: string; contentType: string }> => {
-    const { driveId } = await resolveDriveForOrder(ctx, orderId);
-    if (!driveId) throw new Error("Brak folderu SharePoint dla tego zlecenia");
+    const { driveId, spLocations } = await resolveDriveForOrder(ctx, orderId);
+    const candidateDriveIds = Array.from(
+      new Set(
+        [driveId, ...spLocations.map((loc) => loc.driveId)].filter(
+          (id): id is string => Boolean(id)
+        )
+      )
+    );
+    if (candidateDriveIds.length === 0) {
+      throw new Error("Brak folderu SharePoint dla tego zlecenia");
+    }
 
     const tenantId = process.env.MS_TENANT_ID;
     const clientId = process.env.MS_CLIENT_ID;
@@ -2574,12 +2605,23 @@ export const getOfferPdfForOrder = action({
     }
 
     const token = await getGraphToken(tenantId, clientId, clientSecret);
-    const res = await fetch(
-      `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${fileId}/content`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
+    let res: Response | null = null;
+    for (const candidateDriveId of candidateDriveIds) {
+      const attempt = await fetch(
+        `https://graph.microsoft.com/v1.0/drives/${candidateDriveId}/items/${fileId}/content`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (attempt.ok) {
+        res = attempt;
+        break;
+      }
+      res = attempt;
+      if (attempt.status !== 404) break;
+    }
 
-    if (!res.ok) throw new Error(`Nie można pobrać pliku PDF (${res.status})`);
+    if (!res || !res.ok) {
+      throw new Error(`Nie można pobrać pliku PDF (${res?.status ?? "unknown"})`);
+    }
 
     const buffer = await res.arrayBuffer();
     if (buffer.byteLength > 10 * 1024 * 1024) {
@@ -2602,7 +2644,7 @@ export const resolveOrderOfferPdfSources = action({
     hasSharepoint: boolean;
     files: Array<{ fileItemId: string; fileName: string; origin: string }>;
   }> => {
-    const { order, driveId, subfolderItemId } = await resolveDriveForOrder(ctx, orderId);
+    const { order, spLocations } = await resolveDriveForOrder(ctx, orderId);
     const seen = new Set<string>();
     const files: Array<{ fileItemId: string; fileName: string; origin: string }> = [];
 
@@ -2655,47 +2697,90 @@ export const resolveOrderOfferPdfSources = action({
       }
     }
 
-    if (files.length === 0 && driveId && subfolderItemId) {
+    // Always also check PDFs in linked SharePoint folders (Wycena + root) so multi-file folders aren't missed
+    if (spLocations.length > 0) {
       const tenantId = process.env.MS_TENANT_ID;
       const clientId = process.env.MS_CLIENT_ID;
       const clientSecret = process.env.MS_CLIENT_SECRET;
       if (tenantId && clientId && clientSecret) {
         const token = await getGraphToken(tenantId, clientId, clientSecret);
-        const listChildren = async (parentId: string) => {
-          const r = await fetch(
-            `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${parentId}/children?$select=id,name,file,folder`,
-            { headers: { Authorization: `Bearer ${token}` } },
-          );
-          if (!r.ok) return [] as Array<{ id: string; name: string; file?: { mimeType?: string }; folder?: unknown }>;
-          const d = (await r.json()) as {
-            value?: Array<{ id: string; name: string; file?: { mimeType?: string }; folder?: unknown }>;
+        for (const loc of spLocations) {
+          const listChildren = async (parentId: string) => {
+            const r = await fetch(
+              `https://graph.microsoft.com/v1.0/drives/${loc.driveId}/items/${parentId}/children?$select=id,name,file,folder`,
+              { headers: { Authorization: `Bearer ${token}` } },
+            );
+            if (!r.ok) return [] as Array<{ id: string; name: string; file?: { mimeType?: string }; folder?: unknown }>;
+            const d = (await r.json()) as {
+              value?: Array<{ id: string; name: string; file?: { mimeType?: string }; folder?: unknown }>;
+            };
+            return d.value ?? [];
           };
-          return d.value ?? [];
-        };
 
-        const rootEntries = await listChildren(subfolderItemId);
-        const wycenaDir = rootEntries.find(
-          (e) => Boolean(e.folder) && e.name.trim().toLowerCase() === "wycena"
-        );
-        const targetEntries = wycenaDir ? await listChildren(wycenaDir.id) : rootEntries;
-        for (const entry of targetEntries) {
-          if (entry.folder) continue;
-          const isPdf =
-            entry.name.toLowerCase().endsWith(".pdf") ||
-            entry.file?.mimeType?.toLowerCase() === "application/pdf";
-          if (isPdf) {
-            addCandidate(entry.id, entry.name, wycenaDir ? "quote_wycena" : "sharepoint_root");
+          const rootEntries = await listChildren(loc.subfolderItemId);
+          const wycenaDir = rootEntries.find(
+            (e) => Boolean(e.folder) && e.name.trim().toLowerCase() === "wycena"
+          );
+          const dirsToScan = wycenaDir ? [await listChildren(wycenaDir.id), rootEntries] : [rootEntries];
+          for (const entries of dirsToScan) {
+            for (const entry of entries) {
+              if (entry.folder) continue;
+              const isPdf =
+                entry.name.toLowerCase().endsWith(".pdf") ||
+                entry.file?.mimeType?.toLowerCase() === "application/pdf";
+              if (isPdf) {
+                addCandidate(entry.id, entry.name, wycenaDir ? "quote_wycena" : "sharepoint_root");
+              }
+            }
           }
         }
       }
     }
 
     return {
-      hasSharepoint: Boolean(driveId && subfolderItemId),
+      hasSharepoint: spLocations.length > 0,
       files,
     };
   },
 });
+
+function extractDrawingBboxFromRow(obj: Record<string, unknown>) {
+  const nested =
+    (obj.rysunek && typeof obj.rysunek === "object"
+      ? (obj.rysunek as Record<string, unknown>)
+      : null) ??
+    (obj.bbox && typeof obj.bbox === "object" && !Array.isArray(obj.bbox)
+      ? (obj.bbox as Record<string, unknown>)
+      : null);
+
+  const boxArr = Array.isArray(obj.box_2d)
+    ? obj.box_2d
+    : Array.isArray(obj.bbox)
+      ? obj.bbox
+      : nested && Array.isArray(nested.box_2d)
+        ? nested.box_2d
+        : null;
+
+  const strona = obj.strona ?? obj.page ?? nested?.strona ?? nested?.page;
+
+  if (boxArr && boxArr.length === 4) {
+    return parseDrawingMeta({
+      strona,
+      ymin: boxArr[0],
+      xmin: boxArr[1],
+      ymax: boxArr[2],
+      xmax: boxArr[3],
+    });
+  }
+
+  return parseDrawingMeta({
+    strona,
+    ymin: obj.ymin ?? nested?.ymin,
+    xmin: obj.xmin ?? nested?.xmin,
+    ymax: obj.ymax ?? nested?.ymax,
+    xmax: obj.xmax ?? nested?.xmax,
+  });
+}
 
 export const detectItemDrawingsFromPageImages = action({
   args: {
@@ -2734,17 +2819,18 @@ export const detectItemDrawingsFromPageImages = action({
     }
 
     const itemsListText = items
-      .map((it) => `Lp. ${it.lp}: ${it.description}`)
+      .map((it) => `item_id="ITEM_${it.lp}" -> ${it.description}`)
       .join("\n");
 
-    const promptText = `Otrzymujesz ponumerowane obrazy stron dokumentu ofertowego (stolarka aluminiowa / okna / drzwi / witryny / pergole) oraz listę pozycji z oferty.
+    const promptText = `Otrzymujesz ponumerowane obrazy stron dokumentu ofertowego (stolarka aluminiowa / okna / drzwi / witryny / pergole) oraz listę pozycji zlecenia.
 
 LISTA POZYCJI DO DOPASOWANIA:
 ${itemsListText}
 
 ZADANIE:
-Dla każdej pozycji z listy powyżej sprawdź, czy na którejkolwiek ze stron widnieje przypisany do niej RYSUNEK TECHNICZNY / SCHEMAT KONSTRUKCJI (szkic okna, drzwi, witryny wraz z wymiarami).
+Dla każdej pozycji z powyższej listy sprawdź, czy na którejkolwiek z załączonych stron widnieje przypisany do niej RYSUNEK TECHNICZNY / SCHEMAT KONSTRUKCJI (szkic okna, drzwi, witryny wraz z wymiarami).
 Zwróć współrzędne prostokąta wycinającego ten rysunek na właściwej stronie w skali znormalizowanej 0..1000:
+- "item_id": dokładnie identyfikator "ITEM_..." z listy powyżej (UWAGA: na PDF mogą być inne numery "Poz.", np. "Poz. 2" — zawsze zwróć item_id z listy powyżej!),
 - "strona": numer strony (zgodny z podanym opisem "Strona N"),
 - "ymin": górna krawędź rysunku (0..1000),
 - "xmin": lewa krawędź rysunku (0..1000),
@@ -2752,17 +2838,18 @@ Zwróć współrzędne prostokąta wycinającego ten rysunek na właściwej stro
 - "xmax": prawa krawędź rysunku (0..1000).
 
 BARDZO WAŻNE ZASADY:
-1. Prostokąt MUSI obejmować CAŁY rysunek konstrukcji razem z zewnętrznymi strzałkami i liczbami wymiarowymi (np. górny wymiar szerokości typu 2780 i prawe wymiary wysokości typu 850 / 880 / 30) oraz opisem szyby wewnątrz rysunku.
-2. NIE obejmuj sąsiedniego tekstu tabeli z ceną/opisem, jeśli znajduje się wyraźnie poza liniami wymiarowymi rysunku.
-3. Jeśli pozycja to usługa (np. montaż, transport, projekt) albo nie ma własnego rysunku na stronach — NIE dodawaj jej do tablicy "rysunki" (lub zwróć null).
-4. Zwróć TYLKO czysty JSON bez komentarzy:
+1. Dopasuj rysunek po wymiarach, systemie i opisie (np. PE78N B=2780 H=880 albo "B=2 780, H=880", SL1800 B=3020 H=2603).
+2. Prostokąt MUSI obejmować CAŁY rysunek konstrukcji razem z zewnętrznymi strzałkami i liczbami wymiarowymi (np. górny wymiar szerokości i prawe wymiary wysokości) oraz opisem szyby wewnątrz rysunku.
+3. Jeśli pozycja to usługa (np. montaż, transport) albo jej rysunku nie ma na pokazanych stronach — nie umieszczaj jej w "rysunki".
+4. Zwróć TYLKO czysty JSON (bez komentarzy ani markdown):
 {
   "rysunki": [
-    { "lp": 1, "strona": 1, "ymin": 120, "xmin": 50, "ymax": 420, "xmax": 520 }
+    { "item_id": "ITEM_1", "strona": 1, "ymin": 120, "xmin": 50, "ymax": 420, "xmax": 520 }
   ]
 }`;
 
     let rawText = "";
+    const providerErrors: string[] = [];
 
     if (geminiKey) {
       const parts: Array<Record<string, unknown>> = [];
@@ -2777,10 +2864,18 @@ BARDZO WAŻNE ZASADY:
       }
       parts.push({ text: promptText });
 
-      const geminiModels = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+      const geminiModels = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"];
       let geminiRes: Response | null = null;
       let geminiErr = "";
       for (const gModel of geminiModels) {
+        const genConfig: Record<string, unknown> = {
+          responseMimeType: "application/json",
+          temperature: 0,
+          maxOutputTokens: 8192,
+        };
+        if (gModel.includes("2.5")) {
+          genConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`,
           {
@@ -2788,11 +2883,7 @@ BARDZO WAŻNE ZASADY:
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ parts }],
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0,
-                maxOutputTokens: 8192,
-              },
+              generationConfig: genConfig,
             }),
           }
         );
@@ -2810,8 +2901,8 @@ BARDZO WAŻNE ZASADY:
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
         rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      } else if (!anthropicKey) {
-        throw new Error(`Błąd wykrywania rysunków Gemini: ${geminiErr.slice(0, 200)}`);
+      } else if (geminiErr) {
+        providerErrors.push(`Gemini: ${geminiErr.slice(0, 160)}`);
       }
     }
 
@@ -2830,31 +2921,80 @@ BARDZO WAŻNE ZASADY:
       }
       content.push({ type: "text", text: promptText });
 
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "x-api-key": anthropicKey,
-          "anthropic-version": "2023-06-01",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-5-20250929",
-          max_tokens: 4096,
-          messages: [{ role: "user", content }],
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`Błąd wykrywania rysunków Anthropic: ${errText.slice(0, 200)}`);
+      const anthropicModels = [
+        "claude-sonnet-4-5-20250929",
+        "claude-sonnet-4-6",
+        "claude-haiku-4-5-20251001",
+        "claude-3-7-sonnet-20250219",
+      ];
+      let anthropicRes: Response | null = null;
+      let lastAnthropicErr = "";
+
+      for (const aModel of anthropicModels) {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": anthropicKey,
+            "anthropic-version": "2023-06-01",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: aModel,
+            max_tokens: 4096,
+            messages: [{ role: "user", content }],
+          }),
+        });
+        if (res.ok) {
+          anthropicRes = res;
+          break;
+        }
+        lastAnthropicErr = await res.text();
+        if (res.status === 404 || lastAnthropicErr.includes("not_found_error")) continue;
+        break;
       }
-      const data = (await res.json()) as {
-        content: Array<{ type: string; text: string }>;
-      };
-      rawText = data.content.find((c) => c.type === "text")?.text ?? "";
+
+      if (anthropicRes?.ok) {
+        const data = (await anthropicRes.json()) as {
+          content: Array<{ type: string; text: string }>;
+        };
+        rawText = data.content.find((c) => c.type === "text")?.text ?? "";
+      } else if (lastAnthropicErr) {
+        providerErrors.push(`Anthropic: ${lastAnthropicErr.slice(0, 160)}`);
+      }
     }
 
-    const parsed = parseJsonFromLlmText(rawText);
-    const rawList = Array.isArray(parsed.rysunki) ? parsed.rysunki : [];
+    if (!rawText) {
+      throw new Error(
+        providerErrors.length > 0
+          ? providerErrors.join(" | ")
+          : "Model AI zwrócił pustą odpowiedź przy wykrywaniu rysunków."
+      );
+    }
+
+    let parsedRaw: unknown;
+    try {
+      const firstBracket = rawText.indexOf("[");
+      const firstBrace = rawText.indexOf("{");
+      if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+        const lastBracket = rawText.lastIndexOf("]");
+        parsedRaw = JSON.parse(rawText.slice(firstBracket, lastBracket + 1));
+      } else {
+        parsedRaw = parseJsonFromLlmText(rawText);
+      }
+    } catch {
+      parsedRaw = parseJsonFromLlmText(rawText);
+    }
+
+    const rawList: unknown[] = Array.isArray(parsedRaw)
+      ? parsedRaw
+      : parsedRaw && typeof parsedRaw === "object"
+        ? (Array.isArray((parsedRaw as Record<string, unknown>).rysunki)
+            ? ((parsedRaw as Record<string, unknown>).rysunki as unknown[])
+            : Array.isArray((parsedRaw as Record<string, unknown>).drawings)
+              ? ((parsedRaw as Record<string, unknown>).drawings as unknown[])
+              : [])
+        : [];
+
     const validLps = new Set(items.map((it) => it.lp));
     const validPages = new Set(pageImages.map((p) => p.page));
 
@@ -2868,16 +3008,17 @@ BARDZO WAŻNE ZASADY:
     for (const row of rawList) {
       if (!row || typeof row !== "object") continue;
       const obj = row as Record<string, unknown>;
-      const lp = typeof obj.lp === "number" ? obj.lp : Number(obj.lp);
-      if (!Number.isFinite(lp) || !validLps.has(lp) || seenLp.has(lp)) continue;
 
-      const meta = parseDrawingMeta({
-        strona: obj.strona,
-        ymin: obj.ymin,
-        xmin: obj.xmin,
-        ymax: obj.ymax,
-        xmax: obj.xmax,
-      });
+      let lp: number | null = null;
+      if (typeof obj.item_id === "string") {
+        const m = obj.item_id.match(/(\d+)/);
+        if (m) lp = Number(m[1]);
+      } else if (obj.lp !== undefined) {
+        lp = typeof obj.lp === "number" ? obj.lp : Number(obj.lp);
+      }
+      if (lp === null || !Number.isFinite(lp) || !validLps.has(lp) || seenLp.has(lp)) continue;
+
+      const meta = extractDrawingBboxFromRow(obj);
       if (!meta.drawingPage || !meta.drawingBbox || !validPages.has(meta.drawingPage)) continue;
 
       seenLp.add(lp);

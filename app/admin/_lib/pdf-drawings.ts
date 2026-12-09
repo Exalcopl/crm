@@ -35,10 +35,7 @@ export async function renderPdfPagesForDrawings(
   pageFilter?: Set<number>,
 ): Promise<RenderedPdfPage[]> {
   const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
-    import.meta.url,
-  ).toString();
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
   const pdfDoc = await pdfjs.getDocument({ data: pdfBytes.slice() }).promise;
   const pages: RenderedPdfPage[] = [];
@@ -64,7 +61,7 @@ export async function renderPdfPagesForDrawings(
       await page.render({ canvas, viewport }).promise;
 
       // Downscaled JPEG for fast vision box detection
-      const maxDetectWidth = 960;
+      const maxDetectWidth = 860;
       const ratio = canvas.width > maxDetectWidth ? maxDetectWidth / canvas.width : 1;
       const detectCanvas = document.createElement("canvas");
       detectCanvas.width = Math.max(1, Math.floor(canvas.width * ratio));
@@ -75,7 +72,7 @@ export async function renderPdfPagesForDrawings(
         dCtx.fillStyle = "#ffffff";
         dCtx.fillRect(0, 0, detectCanvas.width, detectCanvas.height);
         dCtx.drawImage(canvas, 0, 0, detectCanvas.width, detectCanvas.height);
-        const dataUrl = detectCanvas.toDataURL("image/jpeg", 0.75);
+        const dataUrl = detectCanvas.toDataURL("image/jpeg", 0.7);
         imageBase64 = dataUrl.split(",")[1] ?? "";
       }
       detectCanvas.width = 0;
@@ -295,9 +292,10 @@ export async function extractAndUploadDrawingsFromPdf(params: {
       { drawingPage: number; drawingBbox: DrawingBbox }
     >();
 
+    const detectErrors: string[] = [];
     if (!params.skipVisionDetection) {
-      // Batch pages in chunks of 6 to stay cleanly inside action payload limits
-      const chunkSize = 6;
+      // Batch 2 pages at a time so each payload stays compact (~200 KB)
+      const chunkSize = 2;
       const detectItems = params.items.map((it) => ({
         lp: it.lp,
         description: it.description,
@@ -323,6 +321,8 @@ export async function extractAndUploadDrawingsFromPdf(params: {
             }
           }
         } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          detectErrors.push(msg);
           console.warn("[pdf-drawings] Błąd precyzyjnej detekcji na obrazach stron:", err);
         }
       }
@@ -336,6 +336,10 @@ export async function extractAndUploadDrawingsFromPdf(params: {
           drawingBbox: item.drawingBbox,
         });
       }
+    }
+
+    if (detectedByLp.size === 0 && detectErrors.length > 0) {
+      throw new Error(detectErrors[0]);
     }
 
     const pageMap = new Map(renderedPages.map((p) => [p.page, p]));

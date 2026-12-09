@@ -336,6 +336,7 @@ export function StageProductionDrawer({
 
       const matchedLps = new Set<number>();
       let totalUploaded = 0;
+      const fileErrors: string[] = [];
 
       for (const file of resolved.files) {
         const remainingItems = allOrderItems.filter((it) => !matchedLps.has(it.lp));
@@ -359,6 +360,15 @@ export function StageProductionDrawer({
             totalUploaded += uploaded.length;
           }
         } catch (fileErr) {
+          const rawMsg =
+            fileErr instanceof Error ? fileErr.message : String(fileErr);
+          const cleanMsg = rawMsg
+            .replace(/^\[CONVEX [^\]]+\]\s*/i, "")
+            .replace(/^\[Request ID: [^\]]+\]\s*/i, "")
+            .replace(/^Server Error Called by client\s*/i, "")
+            .replace(/^Uncaught Error:\s*/i, "")
+            .trim();
+          fileErrors.push(`${file.fileName}: ${cleanMsg}`);
           console.warn(
             `[stage-production-drawer] Błąd pobierania rysunków z pliku ${file.fileName}:`,
             fileErr,
@@ -368,8 +378,13 @@ export function StageProductionDrawer({
 
       if (totalUploaded > 0) {
         toast.success(`Pobrano i zapisano rysunki dla ${totalUploaded} pozycji.`);
+      } else if (fileErrors.length > 0) {
+        toast.error(`Błąd analizy rysunków (${fileErrors[0]})`);
       } else {
-        toast.warning("Nie znaleziono nowych rysunków technicznych w plikach PDF oferty.");
+        const checkedNames = resolved.files.map((f) => f.fileName).join(", ");
+        toast.warning(
+          `Nie wykryto rysunków technicznych pasujących do pozycji (sprawdzono: ${checkedNames}).`,
+        );
       }
     } catch (err) {
       toast.error(
