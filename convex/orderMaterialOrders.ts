@@ -702,6 +702,22 @@ export type DashboardLinkedStageSummary = DashboardStageBrief & {
   pendingItemsCount: number;
 };
 
+export type DashboardMaterialOrderItem = {
+  lp: number;
+  description?: string;
+  glassPosition?: string;
+  widthMm?: number;
+  heightMm?: number;
+  quantity: number;
+  unit?: string;
+  pickedUp: boolean;
+  pickedQuantity: number;
+  pickupStatus: MaterialOrderPickupStatus;
+  stage?: DashboardStageBrief;
+  timingDate?: string;
+  timingKind?: DashboardTimingKind;
+};
+
 function resolveDashboardTimingTarget(opts: {
   productionDate?: string;
   hasAssembly: boolean;
@@ -868,6 +884,63 @@ export async function listForDashboardCore(ctx: QueryCtx) {
             (a, b) => a.order - b.order
           );
 
+          const dashboardItems: DashboardMaterialOrderItem[] = [...mo.items]
+            .sort((a, b) => a.lp - b.lp)
+            .map((it) => {
+              const qty = it.quantity > 0 ? it.quantity : 1;
+              const itemPicked = mo.pickedUp || it.pickedUp;
+              const pickedQty = itemPicked
+                ? qty
+                : Math.min(qty, Math.max(0, it.pickedUpQuantity ?? 0));
+              const itemPickupStatus: MaterialOrderPickupStatus =
+                itemPicked || pickedQty >= qty
+                  ? "odebrane"
+                  : pickedQty > 0
+                    ? "czesciowo"
+                    : "oczekuje";
+
+              const assigned = stageByItemKey.get(`${mo._id}:${it.lp}`);
+              const stageBrief: DashboardStageBrief | undefined = assigned
+                ? {
+                    _id: assigned._id,
+                    name: assigned.name,
+                    color: assigned.color,
+                    ...(assigned.productionStartDate
+                      ? { productionStartDate: assigned.productionStartDate }
+                      : {}),
+                    ...(assigned.deliveryDate
+                      ? { deliveryDate: assigned.deliveryDate }
+                      : {}),
+                    ...(assigned.targetKind
+                      ? { timingKind: assigned.targetKind }
+                      : {}),
+                  }
+                : undefined;
+
+              const timingDate = assigned
+                ? assigned.targetDate
+                : unassignedOrderFallback?.date;
+              const timingKind = assigned
+                ? assigned.targetKind
+                : unassignedOrderFallback?.kind;
+
+              return {
+                lp: it.lp,
+                ...(it.description ? { description: it.description } : {}),
+                ...(it.glassPosition ? { glassPosition: it.glassPosition } : {}),
+                ...(it.widthMm !== undefined ? { widthMm: it.widthMm } : {}),
+                ...(it.heightMm !== undefined ? { heightMm: it.heightMm } : {}),
+                quantity: it.quantity,
+                ...(it.unit ? { unit: it.unit } : {}),
+                pickedUp: itemPickupStatus === "odebrane",
+                pickedQuantity: round2(pickedQty),
+                pickupStatus: itemPickupStatus,
+                ...(stageBrief ? { stage: stageBrief } : {}),
+                ...(timingDate ? { timingDate } : {}),
+                ...(timingKind ? { timingKind } : {}),
+              };
+            });
+
           const activeItems =
             mo.items.length === 0
               ? []
@@ -948,6 +1021,7 @@ export async function listForDashboardCore(ctx: QueryCtx) {
             totalItemsCount: receipt.totalItemsCount,
             priceTotal: mo.totals.priceTotal,
             positionsCount: mo.totals.positionsCount,
+            items: dashboardItems,
             linkedStages,
             nearestProductionStartDate: moNearestProductionStartDate,
             nearestTimingKind: moNearestTimingKind,

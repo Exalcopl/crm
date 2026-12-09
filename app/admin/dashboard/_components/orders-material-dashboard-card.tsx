@@ -385,6 +385,7 @@ export function OrdersMaterialDashboardCard() {
     api.orderMaterialOrders.updateExpectedPickupDate
   );
   const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
+  const toggleItemPickedUpMut = useMutation(api.orderMaterialOrders.toggleItemPickedUp);
 
   const [pickupFilter, setPickupFilter] = useState<PickupFilter>("pending");
   const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
@@ -498,6 +499,27 @@ export function OrdersMaterialDashboardCard() {
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd aktualizacji odbioru");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleItemPickedUp(
+    matOrderId: Id<"orderMaterialOrders">,
+    lp: number,
+    currentlyPicked: boolean
+  ) {
+    const key = `${matOrderId}:${lp}`;
+    setBusyId(key);
+    try {
+      await toggleItemPickedUpMut({ id: matOrderId, lp });
+      toast.success(
+        currentlyPicked
+          ? `Cofnięto odbiór pozycji Lp. ${lp}`
+          : `Odebrano pozycję Lp. ${lp}`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji pozycji");
     } finally {
       setBusyId(null);
     }
@@ -722,14 +744,46 @@ export function OrdersMaterialDashboardCard() {
               (a, b) => a.order - b.order
             );
 
-            const prodMeta = getProductionBadgeMeta(
-              effectiveGroupProdDate,
-              group.hasStages,
-              isVisibleGroupDone,
-              effectiveGroupProdStage,
-              mergedGroupStages,
-              effectiveGroupTimingKind
-            );
+            const groupStageBadges = (() => {
+              if (mergedGroupStages.length > 0) {
+                const relevantStages = isVisibleGroupDone
+                  ? mergedGroupStages
+                  : mergedGroupStages.filter((s) => s.pendingItemsCount > 0);
+                const list = relevantStages.length > 0 ? relevantStages : mergedGroupStages;
+                return [...list]
+                  .sort((a, b) => {
+                    const aKind: DashboardTimingKind = a.timingKind ?? "production";
+                    const bKind: DashboardTimingKind = b.timingKind ?? "production";
+                    const aDate = aKind === "delivery" ? a.deliveryDate : a.productionStartDate;
+                    const bDate = bKind === "delivery" ? b.deliveryDate : b.productionStartDate;
+                    if (Boolean(aDate) !== Boolean(bDate)) return aDate ? -1 : 1;
+                    if (aDate && bDate && aDate !== bDate) return aDate.localeCompare(bDate);
+                    return a.order - b.order;
+                  })
+                  .map((ls) => {
+                    const lsKind: DashboardTimingKind = ls.timingKind ?? "production";
+                    const lsDate = lsKind === "delivery" ? ls.deliveryDate : ls.productionStartDate;
+                    return getProductionBadgeMeta(
+                      lsDate,
+                      group.hasStages,
+                      isVisibleGroupDone,
+                      ls,
+                      undefined,
+                      lsKind
+                    );
+                  })
+                  .filter((m): m is NonNullable<typeof m> => Boolean(m));
+              }
+              const fallbackMeta = getProductionBadgeMeta(
+                effectiveGroupProdDate,
+                group.hasStages,
+                isVisibleGroupDone,
+                effectiveGroupProdStage,
+                mergedGroupStages,
+                effectiveGroupTimingKind
+              );
+              return fallbackMeta ? [fallbackMeta] : [];
+            })();
 
             const earliestPickupTone = group.earliestPendingPickupDate
               ? getPickupDateTone(group.earliestPendingPickupDate, false)
@@ -863,7 +917,12 @@ export function OrdersMaterialDashboardCard() {
                       </span>
                     )}
 
-                    {prodMeta && <ProductionTimingBadge meta={prodMeta} />}
+                    {groupStageBadges.map((badge, idx) => (
+                      <ProductionTimingBadge
+                        key={`${badge.stage?.name ?? "fallback"}-${idx}`}
+                        meta={badge}
+                      />
+                    ))}
 
                     <div
                       title={`Odebrane zamówienia: ${group.pickedOrdersCount} z ${group.totalOrdersCount} (${progressPct}%)`}
@@ -1049,54 +1108,11 @@ export function OrdersMaterialDashboardCard() {
                                   >
                                     {mo.orderNumber}
                                   </span>
-                                  {mo.linkedStages && mo.linkedStages.length > 1 && (
-                                    <>
-                                      <span style={{ opacity: 0.35 }}>·</span>
-                                      {mo.linkedStages.map((ls) => {
-                                        const lsKind: DashboardTimingKind = ls.timingKind ?? "production";
-                                        const lsDate =
-                                          lsKind === "delivery"
-                                            ? ls.deliveryDate
-                                            : ls.productionStartDate;
-                                        return (
-                                        <span
-                                          key={ls._id}
-                                          title={
-                                            lsDate
-                                              ? `${ls.name} · ${lsKind === "delivery" ? "odb." : "prod."} ${formatFullDatePl(lsDate)} (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
-                                              : `${ls.name} · brak daty prod./odb. (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
-                                          }
-                                          style={{
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: 4,
-                                            padding: "0 6px",
-                                            borderRadius: 999,
-                                            border: "1px solid rgba(255, 255, 255, 0.09)",
-                                            fontSize: 10,
-                                            color: "#c9d1d9",
-                                            whiteSpace: "nowrap",
-                                          }}
-                                        >
-                                          <span
-                                            style={{
-                                              width: 5,
-                                              height: 5,
-                                              borderRadius: "50%",
-                                              background: ls.color,
-                                            }}
-                                          />
-                                          {ls.name}
-                                        </span>
-                                        );
-                                      })}
-                                    </>
-                                  )}
                                 </div>
                               </div>
                             </div>
 
-                            {/* Right Controls: 0) Stage Production Timing, 1) Expected Pickup Date, 2) Pickup Status + Action */}
+                            {/* Right Controls: 0) Stage Production Timing (when no item rows), 1) Expected Pickup Date, 2) Pickup Status + Action */}
                             <div
                               style={{
                                 display: "flex",
@@ -1106,7 +1122,11 @@ export function OrdersMaterialDashboardCard() {
                                 flexShrink: 0,
                               }}
                             >
-                              {moProdMeta && <ProductionTimingBadge meta={moProdMeta} />}
+                              {moProdMeta &&
+                                (!(mo.items && mo.items.length > 0) ||
+                                  (mo.linkedStages?.length ?? 0) === 0) && (
+                                  <ProductionTimingBadge meta={moProdMeta} />
+                                )}
 
                               {/* 1. Przewidywana data odbioru */}
                               <button
@@ -1249,6 +1269,221 @@ export function OrdersMaterialDashboardCard() {
                               )}
                             </div>
                           </div>
+
+                          {/* Pozycje zamówienia (Lp., wymiary/opis, ilość, powiązany etap + timing, odbiór pozycji) */}
+                          {mo.items && mo.items.length > 0 && (
+                            <div
+                              style={{
+                                borderTop: "1px solid rgba(255, 255, 255, 0.04)",
+                                background: "rgba(0, 0, 0, 0.14)",
+                                padding: "4px 16px 6px 38px",
+                                display: "flex",
+                                flexDirection: "column",
+                              }}
+                            >
+                              {mo.items.map((it, itIdx) => {
+                                const isItemDone = it.pickupStatus === "odebrane";
+                                const isItemBusy = busyId === `${mo._id}:${it.lp}`;
+                                const dims =
+                                  it.widthMm !== undefined && it.heightMm !== undefined
+                                    ? `${it.widthMm} × ${it.heightMm} mm`
+                                    : null;
+                                const primaryLabel =
+                                  it.description ||
+                                  dims ||
+                                  it.glassPosition ||
+                                  "Pozycja";
+                                const secondaryDims =
+                                  it.description && dims ? dims : null;
+                                const itemBadge = it.stage
+                                  ? getProductionBadgeMeta(
+                                      it.timingDate,
+                                      group.hasStages,
+                                      isItemDone,
+                                      it.stage,
+                                      undefined,
+                                      it.timingKind ?? "production"
+                                    )
+                                  : null;
+
+                                return (
+                                  <div
+                                    key={`${mo._id}-item-${it.lp}`}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "space-between",
+                                      gap: 10,
+                                      padding: "5px 0",
+                                      borderTop:
+                                        itIdx === 0
+                                          ? "none"
+                                          : "1px solid rgba(255, 255, 255, 0.035)",
+                                      flexWrap: "wrap",
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 8,
+                                        minWidth: 180,
+                                        flex: "1 1 220px",
+                                      }}
+                                    >
+                                      <span
+                                        style={{
+                                          fontFamily: "var(--mono)",
+                                          fontSize: 10.5,
+                                          color: "#6e7681",
+                                          minWidth: 34,
+                                          flexShrink: 0,
+                                        }}
+                                      >
+                                        Lp. {it.lp}
+                                      </span>
+                                      <span
+                                        style={{
+                                          fontSize: 11.5,
+                                          color: isItemDone ? "#8b949e" : "#e6edf3",
+                                          textDecoration: isItemDone
+                                            ? "line-through"
+                                            : "none",
+                                        }}
+                                      >
+                                        {primaryLabel}
+                                      </span>
+                                      {secondaryDims && (
+                                        <span
+                                          style={{
+                                            fontFamily: "var(--mono)",
+                                            fontSize: 11,
+                                            color: "#8b949e",
+                                          }}
+                                        >
+                                          {secondaryDims}
+                                        </span>
+                                      )}
+                                      {it.glassPosition &&
+                                        it.glassPosition !== primaryLabel && (
+                                          <span
+                                            style={{
+                                              fontFamily: "var(--mono)",
+                                              fontSize: 10.5,
+                                              color: "#6e7681",
+                                            }}
+                                          >
+                                            {it.glassPosition}
+                                          </span>
+                                        )}
+                                    </div>
+
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 8,
+                                        flexShrink: 0,
+                                        flexWrap: "wrap",
+                                      }}
+                                    >
+                                      <span
+                                        style={{
+                                          fontFamily: "var(--mono)",
+                                          fontSize: 11,
+                                          color: "#8b949e",
+                                          minWidth: 46,
+                                          textAlign: "right",
+                                        }}
+                                      >
+                                        {it.quantity} {it.unit || "szt."}
+                                      </span>
+
+                                      {itemBadge ? (
+                                        <ProductionTimingBadge meta={itemBadge} />
+                                      ) : (
+                                        <span
+                                          title="Pozycja nie jest jeszcze powiązana z żadnym etapem produkcji"
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 4,
+                                            padding: "2px 8px",
+                                            borderRadius: 6,
+                                            fontSize: 10.5,
+                                            color: "#6e7681",
+                                            background: "rgba(255, 255, 255, 0.025)",
+                                            border: "1px solid rgba(255, 255, 255, 0.07)",
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          Nieprzypisane
+                                        </span>
+                                      )}
+
+                                      <button
+                                        type="button"
+                                        disabled={isItemBusy || isBusy}
+                                        onClick={() =>
+                                          void handleToggleItemPickedUp(
+                                            mo._id,
+                                            it.lp,
+                                            isItemDone
+                                          )
+                                        }
+                                        title={
+                                          isItemDone
+                                            ? `Cofnij odbiór pozycji Lp. ${it.lp}`
+                                            : `Oznacz pozycję Lp. ${it.lp} jako odebraną`
+                                        }
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 4,
+                                          padding: "2px 8px",
+                                          borderRadius: 5,
+                                          border: isItemDone
+                                            ? "1px solid rgba(52, 211, 153, 0.34)"
+                                            : it.pickupStatus === "czesciowo"
+                                              ? "1px solid rgba(251, 191, 36, 0.36)"
+                                              : "1px solid rgba(255, 255, 255, 0.1)",
+                                          background: isItemDone
+                                            ? "rgba(16, 185, 129, 0.13)"
+                                            : it.pickupStatus === "czesciowo"
+                                              ? "rgba(245, 158, 11, 0.14)"
+                                              : "rgba(255, 255, 255, 0.03)",
+                                          color: isItemDone
+                                            ? "#34d399"
+                                            : it.pickupStatus === "czesciowo"
+                                              ? "#fbbf24"
+                                              : "#c9d1d9",
+                                          fontSize: 10.5,
+                                          fontWeight: 600,
+                                          cursor:
+                                            isItemBusy || isBusy
+                                              ? "not-allowed"
+                                              : "pointer",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        <Check
+                                          size={10}
+                                          style={{ opacity: isItemDone ? 1 : 0.45 }}
+                                        />
+                                        <span>
+                                          {isItemDone
+                                            ? "Odebrano"
+                                            : it.pickupStatus === "czesciowo"
+                                              ? `${it.pickedQuantity}/${it.quantity}`
+                                              : "Odbierz"}
+                                        </span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
 
                           {/* Inline Expected Pickup Date Editor */}
                           {isEditingDate && (

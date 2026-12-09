@@ -403,26 +403,35 @@ export const verifyOrderMaterialOrders = mutation({
           );
           const dashSplitBothPending = await listForDashboardCore(ctx);
           const grpSplitPending = dashSplitBothPending.find((g) => g._id === orderId);
+          const splitItems = grpSplitPending?.materialOrders[0]?.items ?? [];
           if (
             !grpSplitPending ||
             grpSplitPending.nearestProductionStartDate !== "2026-12-11" ||
             grpSplitPending.nearestProductionStage?.name !== "ETAP 1" ||
-            grpSplitPending.materialOrders[0]?.linkedStages.length !== 2
+            grpSplitPending.materialOrders[0]?.linkedStages.length !== 2 ||
+            splitItems.length !== 2 ||
+            splitItems[0]?.stage?.name !== "ETAP 1" ||
+            splitItems[0]?.timingDate !== "2026-12-11" ||
+            splitItems[1]?.stage?.name !== "ETAP 2" ||
+            splitItems[1]?.timingDate !== "2026-12-24"
           ) {
             throw new Error(
-              "7d-2a: Gdy obie pozycje z różnych etapów są nieodebrane, powinien decydować wcześniejszy ETAP 1."
+              "7d-2a: Gdy obie pozycje z różnych etapów są nieodebrane, powinien decydować wcześniejszy ETAP 1 i każda pozycja powinna zwracać swój etap."
             );
           }
 
           await toggleItemPickedUpCore(ctx, { id: manualId, lp: 1 });
           const dashAfterLp1Picked = await listForDashboardCore(ctx);
           const grpAfterLp1Picked = dashAfterLp1Picked.find((g) => g._id === orderId);
+          const afterItems = grpAfterLp1Picked?.materialOrders[0]?.items ?? [];
           if (
             !grpAfterLp1Picked ||
             grpAfterLp1Picked.nearestProductionStartDate !== "2026-12-24" ||
             grpAfterLp1Picked.nearestProductionStage?.name !== "ETAP 2" ||
             grpAfterLp1Picked.materialOrders[0]?.nearestProductionStartDate !== "2026-12-24" ||
-            grpAfterLp1Picked.materialOrders[0]?.nearestProductionStage?.name !== "ETAP 2"
+            grpAfterLp1Picked.materialOrders[0]?.nearestProductionStage?.name !== "ETAP 2" ||
+            afterItems[0]?.pickupStatus !== "odebrane" ||
+            afterItems[1]?.pickupStatus !== "oczekuje"
           ) {
             throw new Error(
               "7d-2b: Po odebraniu pozycji z ETAP 1 timing powinien przesunąć się na oczekujący ETAP 2."
