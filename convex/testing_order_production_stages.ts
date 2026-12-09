@@ -12,6 +12,8 @@ import {
   moveItemsToStageCore,
   reorderOrderProductionStagesCore,
   removeOrderProductionStageCore,
+  toggleProducedItemCore,
+  setAllProducedCore,
 } from "./orderProductionStages";
 import { removeOrderItemCore } from "./orders";
 
@@ -251,7 +253,92 @@ export const _runOrderProductionStagesTest = internalMutation({
       await removeOrderProductionStageCore(ctx, { id: auto2Id }, userId);
       await removeOrderProductionStageCore(ctx, { id: auto3Id }, userId);
 
-      return { ok: true, autoNamingVerified: true };
+      // 8. Verification of per-stage producedItemLps tracking & syncing
+      const prodStageAId = await createOrderProductionStageCore(
+        ctx,
+        { orderId, name: "ETAP PROD A", itemLps: [1, 2] },
+        userId
+      );
+      const prodStageBId = await createOrderProductionStageCore(
+        ctx,
+        { orderId, name: "ETAP PROD B", itemLps: [] },
+        userId
+      );
+
+      await toggleProducedItemCore(ctx, { id: prodStageAId, lp: 1, produced: true }, userId);
+      let prodStageA = await ctx.db.get(prodStageAId);
+      if (JSON.stringify(prodStageA?.producedItemLps) !== "[1]") {
+        throw new Error(
+          `Expected producedItemLps [1] after toggle true, got ${JSON.stringify(prodStageA?.producedItemLps)}`
+        );
+      }
+
+      let threwOnMissingLp = false;
+      try {
+        await toggleProducedItemCore(ctx, { id: prodStageAId, lp: 99, produced: true }, userId);
+      } catch {
+        threwOnMissingLp = true;
+      }
+      if (!threwOnMissingLp) {
+        throw new Error("toggleProducedItemCore should reject lp not assigned to stage");
+      }
+
+      await toggleProducedItemCore(ctx, { id: prodStageAId, lp: 1, produced: false }, userId);
+      prodStageA = await ctx.db.get(prodStageAId);
+      if ((prodStageA?.producedItemLps?.length ?? 0) !== 0) {
+        throw new Error(
+          `Expected empty producedItemLps after uncheck, got ${JSON.stringify(prodStageA?.producedItemLps)}`
+        );
+      }
+
+      await setAllProducedCore(ctx, { id: prodStageAId, produced: true }, userId);
+      prodStageA = await ctx.db.get(prodStageAId);
+      if (JSON.stringify(prodStageA?.producedItemLps) !== "[1,2]") {
+        throw new Error(
+          `Expected producedItemLps [1,2] after setAllProduced(true), got ${JSON.stringify(prodStageA?.producedItemLps)}`
+        );
+      }
+
+      // Moving item 1 to prodStageB removes it from prodStageA.itemLps and prodStageA.producedItemLps
+      await moveItemsToStageCore(
+        ctx,
+        { orderId, targetStageId: prodStageBId, itemLps: [1] },
+        userId
+      );
+      prodStageA = await ctx.db.get(prodStageAId);
+      if (
+        JSON.stringify(prodStageA?.itemLps) !== "[2]" ||
+        JSON.stringify(prodStageA?.producedItemLps) !== "[2]"
+      ) {
+        throw new Error(
+          `Expected prodStageA itemLps=[2] and producedItemLps=[2] after move, got items=${JSON.stringify(prodStageA?.itemLps)}, produced=${JSON.stringify(prodStageA?.producedItemLps)}`
+        );
+      }
+
+      // Removing order item lp=1 shifts lp=2 -> 1 in both itemLps and producedItemLps
+      await removeOrderItemCore(ctx, { id: orderId, lp: 1 }, userId);
+      prodStageA = await ctx.db.get(prodStageAId);
+      if (
+        JSON.stringify(prodStageA?.itemLps) !== "[1]" ||
+        JSON.stringify(prodStageA?.producedItemLps) !== "[1]"
+      ) {
+        throw new Error(
+          `Expected prodStageA remapped itemLps=[1] and producedItemLps=[1], got items=${JSON.stringify(prodStageA?.itemLps)}, produced=${JSON.stringify(prodStageA?.producedItemLps)}`
+        );
+      }
+
+      await setAllProducedCore(ctx, { id: prodStageAId, produced: false }, userId);
+      prodStageA = await ctx.db.get(prodStageAId);
+      if ((prodStageA?.producedItemLps?.length ?? 0) !== 0) {
+        throw new Error(
+          `Expected empty producedItemLps after setAllProduced(false), got ${JSON.stringify(prodStageA?.producedItemLps)}`
+        );
+      }
+
+      await removeOrderProductionStageCore(ctx, { id: prodStageAId }, userId);
+      await removeOrderProductionStageCore(ctx, { id: prodStageBId }, userId);
+
+      return { ok: true, autoNamingVerified: true, producedTrackingVerified: true };
     } finally {
       const stages = await ctx.db
         .query("orderProductionStages")
@@ -278,7 +365,9 @@ export const _runOrderProductionStagesTest = internalMutation({
 
 export const runVerification = internalAction({
   args: {},
-  handler: async (ctx): Promise<{ ok: boolean; autoNamingVerified?: boolean }> => {
+  handler: async (
+    ctx
+  ): Promise<{ ok: boolean; autoNamingVerified?: boolean; producedTrackingVerified?: boolean }> => {
     const tag = `${Date.now()}`;
     return await ctx.runMutation(
       internal.testing_order_production_stages._runOrderProductionStagesTest,

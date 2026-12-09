@@ -36,7 +36,11 @@ async function detachItemsFromOtherStages(
     if (excludeStageId && stage._id === excludeStageId) continue;
     const filtered = stage.itemLps.filter((lp) => !lpSet.has(lp));
     if (filtered.length !== stage.itemLps.length) {
-      await ctx.db.patch(stage._id, { itemLps: filtered });
+      const nextProduced = (stage.producedItemLps ?? []).filter((lp) => !lpSet.has(lp));
+      await ctx.db.patch(stage._id, {
+        itemLps: filtered,
+        ...(stage.producedItemLps !== undefined ? { producedItemLps: nextProduced } : {}),
+      });
     }
   }
 }
@@ -189,7 +193,12 @@ export async function assignItemsToStageCore(
   const cleanLps = dedupeNumbers(args.itemLps.filter((lp) => validLps.has(lp)));
 
   await detachItemsFromOtherStages(ctx, stage.orderId, cleanLps, stage._id);
-  await ctx.db.patch(args.id, { itemLps: cleanLps });
+  const cleanSet = new Set(cleanLps);
+  const nextProduced = (stage.producedItemLps ?? []).filter((lp) => cleanSet.has(lp));
+  await ctx.db.patch(args.id, {
+    itemLps: cleanLps,
+    ...(stage.producedItemLps !== undefined ? { producedItemLps: nextProduced } : {}),
+  });
 
   await logStageActivity(
     ctx,
@@ -213,8 +222,10 @@ export async function unassignItemFromStageCore(
 
   for (const stage of stages) {
     if (stage.itemLps.includes(args.lp)) {
+      const nextProduced = (stage.producedItemLps ?? []).filter((itemLp) => itemLp !== args.lp);
       await ctx.db.patch(stage._id, {
         itemLps: stage.itemLps.filter((itemLp) => itemLp !== args.lp),
+        ...(stage.producedItemLps !== undefined ? { producedItemLps: nextProduced } : {}),
       });
       await logStageActivity(
         ctx,
@@ -595,6 +606,96 @@ export const reorder = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return reorderOrderProductionStagesCore(ctx, args, userId);
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Oznaczanie wyprodukowanych pozycji w etapie
+// ─────────────────────────────────────────────────────────────────────────────
+
+export async function toggleProducedItemCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderProductionStages">; lp: number; produced: boolean },
+  userId: Id<"users">
+) {
+  const stage = await ctx.db.get(args.id);
+  if (!stage) throw new Error("Etap produkcji nie istnieje.");
+  if (!stage.itemLps.includes(args.lp)) {
+    throw new Error(`Pozycja Lp. ${args.lp} nie jest przypisana do tego etapu.`);
+  }
+
+  const current = new Set(
+    (stage.producedItemLps ?? []).filter((lp) => stage.itemLps.includes(lp))
+  );
+  const wasProduced = current.has(args.lp);
+  if (wasProduced === args.produced) return;
+
+  if (args.produced) {
+    current.add(args.lp);
+  } else {
+    current.delete(args.lp);
+  }
+
+  const nextProduced = dedupeNumbers(Array.from(current));
+  await ctx.db.patch(args.id, { producedItemLps: nextProduced });
+
+  await logStageActivity(
+    ctx,
+    stage.orderId,
+    userId,
+    "production_stage_item_produced",
+    args.produced
+      ? "Oznaczono pozycję jako wyprodukowaną"
+      : "Cofnięto oznaczenie wyprodukowania pozycji",
+    `Etap „${stage.name}” · Lp. ${args.lp} (${nextProduced.length}/${stage.itemLps.length})`
+  );
+}
+
+export async function setAllProducedCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderProductionStages">; produced: boolean },
+  userId: Id<"users">
+) {
+  const stage = await ctx.db.get(args.id);
+  if (!stage) throw new Error("Etap produkcji nie istnieje.");
+
+  const nextProduced = args.produced ? dedupeNumbers(stage.itemLps) : [];
+  await ctx.db.patch(args.id, { producedItemLps: nextProduced });
+
+  await logStageActivity(
+    ctx,
+    stage.orderId,
+    userId,
+    "production_stage_item_produced",
+    args.produced
+      ? "Oznaczono wszystkie pozycje etapu jako wyprodukowane"
+      : "Odznaczono wyprodukowanie pozycji etapu",
+    `Etap „${stage.name}” (${nextProduced.length}/${stage.itemLps.length})`
+  );
+}
+
+export const toggleProducedItem = mutation({
+  args: {
+    id: v.id("orderProductionStages"),
+    lp: v.number(),
+    produced: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return toggleProducedItemCore(ctx, args, userId);
+  },
+});
+
+export const setAllProduced = mutation({
+  args: {
+    id: v.id("orderProductionStages"),
+    produced: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return setAllProducedCore(ctx, args, userId);
   },
 });
 

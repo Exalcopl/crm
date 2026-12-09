@@ -1208,8 +1208,15 @@ export async function updateOrderItemsCore(
     .collect();
   for (const stage of stages) {
     const nextLps = stage.itemLps.filter((lp) => validLps.has(lp));
-    if (nextLps.length !== stage.itemLps.length) {
-      await ctx.db.patch(stage._id, { itemLps: nextLps });
+    const nextProduced = (stage.producedItemLps ?? []).filter((lp) => validLps.has(lp));
+    const producedChanged =
+      stage.producedItemLps !== undefined &&
+      nextProduced.length !== stage.producedItemLps.length;
+    if (nextLps.length !== stage.itemLps.length || producedChanged) {
+      await ctx.db.patch(stage._id, {
+        itemLps: nextLps,
+        ...(stage.producedItemLps !== undefined ? { producedItemLps: nextProduced } : {}),
+      });
     }
   }
 
@@ -1278,11 +1285,21 @@ export async function removeOrderItemCore(
     const nextLps = stage.itemLps
       .map((oldLp) => lpMap.get(oldLp))
       .filter((lp): lp is number => lp !== undefined);
+    const nextProduced = (stage.producedItemLps ?? [])
+      .map((oldLp) => lpMap.get(oldLp))
+      .filter((lp): lp is number => lp !== undefined);
     const changed =
       nextLps.length !== stage.itemLps.length ||
       nextLps.some((lp, i) => lp !== stage.itemLps[i]);
-    if (changed) {
-      await ctx.db.patch(stage._id, { itemLps: nextLps });
+    const producedChanged =
+      stage.producedItemLps !== undefined &&
+      (nextProduced.length !== stage.producedItemLps.length ||
+        nextProduced.some((lp, i) => lp !== stage.producedItemLps![i]));
+    if (changed || producedChanged) {
+      await ctx.db.patch(stage._id, {
+        itemLps: nextLps,
+        ...(stage.producedItemLps !== undefined ? { producedItemLps: nextProduced } : {}),
+      });
     }
   }
 

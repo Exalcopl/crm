@@ -22,6 +22,51 @@ const StageAssemblyChecklistDrawer = dynamic(
   () => import("./stage-assembly-checklist-drawer").then((m) => m.StageAssemblyChecklistDrawer),
   { ssr: false }
 );
+const StageProductionDrawer = dynamic(
+  () => import("./stage-production-drawer").then((m) => m.StageProductionDrawer),
+  { ssr: false }
+);
+
+function getStageProductionProgress(stage: {
+  itemLps: number[];
+  producedItemLps?: number[];
+}): { produced: number; total: number } {
+  const uniqueLps = new Set(stage.itemLps);
+  const total = uniqueLps.size;
+  if (total === 0) return { produced: 0, total: 0 };
+  const producedSet = new Set<number>();
+  for (const lp of stage.producedItemLps ?? []) {
+    if (uniqueLps.has(lp)) producedSet.add(lp);
+  }
+  return { produced: producedSet.size, total };
+}
+
+function renderStageBarProgressStrip(done: number, total: number) {
+  if (total <= 0) return null;
+  const pct = Math.round((done / total) * 100);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 4,
+        background: "rgba(0, 0, 0, 0.3)",
+        pointerEvents: "none",
+      }}
+    >
+      <div
+        style={{
+          width: `${pct}%`,
+          height: "100%",
+          background: done === total ? "#a7f3d0" : "rgba(255, 255, 255, 0.9)",
+          transition: "width 0.2s ease",
+        }}
+      />
+    </div>
+  );
+}
 import {
   localDateStr,
   addDays,
@@ -255,7 +300,15 @@ export function StagesGanttPanelContent({
     stage: (typeof productionStages)[number];
     order: any;
   } | null>(null);
-  const kompletacjaClickRef = useRef<{ x: number; y: number; phase: "kompletacja" | "assembly" } | null>(null);
+  const [productionDrawer, setProductionDrawer] = useState<{
+    stage: (typeof productionStages)[number];
+    order: any;
+  } | null>(null);
+  const kompletacjaClickRef = useRef<{
+    x: number;
+    y: number;
+    phase: "kompletacja" | "production" | "assembly";
+  } | null>(null);
   const projectTypes = useQuery(api.projectTypes.list) ?? [];
   const allUsers = useQuery(api.users.listAllAssignable) ?? [];
   const usersMap = useMemo(() => new Map(allUsers.map((u: any) => [u._id, u.name])), [allUsers]);
@@ -2111,7 +2164,7 @@ export function StagesGanttPanelContent({
             )}
           
           {/* Left Columns (Fixed Side) */}
-          <div style={{ width: leftColWidth, flexShrink: 0, borderRight: "1px solid #30363d", background: "#161b22", zIndex: 10, position: "sticky", left: 0 }}>
+          <div style={{ width: leftColWidth, flexShrink: 0, minHeight: "100%", height: "max-content", borderRight: "1px solid #30363d", background: "#161b22", zIndex: 20, position: "sticky", left: 0 }}>
             {/* Header Row */}
             <div
               ref={filterPopoverRef}
@@ -2564,7 +2617,7 @@ export function StagesGanttPanelContent({
                     key={`left-item-stage-${itemStage._id}`}
                     style={{
                       height: ITEM_STAGE_ROW_HEIGHT,
-                      background: isPlanning ? "rgba(14, 165, 233, 0.1)" : "#0b1017",
+                      background: isPlanning ? "#0b1f2c" : "#0b1017",
                       borderBottom: "1px solid #21262d",
                       borderLeft: isPlanning
                         ? `3px solid ${STAGE_META[itemStageAxisPlan!.phase].border}`
@@ -2712,11 +2765,11 @@ export function StagesGanttPanelContent({
                     justifyContent: "center",
                     padding: "0 10px 0 15px",
                     background: isAxisTarget
-                      ? "rgba(56, 189, 248, 0.1)"
+                      ? "#11222e"
                       : isSelectionTarget
-                        ? "rgba(56, 189, 248, 0.07)"
+                        ? "#101d27"
                         : isGroupHighlighted
-                          ? "rgba(56, 139, 253, 0.14)"
+                          ? "#132237"
                           : "#0d1117",
                     opacity: isAxisOther ? 0.4 : isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
@@ -2959,6 +3012,8 @@ export function StagesGanttPanelContent({
             }}
             style={{
               flex: 1,
+              minHeight: "100%",
+              height: "max-content",
               display: "flex",
               flexDirection: "column",
               position: "relative",
@@ -3304,15 +3359,21 @@ export function StagesGanttPanelContent({
                             title={
                               bar.phase === "kompletacja"
                                 ? "Kliknij, aby otworzyć elementy kompletacji etapu"
-                                : bar.phase === "assembly"
-                                  ? "Kliknij, aby otworzyć checklistę przygotowania na montaż"
-                                  : undefined
+                                : bar.phase === "production"
+                                  ? "Kliknij, aby oznaczyć wyprodukowane pozycje etapu"
+                                  : bar.phase === "assembly"
+                                    ? "Kliknij, aby otworzyć checklistę przygotowania na montaż"
+                                    : undefined
                             }
                             onMouseDown={(e) => {
                               if (e.button !== 0 || isPlanning) return;
                               e.stopPropagation();
                               setHoveredItemStage(null);
-                              if (bar.phase === "kompletacja" || bar.phase === "assembly") {
+                              if (
+                                bar.phase === "kompletacja" ||
+                                bar.phase === "production" ||
+                                bar.phase === "assembly"
+                              ) {
                                 kompletacjaClickRef.current = {
                                   x: e.clientX,
                                   y: e.clientY,
@@ -3331,7 +3392,9 @@ export function StagesGanttPanelContent({
                             }}
                             onMouseUp={(e) => {
                               if (
-                                (bar.phase === "kompletacja" || bar.phase === "assembly") &&
+                                (bar.phase === "kompletacja" ||
+                                  bar.phase === "production" ||
+                                  bar.phase === "assembly") &&
                                 kompletacjaClickRef.current &&
                                 kompletacjaClickRef.current.phase === bar.phase
                               ) {
@@ -3343,6 +3406,8 @@ export function StagesGanttPanelContent({
                                   setHoveredItemStage(null);
                                   if (clickedPhase === "kompletacja") {
                                     setKompletacjaDrawer({ stage: itemStage, order: stageOrder });
+                                  } else if (clickedPhase === "production") {
+                                    setProductionDrawer({ stage: itemStage, order: stageOrder });
                                   } else {
                                     setAssemblyDrawer({ stage: itemStage, order: stageOrder });
                                   }
@@ -3432,6 +3497,12 @@ export function StagesGanttPanelContent({
                                     return `${baseLabel} ${sum.ready}/${sum.total}`;
                                   }
                                 }
+                                if (bar.phase === "production") {
+                                  const prog = getStageProductionProgress(itemStage);
+                                  if (prog.total > 0) {
+                                    return `${baseLabel} ${prog.produced}/${prog.total}`;
+                                  }
+                                }
                                 if (bar.phase === "assembly") {
                                   const sum = assemblyChecklistSummary[itemStage._id];
                                   if (sum && sum.total > 0) {
@@ -3441,35 +3512,13 @@ export function StagesGanttPanelContent({
                                 return baseLabel;
                               })()}
                             </span>
+                            {bar.phase === "production" && (() => {
+                              const prog = getStageProductionProgress(itemStage);
+                              return renderStageBarProgressStrip(prog.produced, prog.total);
+                            })()}
                             {bar.phase === "assembly" && (() => {
                               const sum = assemblyChecklistSummary[itemStage._id];
-                              if (!sum || sum.total === 0) return null;
-                              const pct = Math.round((sum.checked / sum.total) * 100);
-                              return (
-                                <div
-                                  style={{
-                                    position: "absolute",
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 0,
-                                    height: 4,
-                                    background: "rgba(0, 0, 0, 0.3)",
-                                    pointerEvents: "none",
-                                  }}
-                                >
-                                  <div
-                                    style={{
-                                      width: `${pct}%`,
-                                      height: "100%",
-                                      background:
-                                        sum.checked === sum.total
-                                          ? "#a7f3d0"
-                                          : "rgba(255, 255, 255, 0.9)",
-                                      transition: "width 0.2s ease",
-                                    }}
-                                  />
-                                </div>
-                              );
+                              return sum ? renderStageBarProgressStrip(sum.checked, sum.total) : null;
                             })()}
                             {!isSingle && (
                               <div
@@ -4950,6 +4999,18 @@ export function StagesGanttPanelContent({
         stage={assemblyDrawer.stage}
         order={assemblyDrawer.order}
         onClose={() => setAssemblyDrawer(null)}
+      />
+    )}
+
+    {/* Production checklist drawer for stage */}
+    {productionDrawer && (
+      <StageProductionDrawer
+        stage={
+          productionStages.find((s) => s._id === productionDrawer.stage._id) ??
+          productionDrawer.stage
+        }
+        order={productionDrawer.order}
+        onClose={() => setProductionDrawer(null)}
       />
     )}
     </>

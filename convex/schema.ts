@@ -1378,6 +1378,8 @@ export default defineSchema({
     color: v.optional(v.string()),
     order: v.number(),
     itemLps: v.array(v.number()),
+    // Pozycje etapu oznaczone jako wyprodukowane (podzbiór itemLps)
+    producedItemLps: v.optional(v.array(v.number())),
     // Pozycje z zamówień materiałów (orderMaterialOrders) potrzebne w tym etapie
     materialOrderItems: v.optional(
       v.array(

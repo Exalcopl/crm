@@ -1677,7 +1677,7 @@ export function GanttPanelContent({
             )}
           
           {/* Left Columns (Fixed Side) */}
-          <div style={{ width: leftColWidth, flexShrink: 0, borderRight: "1px solid #30363d", background: "#161b22", zIndex: 10, position: "sticky", left: 0 }}>
+          <div style={{ width: leftColWidth, flexShrink: 0, minHeight: "100%", height: "max-content", borderRight: "1px solid #30363d", background: "#161b22", zIndex: 20, position: "sticky", left: 0 }}>
             {/* Header Row */}
             <div
               ref={filterPopoverRef}
@@ -2087,11 +2087,11 @@ export function GanttPanelContent({
                     justifyContent: "center",
                     padding: "0 10px 0 15px",
                     background: isAxisTarget
-                      ? "rgba(56, 189, 248, 0.1)"
+                      ? "#11222e"
                       : isSelectionTarget
-                        ? "rgba(56, 189, 248, 0.07)"
+                        ? "#101d27"
                         : isGroupHighlighted
-                          ? "rgba(56, 139, 253, 0.14)"
+                          ? "#132237"
                           : "#0d1117",
                     opacity: isAxisOther ? 0.4 : isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
@@ -2302,6 +2302,8 @@ export function GanttPanelContent({
             }}
             style={{
               flex: 1,
+              minHeight: "100%",
+              height: "max-content",
               display: "flex",
               flexDirection: "column",
               position: "relative",

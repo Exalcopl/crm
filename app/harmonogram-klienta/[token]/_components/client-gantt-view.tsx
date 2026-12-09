@@ -476,9 +476,11 @@ export function ClientGanttView({
             style={{
               width: leftColWidth,
               flexShrink: 0,
+              minHeight: "100%",
+              height: "max-content",
               borderRight: "1px solid #30363d",
               background: "#161b22",
-              zIndex: 10,
+              zIndex: 20,
               position: "sticky",
               left: 0,
             }}
@@ -620,6 +622,8 @@ export function ClientGanttView({
             onMouseDown={handleTimelinePanStart}
             style={{
               flex: 1,
+              minHeight: "100%",
+              height: "max-content",
               display: "flex",
               flexDirection: "column",
               position: "relative",
