@@ -129,6 +129,8 @@ export function StageMaterialItemsPicker({
 
   if (typeof document === "undefined") return null;
 
+  const portalTarget = document.querySelector(".fluent-shell") ?? document.body;
+
   return createPortal(
     <div
       onClick={onClose}
@@ -141,6 +143,7 @@ export function StageMaterialItemsPicker({
         alignItems: "center",
         justifyContent: "center",
         padding: 24,
+        fontFamily: "var(--font)",
       }}
     >
       <div
@@ -401,6 +404,6 @@ export function StageMaterialItemsPicker({
         </div>
       </div>
     </div>,
-    document.body
+    portalTarget
   );
 }
