@@ -1429,6 +1429,7 @@ export default defineSchema({
     materialName: v.string(),
     materialVariant: v.optional(v.string()),
     thicknessLabel: v.optional(v.string()),
+    expectedPickupDate: v.optional(v.string()), // YYYY-MM-DD — przewidywana data odbioru
     pickedUp: v.boolean(),
     pickedUpAt: v.optional(v.number()),
     items: v.array(

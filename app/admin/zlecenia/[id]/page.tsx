@@ -2299,7 +2299,14 @@ export default function OrderDetailPage({
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmArchiveOpen, setConfirmArchiveOpen] = useState(false);
-  const [activeView, setActiveView] = useState<"szczegoly" | "pozycje" | "zamowienia">("szczegoly");
+  const initialTabParam = searchParams.get("tab");
+  const [activeView, setActiveView] = useState<"szczegoly" | "pozycje" | "zamowienia">(
+    initialTabParam === "zamowienia"
+      ? "zamowienia"
+      : initialTabParam === "pozycje"
+        ? "pozycje"
+        : "szczegoly"
+  );
   const [showPreProdGantt, setShowPreProdGantt] = useState(false);
 
   // Liczba zadań przedprodukcyjnych dla tego zlecenia

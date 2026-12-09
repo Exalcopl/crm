@@ -1,7 +1,78 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import {
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+
+export type MaterialOrderPickupStatus = "oczekuje" | "czesciowo" | "odebrane";
+
+export function computeMaterialOrderReceiptSummary(
+  doc: Pick<Doc<"orderMaterialOrders">, "pickedUp" | "items">
+): {
+  pickupStatus: MaterialOrderPickupStatus;
+  pickedPieces: number;
+  totalPieces: number;
+  pickedItemsCount: number;
+  totalItemsCount: number;
+} {
+  const totalItemsCount = doc.items.length;
+  if (totalItemsCount === 0) {
+    return {
+      pickupStatus: doc.pickedUp ? "odebrane" : "oczekuje",
+      pickedPieces: doc.pickedUp ? 1 : 0,
+      totalPieces: 1,
+      pickedItemsCount: doc.pickedUp ? 1 : 0,
+      totalItemsCount: 0,
+    };
+  }
+
+  let totalPieces = 0;
+  let pickedPieces = 0;
+  let pickedItemsCount = 0;
+
+  for (const it of doc.items) {
+    const qty = it.quantity > 0 ? it.quantity : 1;
+    const itemPicked = doc.pickedUp || it.pickedUp;
+    const pickedQty = itemPicked
+      ? qty
+      : Math.min(qty, Math.max(0, it.pickedUpQuantity ?? 0));
+    totalPieces += qty;
+    pickedPieces += pickedQty;
+    if (itemPicked || pickedQty >= qty) {
+      pickedItemsCount += 1;
+    }
+  }
+
+  const isFull = doc.pickedUp || (totalPieces > 0 && pickedPieces >= totalPieces);
+  const pickupStatus: MaterialOrderPickupStatus = isFull
+    ? "odebrane"
+    : pickedPieces > 0
+      ? "czesciowo"
+      : "oczekuje";
+
+  return {
+    pickupStatus,
+    pickedPieces: round2(pickedPieces),
+    totalPieces: round2(totalPieces),
+    pickedItemsCount,
+    totalItemsCount,
+  };
+}
+
+function normalizeIsoDate(raw?: string | null): string | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    throw new Error("Nieprawidłowy format daty odbioru (wymagany RRRR-MM-DD).");
+  }
+  return trimmed;
+}
 
 export const materialOrderItemValidator = v.object({
   lp: v.number(),
@@ -82,10 +153,23 @@ export async function upsertFromOcrCore(ctx: MutationCtx, args: UpsertFromOcrArg
         .first()
     : null;
 
-  const existingPickedByLp = new Map<number, { pickedUp: boolean; pickedUpAt?: number }>();
+  const existingPickedByLp = new Map<
+    number,
+    {
+      pickedUp: boolean;
+      pickedUpAt?: number;
+      pickedUpQuantity?: number;
+      pzReceipts?: Doc<"orderMaterialOrders">["items"][number]["pzReceipts"];
+    }
+  >();
   if (existing) {
     for (const it of existing.items) {
-      existingPickedByLp.set(it.lp, { pickedUp: it.pickedUp, pickedUpAt: it.pickedUpAt });
+      existingPickedByLp.set(it.lp, {
+        pickedUp: it.pickedUp,
+        pickedUpAt: it.pickedUpAt,
+        pickedUpQuantity: it.pickedUpQuantity,
+        pzReceipts: it.pzReceipts,
+      });
     }
   }
 
@@ -106,6 +190,8 @@ export async function upsertFromOcrCore(ctx: MutationCtx, args: UpsertFromOcrArg
       ...(it.glassPosition ? { glassPosition: it.glassPosition.trim() } : {}),
       pickedUp: prev?.pickedUp ?? false,
       ...(prev?.pickedUpAt !== undefined ? { pickedUpAt: prev.pickedUpAt } : {}),
+      ...(prev?.pickedUpQuantity !== undefined ? { pickedUpQuantity: prev.pickedUpQuantity } : {}),
+      ...(prev?.pzReceipts !== undefined ? { pzReceipts: prev.pzReceipts } : {}),
     };
   });
 
@@ -157,6 +243,7 @@ export async function upsertFromOcrCore(ctx: MutationCtx, args: UpsertFromOcrArg
     materialName: args.materialName.trim() || "Materiał",
     ...(args.materialVariant ? { materialVariant: args.materialVariant.trim() } : {}),
     ...(args.thicknessLabel ? { thicknessLabel: args.thicknessLabel.trim() } : {}),
+    ...(existing?.expectedPickupDate ? { expectedPickupDate: existing.expectedPickupDate } : {}),
     pickedUp: allPickedUp,
     ...(allPickedUp ? { pickedUpAt: existing?.pickedUpAt ?? now } : {}),
     items: normalizedItems,
@@ -346,6 +433,7 @@ export async function createManualCore(
     orderNumber?: string;
     thicknessLabel?: string;
     documentDate?: string;
+    expectedPickupDate?: string | null;
   },
   authorId: Id<"users"> | null
 ) {
@@ -353,6 +441,8 @@ export async function createManualCore(
   const supplierName = args.supplierName.trim();
   if (!materialName) throw new Error("Podaj nazwę materiału.");
   if (!supplierName) throw new Error("Podaj nazwę dostawcy.");
+
+  const normalizedPickupDate = normalizeIsoDate(args.expectedPickupDate);
 
   const now = Date.now();
   const d = new Date(now);
@@ -367,6 +457,7 @@ export async function createManualCore(
     supplierName,
     materialName,
     ...(args.thicknessLabel?.trim() ? { thicknessLabel: args.thicknessLabel.trim() } : {}),
+    ...(normalizedPickupDate ? { expectedPickupDate: normalizedPickupDate } : {}),
     pickedUp: false,
     items: [],
     totals: {
@@ -402,6 +493,7 @@ export const createManual = mutation({
     orderNumber: v.optional(v.string()),
     thicknessLabel: v.optional(v.string()),
     documentDate: v.optional(v.string()),
+    expectedPickupDate: v.optional(v.union(v.string(), v.null())),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -535,5 +627,196 @@ export const removeItem = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return removeItemCore(ctx, args);
+  },
+});
+
+export async function updateExpectedPickupDateCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderMaterialOrders">; expectedPickupDate: string | null },
+  authorId: Id<"users"> | null
+) {
+  const doc = await ctx.db.get(args.id);
+  if (!doc) throw new Error("Zamówienie nie istnieje.");
+
+  const nextDate = normalizeIsoDate(args.expectedPickupDate);
+  if (doc.expectedPickupDate === nextDate) return;
+
+  const now = Date.now();
+  await ctx.db.patch(args.id, {
+    expectedPickupDate: nextDate,
+    updatedAt: now,
+  });
+
+  const user = authorId ? await ctx.db.get(authorId) : null;
+  await ctx.db.insert("orderActivity", {
+    orderId: doc.orderId,
+    type: "material_order_pickup_date_updated",
+    title: nextDate
+      ? "Ustawiono przewidywaną datę odbioru zamówienia"
+      : "Wyczyszczono przewidywaną datę odbioru zamówienia",
+    detail: `${doc.materialName} (${doc.supplierName})${nextDate ? ` → ${nextDate}` : ""}`,
+    authorId,
+    authorName: user?.name || user?.email || "System",
+    createdAt: now,
+  });
+}
+
+export const updateExpectedPickupDate = mutation({
+  args: {
+    id: v.id("orderMaterialOrders"),
+    expectedPickupDate: v.union(v.string(), v.null()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return updateExpectedPickupDateCore(ctx, args, userId);
+  },
+});
+
+export async function listForDashboardCore(ctx: QueryCtx) {
+  const allMatOrders = await ctx.db.query("orderMaterialOrders").collect();
+  if (allMatOrders.length === 0) return [];
+
+  const byOrderId = new Map<Id<"orders">, Doc<"orderMaterialOrders">[]>();
+  for (const mo of allMatOrders) {
+    let list = byOrderId.get(mo.orderId);
+    if (!list) {
+      list = [];
+      byOrderId.set(mo.orderId, list);
+    }
+    list.push(mo);
+  }
+
+  const groups = await Promise.all(
+    Array.from(byOrderId.entries()).map(async ([orderId, matOrders]) => {
+      const order = await ctx.db.get(orderId);
+      if (!order || order.archived === true) return null;
+
+      const stagesDocs = await ctx.db
+        .query("orderProductionStages")
+        .withIndex("by_order_sort", (q) => q.eq("orderId", orderId))
+        .collect();
+
+      const stages = stagesDocs
+        .sort((a, b) => a.order - b.order)
+        .map((s) => ({
+          _id: String(s._id),
+          name: s.name,
+          color: s.color || "#0ea5e9",
+          ...(s.productionStartDate || s.startDate
+            ? { productionStartDate: s.productionStartDate || s.startDate }
+            : {}),
+        }));
+
+      const nearestProductionStartDate = stages
+        .map((s) => s.productionStartDate)
+        .filter((d): d is string => Boolean(d))
+        .sort()[0];
+
+      const enrichedOrders = matOrders
+        .map((mo) => {
+          const receipt = computeMaterialOrderReceiptSummary(mo);
+          return {
+            _id: mo._id,
+            orderId: mo.orderId,
+            sourceType: mo.sourceType ?? (mo.fileItemId ? "ocr" : "manual"),
+            orderNumber: mo.orderNumber,
+            documentDate: mo.documentDate,
+            supplierName: mo.supplierName,
+            materialName: mo.materialName,
+            materialVariant: mo.materialVariant,
+            thicknessLabel: mo.thicknessLabel,
+            expectedPickupDate: mo.expectedPickupDate,
+            pickedUp: receipt.pickupStatus === "odebrane",
+            pickedUpAt: mo.pickedUpAt,
+            pickupStatus: receipt.pickupStatus,
+            pickedPieces: receipt.pickedPieces,
+            totalPieces: receipt.totalPieces,
+            pickedItemsCount: receipt.pickedItemsCount,
+            totalItemsCount: receipt.totalItemsCount,
+            priceTotal: mo.totals.priceTotal,
+            positionsCount: mo.totals.positionsCount,
+            createdAt: mo.createdAt,
+            updatedAt: mo.updatedAt,
+          };
+        })
+        .sort((a, b) => {
+          const aDone = a.pickupStatus === "odebrane";
+          const bDone = b.pickupStatus === "odebrane";
+          if (aDone !== bDone) return aDone ? 1 : -1;
+
+          const aHasDate = Boolean(a.expectedPickupDate);
+          const bHasDate = Boolean(b.expectedPickupDate);
+          if (aHasDate !== bHasDate) return aHasDate ? -1 : 1;
+
+          if (a.expectedPickupDate && b.expectedPickupDate && a.expectedPickupDate !== b.expectedPickupDate) {
+            return a.expectedPickupDate.localeCompare(b.expectedPickupDate);
+          }
+
+          return b.createdAt - a.createdAt;
+        });
+
+      const pickedOrdersCount = enrichedOrders.filter(
+        (m) => m.pickupStatus === "odebrane"
+      ).length;
+      const earliestPendingPickupDate = enrichedOrders
+        .filter((m) => m.pickupStatus !== "odebrane" && Boolean(m.expectedPickupDate))
+        .map((m) => m.expectedPickupDate!)
+        .sort()[0];
+
+      return {
+        _id: order._id,
+        orderNumber: order.orderNumber,
+        clientName: order.clientName,
+        customLabel: order.customLabel,
+        orderStatus: order.status,
+        orderCreatedAt: order.createdAt,
+        hasStages: stages.length > 0,
+        nearestProductionStartDate,
+        earliestPendingPickupDate,
+        pickedOrdersCount,
+        totalOrdersCount: enrichedOrders.length,
+        materialOrders: enrichedOrders,
+      };
+    })
+  );
+
+  return groups
+    .filter((g): g is NonNullable<typeof g> => g !== null)
+    .sort((a, b) => {
+      const aAllPicked = a.pickedOrdersCount === a.totalOrdersCount;
+      const bAllPicked = b.pickedOrdersCount === b.totalOrdersCount;
+      if (aAllPicked !== bAllPicked) return aAllPicked ? 1 : -1;
+
+      const aHasPickup = Boolean(a.earliestPendingPickupDate);
+      const bHasPickup = Boolean(b.earliestPendingPickupDate);
+      if (aHasPickup !== bHasPickup) return aHasPickup ? -1 : 1;
+
+      if (
+        a.earliestPendingPickupDate &&
+        b.earliestPendingPickupDate &&
+        a.earliestPendingPickupDate !== b.earliestPendingPickupDate
+      ) {
+        return a.earliestPendingPickupDate.localeCompare(b.earliestPendingPickupDate);
+      }
+
+      if (
+        a.nearestProductionStartDate &&
+        b.nearestProductionStartDate &&
+        a.nearestProductionStartDate !== b.nearestProductionStartDate
+      ) {
+        return a.nearestProductionStartDate.localeCompare(b.nearestProductionStartDate);
+      }
+
+      return b.orderCreatedAt - a.orderCreatedAt;
+    });
+}
+
+export const listForDashboard = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return listForDashboardCore(ctx);
   },
 });

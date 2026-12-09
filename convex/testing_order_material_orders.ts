@@ -2,10 +2,12 @@ import { mutation } from "./_generated/server";
 import {
   addItemCore,
   createManualCore,
+  listForDashboardCore,
   removeCore,
   removeItemCore,
   toggleItemPickedUpCore,
   toggleOrderPickedUpCore,
+  updateExpectedPickupDateCore,
   upsertFromOcrCore,
 } from "./orderMaterialOrders";
 
@@ -74,19 +76,27 @@ export const verifyOrderMaterialOrders = mutation({
         throw new Error("Nowe zamówienie nie powinno być oznaczone jako pickedUp=true.");
       }
 
-      // 2. Toggle single item pickedUp -> order remains pickedUp=false
+      // 1b. Update expectedPickupDate before re-upsert
+      await updateExpectedPickupDateCore(
+        ctx,
+        { id: first.id, expectedPickupDate: "2026-12-20" },
+        null
+      );
+
+      // 2. Toggle single item pickedUp -> order remains pickedUp=false (czesciowo)
       await toggleItemPickedUpCore(ctx, { id: first.id, lp: 1 });
       const doc2 = await ctx.db.get(first.id);
       if (
         !doc2 ||
         doc2.items[0].pickedUp !== true ||
         doc2.items[1].pickedUp !== false ||
-        doc2.pickedUp !== false
+        doc2.pickedUp !== false ||
+        doc2.expectedPickupDate !== "2026-12-20"
       ) {
-        throw new Error("Przełączenie pojedynczej pozycji nie zadziałało poprawnie.");
+        throw new Error("Przełączenie pojedynczej pozycji lub aktualizacja daty nie zadziałały poprawnie.");
       }
 
-      // 3. Re-upsert same fileItemId -> no duplicate, pickedUp on lp=1 preserved
+      // 3. Re-upsert same fileItemId -> no duplicate, pickedUp on lp=1 + expectedPickupDate preserved
       const second = await upsertFromOcrCore(ctx, {
         orderId,
         fileItemId: "sp-file-test-001",
@@ -130,15 +140,44 @@ export const verifyOrderMaterialOrders = mutation({
         throw new Error("Ponowny OCR tego samego fileItemId powinien zaktualizować istniejący rekord.");
       }
       const doc3 = await ctx.db.get(first.id);
-      if (!doc3 || doc3.items[0].pickedUp !== true || doc3.items[1].pickedUp !== false) {
-        throw new Error("Ponowny OCR nie zachował statusu pickedUp dla istniejących pozycji.");
+      if (
+        !doc3 ||
+        doc3.items[0].pickedUp !== true ||
+        doc3.items[1].pickedUp !== false ||
+        doc3.expectedPickupDate !== "2026-12-20"
+      ) {
+        throw new Error("Ponowny OCR nie zachował daty odbioru lub pickedUp dla istniejących pozycji.");
       }
 
-      // 4. Bulk toggle order pickedUp=true -> all items become pickedUp=true
+      // 3b. Verify listForDashboardCore reflects partial pickup ("czesciowo")
+      const dashPartial = await listForDashboardCore(ctx);
+      const partialGroup = dashPartial.find((g) => g._id === orderId);
+      if (
+        !partialGroup ||
+        partialGroup.materialOrders.length !== 1 ||
+        partialGroup.materialOrders[0]!.pickupStatus !== "czesciowo" ||
+        partialGroup.materialOrders[0]!.pickedPieces !== 1 ||
+        partialGroup.materialOrders[0]!.totalPieces !== 3 ||
+        partialGroup.materialOrders[0]!.expectedPickupDate !== "2026-12-20"
+      ) {
+        throw new Error("listForDashboardCore nie zwróciło poprawnego statusu częściowego odbioru.");
+      }
+
+      // 4. Bulk toggle order pickedUp=true -> all items become pickedUp=true ("odebrane")
       await toggleOrderPickedUpCore(ctx, { id: first.id, pickedUp: true });
       const doc4 = await ctx.db.get(first.id);
       if (!doc4 || !doc4.pickedUp || !doc4.items.every((it) => it.pickedUp)) {
         throw new Error("Zbiorcze oznaczenie Odebrano nie zaktualizowało wszystkich pozycji.");
+      }
+
+      const dashFull = await listForDashboardCore(ctx);
+      const fullGroup = dashFull.find((g) => g._id === orderId);
+      if (
+        !fullGroup ||
+        fullGroup.pickedOrdersCount !== 1 ||
+        fullGroup.materialOrders[0]!.pickupStatus !== "odebrane"
+      ) {
+        throw new Error("listForDashboardCore nie zwróciło poprawnego statusu pełnego odbioru.");
       }
 
       // 5. Remove OCR order
@@ -148,61 +187,131 @@ export const verifyOrderMaterialOrders = mutation({
         throw new Error("Usunięcie zamówienia nie powiodło się.");
       }
 
-      // 6. Manual order creation + addItem (unique items without glassPosition/dimensions) + removeItem
-      const manualId = await createManualCore(
-        ctx,
-        {
-          orderId,
-          materialName: "Dodatki montażowe i usługi",
-          supplierName: "Dostawca Własny",
-        },
-        null
-      );
-      const lp1 = await addItemCore(ctx, {
-        id: manualId,
-        description: "Obróbka blacharska niestandardowa RAL 7016",
-        unit: "kpl.",
-        quantity: 2,
-        pricePerUnit: 300,
-        priceTotal: 600,
-      });
-      const lp2 = await addItemCore(ctx, {
-        id: manualId,
-        description: "Usługa transportu HDS",
-        unit: "usł.",
-        quantity: 1,
-        pricePerUnit: 150,
-        priceTotal: 150,
+      // 6. Manual order creation + status/date defaults + archived order exclusion
+      const archivedOrderId = await ctx.db.insert("orders", {
+        orderNumber: `TEST-MAT-ARCH-${Date.now()}`,
+        status: "gotowe",
+        archived: true,
+        valueNetto: 1000,
+        valueVat: 230,
+        valueBrutto: 1230,
+        vatRate: 23,
+        items: [],
+        clientName: "Klient Zarchiwizowany",
+        createdAt: Date.now(),
       });
 
-      const manualDoc = await ctx.db.get(manualId);
-      if (
-        !manualDoc ||
-        manualDoc.sourceType !== "manual" ||
-        lp1 !== 1 ||
-        lp2 !== 2 ||
-        manualDoc.items.length !== 2 ||
-        manualDoc.items[0].description !== "Obróbka blacharska niestandardowa RAL 7016" ||
-        manualDoc.items[0].unit !== "kpl." ||
-        manualDoc.items[0].glassPosition !== undefined ||
-        manualDoc.totals.quantity !== 3 ||
-        manualDoc.totals.areaTotalM2 !== 0 ||
-        manualDoc.totals.priceTotal !== 750
-      ) {
-        throw new Error("Ręczne dodanie zamówienia lub unikalnej pozycji nie zapisało się poprawnie.");
-      }
+      try {
+        const archivedMatId = await createManualCore(
+          ctx,
+          {
+            orderId: archivedOrderId,
+            materialName: "Szyby archiwalne",
+            supplierName: "Dostawca Arch",
+          },
+          null
+        );
 
-      await removeItemCore(ctx, { id: manualId, lp: 1 });
-      const manualAfterRemove = await ctx.db.get(manualId);
-      if (
-        !manualAfterRemove ||
-        manualAfterRemove.items.length !== 1 ||
-        manualAfterRemove.totals.priceTotal !== 150
-      ) {
-        throw new Error("Usunięcie pozycji nie zaktualizowało poprawnie sum.");
-      }
+        const manualId = await createManualCore(
+          ctx,
+          {
+            orderId,
+            materialName: "Dodatki montażowe i usługi",
+            supplierName: "Dostawca Własny",
+            expectedPickupDate: "2026-12-22",
+          },
+          null
+        );
+        const lp1 = await addItemCore(ctx, {
+          id: manualId,
+          description: "Obróbka blacharska niestandardowa RAL 7016",
+          unit: "kpl.",
+          quantity: 2,
+          pricePerUnit: 300,
+          priceTotal: 600,
+        });
+        const lp2 = await addItemCore(ctx, {
+          id: manualId,
+          description: "Usługa transportu HDS",
+          unit: "usł.",
+          quantity: 1,
+          pricePerUnit: 150,
+          priceTotal: 150,
+        });
 
-      await removeCore(ctx, { id: manualId });
+        const manualDoc = await ctx.db.get(manualId);
+        if (
+          !manualDoc ||
+          manualDoc.sourceType !== "manual" ||
+          manualDoc.expectedPickupDate !== "2026-12-22" ||
+          lp1 !== 1 ||
+          lp2 !== 2 ||
+          manualDoc.items.length !== 2 ||
+          manualDoc.items[0].description !== "Obróbka blacharska niestandardowa RAL 7016" ||
+          manualDoc.items[0].unit !== "kpl." ||
+          manualDoc.items[0].glassPosition !== undefined ||
+          manualDoc.totals.quantity !== 3 ||
+          manualDoc.totals.areaTotalM2 !== 0 ||
+          manualDoc.totals.priceTotal !== 750
+        ) {
+          throw new Error("Ręczne dodanie zamówienia lub unikalnej pozycji nie zapisało się poprawnie.");
+        }
+
+        // Verify invalid date format throws
+        let threwInvalidDate = false;
+        try {
+          await updateExpectedPickupDateCore(
+            ctx,
+            { id: manualId, expectedPickupDate: "22-12-2026" },
+            null
+          );
+        } catch {
+          threwInvalidDate = true;
+        }
+        if (!threwInvalidDate) {
+          throw new Error("Walidacja nie odrzuciła błędnego formatu daty (DD-MM-RRRR).");
+        }
+
+        // Verify dashboard excludes archived order & returns manual order with 'oczekuje'
+        const dashManual = await listForDashboardCore(ctx);
+        if (dashManual.some((g) => g._id === archivedOrderId)) {
+          throw new Error("listForDashboardCore nie powinno zwracać zamówień ze zarchiwizowanych zleceń.");
+        }
+        const activeManualGroup = dashManual.find((g) => g._id === orderId);
+        if (
+          !activeManualGroup ||
+          activeManualGroup.materialOrders[0]!.pickupStatus !== "oczekuje"
+        ) {
+          throw new Error("listForDashboardCore nie zwróciło statusu 'oczekuje' dla ręcznego zamówienia.");
+        }
+
+        // Clear expectedPickupDate
+        await updateExpectedPickupDateCore(ctx, { id: manualId, expectedPickupDate: null }, null);
+        const clearedDateDoc = await ctx.db.get(manualId);
+        if (!clearedDateDoc || clearedDateDoc.expectedPickupDate !== undefined) {
+          throw new Error("Wyczyszczenie przewidywanej daty odbioru nie zadziałało.");
+        }
+
+        await removeItemCore(ctx, { id: manualId, lp: 1 });
+        const manualAfterRemove = await ctx.db.get(manualId);
+        if (
+          !manualAfterRemove ||
+          manualAfterRemove.items.length !== 1 ||
+          manualAfterRemove.totals.priceTotal !== 150
+        ) {
+          throw new Error("Usunięcie pozycji nie zaktualizowało poprawnie sum.");
+        }
+
+        await removeCore(ctx, { id: manualId });
+        await removeCore(ctx, { id: archivedMatId });
+      } finally {
+        const archActs = await ctx.db
+          .query("orderActivity")
+          .withIndex("by_order", (q) => q.eq("orderId", archivedOrderId))
+          .collect();
+        for (const a of archActs) await ctx.db.delete(a._id);
+        await ctx.db.delete(archivedOrderId);
+      }
 
       return { ok: true, message: "Wszystkie asercje orderMaterialOrders przeszły pomyślnie." };
     } finally {

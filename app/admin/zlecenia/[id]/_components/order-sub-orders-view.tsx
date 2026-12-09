@@ -6,11 +6,15 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucide-react";
+import { Calendar, Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucide-react";
 import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { SupplierCombobox } from "@/components/ui/supplier-combobox";
 import { OrderCategoryCombobox } from "@/components/ui/order-category-combobox";
+import {
+  MATERIAL_ORDER_PICKUP_STATUS_META,
+  computeClientReceiptSummary,
+} from "../../../dashboard/_components/orders-material-dashboard-card";
 
 function formatNum(value: number | undefined, decimals = 2): string {
   if (value === undefined || value === null) return "—";
@@ -90,6 +94,9 @@ export function OrderSubOrdersView({
   const createManualMut = useMutation(api.orderMaterialOrders.createManual);
   const addItemMut = useMutation(api.orderMaterialOrders.addItem);
   const removeItemMut = useMutation(api.orderMaterialOrders.removeItem);
+  const updateExpectedPickupDateMut = useMutation(
+    api.orderMaterialOrders.updateExpectedPickupDate
+  );
 
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [onlyPickedUp, setOnlyPickedUp] = useState(false);
@@ -102,6 +109,7 @@ export function OrderSubOrdersView({
   const [manualMaterial, setManualMaterial] = useState("");
   const [manualSupplier, setManualSupplier] = useState("");
   const [manualNumber, setManualNumber] = useState("");
+  const [manualExpectedPickupDate, setManualExpectedPickupDate] = useState("");
   const [creatingManual, setCreatingManual] = useState(false);
 
   // Inline item addition per order card
@@ -212,18 +220,39 @@ export function OrderSubOrdersView({
         materialName: manualMaterial.trim(),
         supplierName: manualSupplier.trim(),
         orderNumber: manualNumber.trim() || undefined,
+        expectedPickupDate: manualExpectedPickupDate || undefined,
       });
       toast.success("Dodano zamówienie");
       setManualCategoryId(null);
       setManualMaterial("");
       setManualSupplier("");
       setManualNumber("");
+      setManualExpectedPickupDate("");
       setShowManualForm(false);
       openAddItemRow(newId);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd tworzenia zamówienia");
     } finally {
       setCreatingManual(false);
+    }
+  }
+
+  async function handleExpectedPickupDateChange(
+    id: Id<"orderMaterialOrders">,
+    nextDate: string | null
+  ) {
+    try {
+      await updateExpectedPickupDateMut({
+        id,
+        expectedPickupDate: nextDate,
+      });
+      toast.success(
+        nextDate
+          ? "Zaktualizowano przewidywaną datę odbioru"
+          : "Wyczyszczono przewidywaną datę odbioru"
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd zapisu daty odbioru");
     }
   }
 
@@ -524,7 +553,14 @@ export function OrderSubOrdersView({
             value={manualNumber}
             onChange={(e) => setManualNumber(e.target.value)}
             placeholder="Nr zamówienia (opcj.)"
-            style={{ ...INLINE_INPUT_STYLE, width: 170 }}
+            style={{ ...INLINE_INPUT_STYLE, width: 160 }}
+          />
+          <input
+            type="date"
+            value={manualExpectedPickupDate}
+            onChange={(e) => setManualExpectedPickupDate(e.target.value)}
+            title="Przewidywana data odbioru (opcjonalnie)"
+            style={{ ...INLINE_INPUT_STYLE, width: 142, colorScheme: "dark", cursor: "pointer" }}
           />
           <button
             type="submit"
@@ -654,7 +690,9 @@ export function OrderSubOrdersView({
               (!matOrder.sourceType && !matOrder.fileItemId);
             const pickedItemsCount = matOrder.items.filter((it) => it.pickedUp).length;
             const totalItemsCount = matOrder.items.length;
-            const isPartial = pickedItemsCount > 0 && pickedItemsCount < totalItemsCount;
+            const receipt = computeClientReceiptSummary(matOrder);
+            const pickupMeta = MATERIAL_ORDER_PICKUP_STATUS_META[receipt.pickupStatus];
+            const isFullyPicked = receipt.pickupStatus === "odebrane";
             const isAddingHere = addingForOrderId === matOrder._id;
 
             return (
@@ -755,12 +793,13 @@ export function OrderSubOrdersView({
                     )}
                   </div>
 
-                  {/* Right: Quiet Inline Totals + Minimal "Odebrano" Bulk Toggle + Remove */}
+                  {/* Right: Quiet Inline Totals + Order Status + Expected Pickup Date + Pickup Status Toggle + Remove */}
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 12,
+                      gap: 8,
+                      flexWrap: "wrap",
                       flexShrink: 0,
                     }}
                   >
@@ -772,6 +811,7 @@ export function OrderSubOrdersView({
                         fontFamily: "var(--mono)",
                         fontSize: 12,
                         color: "#8b949e",
+                        marginRight: 4,
                       }}
                     >
                       {isManualOrder ? (
@@ -791,10 +831,54 @@ export function OrderSubOrdersView({
                       </span>
                     </div>
 
+                    {/* Przewidywana data odbioru */}
+                    <label
+                      onClick={(e) => e.stopPropagation()}
+                      title="Przewidywana data odbioru zamówienia"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "2px 7px",
+                        borderRadius: 5,
+                        border: "1px solid rgba(255, 255, 255, 0.08)",
+                        background: matOrder.expectedPickupDate
+                          ? "rgba(255, 255, 255, 0.04)"
+                          : "transparent",
+                        color: matOrder.expectedPickupDate ? "#c9d1d9" : "#6e7681",
+                        fontSize: 11.5,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Calendar size={12} style={{ opacity: 0.75, flexShrink: 0 }} />
+                      <input
+                        type="date"
+                        value={matOrder.expectedPickupDate ?? ""}
+                        onChange={(e) =>
+                          void handleExpectedPickupDateChange(
+                            matOrder._id,
+                            e.target.value || null
+                          )
+                        }
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: matOrder.expectedPickupDate ? "#c9d1d9" : "#6e7681",
+                          fontSize: 11.5,
+                          fontFamily: "var(--mono)",
+                          colorScheme: "dark",
+                          outline: "none",
+                          cursor: "pointer",
+                          width: 112,
+                        }}
+                      />
+                    </label>
+
+                    {/* Status odbioru / Bulk Toggle */}
                     <button
                       type="button"
                       title={
-                        matOrder.pickedUp
+                        isFullyPicked
                           ? "Cofnij odbiór całego zamówienia"
                           : "Oznacz całe zamówienie jako odebrane"
                       }
@@ -802,7 +886,7 @@ export function OrderSubOrdersView({
                         void handleToggleOrderPickedUp(
                           matOrder._id,
                           matOrder.orderNumber,
-                          matOrder.pickedUp,
+                          isFullyPicked,
                           e
                         )
                       }
@@ -810,25 +894,23 @@ export function OrderSubOrdersView({
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 5,
-                        padding: "3px 8px",
+                        padding: "3px 9px",
                         borderRadius: 5,
-                        border: "none",
-                        background: matOrder.pickedUp
-                          ? "rgba(16, 185, 129, 0.12)"
-                          : "rgba(255, 255, 255, 0.03)",
-                        color: matOrder.pickedUp
-                          ? "#6ee7b7"
-                          : isPartial
-                            ? "#c9d1d9"
-                            : "#6e7681",
+                        border: `1px solid ${pickupMeta.border}`,
+                        background: pickupMeta.bg,
+                        color: pickupMeta.color,
                         fontSize: 11.5,
-                        fontWeight: 500,
+                        fontWeight: 600,
                         cursor: "pointer",
                         whiteSpace: "nowrap",
                       }}
                     >
-                      <Check size={12} style={{ opacity: matOrder.pickedUp ? 1 : 0.45 }} />
-                      {isPartial ? `Odebrano ${pickedItemsCount}/${totalItemsCount}` : "Odebrano"}
+                      <Check size={12} style={{ opacity: isFullyPicked ? 1 : 0.5 }} />
+                      {receipt.pickupStatus === "czesciowo"
+                        ? `Częściowo ${receipt.pickedPieces}/${receipt.totalPieces}`
+                        : isFullyPicked
+                          ? "Odebrano"
+                          : "Oczekuje"}
                     </button>
 
                     <button

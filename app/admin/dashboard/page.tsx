@@ -15,6 +15,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
+import { OrdersMaterialDashboardCard } from "./_components/orders-material-dashboard-card";
 
 type StatusFilter = "pending" | "picked_up" | "all";
 
@@ -1069,6 +1070,8 @@ export default function DashboardPage() {
           gap: 20,
         }}
       >
+        <OrdersMaterialDashboardCard />
+
         {SHOW_PAINT_SHOP_CARD && (
           <DashboardExpandableCard
             title="Lakiernia"

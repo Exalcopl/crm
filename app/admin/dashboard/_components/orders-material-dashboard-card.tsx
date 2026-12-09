@@ -1,0 +1,1167 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import type { MaterialOrderPickupStatus } from "@/convex/orderMaterialOrders";
+import { toast } from "sonner";
+import {
+  ArrowUpRight,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Clock,
+  Package,
+  RotateCcw,
+  X,
+} from "lucide-react";
+
+type PickupFilter = "pending" | "picked_up" | "all";
+
+export const MATERIAL_ORDER_PICKUP_STATUS_META: Record<
+  MaterialOrderPickupStatus,
+  {
+    label: string;
+    color: string;
+    bg: string;
+    border: string;
+  }
+> = {
+  oczekuje: {
+    label: "Oczekuje",
+    color: "#8b949e",
+    bg: "rgba(255, 255, 255, 0.04)",
+    border: "rgba(255, 255, 255, 0.1)",
+  },
+  czesciowo: {
+    label: "Częściowo",
+    color: "#fbbf24",
+    bg: "rgba(245, 158, 11, 0.14)",
+    border: "rgba(251, 191, 36, 0.36)",
+  },
+  odebrane: {
+    label: "Odebrane",
+    color: "#34d399",
+    bg: "rgba(16, 185, 129, 0.13)",
+    border: "rgba(52, 211, 153, 0.34)",
+  },
+};
+
+export function computeClientReceiptSummary(doc: {
+  pickedUp: boolean;
+  items: Array<{
+    quantity: number;
+    pickedUp: boolean;
+    pickedUpQuantity?: number;
+  }>;
+}): {
+  pickupStatus: MaterialOrderPickupStatus;
+  pickedPieces: number;
+  totalPieces: number;
+} {
+  if (doc.items.length === 0) {
+    return {
+      pickupStatus: doc.pickedUp ? "odebrane" : "oczekuje",
+      pickedPieces: doc.pickedUp ? 1 : 0,
+      totalPieces: 1,
+    };
+  }
+  let totalPieces = 0;
+  let pickedPieces = 0;
+  for (const it of doc.items) {
+    const qty = it.quantity > 0 ? it.quantity : 1;
+    const itemPicked = doc.pickedUp || it.pickedUp;
+    const pickedQty = itemPicked
+      ? qty
+      : Math.min(qty, Math.max(0, it.pickedUpQuantity ?? 0));
+    totalPieces += qty;
+    pickedPieces += pickedQty;
+  }
+  const isFull = doc.pickedUp || (totalPieces > 0 && pickedPieces >= totalPieces);
+  return {
+    pickupStatus: isFull ? "odebrane" : pickedPieces > 0 ? "czesciowo" : "oczekuje",
+    pickedPieces: Math.round(pickedPieces * 100) / 100,
+    totalPieces: Math.round(totalPieces * 100) / 100,
+  };
+}
+
+function todayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function getDaysUntilDate(isoDate: string): number | null {
+  const parts = isoDate.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const targetUtc = Date.UTC(parts[0]!, parts[1]! - 1, parts[2]!);
+  return Math.round((targetUtc - todayUtc) / 86_400_000);
+}
+
+function formatFullDatePl(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+function formatShortDatePl(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}.${parts[1]}`;
+}
+
+function getPickupDateTone(
+  isoDate: string | undefined,
+  isDone: boolean
+): {
+  shortRelative: string | null;
+  color: string;
+  bg: string;
+  border: string;
+} {
+  if (!isoDate) {
+    return {
+      shortRelative: null,
+      color: "#6e7681",
+      bg: "transparent",
+      border: "rgba(255, 255, 255, 0.08)",
+    };
+  }
+
+  if (isDone) {
+    return {
+      shortRelative: null,
+      color: "#8b949e",
+      bg: "rgba(255, 255, 255, 0.03)",
+      border: "rgba(255, 255, 255, 0.08)",
+    };
+  }
+
+  const days = getDaysUntilDate(isoDate);
+  if (days === null) {
+    return {
+      shortRelative: null,
+      color: "#c9d1d9",
+      bg: "rgba(255, 255, 255, 0.04)",
+      border: "rgba(255, 255, 255, 0.1)",
+    };
+  }
+
+  if (days < 0) {
+    const overdue = Math.abs(days);
+    return {
+      shortRelative: `${overdue} ${overdue === 1 ? "dzień" : "dni"} po terminie`,
+      color: "#fca5a5",
+      bg: "rgba(239, 68, 68, 0.16)",
+      border: "rgba(248, 113, 113, 0.42)",
+    };
+  }
+  if (days === 0) {
+    return {
+      shortRelative: "dziś",
+      color: "#fdba74",
+      bg: "rgba(249, 115, 22, 0.16)",
+      border: "rgba(251, 146, 60, 0.42)",
+    };
+  }
+  if (days === 1) {
+    return {
+      shortRelative: "jutro",
+      color: "#fcd34d",
+      bg: "rgba(245, 158, 11, 0.14)",
+      border: "rgba(251, 191, 36, 0.36)",
+    };
+  }
+  if (days <= 5) {
+    return {
+      shortRelative: `za ${days} dni`,
+      color: "#fcd34d",
+      bg: "rgba(245, 158, 11, 0.11)",
+      border: "rgba(251, 191, 36, 0.28)",
+    };
+  }
+  return {
+    shortRelative: `za ${days} dni`,
+    color: "#c9d1d9",
+    bg: "rgba(255, 255, 255, 0.04)",
+    border: "rgba(255, 255, 255, 0.1)",
+  };
+}
+
+function getProductionBadgeMeta(
+  earliestProdStart: string | undefined,
+  hasStages: boolean,
+  isDone: boolean
+): {
+  label: string;
+  color: string;
+  bg: string;
+  border: string;
+  title: string;
+} | null {
+  const daysUntilProd = earliestProdStart ? getDaysUntilDate(earliestProdStart) : null;
+  let color = "#8b949e";
+  let bg = "rgba(255, 255, 255, 0.04)";
+  let border = "rgba(255, 255, 255, 0.08)";
+
+  if (daysUntilProd !== null && earliestProdStart) {
+    let label: string;
+    if (daysUntilProd > 1) {
+      label = `za ${daysUntilProd} dni do prod.`;
+    } else if (daysUntilProd === 1) {
+      label = "jutro prod.";
+    } else if (daysUntilProd === 0) {
+      label = "produkcja dziś";
+    } else {
+      const overdue = Math.abs(daysUntilProd);
+      label = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
+    }
+
+    if (!isDone) {
+      if (daysUntilProd <= 3) {
+        color = "#fca5a5";
+        bg = "rgba(239, 68, 68, 0.18)";
+        border = "rgba(248, 113, 113, 0.45)";
+      } else if (daysUntilProd <= 7) {
+        color = "#fdba74";
+        bg = "rgba(249, 115, 22, 0.17)";
+        border = "rgba(251, 146, 60, 0.44)";
+      } else if (daysUntilProd <= 14) {
+        color = "#fcd34d";
+        bg = "rgba(245, 158, 11, 0.15)";
+        border = "rgba(251, 191, 36, 0.38)";
+      } else {
+        color = "#6ee7b7";
+        bg = "rgba(16, 185, 129, 0.14)";
+        border = "rgba(52, 211, 153, 0.36)";
+      }
+    }
+
+    return {
+      label,
+      color,
+      bg,
+      border,
+      title: `Start produkcji: ${formatFullDatePl(earliestProdStart)}`,
+    };
+  }
+
+  if (hasStages) {
+    return {
+      label: "brak daty prod.",
+      color,
+      bg,
+      border,
+      title: "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie",
+    };
+  }
+
+  return null;
+}
+
+export function OrdersMaterialDashboardCard() {
+  const groups = useQuery(api.orderMaterialOrders.listForDashboard, {});
+  const updateExpectedPickupDateMut = useMutation(
+    api.orderMaterialOrders.updateExpectedPickupDate
+  );
+  const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
+
+  const [pickupFilter, setPickupFilter] = useState<PickupFilter>("pending");
+  const [expandedOrderIds, setExpandedOrderIds] = useState<Record<string, boolean>>({});
+  const [editingDateForId, setEditingDateForId] = useState<Id<"orderMaterialOrders"> | null>(null);
+  const [draftDate, setDraftDate] = useState<string>("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
+
+  const groupsList = useMemo(() => groups ?? [], [groups]);
+
+  const pickupCounts = useMemo(() => {
+    let total = 0;
+    let pickedUp = 0;
+    for (const g of groupsList) {
+      for (const mo of g.materialOrders) {
+        total += 1;
+        if (mo.pickupStatus === "odebrane") pickedUp += 1;
+      }
+    }
+    return { total, pickedUp, pending: total - pickedUp };
+  }, [groupsList]);
+
+  const filteredGroups = useMemo(() => {
+    return groupsList
+      .map((g) => {
+        const visibleOrders = g.materialOrders.filter((mo) => {
+          const isPicked = mo.pickupStatus === "odebrane";
+          if (pickupFilter === "pending" && isPicked) return false;
+          if (pickupFilter === "picked_up" && !isPicked) return false;
+          return true;
+        });
+        return {
+          ...g,
+          visibleOrders,
+        };
+      })
+      .filter((g) => g.visibleOrders.length > 0);
+  }, [groupsList, pickupFilter]);
+
+  const visibleOrdersCount = useMemo(
+    () => filteredGroups.reduce((acc, g) => acc + g.visibleOrders.length, 0),
+    [filteredGroups]
+  );
+
+  const allVisibleExpanded =
+    filteredGroups.length > 0 &&
+    filteredGroups.every((g) => Boolean(expandedOrderIds[g._id]));
+
+  function toggleGroupExpand(orderId: string) {
+    setExpandedOrderIds((prev) => ({
+      ...prev,
+      [orderId]: !prev[orderId],
+    }));
+  }
+
+  function toggleExpandAll() {
+    if (allVisibleExpanded) {
+      setExpandedOrderIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const g of filteredGroups) {
+        next[g._id] = true;
+      }
+      setExpandedOrderIds(next);
+    }
+  }
+
+  function openDateEditor(
+    matOrderId: Id<"orderMaterialOrders">,
+    currentExpectedDate?: string
+  ) {
+    setEditingDateForId(matOrderId);
+    setDraftDate(currentExpectedDate || todayIso());
+  }
+
+  async function handleSaveExpectedDate(
+    matOrderId: Id<"orderMaterialOrders">,
+    nextDate: string | null
+  ) {
+    setBusyId(matOrderId);
+    try {
+      await updateExpectedPickupDateMut({
+        id: matOrderId,
+        expectedPickupDate: nextDate,
+      });
+      toast.success(
+        nextDate
+          ? `Przewidywany odbiór: ${formatFullDatePl(nextDate)}`
+          : "Wyczyszczono datę przewidywanego odbioru"
+      );
+      setEditingDateForId(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd zapisu daty odbioru");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleTogglePickedUp(
+    matOrderId: Id<"orderMaterialOrders">,
+    materialName: string,
+    nextVal: boolean
+  ) {
+    setBusyId(matOrderId);
+    try {
+      await toggleOrderPickedUpMut({ id: matOrderId, pickedUp: nextVal });
+      toast.success(
+        nextVal
+          ? `Potwierdzono odbiór: ${materialName}`
+          : `Cofnięto odbiór: ${materialName}`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji odbioru");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section
+      style={{
+        width: "100%",
+        maxWidth: 860,
+        background: "#11161d",
+        border: "1px solid rgba(255, 255, 255, 0.07)",
+        borderRadius: 10,
+        overflow: "hidden",
+      }}
+    >
+      {/* Minimal Header (NO search input per AGENTS.md rule) */}
+      <div
+        style={{
+          padding: "12px 16px",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: "#38bdf8",
+              }}
+            />
+            <span
+              style={{
+                fontSize: 13.5,
+                fontWeight: 600,
+                color: "#f0f6fc",
+                letterSpacing: "-0.01em",
+              }}
+            >
+              Zamówienia ze zleceń
+            </span>
+            <span style={{ fontSize: 12, color: "#6e7681" }}>{visibleOrdersCount}</span>
+          </div>
+
+          {/* Segmented Pickup Status Filter */}
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 2,
+              padding: 2,
+              borderRadius: 7,
+              background: "rgba(255, 255, 255, 0.03)",
+            }}
+          >
+            {(
+              [
+                { id: "pending", label: "Do odbioru", count: pickupCounts.pending },
+                { id: "picked_up", label: "Odebrane", count: pickupCounts.pickedUp },
+                { id: "all", label: "Wszystkie", count: pickupCounts.total },
+              ] as Array<{ id: PickupFilter; label: string; count: number }>
+            ).map((tab) => {
+              const active = pickupFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setPickupFilter(tab.id)}
+                  style={{
+                    padding: "3px 9px",
+                    borderRadius: 5,
+                    border: "none",
+                    fontSize: 11.5,
+                    fontWeight: active ? 600 : 500,
+                    cursor: "pointer",
+                    background: active ? "rgba(255, 255, 255, 0.09)" : "transparent",
+                    color: active ? "#f0f6fc" : "#8b949e",
+                    transition: "background 0.12s, color 0.12s",
+                  }}
+                >
+                  {tab.label}
+                  <span style={{ marginLeft: 5, opacity: 0.6, fontSize: 10.5 }}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {filteredGroups.length > 0 && (
+          <button
+            type="button"
+            onClick={toggleExpandAll}
+            title={allVisibleExpanded ? "Zwiń wszystkie zlecenia" : "Rozwiń wszystkie zlecenia"}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "3px 8px",
+              borderRadius: 6,
+              border: "1px solid rgba(255, 255, 255, 0.07)",
+              background: "rgba(255, 255, 255, 0.02)",
+              color: "#8b949e",
+              fontSize: 11,
+              fontWeight: 500,
+              cursor: "pointer",
+            }}
+          >
+            {allVisibleExpanded ? (
+              <>
+                <ChevronsDownUp size={12} />
+                Zwiń
+              </>
+            ) : (
+              <>
+                <ChevronsUpDown size={12} />
+                Rozwiń
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* Body: Orders Grouped by Zlecenie */}
+      {groups === undefined ? (
+        <div
+          style={{
+            padding: "28px 16px",
+            textAlign: "center",
+            color: "#6e7681",
+            fontSize: 12.5,
+          }}
+        >
+          Ładowanie zamówień…
+        </div>
+      ) : filteredGroups.length === 0 ? (
+        <div
+          style={{
+            padding: "28px 16px",
+            textAlign: "center",
+            color: "#6e7681",
+            fontSize: 12.5,
+          }}
+        >
+          {groupsList.length === 0
+            ? "Brak zamówień przypisanych do aktywnych zleceń."
+            : "Brak zamówień spełniających wybrany filtr."}
+        </div>
+      ) : (
+        <div>
+          {filteredGroups.map((group, groupIdx) => {
+            const isExpanded = Boolean(expandedOrderIds[group._id]);
+            const allGroupPicked = group.pickedOrdersCount === group.totalOrdersCount;
+            const progressPct =
+              group.totalOrdersCount > 0
+                ? Math.round((group.pickedOrdersCount / group.totalOrdersCount) * 100)
+                : 0;
+
+            const prodMeta = getProductionBadgeMeta(
+              group.nearestProductionStartDate,
+              group.hasStages,
+              allGroupPicked
+            );
+
+            const earliestPickupTone = group.earliestPendingPickupDate
+              ? getPickupDateTone(group.earliestPendingPickupDate, false)
+              : null;
+
+            return (
+              <div
+                key={group._id}
+                style={{
+                  borderTop:
+                    groupIdx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
+                }}
+              >
+                {/* Zlecenie Group Row */}
+                <div
+                  onClick={() => toggleGroupExpand(group._id)}
+                  style={{
+                    padding: "10px 16px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    background: isExpanded ? "rgba(255, 255, 255, 0.025)" : "transparent",
+                    cursor: "pointer",
+                    userSelect: "none",
+                    transition: "background 0.12s",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      minWidth: 0,
+                      flex: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        color: "#6e7681",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    </span>
+                    <Link
+                      href={`/admin/zlecenia/${group._id}?tab=zamowienia`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        fontFamily: "var(--mono)",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: "#8b949e",
+                        textDecoration: "none",
+                        flexShrink: 0,
+                      }}
+                      title="Otwórz zakładkę Zamówienia w zleceniu"
+                    >
+                      {group.orderNumber}
+                    </Link>
+                    <Link
+                      href={`/admin/zlecenia/${group._id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        color: allGroupPicked ? "#8b949e" : "#e6edf3",
+                        textDecoration: "none",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {group.clientName}
+                    </Link>
+                    {group.customLabel && (
+                      <span
+                        style={{
+                          padding: "1px 6px",
+                          borderRadius: 4,
+                          fontSize: 10.5,
+                          color: "#8b949e",
+                          background: "rgba(255, 255, 255, 0.04)",
+                          border: "1px solid rgba(255, 255, 255, 0.07)",
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {group.customLabel}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Right Summary: Earliest Expected Pickup + Production Countdown + Progress */}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flexShrink: 0,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {group.earliestPendingPickupDate && earliestPickupTone && (
+                      <span
+                        title={`Najbliższy przewidywany odbiór: ${formatFullDatePl(
+                          group.earliestPendingPickupDate
+                        )}`}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          padding: "2px 8px",
+                          borderRadius: 6,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: earliestPickupTone.color,
+                          background: earliestPickupTone.bg,
+                          border: `1px solid ${earliestPickupTone.border}`,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Calendar size={11} style={{ flexShrink: 0 }} />
+                        Odbiór {formatShortDatePl(group.earliestPendingPickupDate)}
+                        {earliestPickupTone.shortRelative
+                          ? ` (${earliestPickupTone.shortRelative})`
+                          : ""}
+                      </span>
+                    )}
+
+                    {prodMeta && (
+                      <span
+                        title={prodMeta.title}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          padding: "2px 8px",
+                          borderRadius: 6,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: prodMeta.color,
+                          background: prodMeta.bg,
+                          border: `1px solid ${prodMeta.border}`,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        <Clock size={11} style={{ flexShrink: 0 }} />
+                        {prodMeta.label}
+                      </span>
+                    )}
+
+                    <div
+                      title={`Odebrane zamówienia: ${group.pickedOrdersCount} z ${group.totalOrdersCount} (${progressPct}%)`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 7,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 56,
+                          height: 5,
+                          borderRadius: 999,
+                          background: "rgba(255, 255, 255, 0.08)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${progressPct}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background: allGroupPicked ? "#34d399" : "#38bdf8",
+                            transition: "width 0.2s ease",
+                          }}
+                        />
+                      </div>
+                      <span
+                        style={{
+                          fontFamily: "var(--mono)",
+                          fontSize: 11,
+                          fontWeight: 600,
+                          color: allGroupPicked ? "#34d399" : "#8b949e",
+                          minWidth: 28,
+                          textAlign: "right",
+                        }}
+                      >
+                        {group.pickedOrdersCount}/{group.totalOrdersCount}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Expanded Material Orders List */}
+                {isExpanded && (
+                  <div>
+                    {group.visibleOrders.map((mo) => {
+                      const isEditingDate = editingDateForId === mo._id;
+                      const isBusy = busyId === mo._id;
+                      const isHovered = hoveredRowId === mo._id;
+                      const isDone = mo.pickupStatus === "odebrane";
+                      const pickupMeta = MATERIAL_ORDER_PICKUP_STATUS_META[mo.pickupStatus];
+                      const dateTone = getPickupDateTone(mo.expectedPickupDate, isDone);
+
+                      const barColor =
+                        mo.pickupStatus === "odebrane"
+                          ? "rgba(52, 211, 153, 0.55)"
+                          : mo.pickupStatus === "czesciowo"
+                            ? "rgba(251, 191, 36, 0.75)"
+                            : "rgba(56, 189, 248, 0.65)";
+
+                      return (
+                        <div
+                          key={mo._id}
+                          onMouseEnter={() => setHoveredRowId(mo._id)}
+                          onMouseLeave={() =>
+                            setHoveredRowId((prev) => (prev === mo._id ? null : prev))
+                          }
+                          style={{
+                            borderTop: "1px solid rgba(255, 255, 255, 0.04)",
+                            background: isHovered
+                              ? "rgba(255, 255, 255, 0.02)"
+                              : "transparent",
+                            transition: "background 0.12s",
+                          }}
+                        >
+                          <div
+                            style={{
+                              padding: "10px 16px 10px 24px",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 12,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            {/* Left: Material / Category + Supplier + Order Number */}
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "stretch",
+                                gap: 10,
+                                minWidth: 210,
+                                flex: "1 1 240px",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: 3,
+                                  minHeight: 32,
+                                  borderRadius: 2,
+                                  background: barColor,
+                                  flexShrink: 0,
+                                }}
+                              />
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  justifyContent: "center",
+                                  gap: 3,
+                                  minWidth: 0,
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                    flexWrap: "wrap",
+                                  }}
+                                >
+                                  <Link
+                                    href={`/admin/zlecenia/${group._id}?tab=zamowienia`}
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 4,
+                                      fontSize: 12.5,
+                                      fontWeight: 600,
+                                      color: isDone ? "#8b949e" : "#f0f6fc",
+                                      textDecoration: isDone ? "line-through" : "none",
+                                    }}
+                                    title="Przejdź do zamówienia w zleceniu"
+                                  >
+                                    <Package
+                                      size={12}
+                                      style={{ opacity: 0.65, flexShrink: 0 }}
+                                    />
+                                    <span>{mo.materialName}</span>
+                                    <ArrowUpRight size={11} style={{ opacity: 0.45 }} />
+                                  </Link>
+                                  {mo.thicknessLabel && (
+                                    <span
+                                      style={{
+                                        fontFamily: "var(--mono)",
+                                        fontSize: 11,
+                                        color: "#8b949e",
+                                      }}
+                                    >
+                                      {mo.thicknessLabel}
+                                    </span>
+                                  )}
+                                </div>
+                                <div
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                    flexWrap: "wrap",
+                                    fontSize: 11.5,
+                                    color: "#8b949e",
+                                  }}
+                                >
+                                  <span>{mo.supplierName}</span>
+                                  <span style={{ opacity: 0.35 }}>·</span>
+                                  <span
+                                    style={{
+                                      fontFamily: "var(--mono)",
+                                      fontSize: 11,
+                                      color: "#6e7681",
+                                    }}
+                                  >
+                                    {mo.orderNumber}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Right Controls: 1) Expected Pickup Date, 2) Pickup Status + Action */}
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 8,
+                                flexWrap: "wrap",
+                                flexShrink: 0,
+                              }}
+                            >
+                              {/* 1. Przewidywana data odbioru */}
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                title="Ustaw lub zmień przewidywaną datę odbioru"
+                                onClick={() =>
+                                  isEditingDate
+                                    ? setEditingDateForId(null)
+                                    : openDateEditor(mo._id, mo.expectedPickupDate)
+                                }
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  padding: "4px 9px",
+                                  borderRadius: 6,
+                                  border: `1px solid ${
+                                    isEditingDate
+                                      ? "rgba(255, 255, 255, 0.22)"
+                                      : dateTone.border
+                                  }`,
+                                  background: isEditingDate
+                                    ? "rgba(255, 255, 255, 0.07)"
+                                    : dateTone.bg,
+                                  color: mo.expectedPickupDate ? dateTone.color : "#6e7681",
+                                  fontSize: 11.5,
+                                  fontWeight: mo.expectedPickupDate ? 600 : 500,
+                                  cursor: isBusy ? "not-allowed" : "pointer",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                <Calendar size={12} style={{ opacity: 0.8 }} />
+                                {mo.expectedPickupDate ? (
+                                  <span>
+                                    {formatFullDatePl(mo.expectedPickupDate)}
+                                    {dateTone.shortRelative
+                                      ? ` · ${dateTone.shortRelative}`
+                                      : ""}
+                                  </span>
+                                ) : (
+                                  <span>Data odbioru</span>
+                                )}
+                              </button>
+
+                              {/* 2. Status odbioru + Akcja potwierdzenia / cofnięcia */}
+                              <span
+                                title={
+                                  mo.totalItemsCount > 0
+                                    ? `Odebrano ${mo.pickedPieces} z ${mo.totalPieces} szt. (${mo.pickedItemsCount}/${mo.totalItemsCount} poz.)`
+                                    : pickupMeta.label
+                                }
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  padding: "4px 9px",
+                                  borderRadius: 6,
+                                  border: `1px solid ${pickupMeta.border}`,
+                                  background: pickupMeta.bg,
+                                  color: pickupMeta.color,
+                                  fontSize: 11.5,
+                                  fontWeight: 600,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {isDone && <Check size={12} />}
+                                <span>
+                                  {pickupMeta.label}
+                                  {mo.pickupStatus === "czesciowo"
+                                    ? ` · ${mo.pickedPieces}/${mo.totalPieces}`
+                                    : isDone && mo.pickedUpAt
+                                      ? ` · ${new Date(mo.pickedUpAt).toLocaleDateString(
+                                          "pl-PL",
+                                          {
+                                            day: "2-digit",
+                                            month: "2-digit",
+                                          }
+                                        )}`
+                                      : mo.pickupStatus === "oczekuje" &&
+                                          mo.totalItemsCount > 0
+                                        ? ` · 0/${mo.totalPieces}`
+                                        : ""}
+                                </span>
+                              </span>
+
+                              {isDone ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  title="Cofnij potwierdzenie odbioru"
+                                  onClick={() =>
+                                    void handleTogglePickedUp(
+                                      mo._id,
+                                      mo.materialName,
+                                      false
+                                    )
+                                  }
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    width: 26,
+                                    height: 26,
+                                    borderRadius: 6,
+                                    border: "1px solid rgba(255, 255, 255, 0.06)",
+                                    background: "transparent",
+                                    color: "#6e7681",
+                                    cursor: isBusy ? "not-allowed" : "pointer",
+                                  }}
+                                >
+                                  <RotateCcw size={12} />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleTogglePickedUp(mo._id, mo.materialName, true)
+                                  }
+                                  title="Potwierdź pełny odbiór zamówienia"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 4,
+                                    padding: "4px 9px",
+                                    borderRadius: 6,
+                                    border: "1px solid rgba(52, 211, 153, 0.3)",
+                                    background: "rgba(16, 185, 129, 0.08)",
+                                    color: "#34d399",
+                                    fontSize: 11.5,
+                                    fontWeight: 600,
+                                    cursor: isBusy ? "not-allowed" : "pointer",
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  <Check size={12} />
+                                  <span>Odbierz</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Inline Expected Pickup Date Editor */}
+                          {isEditingDate && (
+                            <div
+                              style={{
+                                padding: "8px 16px 12px 37px",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "flex-end",
+                                gap: 8,
+                                flexWrap: "wrap",
+                                background: "rgba(255, 255, 255, 0.015)",
+                              }}
+                            >
+                              <label
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 6,
+                                  fontSize: 11.5,
+                                  color: "#8b949e",
+                                }}
+                              >
+                                <span>Przewidywany odbiór:</span>
+                                <input
+                                  type="date"
+                                  value={draftDate}
+                                  onClick={(e) => {
+                                    try {
+                                      (e.currentTarget as HTMLInputElement).showPicker?.();
+                                    } catch {}
+                                  }}
+                                  onChange={(e) => setDraftDate(e.target.value)}
+                                  style={{
+                                    background: "#0d1117",
+                                    border: "1px solid rgba(255, 255, 255, 0.12)",
+                                    color: "#e6edf3",
+                                    borderRadius: 5,
+                                    padding: "3px 8px",
+                                    fontSize: 12,
+                                    colorScheme: "dark",
+                                    cursor: "pointer",
+                                  }}
+                                />
+                              </label>
+
+                              <button
+                                type="button"
+                                disabled={isBusy || !draftDate}
+                                onClick={() =>
+                                  void handleSaveExpectedDate(mo._id, draftDate || null)
+                                }
+                                style={{
+                                  padding: "4px 10px",
+                                  borderRadius: 5,
+                                  border: "1px solid rgba(255, 255, 255, 0.14)",
+                                  background: "#f0f6fc",
+                                  color: "#0d1117",
+                                  fontSize: 11.5,
+                                  fontWeight: 600,
+                                  cursor: isBusy ? "not-allowed" : "pointer",
+                                }}
+                              >
+                                Zapisz
+                              </button>
+
+                              {mo.expectedPickupDate && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleSaveExpectedDate(mo._id, null)}
+                                  style={{
+                                    padding: "4px 9px",
+                                    borderRadius: 5,
+                                    border: "1px solid rgba(248, 113, 113, 0.25)",
+                                    background: "rgba(239, 68, 68, 0.08)",
+                                    color: "#fca5a5",
+                                    fontSize: 11.5,
+                                    fontWeight: 500,
+                                    cursor: isBusy ? "not-allowed" : "pointer",
+                                  }}
+                                >
+                                  Wyczyść
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                title="Anuluj"
+                                onClick={() => setEditingDateForId(null)}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  width: 24,
+                                  height: 24,
+                                  borderRadius: 5,
+                                  border: "none",
+                                  background: "transparent",
+                                  color: "#8b949e",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
