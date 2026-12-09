@@ -10,6 +10,7 @@ import {
   updateExpectedPickupDateCore,
   upsertFromOcrCore,
 } from "./orderMaterialOrders";
+import { setStageMaterialOrderItemsCore } from "./orderProductionStages";
 
 export const verifyOrderMaterialOrders = mutation({
   args: {},
@@ -336,6 +337,181 @@ export const verifyOrderMaterialOrders = mutation({
           }
         } finally {
           await ctx.db.delete(stageId);
+        }
+
+        // 7d. Stage-linked material order items timing on Dashboard
+        const st1Id = await ctx.db.insert("orderProductionStages", {
+          orderId,
+          name: "ETAP 1",
+          color: "#0ea5e9",
+          order: 0,
+          itemLps: [],
+          productionStartDate: "2026-11-25",
+          createdAt: Date.now(),
+        });
+        const st2Id = await ctx.db.insert("orderProductionStages", {
+          orderId,
+          name: "ETAP 2",
+          color: "#10b981",
+          order: 1,
+          itemLps: [],
+          productionStartDate: "2026-12-24",
+          createdAt: Date.now(),
+        });
+        const st3NoDateId = await ctx.db.insert("orderProductionStages", {
+          orderId,
+          name: "ETAP 3",
+          color: "#f59e0b",
+          order: 2,
+          itemLps: [],
+          createdAt: Date.now(),
+        });
+        let tempPickedStage1OrderId: typeof manualId | null = null;
+        try {
+          // 7d-1: Pozycje zamówienia przypisane wyłącznie do ETAP 2 -> ignoruje wcześniejszy ETAP 1
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            {
+              id: st2Id,
+              items: [
+                { materialOrderId: manualId, lp: 1 },
+                { materialOrderId: manualId, lp: 2 },
+              ],
+            },
+            null
+          );
+          const dashOnlyStage2 = await listForDashboardCore(ctx);
+          const grpOnlyStage2 = dashOnlyStage2.find((g) => g._id === orderId);
+          if (
+            !grpOnlyStage2 ||
+            grpOnlyStage2.nearestProductionStartDate !== "2026-12-24" ||
+            grpOnlyStage2.nearestProductionStage?.name !== "ETAP 2" ||
+            grpOnlyStage2.materialOrders[0]?.nearestProductionStartDate !== "2026-12-24" ||
+            grpOnlyStage2.materialOrders[0]?.nearestProductionStage?.name !== "ETAP 2"
+          ) {
+            throw new Error(
+              "7d-1: Dashboard nie wyliczył daty produkcji z przypisanego ETAP 2 (zamiast niepowiązanego ETAP 1)."
+            );
+          }
+
+          // 7d-2: Lp. 1 w ETAP 1 (2026-12-11) i Lp. 2 w ETAP 2 (2026-12-24) + przesunięcie po częściowym odbiorze Lp. 1
+          await ctx.db.patch(st1Id, { productionStartDate: "2026-12-11" });
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            { id: st1Id, items: [{ materialOrderId: manualId, lp: 1 }] },
+            null
+          );
+          const dashSplitBothPending = await listForDashboardCore(ctx);
+          const grpSplitPending = dashSplitBothPending.find((g) => g._id === orderId);
+          if (
+            !grpSplitPending ||
+            grpSplitPending.nearestProductionStartDate !== "2026-12-11" ||
+            grpSplitPending.nearestProductionStage?.name !== "ETAP 1" ||
+            grpSplitPending.materialOrders[0]?.linkedStages.length !== 2
+          ) {
+            throw new Error(
+              "7d-2a: Gdy obie pozycje z różnych etapów są nieodebrane, powinien decydować wcześniejszy ETAP 1."
+            );
+          }
+
+          await toggleItemPickedUpCore(ctx, { id: manualId, lp: 1 });
+          const dashAfterLp1Picked = await listForDashboardCore(ctx);
+          const grpAfterLp1Picked = dashAfterLp1Picked.find((g) => g._id === orderId);
+          if (
+            !grpAfterLp1Picked ||
+            grpAfterLp1Picked.nearestProductionStartDate !== "2026-12-24" ||
+            grpAfterLp1Picked.nearestProductionStage?.name !== "ETAP 2" ||
+            grpAfterLp1Picked.materialOrders[0]?.nearestProductionStartDate !== "2026-12-24" ||
+            grpAfterLp1Picked.materialOrders[0]?.nearestProductionStage?.name !== "ETAP 2"
+          ) {
+            throw new Error(
+              "7d-2b: Po odebraniu pozycji z ETAP 1 timing powinien przesunąć się na oczekujący ETAP 2."
+            );
+          }
+          // Przywróć lp=1 jako nieodebrane
+          await toggleItemPickedUpCore(ctx, { id: manualId, lp: 1 });
+
+          // 7d-3: Pozycje przypisane do ETAP 3 bez zaplanowanej daty -> brak fałszywego fallbacku do ETAP 1 / zlecenia
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            {
+              id: st3NoDateId,
+              items: [
+                { materialOrderId: manualId, lp: 1 },
+                { materialOrderId: manualId, lp: 2 },
+              ],
+            },
+            null
+          );
+          const dashAssignedNoDate = await listForDashboardCore(ctx);
+          const grpAssignedNoDate = dashAssignedNoDate.find((g) => g._id === orderId);
+          if (
+            !grpAssignedNoDate ||
+            grpAssignedNoDate.nearestProductionStartDate !== undefined ||
+            grpAssignedNoDate.nearestProductionStage?.name !== "ETAP 3" ||
+            grpAssignedNoDate.materialOrders[0]?.nearestProductionStartDate !== undefined ||
+            grpAssignedNoDate.materialOrders[0]?.nearestProductionStage?.name !== "ETAP 3"
+          ) {
+            throw new Error(
+              "7d-3: Pozycje przypisane do ETAP 3 bez daty nie powinny dziedziczyć daty z innego etapu ani ogólnej daty zlecenia."
+            );
+          }
+
+          // 7d-4: Drugie zamówienie w ETAP 1 (2026-11-25) już odebrane, a manualId w ETAP 2 (2026-12-24) oczekuje
+          await ctx.db.patch(st1Id, { productionStartDate: "2026-11-25" });
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            {
+              id: st2Id,
+              items: [
+                { materialOrderId: manualId, lp: 1 },
+                { materialOrderId: manualId, lp: 2 },
+              ],
+            },
+            null
+          );
+          tempPickedStage1OrderId = await createManualCore(
+            ctx,
+            {
+              orderId,
+              materialName: "Szyby Etap 1 odebrane",
+              supplierName: "Dostawca Etap 1",
+            },
+            null
+          );
+          await addItemCore(ctx, {
+            id: tempPickedStage1OrderId,
+            description: "Szyba odebrana Etap 1",
+            quantity: 1,
+            priceTotal: 200,
+          });
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            { id: st1Id, items: [{ materialOrderId: tempPickedStage1OrderId, lp: 1 }] },
+            null
+          );
+          await toggleOrderPickedUpCore(ctx, { id: tempPickedStage1OrderId, pickedUp: true });
+
+          const dashMixedOrders = await listForDashboardCore(ctx);
+          const grpMixedOrders = dashMixedOrders.find((g) => g._id === orderId);
+          if (
+            !grpMixedOrders ||
+            grpMixedOrders.nearestProductionStartDate !== "2026-12-24" ||
+            grpMixedOrders.nearestProductionStage?.name !== "ETAP 2" ||
+            grpMixedOrders.materialOrders[0]?._id !== manualId ||
+            grpMixedOrders.materialOrders[1]?._id !== tempPickedStage1OrderId
+          ) {
+            throw new Error(
+              "7d-4: Odebrane zamówienie z ETAP 1 nie powinno nadpisywać timingu oczekującego zamówienia z ETAP 2."
+            );
+          }
+        } finally {
+          if (tempPickedStage1OrderId) {
+            await removeCore(ctx, { id: tempPickedStage1OrderId });
+          }
+          await ctx.db.delete(st1Id);
+          await ctx.db.delete(st2Id);
+          await ctx.db.delete(st3NoDateId);
         }
 
         // 8. Verify sorting order on Dashboard relative to today ("2026-12-09"):

@@ -685,6 +685,19 @@ export const updateExpectedPickupDate = mutation({
   },
 });
 
+export type DashboardStageBrief = {
+  _id: Id<"orderProductionStages">;
+  name: string;
+  color: string;
+  productionStartDate?: string;
+};
+
+export type DashboardLinkedStageSummary = DashboardStageBrief & {
+  order: number;
+  totalItemsCount: number;
+  pendingItemsCount: number;
+};
+
 export async function listForDashboardCore(ctx: QueryCtx) {
   const allMatOrders = await ctx.db.query("orderMaterialOrders").collect();
   if (allMatOrders.length === 0) return [];
@@ -709,16 +722,45 @@ export async function listForDashboardCore(ctx: QueryCtx) {
         .withIndex("by_order_sort", (q) => q.eq("orderId", orderId))
         .collect();
 
-      const stages = stagesDocs
-        .sort((a, b) => a.order - b.order)
-        .map((s) => ({
-          _id: String(s._id),
+      const sortedStagesDocs = [...stagesDocs].sort((a, b) => a.order - b.order);
+
+      const stages = sortedStagesDocs.map((s) => {
+        const prodDate = s.productionStartDate || s.startDate || undefined;
+        return {
+          _id: s._id,
           name: s.name,
           color: s.color || "#0ea5e9",
-          ...(s.productionStartDate || s.startDate
-            ? { productionStartDate: s.productionStartDate || s.startDate }
-            : {}),
-        }));
+          order: s.order,
+          ...(prodDate ? { productionStartDate: prodDate } : {}),
+          materialOrderItems: s.materialOrderItems ?? [],
+        };
+      });
+
+      const stageByItemKey = new Map<
+        string,
+        {
+          _id: Id<"orderProductionStages">;
+          name: string;
+          color: string;
+          order: number;
+          productionStartDate?: string;
+        }
+      >();
+      for (const s of stages) {
+        for (const ref of s.materialOrderItems) {
+          stageByItemKey.set(`${ref.materialOrderId}:${ref.lp}`, {
+            _id: s._id,
+            name: s.name,
+            color: s.color,
+            order: s.order,
+            ...(s.productionStartDate
+              ? { productionStartDate: s.productionStartDate }
+              : {}),
+          });
+        }
+      }
+
+      const hasAnyStageMaterialLinks = stageByItemKey.size > 0;
 
       const earliestStageProductionStartDate = stages
         .map((s) => s.productionStartDate)
@@ -728,12 +770,106 @@ export async function listForDashboardCore(ctx: QueryCtx) {
       const orderProductionStartDate =
         order.productionStartDate || order.productionEndDate || undefined;
 
-      const nearestProductionStartDate =
-        earliestStageProductionStartDate ?? orderProductionStartDate;
+      // Gdy żadna pozycja w zleceniu nie jest jeszcze powiązana z etapami, zachowujemy dotychczasowy fallback
+      const unassignedOrderFallbackDate = hasAnyStageMaterialLinks
+        ? orderProductionStartDate
+        : (earliestStageProductionStartDate ?? orderProductionStartDate);
 
       const enrichedOrders = matOrders
         .map((mo) => {
           const receipt = computeMaterialOrderReceiptSummary(mo);
+          const isOrderDone = receipt.pickupStatus === "odebrane";
+
+          const isItemPicked = (it: Doc<"orderMaterialOrders">["items"][number]) => {
+            const qty = it.quantity > 0 ? it.quantity : 1;
+            const itemPicked = mo.pickedUp || it.pickedUp;
+            const pickedQty = itemPicked
+              ? qty
+              : Math.min(qty, Math.max(0, it.pickedUpQuantity ?? 0));
+            return itemPicked || pickedQty >= qty;
+          };
+
+          const linkedStageMap = new Map<string, DashboardLinkedStageSummary>();
+          for (const it of mo.items) {
+            const st = stageByItemKey.get(`${mo._id}:${it.lp}`);
+            if (!st) continue;
+            const key = String(st._id);
+            let entry = linkedStageMap.get(key);
+            if (!entry) {
+              entry = {
+                _id: st._id,
+                name: st.name,
+                color: st.color,
+                order: st.order,
+                ...(st.productionStartDate
+                  ? { productionStartDate: st.productionStartDate }
+                  : {}),
+                totalItemsCount: 0,
+                pendingItemsCount: 0,
+              };
+              linkedStageMap.set(key, entry);
+            }
+            entry.totalItemsCount += 1;
+            if (!isItemPicked(it)) {
+              entry.pendingItemsCount += 1;
+            }
+          }
+          const linkedStages = Array.from(linkedStageMap.values()).sort(
+            (a, b) => a.order - b.order
+          );
+
+          const activeItems =
+            mo.items.length === 0
+              ? []
+              : isOrderDone
+                ? mo.items
+                : mo.items.filter((it) => !isItemPicked(it));
+
+          const activeAssignedStages = activeItems
+            .map((it) => stageByItemKey.get(`${mo._id}:${it.lp}`))
+            .filter((st): st is NonNullable<typeof st> => Boolean(st));
+
+          let moNearestProductionStartDate: string | undefined;
+          let moNearestProductionStage: DashboardStageBrief | undefined;
+
+          if (activeAssignedStages.length > 0) {
+            const withDates = activeAssignedStages
+              .filter(
+                (st): st is typeof st & { productionStartDate: string } =>
+                  Boolean(st.productionStartDate)
+              )
+              .sort((a, b) => {
+                if (a.productionStartDate !== b.productionStartDate) {
+                  return a.productionStartDate.localeCompare(b.productionStartDate);
+                }
+                return a.order - b.order;
+              });
+
+            if (withDates.length > 0) {
+              const best = withDates[0]!;
+              moNearestProductionStartDate = best.productionStartDate;
+              moNearestProductionStage = {
+                _id: best._id,
+                name: best.name,
+                color: best.color,
+                productionStartDate: best.productionStartDate,
+              };
+            } else {
+              const firstStage = [...activeAssignedStages].sort(
+                (a, b) => a.order - b.order
+              )[0]!;
+              moNearestProductionStartDate = undefined;
+              moNearestProductionStage = {
+                _id: firstStage._id,
+                name: firstStage.name,
+                color: firstStage.color,
+              };
+            }
+          } else {
+            moNearestProductionStartDate = unassignedOrderFallbackDate;
+            moNearestProductionStage = undefined;
+          }
+
           return {
             _id: mo._id,
             orderId: mo.orderId,
@@ -745,7 +881,7 @@ export async function listForDashboardCore(ctx: QueryCtx) {
             materialVariant: mo.materialVariant,
             thicknessLabel: mo.thicknessLabel,
             expectedPickupDate: mo.expectedPickupDate,
-            pickedUp: receipt.pickupStatus === "odebrane",
+            pickedUp: isOrderDone,
             pickedUpAt: mo.pickedUpAt,
             pickupStatus: receipt.pickupStatus,
             pickedPieces: receipt.pickedPieces,
@@ -754,6 +890,9 @@ export async function listForDashboardCore(ctx: QueryCtx) {
             totalItemsCount: receipt.totalItemsCount,
             priceTotal: mo.totals.priceTotal,
             positionsCount: mo.totals.positionsCount,
+            linkedStages,
+            nearestProductionStartDate: moNearestProductionStartDate,
+            nearestProductionStage: moNearestProductionStage,
             createdAt: mo.createdAt,
             updatedAt: mo.updatedAt,
           };
@@ -762,6 +901,20 @@ export async function listForDashboardCore(ctx: QueryCtx) {
           const aDone = a.pickupStatus === "odebrane";
           const bDone = b.pickupStatus === "odebrane";
           if (aDone !== bDone) return aDone ? 1 : -1;
+
+          const aHasProd = Boolean(a.nearestProductionStartDate);
+          const bHasProd = Boolean(b.nearestProductionStartDate);
+          if (aHasProd !== bHasProd) return aHasProd ? -1 : 1;
+
+          if (
+            a.nearestProductionStartDate &&
+            b.nearestProductionStartDate &&
+            a.nearestProductionStartDate !== b.nearestProductionStartDate
+          ) {
+            return a.nearestProductionStartDate.localeCompare(
+              b.nearestProductionStartDate
+            );
+          }
 
           const aHasDate = Boolean(a.expectedPickupDate);
           const bHasDate = Boolean(b.expectedPickupDate);
@@ -782,6 +935,41 @@ export async function listForDashboardCore(ctx: QueryCtx) {
         .map((m) => m.expectedPickupDate!)
         .sort()[0];
 
+      const pendingEnrichedOrders = enrichedOrders.filter(
+        (m) => m.pickupStatus !== "odebrane"
+      );
+      const relevantGroupOrders =
+        pendingEnrichedOrders.length > 0 ? pendingEnrichedOrders : enrichedOrders;
+
+      const relevantWithDates = relevantGroupOrders
+        .filter(
+          (m): m is typeof m & { nearestProductionStartDate: string } =>
+            Boolean(m.nearestProductionStartDate)
+        )
+        .sort((a, b) => {
+          if (a.nearestProductionStartDate !== b.nearestProductionStartDate) {
+            return a.nearestProductionStartDate.localeCompare(
+              b.nearestProductionStartDate
+            );
+          }
+          const aHasStage = Boolean(a.nearestProductionStage);
+          const bHasStage = Boolean(b.nearestProductionStage);
+          if (aHasStage !== bHasStage) return aHasStage ? -1 : 1;
+          return 0;
+        });
+
+      let nearestProductionStartDate: string | undefined;
+      let nearestProductionStage: DashboardStageBrief | undefined;
+
+      if (relevantWithDates.length > 0) {
+        nearestProductionStartDate = relevantWithDates[0]!.nearestProductionStartDate;
+        nearestProductionStage = relevantWithDates[0]!.nearestProductionStage;
+      } else {
+        nearestProductionStartDate = undefined;
+        nearestProductionStage = relevantGroupOrders.find((m) => m.nearestProductionStage)
+          ?.nearestProductionStage;
+      }
+
       return {
         _id: order._id,
         orderNumber: order.orderNumber,
@@ -791,6 +979,7 @@ export async function listForDashboardCore(ctx: QueryCtx) {
         orderCreatedAt: order.createdAt,
         hasStages: stages.length > 0,
         nearestProductionStartDate,
+        nearestProductionStage,
         earliestPendingPickupDate,
         pickedOrdersCount,
         totalOrdersCount: enrichedOrders.length,

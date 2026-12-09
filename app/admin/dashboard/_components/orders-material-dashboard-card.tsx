@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import type { MaterialOrderPickupStatus } from "@/convex/orderMaterialOrders";
+import type {
+  DashboardLinkedStageSummary,
+  DashboardStageBrief,
+  MaterialOrderPickupStatus,
+} from "@/convex/orderMaterialOrders";
 import { toast } from "sonner";
 import {
   ArrowUpRight,
@@ -197,12 +201,24 @@ function getPickupDateTone(
   };
 }
 
+function formatRelativeProdLabel(daysUntilProd: number): string {
+  if (daysUntilProd > 1) return `za ${daysUntilProd} dni do prod.`;
+  if (daysUntilProd === 1) return "jutro prod.";
+  if (daysUntilProd === 0) return "produkcja dziś";
+  const overdue = Math.abs(daysUntilProd);
+  return `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
+}
+
 function getProductionBadgeMeta(
   earliestProdStart: string | undefined,
   hasStages: boolean,
-  isDone: boolean
+  isDone: boolean,
+  stage?: DashboardStageBrief,
+  linkedStages?: DashboardLinkedStageSummary[]
 ): {
   label: string;
+  stage?: { name: string; color: string };
+  extraStagesCount: number;
   color: string;
   bg: string;
   border: string;
@@ -213,18 +229,25 @@ function getProductionBadgeMeta(
   let bg = "rgba(255, 255, 255, 0.04)";
   let border = "rgba(255, 255, 255, 0.08)";
 
+  const extraStagesCount =
+    linkedStages && stage
+      ? Math.max(0, linkedStages.filter((s) => s._id !== stage._id).length)
+      : 0;
+
+  const buildStagesBreakdownTitle = (baseTitle: string): string => {
+    if (!linkedStages || linkedStages.length <= 1) return baseTitle;
+    const lines = linkedStages.map((s) => {
+      const d = s.productionStartDate ? getDaysUntilDate(s.productionStartDate) : null;
+      const dateStr = s.productionStartDate
+        ? `${formatFullDatePl(s.productionStartDate)}${d !== null ? ` (${formatRelativeProdLabel(d)})` : ""}`
+        : "brak daty prod.";
+      return `• ${s.name} (${s.pendingItemsCount}/${s.totalItemsCount} poz. do odbioru): ${dateStr}`;
+    });
+    return `${baseTitle}\nPowiązane etapy:\n${lines.join("\n")}`;
+  };
+
   if (daysUntilProd !== null && earliestProdStart) {
-    let label: string;
-    if (daysUntilProd > 1) {
-      label = `za ${daysUntilProd} dni do prod.`;
-    } else if (daysUntilProd === 1) {
-      label = "jutro prod.";
-    } else if (daysUntilProd === 0) {
-      label = "produkcja dziś";
-    } else {
-      const overdue = Math.abs(daysUntilProd);
-      label = `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
-    }
+    const label = formatRelativeProdLabel(daysUntilProd);
 
     if (!isDone) {
       if (daysUntilProd < 0) {
@@ -250,28 +273,94 @@ function getProductionBadgeMeta(
       }
     }
 
+    const baseTitle = stage
+      ? `Etap: ${stage.name} · Start produkcji: ${formatFullDatePl(earliestProdStart)}`
+      : `Start produkcji: ${formatFullDatePl(earliestProdStart)}`;
+
     return {
       label,
+      ...(stage ? { stage: { name: stage.name, color: stage.color } } : {}),
+      extraStagesCount,
       color,
       bg,
       border,
-      title: `Start produkcji: ${formatFullDatePl(earliestProdStart)}`,
+      title: buildStagesBreakdownTitle(baseTitle),
     };
   }
 
-  if (!isDone || hasStages) {
+  if (!isDone || hasStages || Boolean(stage)) {
+    const baseTitle = stage
+      ? `Etap „${stage.name}” nie ma jeszcze zaplanowanej daty produkcji w harmonogramie etapów`
+      : hasStages
+        ? "Zlecenie ani przypisane etapy nie mają jeszcze zaplanowanej daty produkcji w harmonogramie"
+        : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji w harmonogramie";
+
     return {
       label: "brak daty prod.",
+      ...(stage ? { stage: { name: stage.name, color: stage.color } } : {}),
+      extraStagesCount,
       color,
       bg,
       border,
-      title: hasStages
-        ? "Zlecenie ani jego etapy nie mają jeszcze zaplanowanej daty produkcji w harmonogramie"
-        : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji w harmonogramie",
+      title: buildStagesBreakdownTitle(baseTitle),
     };
   }
 
   return null;
+}
+
+function ProductionTimingBadge({
+  meta,
+}: {
+  meta: NonNullable<ReturnType<typeof getProductionBadgeMeta>>;
+}) {
+  return (
+    <span
+      title={meta.title}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        padding: "2px 8px",
+        borderRadius: 6,
+        fontSize: 11,
+        fontWeight: 600,
+        color: meta.color,
+        background: meta.bg,
+        border: `1px solid ${meta.border}`,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {meta.stage && (
+        <>
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              background: meta.stage.color,
+              flexShrink: 0,
+            }}
+          />
+          <span>{meta.stage.name}</span>
+          <span style={{ opacity: 0.45 }}>·</span>
+        </>
+      )}
+      <Clock size={11} style={{ flexShrink: 0 }} />
+      <span>{meta.label}</span>
+      {meta.extraStagesCount > 0 && (
+        <span
+          style={{
+            opacity: 0.72,
+            fontSize: 10,
+            paddingLeft: 1,
+          }}
+        >
+          +{meta.extraStagesCount}
+        </span>
+      )}
+    </span>
+  );
 }
 
 export function OrdersMaterialDashboardCard() {
@@ -559,10 +648,66 @@ export function OrdersMaterialDashboardCard() {
                 ? Math.round((group.pickedOrdersCount / group.totalOrdersCount) * 100)
                 : 0;
 
+            const visiblePendingOrders = group.visibleOrders.filter(
+              (m) => m.pickupStatus !== "odebrane"
+            );
+            const activeGroupOrders =
+              visiblePendingOrders.length > 0 ? visiblePendingOrders : group.visibleOrders;
+            const isVisibleGroupDone = visiblePendingOrders.length === 0;
+
+            const activeGroupWithDates = [...activeGroupOrders]
+              .filter(
+                (m): m is typeof m & { nearestProductionStartDate: string } =>
+                  Boolean(m.nearestProductionStartDate)
+              )
+              .sort((a, b) => {
+                if (a.nearestProductionStartDate !== b.nearestProductionStartDate) {
+                  return a.nearestProductionStartDate.localeCompare(
+                    b.nearestProductionStartDate
+                  );
+                }
+                const aHasStage = Boolean(a.nearestProductionStage);
+                const bHasStage = Boolean(b.nearestProductionStage);
+                if (aHasStage !== bHasStage) return aHasStage ? -1 : 1;
+                return 0;
+              });
+
+            const effectiveGroupProdDate =
+              activeGroupWithDates.length > 0
+                ? activeGroupWithDates[0]!.nearestProductionStartDate
+                : undefined;
+            const effectiveGroupProdStage =
+              activeGroupWithDates.length > 0
+                ? activeGroupWithDates[0]!.nearestProductionStage
+                : activeGroupOrders.find((m) => m.nearestProductionStage)
+                    ?.nearestProductionStage;
+
+            const mergedGroupStagesMap = new Map<string, DashboardLinkedStageSummary>();
+            for (const m of activeGroupOrders) {
+              for (const ls of m.linkedStages ?? []) {
+                const key = String(ls._id);
+                const prev = mergedGroupStagesMap.get(key);
+                if (!prev) {
+                  mergedGroupStagesMap.set(key, { ...ls });
+                } else {
+                  mergedGroupStagesMap.set(key, {
+                    ...prev,
+                    totalItemsCount: prev.totalItemsCount + ls.totalItemsCount,
+                    pendingItemsCount: prev.pendingItemsCount + ls.pendingItemsCount,
+                  });
+                }
+              }
+            }
+            const mergedGroupStages = Array.from(mergedGroupStagesMap.values()).sort(
+              (a, b) => a.order - b.order
+            );
+
             const prodMeta = getProductionBadgeMeta(
-              group.nearestProductionStartDate,
+              effectiveGroupProdDate,
               group.hasStages,
-              allGroupPicked
+              isVisibleGroupDone,
+              effectiveGroupProdStage,
+              mergedGroupStages
             );
 
             const earliestPickupTone = group.earliestPendingPickupDate
@@ -697,27 +842,7 @@ export function OrdersMaterialDashboardCard() {
                       </span>
                     )}
 
-                    {prodMeta && (
-                      <span
-                        title={prodMeta.title}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                          padding: "2px 8px",
-                          borderRadius: 6,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: prodMeta.color,
-                          background: prodMeta.bg,
-                          border: `1px solid ${prodMeta.border}`,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <Clock size={11} style={{ flexShrink: 0 }} />
-                        {prodMeta.label}
-                      </span>
-                    )}
+                    {prodMeta && <ProductionTimingBadge meta={prodMeta} />}
 
                     <div
                       title={`Odebrane zamówienia: ${group.pickedOrdersCount} z ${group.totalOrdersCount} (${progressPct}%)`}
@@ -773,6 +898,13 @@ export function OrdersMaterialDashboardCard() {
                       const isDone = mo.pickupStatus === "odebrane";
                       const pickupMeta = MATERIAL_ORDER_PICKUP_STATUS_META[mo.pickupStatus];
                       const dateTone = getPickupDateTone(mo.expectedPickupDate, isDone);
+                      const moProdMeta = getProductionBadgeMeta(
+                        mo.nearestProductionStartDate,
+                        group.hasStages,
+                        isDone,
+                        mo.nearestProductionStage,
+                        mo.linkedStages
+                      );
 
                       const barColor =
                         mo.pickupStatus === "odebrane"
@@ -895,11 +1027,47 @@ export function OrdersMaterialDashboardCard() {
                                   >
                                     {mo.orderNumber}
                                   </span>
+                                  {mo.linkedStages && mo.linkedStages.length > 1 && (
+                                    <>
+                                      <span style={{ opacity: 0.35 }}>·</span>
+                                      {mo.linkedStages.map((ls) => (
+                                        <span
+                                          key={ls._id}
+                                          title={
+                                            ls.productionStartDate
+                                              ? `${ls.name} · prod. ${formatFullDatePl(ls.productionStartDate)} (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
+                                              : `${ls.name} · brak daty prod. (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
+                                          }
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: 4,
+                                            padding: "0 6px",
+                                            borderRadius: 999,
+                                            border: "1px solid rgba(255, 255, 255, 0.09)",
+                                            fontSize: 10,
+                                            color: "#c9d1d9",
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <span
+                                            style={{
+                                              width: 5,
+                                              height: 5,
+                                              borderRadius: "50%",
+                                              background: ls.color,
+                                            }}
+                                          />
+                                          {ls.name}
+                                        </span>
+                                      ))}
+                                    </>
+                                  )}
                                 </div>
                               </div>
                             </div>
 
-                            {/* Right Controls: 1) Expected Pickup Date, 2) Pickup Status + Action */}
+                            {/* Right Controls: 0) Stage Production Timing, 1) Expected Pickup Date, 2) Pickup Status + Action */}
                             <div
                               style={{
                                 display: "flex",
@@ -909,6 +1077,8 @@ export function OrdersMaterialDashboardCard() {
                                 flexShrink: 0,
                               }}
                             >
+                              {moProdMeta && <ProductionTimingBadge meta={moProdMeta} />}
+
                               {/* 1. Przewidywana data odbioru */}
                               <button
                                 type="button"
