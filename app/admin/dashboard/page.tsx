@@ -133,23 +133,23 @@ function getProductionBadgeMeta(
     }
 
     if (!isDone) {
-      if (daysUntilProd <= 3) {
-        // <= 3 dni, jutro, dziś, po terminie -> czerwony
+      if (daysUntilProd < 0) {
+        // Po terminie (prod. X dni temu) -> czerwony
         color = "#fca5a5";
         bg = "rgba(239, 68, 68, 0.18)";
         border = "rgba(248, 113, 113, 0.45)";
-      } else if (daysUntilProd <= 7) {
-        // 4–7 dni -> pomarańczowy
+      } else if (daysUntilProd <= 3) {
+        // dziś, jutro, 2–3 dni -> pomarańczowy
         color = "#fdba74";
         bg = "rgba(249, 115, 22, 0.17)";
         border = "rgba(251, 146, 60, 0.44)";
-      } else if (daysUntilProd <= 14) {
-        // 8–14 dni -> żółty / bursztynowy
+      } else if (daysUntilProd <= 10) {
+        // 4–10 dni -> żółty / bursztynowy
         color = "#fcd34d";
         bg = "rgba(245, 158, 11, 0.15)";
         border = "rgba(251, 191, 36, 0.38)";
       } else {
-        // > 14 dni -> zielony
+        // > 10 dni -> zielony
         color = "#6ee7b7";
         bg = "rgba(16, 185, 129, 0.14)";
         border = "rgba(52, 211, 153, 0.36)";

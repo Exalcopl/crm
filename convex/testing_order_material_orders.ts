@@ -338,20 +338,46 @@ export const verifyOrderMaterialOrders = mutation({
           await ctx.db.delete(stageId);
         }
 
-        // 8. Verify sorting order on Dashboard: earliest production date at the top, missing production date at the bottom
-        // Currently `orderId` has productionStartDate = "2026-12-28" and manualId has expectedPickupDate = "2026-12-22".
-        // Create `earlierProdOrderId` with earlier productionStartDate ("2026-12-12") and NO expectedPickupDate,
-        // plus `noProdOrderId` with NO productionStartDate and early expectedPickupDate ("2026-12-10").
-        const earlierProdOrderId = await ctx.db.insert("orders", {
-          orderNumber: `TEST-MAT-EARLY-PROD-${Date.now()}`,
+        // 8. Verify sorting order on Dashboard relative to today ("2026-12-09"):
+        // 1) Upcoming closest ("2026-12-11" = za 2 dni)
+        // 2) Upcoming further ("2026-12-28" = za 19 dni, on `orderId`)
+        // 3) Past recent ("2026-11-27" = 12 dni temu)
+        // 4) Past older ("2026-10-26" = 44 dni temu)
+        // 5) Missing production date (brak daty prod.)
+        const upcomingSoonOrderId = await ctx.db.insert("orders", {
+          orderNumber: `TEST-MAT-UPCOMING-2D-${Date.now()}`,
           status: "produkcja",
-          productionStartDate: "2026-12-12",
+          productionStartDate: "2026-12-11",
           valueNetto: 500,
           valueVat: 115,
           valueBrutto: 615,
           vatRate: 23,
           items: [],
-          clientName: "Klient Wcześniejsza Produkcja",
+          clientName: "Klient Za 2 Dni",
+          createdAt: Date.now(),
+        });
+        const pastRecentOrderId = await ctx.db.insert("orders", {
+          orderNumber: `TEST-MAT-PAST-12D-${Date.now()}`,
+          status: "produkcja",
+          productionStartDate: "2026-11-27",
+          valueNetto: 500,
+          valueVat: 115,
+          valueBrutto: 615,
+          vatRate: 23,
+          items: [],
+          clientName: "Klient 12 Dni Temu",
+          createdAt: Date.now(),
+        });
+        const pastOldOrderId = await ctx.db.insert("orders", {
+          orderNumber: `TEST-MAT-PAST-44D-${Date.now()}`,
+          status: "produkcja",
+          productionStartDate: "2026-10-26",
+          valueNetto: 500,
+          valueVat: 115,
+          valueBrutto: 615,
+          vatRate: 23,
+          items: [],
+          clientName: "Klient 44 Dni Temu",
           createdAt: Date.now(),
         });
         const noProdOrderId = await ctx.db.insert("orders", {
@@ -365,13 +391,37 @@ export const verifyOrderMaterialOrders = mutation({
           clientName: "Klient Brak Daty Produkcji",
           createdAt: Date.now(),
         });
+        const extraOrderIds = [
+          upcomingSoonOrderId,
+          pastRecentOrderId,
+          pastOldOrderId,
+          noProdOrderId,
+        ];
         try {
-          const earlierMatId = await createManualCore(
+          const matSoonId = await createManualCore(
             ctx,
             {
-              orderId: earlierProdOrderId,
-              materialName: "Szyba pilna na produkcję",
+              orderId: upcomingSoonOrderId,
+              materialName: "Szyba za 2 dni",
               supplierName: "Dostawca Pilny",
+            },
+            null
+          );
+          const matPast12Id = await createManualCore(
+            ctx,
+            {
+              orderId: pastRecentOrderId,
+              materialName: "Szyba 12 dni temu",
+              supplierName: "Dostawca 12",
+            },
+            null
+          );
+          const matPast44Id = await createManualCore(
+            ctx,
+            {
+              orderId: pastOldOrderId,
+              materialName: "Szyba 44 dni temu",
+              supplierName: "Dostawca 44",
             },
             null
           );
@@ -387,25 +437,36 @@ export const verifyOrderMaterialOrders = mutation({
           );
 
           const sortedDash = await listForDashboardCore(ctx);
-          const idxEarlierProd = sortedDash.findIndex((g) => g._id === earlierProdOrderId);
-          const idxLaterProd = sortedDash.findIndex((g) => g._id === orderId);
+          const idxSoon = sortedDash.findIndex((g) => g._id === upcomingSoonOrderId);
+          const idxLater = sortedDash.findIndex((g) => g._id === orderId);
+          const idxPast12 = sortedDash.findIndex((g) => g._id === pastRecentOrderId);
+          const idxPast44 = sortedDash.findIndex((g) => g._id === pastOldOrderId);
           const idxNoProd = sortedDash.findIndex((g) => g._id === noProdOrderId);
 
           if (
-            idxEarlierProd === -1 ||
-            idxLaterProd === -1 ||
+            idxSoon === -1 ||
+            idxLater === -1 ||
+            idxPast12 === -1 ||
+            idxPast44 === -1 ||
             idxNoProd === -1 ||
-            !(idxEarlierProd < idxLaterProd && idxLaterProd < idxNoProd)
+            !(
+              idxPast44 < idxPast12 &&
+              idxPast12 < idxSoon &&
+              idxSoon < idxLater &&
+              idxLater < idxNoProd
+            )
           ) {
             throw new Error(
-              `Nieprawidłowa kolejność sortowania wg daty produkcji: idxEarlierProd=${idxEarlierProd}, idxLaterProd=${idxLaterProd}, idxNoProd=${idxNoProd}`
+              `Nieprawidłowa kolejność sortowania kalendarzowego wg daty produkcji: past44=${idxPast44}, past12=${idxPast12}, soon=${idxSoon}, later=${idxLater}, noProd=${idxNoProd}`
             );
           }
 
-          await removeCore(ctx, { id: earlierMatId });
+          await removeCore(ctx, { id: matSoonId });
+          await removeCore(ctx, { id: matPast12Id });
+          await removeCore(ctx, { id: matPast44Id });
           await removeCore(ctx, { id: noProdMatId });
         } finally {
-          for (const extraOrderId of [earlierProdOrderId, noProdOrderId]) {
+          for (const extraOrderId of extraOrderIds) {
             const extraActs = await ctx.db
               .query("orderActivity")
               .withIndex("by_order", (q) => q.eq("orderId", extraOrderId))
@@ -446,7 +507,7 @@ export const verifyOrderMaterialOrders = mutation({
       return {
         ok: true,
         message:
-          "Wszystkie asercje orderMaterialOrders (fallback + sortowanie od najwcześniejszej daty produkcji) przeszły pomyślnie.",
+          "Wszystkie asercje orderMaterialOrders (sortowanie kalendarzowe + fallback daty produkcji) przeszły pomyślnie.",
       };
     } finally {
       // Clean up temporary records
