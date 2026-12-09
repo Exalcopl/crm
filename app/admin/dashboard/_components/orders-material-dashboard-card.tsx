@@ -529,7 +529,6 @@ export function OrdersMaterialDashboardCard() {
     <section
       style={{
         width: "100%",
-        maxWidth: 860,
         background: "#11161d",
         border: "1px solid rgba(255, 255, 255, 0.07)",
         borderRadius: 10,
