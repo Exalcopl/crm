@@ -21,8 +21,10 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Clock,
+  Factory,
   Package,
   RotateCcw,
+  Truck,
   X,
 } from "lucide-react";
 
@@ -202,22 +204,12 @@ function getPickupDateTone(
   };
 }
 
-function formatRelativeTimingLabel(
-  daysUntil: number,
-  kind: DashboardTimingKind = "production"
-): string {
-  if (kind === "delivery") {
-    if (daysUntil > 1) return `za ${daysUntil} dni do odb.`;
-    if (daysUntil === 1) return "jutro odb.";
-    if (daysUntil === 0) return "odbiór dziś";
-    const overdue = Math.abs(daysUntil);
-    return `odb. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
-  }
-  if (daysUntil > 1) return `za ${daysUntil} dni do prod.`;
-  if (daysUntil === 1) return "jutro prod.";
-  if (daysUntil === 0) return "produkcja dziś";
+function formatRelativeCountdownLabel(daysUntil: number): string {
+  if (daysUntil > 1) return `za ${daysUntil} dni`;
+  if (daysUntil === 1) return "jutro";
+  if (daysUntil === 0) return "dziś";
   const overdue = Math.abs(daysUntil);
-  return `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
+  return `${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
 }
 
 function getProductionBadgeMeta(
@@ -229,6 +221,9 @@ function getProductionBadgeMeta(
   timingKind: DashboardTimingKind = "production"
 ): {
   label: string;
+  hasDate: boolean;
+  isDone: boolean;
+  timingKind: DashboardTimingKind;
   stage?: { name: string; color: string };
   extraStagesCount: number;
   color: string;
@@ -252,9 +247,9 @@ function getProductionBadgeMeta(
       const sKind: DashboardTimingKind = s.timingKind ?? "production";
       const sDate = sKind === "delivery" ? s.deliveryDate : s.productionStartDate;
       const d = sDate ? getDaysUntilDate(sDate) : null;
-      const prefix = sKind === "delivery" ? "Odbiór" : "Prod.";
+      const prefix = sKind === "delivery" ? "Odbiór" : "Produkcja";
       const dateStr = sDate
-        ? `${prefix} ${formatFullDatePl(sDate)}${d !== null ? ` (${formatRelativeTimingLabel(d, sKind)})` : ""}`
+        ? `${prefix} ${formatFullDatePl(sDate)}${d !== null ? ` (${formatRelativeCountdownLabel(d)})` : ""}`
         : "brak daty prod./odb.";
       return `• ${s.name} (${s.pendingItemsCount}/${s.totalItemsCount} poz. do odbioru): ${dateStr}`;
     });
@@ -262,7 +257,7 @@ function getProductionBadgeMeta(
   };
 
   if (daysUntilTarget !== null && earliestTargetDate) {
-    const label = formatRelativeTimingLabel(daysUntilTarget, timingKind);
+    const label = formatRelativeCountdownLabel(daysUntilTarget);
 
     if (!isDone) {
       if (daysUntilTarget < 0) {
@@ -295,6 +290,9 @@ function getProductionBadgeMeta(
 
     return {
       label,
+      hasDate: true,
+      isDone,
+      timingKind,
       ...(stage ? { stage: { name: stage.name, color: stage.color } } : {}),
       extraStagesCount,
       color,
@@ -312,7 +310,10 @@ function getProductionBadgeMeta(
         : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji ani odbioru (bez montażu) w harmonogramie";
 
     return {
-      label: "brak daty prod.",
+      label: "brak daty",
+      hasDate: false,
+      isDone,
+      timingKind,
       ...(stage ? { stage: { name: stage.name, color: stage.color } } : {}),
       extraStagesCount,
       color,
@@ -330,6 +331,24 @@ function ProductionTimingBadge({
 }: {
   meta: NonNullable<ReturnType<typeof getProductionBadgeMeta>>;
 }) {
+  const isDelivery = meta.timingKind === "delivery";
+  const phaseMeta = isDelivery
+    ? {
+        label: "Odbiór",
+        Icon: Truck,
+        color: meta.isDone ? "#8b949e" : "#38bdf8",
+        bg: meta.isDone ? "rgba(255, 255, 255, 0.04)" : "rgba(14, 165, 233, 0.15)",
+        border: meta.isDone ? "rgba(255, 255, 255, 0.09)" : "rgba(56, 189, 248, 0.35)",
+      }
+    : {
+        label: "Produkcja",
+        Icon: Factory,
+        color: meta.isDone ? "#8b949e" : "#fb923c",
+        bg: meta.isDone ? "rgba(255, 255, 255, 0.04)" : "rgba(249, 115, 22, 0.15)",
+        border: meta.isDone ? "rgba(255, 255, 255, 0.09)" : "rgba(251, 146, 60, 0.35)",
+      };
+  const PhaseIcon = phaseMeta.Icon;
+
   return (
     <span
       title={meta.title}
@@ -337,18 +356,26 @@ function ProductionTimingBadge({
         display: "inline-flex",
         alignItems: "center",
         gap: 5,
-        padding: "2px 8px",
+        padding: meta.hasDate ? "2px 4px 2px 7px" : "2px 8px",
         borderRadius: 6,
         fontSize: 11,
         fontWeight: 600,
-        color: meta.color,
-        background: meta.bg,
-        border: `1px solid ${meta.border}`,
+        color: meta.hasDate ? "#c9d1d9" : meta.color,
+        background: meta.hasDate ? "rgba(255, 255, 255, 0.03)" : meta.bg,
+        border: meta.hasDate ? "1px solid rgba(255, 255, 255, 0.09)" : `1px solid ${meta.border}`,
         whiteSpace: "nowrap",
       }}
     >
       {meta.stage && (
-        <>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            color: meta.isDone ? "#8b949e" : "#e6edf3",
+            paddingRight: 2,
+          }}
+        >
           <span
             style={{
               width: 6,
@@ -359,17 +386,57 @@ function ProductionTimingBadge({
             }}
           />
           <span>{meta.stage.name}</span>
-          <span style={{ opacity: 0.45 }}>·</span>
-        </>
+        </span>
       )}
-      <Clock size={11} style={{ flexShrink: 0 }} />
-      <span>{meta.label}</span>
+
+      {meta.hasDate ? (
+        <>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "1px 6px",
+              borderRadius: 4,
+              fontSize: 10.5,
+              fontWeight: 600,
+              color: phaseMeta.color,
+              background: phaseMeta.bg,
+              border: `1px solid ${phaseMeta.border}`,
+            }}
+          >
+            <PhaseIcon size={10} style={{ flexShrink: 0 }} />
+            <span>{phaseMeta.label}</span>
+          </span>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "1px 6px",
+              borderRadius: 4,
+              color: meta.color,
+              background: meta.bg,
+              border: `1px solid ${meta.border}`,
+            }}
+          >
+            <Clock size={10} style={{ flexShrink: 0 }} />
+            <span>{meta.label}</span>
+          </span>
+        </>
+      ) : (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <Clock size={11} style={{ flexShrink: 0 }} />
+          <span>{meta.label}</span>
+        </span>
+      )}
+
       {meta.extraStagesCount > 0 && (
         <span
           style={{
             opacity: 0.72,
             fontSize: 10,
-            paddingLeft: 1,
+            paddingRight: 2,
           }}
         >
           +{meta.extraStagesCount}
