@@ -708,10 +708,16 @@ export async function listForDashboardCore(ctx: QueryCtx) {
             : {}),
         }));
 
-      const nearestProductionStartDate = stages
+      const earliestStageProductionStartDate = stages
         .map((s) => s.productionStartDate)
         .filter((d): d is string => Boolean(d))
         .sort()[0];
+
+      const orderProductionStartDate =
+        order.productionStartDate || order.productionEndDate || undefined;
+
+      const nearestProductionStartDate =
+        earliestStageProductionStartDate ?? orderProductionStartDate;
 
       const enrichedOrders = matOrders
         .map((mo) => {
@@ -788,6 +794,18 @@ export async function listForDashboardCore(ctx: QueryCtx) {
       const bAllPicked = b.pickedOrdersCount === b.totalOrdersCount;
       if (aAllPicked !== bAllPicked) return aAllPicked ? 1 : -1;
 
+      const aHasProd = Boolean(a.nearestProductionStartDate);
+      const bHasProd = Boolean(b.nearestProductionStartDate);
+      if (aHasProd !== bHasProd) return aHasProd ? -1 : 1;
+
+      if (
+        a.nearestProductionStartDate &&
+        b.nearestProductionStartDate &&
+        a.nearestProductionStartDate !== b.nearestProductionStartDate
+      ) {
+        return a.nearestProductionStartDate.localeCompare(b.nearestProductionStartDate);
+      }
+
       const aHasPickup = Boolean(a.earliestPendingPickupDate);
       const bHasPickup = Boolean(b.earliestPendingPickupDate);
       if (aHasPickup !== bHasPickup) return aHasPickup ? -1 : 1;
@@ -798,14 +816,6 @@ export async function listForDashboardCore(ctx: QueryCtx) {
         a.earliestPendingPickupDate !== b.earliestPendingPickupDate
       ) {
         return a.earliestPendingPickupDate.localeCompare(b.earliestPendingPickupDate);
-      }
-
-      if (
-        a.nearestProductionStartDate &&
-        b.nearestProductionStartDate &&
-        a.nearestProductionStartDate !== b.nearestProductionStartDate
-      ) {
-        return a.nearestProductionStartDate.localeCompare(b.nearestProductionStartDate);
       }
 
       return b.orderCreatedAt - a.orderCreatedAt;

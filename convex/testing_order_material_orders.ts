@@ -285,6 +285,136 @@ export const verifyOrderMaterialOrders = mutation({
           throw new Error("listForDashboardCore nie zwróciło statusu 'oczekuje' dla ręcznego zamówienia.");
         }
 
+        // 7. Verify productionStartDate resolution on Dashboard:
+        // 7a. Order-level productionStartDate without stages
+        await ctx.db.patch(orderId, { productionStartDate: "2026-12-28" });
+        const dashOrderDateNoStages = await listForDashboardCore(ctx);
+        const groupNoStages = dashOrderDateNoStages.find((g) => g._id === orderId);
+        if (
+          !groupNoStages ||
+          groupNoStages.hasStages !== false ||
+          groupNoStages.nearestProductionStartDate !== "2026-12-28"
+        ) {
+          throw new Error(
+            "listForDashboardCore nie pobrało order.productionStartDate dla zlecenia bez etapów."
+          );
+        }
+
+        // 7b. Order-level productionStartDate WITH stage that has NO productionStartDate
+        const stageId = await ctx.db.insert("orderProductionStages", {
+          orderId,
+          name: "Etap 1",
+          color: "#0ea5e9",
+          order: 0,
+          itemLps: [],
+          createdAt: Date.now(),
+        });
+        try {
+          const dashStageWithoutDate = await listForDashboardCore(ctx);
+          const groupStageNoDate = dashStageWithoutDate.find((g) => g._id === orderId);
+          if (
+            !groupStageNoDate ||
+            groupStageNoDate.hasStages !== true ||
+            groupStageNoDate.nearestProductionStartDate !== "2026-12-28"
+          ) {
+            throw new Error(
+              "listForDashboardCore nie użyło fallbacku do order.productionStartDate gdy etap nie ma daty."
+            );
+          }
+
+          // 7c. Stage WITH explicit productionStartDate overrides order-level fallback
+          await ctx.db.patch(stageId, { productionStartDate: "2026-12-24" });
+          const dashStageWithDate = await listForDashboardCore(ctx);
+          const groupStageWithDate = dashStageWithDate.find((g) => g._id === orderId);
+          if (
+            !groupStageWithDate ||
+            groupStageWithDate.nearestProductionStartDate !== "2026-12-24"
+          ) {
+            throw new Error(
+              "listForDashboardCore nie zwróciło daty produkcji z etapu, gdy etap ma ustawioną datę."
+            );
+          }
+        } finally {
+          await ctx.db.delete(stageId);
+        }
+
+        // 8. Verify sorting order on Dashboard: earliest production date at the top, missing production date at the bottom
+        // Currently `orderId` has productionStartDate = "2026-12-28" and manualId has expectedPickupDate = "2026-12-22".
+        // Create `earlierProdOrderId` with earlier productionStartDate ("2026-12-12") and NO expectedPickupDate,
+        // plus `noProdOrderId` with NO productionStartDate and early expectedPickupDate ("2026-12-10").
+        const earlierProdOrderId = await ctx.db.insert("orders", {
+          orderNumber: `TEST-MAT-EARLY-PROD-${Date.now()}`,
+          status: "produkcja",
+          productionStartDate: "2026-12-12",
+          valueNetto: 500,
+          valueVat: 115,
+          valueBrutto: 615,
+          vatRate: 23,
+          items: [],
+          clientName: "Klient Wcześniejsza Produkcja",
+          createdAt: Date.now(),
+        });
+        const noProdOrderId = await ctx.db.insert("orders", {
+          orderNumber: `TEST-MAT-NO-PROD-${Date.now()}`,
+          status: "nowe",
+          valueNetto: 500,
+          valueVat: 115,
+          valueBrutto: 615,
+          vatRate: 23,
+          items: [],
+          clientName: "Klient Brak Daty Produkcji",
+          createdAt: Date.now(),
+        });
+        try {
+          const earlierMatId = await createManualCore(
+            ctx,
+            {
+              orderId: earlierProdOrderId,
+              materialName: "Szyba pilna na produkcję",
+              supplierName: "Dostawca Pilny",
+            },
+            null
+          );
+          const noProdMatId = await createManualCore(
+            ctx,
+            {
+              orderId: noProdOrderId,
+              materialName: "Szyba bez daty produkcji",
+              supplierName: "Dostawca Bez Daty",
+              expectedPickupDate: "2026-12-10",
+            },
+            null
+          );
+
+          const sortedDash = await listForDashboardCore(ctx);
+          const idxEarlierProd = sortedDash.findIndex((g) => g._id === earlierProdOrderId);
+          const idxLaterProd = sortedDash.findIndex((g) => g._id === orderId);
+          const idxNoProd = sortedDash.findIndex((g) => g._id === noProdOrderId);
+
+          if (
+            idxEarlierProd === -1 ||
+            idxLaterProd === -1 ||
+            idxNoProd === -1 ||
+            !(idxEarlierProd < idxLaterProd && idxLaterProd < idxNoProd)
+          ) {
+            throw new Error(
+              `Nieprawidłowa kolejność sortowania wg daty produkcji: idxEarlierProd=${idxEarlierProd}, idxLaterProd=${idxLaterProd}, idxNoProd=${idxNoProd}`
+            );
+          }
+
+          await removeCore(ctx, { id: earlierMatId });
+          await removeCore(ctx, { id: noProdMatId });
+        } finally {
+          for (const extraOrderId of [earlierProdOrderId, noProdOrderId]) {
+            const extraActs = await ctx.db
+              .query("orderActivity")
+              .withIndex("by_order", (q) => q.eq("orderId", extraOrderId))
+              .collect();
+            for (const a of extraActs) await ctx.db.delete(a._id);
+            await ctx.db.delete(extraOrderId);
+          }
+        }
+
         // Clear expectedPickupDate
         await updateExpectedPickupDateCore(ctx, { id: manualId, expectedPickupDate: null }, null);
         const clearedDateDoc = await ctx.db.get(manualId);
@@ -313,7 +443,11 @@ export const verifyOrderMaterialOrders = mutation({
         await ctx.db.delete(archivedOrderId);
       }
 
-      return { ok: true, message: "Wszystkie asercje orderMaterialOrders przeszły pomyślnie." };
+      return {
+        ok: true,
+        message:
+          "Wszystkie asercje orderMaterialOrders (fallback + sortowanie od najwcześniejszej daty produkcji) przeszły pomyślnie.",
+      };
     } finally {
       // Clean up temporary records
       const leftOrders = await ctx.db

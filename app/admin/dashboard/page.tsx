@@ -41,6 +41,7 @@ interface ExpandableOrderView {
   _id: Id<"orders">;
   orderNumber: string;
   clientName: string;
+  productionStartDate?: string;
   items: ExpandableItemView[];
 }
 
@@ -412,11 +413,12 @@ function DashboardExpandableCard({
             const hasAnyOrderStages = relevantItemsForNextProd.some(
               (it) => it.stages && it.stages.length > 0
             );
-            const nearestOrderProdStart = relevantItemsForNextProd
-              .flatMap((it) => it.stages ?? [])
-              .map((s) => s.productionStartDate)
-              .filter((d): d is string => Boolean(d))
-              .sort()[0];
+            const nearestOrderProdStart =
+              relevantItemsForNextProd
+                .flatMap((it) => it.stages ?? [])
+                .map((s) => s.productionStartDate)
+                .filter((d): d is string => Boolean(d))
+                .sort()[0] ?? order.productionStartDate;
             const orderProdMeta = getProductionBadgeMeta(
               nearestOrderProdStart,
               hasAnyOrderStages,
@@ -720,10 +722,11 @@ function DashboardExpandableCard({
                                 {item.stages &&
                                   item.stages.length > 0 &&
                                   (() => {
-                                    const earliestProdStart = item.stages
-                                      ?.map((s) => s.productionStartDate)
-                                      .filter((d): d is string => Boolean(d))
-                                      .sort()[0];
+                                    const earliestProdStart =
+                                      item.stages
+                                        ?.map((s) => s.productionStartDate)
+                                        .filter((d): d is string => Boolean(d))
+                                        .sort()[0] ?? order.productionStartDate;
                                     const prodMeta = getProductionBadgeMeta(
                                       earliestProdStart,
                                       true,
@@ -1045,6 +1048,7 @@ export default function DashboardPage() {
       _id: o._id,
       orderNumber: o.orderNumber,
       clientName: o.clientName,
+      productionStartDate: o.productionStartDate,
       items: [
         {
           id: "paint-shop",

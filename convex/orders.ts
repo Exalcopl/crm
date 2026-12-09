@@ -1534,6 +1534,7 @@ export const listPaintShopOrders = query({
           paintShopPickupDate: o.paintShopPickupDate,
           paintShopPickedUp: o.paintShopPickedUp,
           paintShopPickedUpAt: o.paintShopPickedUpAt,
+          productionStartDate: o.productionStartDate || o.productionEndDate,
           deliveryDate: o.deliveryDate,
           ownerId: o.ownerId,
           stages,

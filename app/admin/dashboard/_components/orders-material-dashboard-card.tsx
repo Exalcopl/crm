@@ -255,13 +255,15 @@ function getProductionBadgeMeta(
     };
   }
 
-  if (hasStages) {
+  if (!isDone || hasStages) {
     return {
       label: "brak daty prod.",
       color,
       bg,
       border,
-      title: "Etap nie ma jeszcze zaplanowanej daty produkcji w harmonogramie",
+      title: hasStages
+        ? "Zlecenie ani jego etapy nie mają jeszcze zaplanowanej daty produkcji w harmonogramie"
+        : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji w harmonogramie",
     };
   }
 
