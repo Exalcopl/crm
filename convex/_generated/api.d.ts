@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as _lib_itemSchema from "../_lib/itemSchema.js";
 import type * as _lib_ocrNormalize from "../_lib/ocrNormalize.js";
 import type * as _lib_orderChecklistProgress from "../_lib/orderChecklistProgress.js";
 import type * as _lib_partnerSender from "../_lib/partnerSender.js";
@@ -110,6 +111,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/itemSchema": typeof _lib_itemSchema;
   "_lib/ocrNormalize": typeof _lib_ocrNormalize;
   "_lib/orderChecklistProgress": typeof _lib_orderChecklistProgress;
   "_lib/partnerSender": typeof _lib_partnerSender;

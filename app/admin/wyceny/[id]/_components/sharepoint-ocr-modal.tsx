@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useAction, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import {
   OfferItemsSharepointOcrModal,
   type SharePointEntry,
 } from "../../../_components/offer-items-sharepoint-ocr-modal";
+import {
+  extractAndUploadDrawingsFromPdf,
+  mergeUploadedDrawingsIntoItems,
+} from "../../../_lib/pdf-drawings";
 import type { Quote, QuoteItem } from "../../../_lib/quotes";
 
 const QUOTE_OCR_COPY = {
@@ -34,6 +38,12 @@ export function SharePointOcrModal({
 }) {
   const listContents = useAction(api.sharepoint.listFolderContents);
   const runOcrAction = useAction(api.sharepoint.runOcrForFile);
+  const getFileForPreview = useAction(api.sharepoint.getFileForPreview);
+  const detectItemDrawings = useAction(api.sharepoint.detectItemDrawingsFromPageImages);
+  const generateUploadUrl = useMutation(api.orders.generateDrawingUploadUrl);
+  const attachDrawingsToOcrVersion = useMutation(
+    api.quoteVersions.attachDrawingsToOcrVersion,
+  );
   const ocrResultsRaw = useQuery(api.quoteOcr.listByQuote, { quoteId: quote._id });
   const versionsRaw = useQuery(api.quoteVersions.listByQuote, { quoteId: quote._id });
 
@@ -83,6 +93,46 @@ export function SharePointOcrModal({
     [runOcrAction, quote._id],
   );
 
+  const extractDrawingsForFile = useCallback(
+    async ({
+      fileItemId,
+      items,
+    }: {
+      fileItemId: string;
+      fileName: string;
+      items: QuoteItem[];
+    }) => {
+      const pdf = await getFileForPreview({ quoteId: quote._id, fileId: fileItemId });
+      const uploaded = await extractAndUploadDrawingsFromPdf({
+        pdfBase64: pdf.base64,
+        fileItemId,
+        items,
+        detectDrawings: detectItemDrawings,
+        generateUploadUrl,
+      });
+      if (uploaded.length > 0) {
+        await attachDrawingsToOcrVersion({
+          quoteId: quote._id,
+          fileItemId,
+          drawings: uploaded.map((u) => ({
+            lp: u.lp,
+            drawingStorageId: u.drawingStorageId,
+            drawingPage: u.drawingPage,
+            drawingBbox: u.drawingBbox,
+          })),
+        });
+      }
+      return mergeUploadedDrawingsIntoItems(items, uploaded);
+    },
+    [
+      getFileForPreview,
+      quote._id,
+      detectItemDrawings,
+      generateUploadUrl,
+      attachDrawingsToOcrVersion,
+    ],
+  );
+
   return (
     <OfferItemsSharepointOcrModal
       sourceKey={`quote:${quote._id}`}
@@ -92,6 +142,7 @@ export function SharePointOcrModal({
       copy={QUOTE_OCR_COPY}
       listFolder={listFolder}
       runOcr={runOcr}
+      extractDrawingsForFile={extractDrawingsForFile}
       ocrByFileId={ocrByFileId}
       savedItemsByFileId={savedItemsByFileId}
       onClose={onClose}

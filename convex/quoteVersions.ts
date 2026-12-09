@@ -9,15 +9,14 @@ import {
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import {
+  OFFER_ITEM_VALIDATOR,
+  drawingBboxValidator,
+  type OfferItemData,
+  type DrawingBbox,
+} from "./_lib/itemSchema";
 
-const ITEM_SCHEMA = v.object({
-  lp: v.number(),
-  description: v.string(),
-  quantity: v.union(v.number(), v.null()),
-  unit: v.optional(v.string()),
-  priceNetto: v.union(v.number(), v.null()),
-  valueNetto: v.union(v.number(), v.null()),
-});
+const ITEM_SCHEMA = OFFER_ITEM_VALIDATOR;
 
 // ─── Queries ────────────────────────────────────────────────────────────────
 
@@ -78,14 +77,7 @@ export async function saveOcrVersionCore(
     valueVat: number;
     valueBrutto: number;
     vatRate: number;
-    items: Array<{
-      lp: number;
-      description: string;
-      quantity: number | null;
-      unit?: string;
-      priceNetto: number | null;
-      valueNetto: number | null;
-    }>;
+    items: OfferItemData[];
     additionalData?: unknown;
     createdBy?: Id<"users">;
   }
@@ -266,5 +258,61 @@ export const deleteVersion = mutation({
       throw new Error("Nie można usunąć zaakceptowanej wyceny. Najpierw cofnij jej akceptację.");
     }
     await ctx.db.delete(id);
+  },
+});
+
+export const attachDrawingsToOcrVersion = mutation({
+  args: {
+    quoteId: v.id("quotes"),
+    fileItemId: v.string(),
+    drawings: v.array(
+      v.object({
+        lp: v.number(),
+        drawingStorageId: v.optional(v.id("_storage")),
+        drawingPage: v.optional(v.number()),
+        drawingBbox: v.optional(drawingBboxValidator),
+      })
+    ),
+  },
+  handler: async (ctx, { quoteId, fileItemId, drawings }) => {
+    const callerId = await getAuthUserId(ctx);
+    if (!callerId) throw new Error("Brak autoryzacji");
+
+    const version = await ctx.db
+      .query("quoteVersions")
+      .withIndex("by_quote_file", (q) =>
+        q.eq("quoteId", quoteId).eq("fileItemId", fileItemId)
+      )
+      .first();
+    if (!version) return;
+
+    const map = new Map<
+      number,
+      {
+        drawingStorageId?: Id<"_storage">;
+        drawingPage?: number;
+        drawingBbox?: DrawingBbox;
+      }
+    >();
+    for (const d of drawings) {
+      map.set(d.lp, d);
+    }
+
+    const nextItems = version.items.map((item) => {
+      const match = map.get(item.lp);
+      if (!match) return item;
+      return {
+        ...item,
+        drawingFileItemId: fileItemId,
+        ...(match.drawingStorageId !== undefined ? { drawingStorageId: match.drawingStorageId } : {}),
+        ...(match.drawingPage !== undefined ? { drawingPage: match.drawingPage } : {}),
+        ...(match.drawingBbox !== undefined ? { drawingBbox: match.drawingBbox } : {}),
+      };
+    });
+
+    await ctx.db.patch(version._id, { items: nextItems });
+    if (version.status === "accepted") {
+      await ctx.db.patch(quoteId, { items: nextItems });
+    }
   },
 });

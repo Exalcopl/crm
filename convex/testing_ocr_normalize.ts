@@ -10,6 +10,7 @@ export const runVerification = internalAction({
       bulletListLumpSumCase: boolean;
       valueOnlyDerivedPriceCase: boolean;
       emptyFilteredAndRenumberedCase: boolean;
+      drawingMetaCase: boolean;
     };
   }> => {
     // 1. Standardowa tabela z cenami jednostkowymi i ilościami
@@ -129,6 +130,52 @@ export const runVerification = internalAction({
       throw new Error(`Puste wiersze nie zostały poprawnie odfiltrowane/przenumerowane: ${JSON.stringify(resFiltered.items)}`);
     }
 
+    // 5. Wyodrębnianie i walidacja pola rysunek (strona + bbox)
+    const resDrawings = normalizeOcrItems(
+      {
+        pozycje: [
+          {
+            lp: 1,
+            opis: "PE78N Okno B=2780 H=880",
+            ilosc: 1,
+            jednostka: "szt.",
+            cena_netto: 3200,
+            wartosc_netto: 3200,
+            rysunek: { strona: 2, ymin: -10, xmin: 50, ymax: 440, xmax: 1050 },
+          },
+          {
+            lp: 2,
+            opis: "Montaż konstrukcji",
+            ilosc: 1,
+            jednostka: "usł.",
+            cena_netto: 800,
+            wartosc_netto: 800,
+            rysunek: null,
+          },
+          {
+            lp: 3,
+            opis: "Drzwi z błędnym małym prostokątem",
+            ilosc: 1,
+            jednostka: "szt.",
+            cena_netto: 1500,
+            wartosc_netto: 1500,
+            rysunek: { strona: 1, ymin: 200, xmin: 200, ymax: 205, xmax: 205 },
+          },
+        ],
+      },
+      23,
+    );
+    if (
+      resDrawings.items[0].drawingPage !== 2 ||
+      resDrawings.items[0].drawingBbox?.ymin !== 0 ||
+      resDrawings.items[0].drawingBbox?.xmax !== 1000
+    ) {
+      throw new Error(`Niepoprawna normalizacja rysunku: ${JSON.stringify(resDrawings.items[0])}`);
+    }
+    if (resDrawings.items[1].drawingPage !== undefined || resDrawings.items[2].drawingBbox !== undefined) {
+      throw new Error("Niepoprawny lub pusty rysunek powinien zostać zignorowany");
+    }
+
     return {
       ok: true,
       verified: {
@@ -136,6 +183,7 @@ export const runVerification = internalAction({
         bulletListLumpSumCase: true,
         valueOnlyDerivedPriceCase: true,
         emptyFilteredAndRenumberedCase: true,
+        drawingMetaCase: true,
       },
     };
   },

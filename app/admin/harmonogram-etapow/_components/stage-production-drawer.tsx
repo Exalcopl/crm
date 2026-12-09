@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
@@ -9,14 +9,21 @@ import {
   Check,
   CheckCheck,
   Factory,
+  ImageDown,
+  Loader2,
+  Maximize2,
   RotateCcw,
   X,
 } from "lucide-react";
+import {
+  extractAndUploadDrawingsFromPdf,
+  type DrawingBbox,
+} from "../../_lib/pdf-drawings";
 
 interface StageProductionOrderItem {
   lp: number;
   description: string;
-  quantity: number;
+  quantity: number | null;
   unit?: string;
 }
 
@@ -45,6 +52,15 @@ interface StageProductionDrawerProps {
   onClose: () => void;
 }
 
+interface ItemDrawingRecord {
+  lp: number;
+  drawingUrl: string | null;
+  drawingStorageId?: Id<"_storage">;
+  drawingFileItemId?: string;
+  drawingPage?: number;
+  drawingBbox?: DrawingBbox;
+}
+
 function formatPlDate(iso?: string): string {
   if (!iso) return "";
   const parts = iso.split("-");
@@ -59,12 +75,30 @@ export function StageProductionDrawer({
 }: StageProductionDrawerProps) {
   const toggleProducedItem = useMutation(api.orderProductionStages.toggleProducedItem);
   const setAllProduced = useMutation(api.orderProductionStages.setAllProduced);
+  const generateUploadUrl = useMutation(api.orders.generateDrawingUploadUrl);
+  const attachItemDrawings = useMutation(api.orders.attachItemDrawings);
+  const resolvePdfSources = useAction(api.sharepoint.resolveOrderOfferPdfSources);
+  const getOfferPdfForOrder = useAction(api.sharepoint.getOfferPdfForOrder);
+  const detectItemDrawings = useAction(api.sharepoint.detectItemDrawingsFromPageImages);
+
+  const itemDrawings = useQuery(api.orders.getItemDrawings, { orderId: order._id }) as
+    | ItemDrawingRecord[]
+    | undefined;
 
   const [isVisible, setIsVisible] = useState(false);
   const [busyLp, setBusyLp] = useState<number | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [fetchingDrawings, setFetchingDrawings] = useState(false);
+  const [hydratingDrawings, setHydratingDrawings] = useState(false);
+  const [zoomedItem, setZoomedItem] = useState<{
+    lp: number;
+    description: string;
+    drawingUrl: string;
+  } | null>(null);
+
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isClosingRef = useRef(false);
+  const hydratedKeysRef = useRef<Set<string>>(new Set());
 
   const prefersReducedMotion = useMemo(() => {
     if (typeof window === "undefined" || !window.matchMedia) return false;
@@ -100,13 +134,25 @@ export function StageProductionDrawer({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        if (zoomedItem) {
+          setZoomedItem(null);
+          return;
+        }
         handleClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [zoomedItem]);
+
+  const drawingsByLp = useMemo(() => {
+    const map = new Map<number, ItemDrawingRecord>();
+    for (const d of itemDrawings ?? []) {
+      map.set(d.lp, d);
+    }
+    return map;
+  }, [itemDrawings]);
 
   const stageItems = useMemo(() => {
     const uniqueLps = Array.from(new Set(stage.itemLps)).sort((a, b) => a - b);
@@ -125,6 +171,84 @@ export function StageProductionDrawer({
     });
   }, [stage.itemLps, order.items]);
 
+  // Auto-crop items that already have server OCR bbox/page coords but no cached _storage PNG yet
+  useEffect(() => {
+    if (!itemDrawings || itemDrawings.length === 0) return;
+    const pendingByFile = new Map<
+      string,
+      Array<{ lp: number; description: string; drawingPage: number; drawingBbox: DrawingBbox }>
+    >();
+
+    const descByLp = new Map<number, string>();
+    for (const it of order.items ?? []) {
+      descByLp.set(it.lp, it.description);
+    }
+
+    for (const rec of itemDrawings) {
+      if (
+        !rec.drawingUrl &&
+        !rec.drawingStorageId &&
+        rec.drawingFileItemId &&
+        rec.drawingPage &&
+        rec.drawingBbox
+      ) {
+        const key = `${order._id}:${rec.drawingFileItemId}:${rec.lp}`;
+        if (hydratedKeysRef.current.has(key)) continue;
+        hydratedKeysRef.current.add(key);
+
+        const list = pendingByFile.get(rec.drawingFileItemId) ?? [];
+        list.push({
+          lp: rec.lp,
+          description: descByLp.get(rec.lp) ?? `Pozycja Lp. ${rec.lp}`,
+          drawingPage: rec.drawingPage,
+          drawingBbox: rec.drawingBbox,
+        });
+        pendingByFile.set(rec.drawingFileItemId, list);
+      }
+    }
+
+    if (pendingByFile.size === 0) return;
+
+    let cancelled = false;
+    void (async () => {
+      setHydratingDrawings(true);
+      try {
+        for (const [fileItemId, fileItems] of pendingByFile.entries()) {
+          if (cancelled) return;
+          const pdf = await getOfferPdfForOrder({ orderId: order._id, fileId: fileItemId });
+          if (cancelled) return;
+          const uploaded = await extractAndUploadDrawingsFromPdf({
+            pdfBase64: pdf.base64,
+            fileItemId,
+            items: fileItems,
+            detectDrawings: detectItemDrawings,
+            generateUploadUrl,
+            skipVisionDetection: true,
+          });
+          if (!cancelled && uploaded.length > 0) {
+            await attachItemDrawings({ id: order._id, drawings: uploaded });
+          }
+        }
+      } catch (err) {
+        console.warn("[stage-production-drawer] Auto-hydration rysunków nie powiodła się:", err);
+      } finally {
+        if (!cancelled) setHydratingDrawings(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    itemDrawings,
+    order._id,
+    order.items,
+    getOfferPdfForOrder,
+    detectItemDrawings,
+    generateUploadUrl,
+    attachItemDrawings,
+  ]);
+
   const producedSet = useMemo(() => {
     const validLps = new Set(stage.itemLps);
     const set = new Set<number>();
@@ -138,6 +262,7 @@ export function StageProductionDrawer({
   const producedCount = producedSet.size;
   const progressPct = totalCount > 0 ? Math.round((producedCount / totalCount) * 100) : 0;
   const allProduced = totalCount > 0 && producedCount === totalCount;
+  const anyDrawingPresent = stageItems.some((it) => Boolean(drawingsByLp.get(it.lp)?.drawingUrl));
 
   const prodStart = stage.productionStartDate ?? stage.startDate;
   const prodEnd = stage.productionEndDate ?? stage.endDate;
@@ -190,6 +315,71 @@ export function StageProductionDrawer({
     }
   };
 
+  const handleFetchDrawingsFromPdf = async () => {
+    if (fetchingDrawings || hydratingDrawings) return;
+    const allOrderItems = (order.items ?? []).map((it) => ({
+      lp: it.lp,
+      description: it.description,
+    }));
+    if (allOrderItems.length === 0) {
+      toast.error("Zlecenie nie ma jeszcze pozycji do dopasowania rysunków.");
+      return;
+    }
+
+    setFetchingDrawings(true);
+    try {
+      const resolved = await resolvePdfSources({ orderId: order._id });
+      if (!resolved.hasSharepoint || resolved.files.length === 0) {
+        toast.error("Brak plików PDF oferty na SharePoint powiązanym z tym zleceniem.");
+        return;
+      }
+
+      const matchedLps = new Set<number>();
+      let totalUploaded = 0;
+
+      for (const file of resolved.files) {
+        const remainingItems = allOrderItems.filter((it) => !matchedLps.has(it.lp));
+        if (remainingItems.length === 0) break;
+
+        try {
+          const pdf = await getOfferPdfForOrder({
+            orderId: order._id,
+            fileId: file.fileItemId,
+          });
+          const uploaded = await extractAndUploadDrawingsFromPdf({
+            pdfBase64: pdf.base64,
+            fileItemId: file.fileItemId,
+            items: remainingItems,
+            detectDrawings: detectItemDrawings,
+            generateUploadUrl,
+          });
+          if (uploaded.length > 0) {
+            await attachItemDrawings({ id: order._id, drawings: uploaded });
+            for (const u of uploaded) matchedLps.add(u.lp);
+            totalUploaded += uploaded.length;
+          }
+        } catch (fileErr) {
+          console.warn(
+            `[stage-production-drawer] Błąd pobierania rysunków z pliku ${file.fileName}:`,
+            fileErr,
+          );
+        }
+      }
+
+      if (totalUploaded > 0) {
+        toast.success(`Pobrano i zapisano rysunki dla ${totalUploaded} pozycji.`);
+      } else {
+        toast.warning("Nie znaleziono nowych rysunków technicznych w plikach PDF oferty.");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Nie udało się pobrać rysunków z PDF.",
+      );
+    } finally {
+      setFetchingDrawings(false);
+    }
+  };
+
   return (
     <div
       style={{
@@ -221,7 +411,7 @@ export function StageProductionDrawer({
         style={{
           position: "relative",
           zIndex: 1,
-          width: "min(480px, 94vw)",
+          width: "min(860px, 95vw)",
           height: "100%",
           backgroundColor: "#0c111d",
           borderLeft: "1px solid rgba(255, 255, 255, 0.1)",
@@ -238,7 +428,7 @@ export function StageProductionDrawer({
         {/* Header */}
         <div
           style={{
-            padding: "18px 20px 14px",
+            padding: "20px 24px 16px",
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
             display: "flex",
             flexDirection: "column",
@@ -295,7 +485,7 @@ export function StageProductionDrawer({
             <h2
               style={{
                 margin: 0,
-                fontSize: 18,
+                fontSize: 19,
                 fontWeight: 700,
                 color: "#f8fafc",
                 lineHeight: 1.25,
@@ -337,17 +527,17 @@ export function StageProductionDrawer({
             )}
           </div>
 
-          {/* Progress */}
+          {/* Progress & actions */}
           <div
             style={{
               marginTop: 4,
-              padding: "10px 12px",
+              padding: "11px 14px",
               borderRadius: 10,
               background: "rgba(255, 255, 255, 0.03)",
               border: "1px solid rgba(255, 255, 255, 0.07)",
               display: "flex",
               flexDirection: "column",
-              gap: 8,
+              gap: 9,
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5 }}>
@@ -390,7 +580,53 @@ export function StageProductionDrawer({
             </div>
 
             {totalCount > 0 && (
-              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 2 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  marginTop: 2,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => void handleFetchDrawingsFromPdf()}
+                  disabled={fetchingDrawings || hydratingDrawings}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    padding: "5px 10px",
+                    borderRadius: 7,
+                    border: anyDrawingPresent
+                      ? "1px solid rgba(148, 163, 184, 0.22)"
+                      : "1px solid rgba(56, 189, 248, 0.35)",
+                    background: anyDrawingPresent
+                      ? "rgba(255, 255, 255, 0.03)"
+                      : "rgba(56, 189, 248, 0.12)",
+                    color: anyDrawingPresent ? "#94a3b8" : "#7dd3fc",
+                    cursor: fetchingDrawings || hydratingDrawings ? "wait" : "pointer",
+                    opacity: fetchingDrawings || hydratingDrawings ? 0.7 : 1,
+                  }}
+                >
+                  {fetchingDrawings || hydratingDrawings ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <ImageDown size={13} />
+                  )}
+                  {fetchingDrawings
+                    ? "Pobieranie rysunków z PDF…"
+                    : hydratingDrawings
+                      ? "Wycinanie rysunków…"
+                      : anyDrawingPresent
+                        ? "Odśwież rysunki z PDF"
+                        : "Pobierz rysunki z OCR"}
+                </button>
+
                 <button
                   type="button"
                   onClick={handleToggleAll}
@@ -422,15 +658,15 @@ export function StageProductionDrawer({
           </div>
         </div>
 
-        {/* Body: Checklist of items */}
+        {/* Body: Checklist of items with side-by-side technical drawings */}
         <div
           style={{
             flex: 1,
             overflowY: "auto",
-            padding: "14px 20px 24px",
+            padding: "16px 24px 28px",
             display: "flex",
             flexDirection: "column",
-            gap: 8,
+            gap: 10,
           }}
         >
           {totalCount === 0 ? (
@@ -452,17 +688,14 @@ export function StageProductionDrawer({
             stageItems.map((item) => {
               const isProduced = producedSet.has(item.lp);
               const isRowBusy = busyLp === item.lp || bulkBusy;
+              const drawingUrl = drawingsByLp.get(item.lp)?.drawingUrl ?? null;
+
               return (
-                <button
+                <div
                   key={item.lp}
-                  type="button"
-                  onClick={() => handleToggleItem(item.lp)}
-                  disabled={busyLp !== null || bulkBusy}
                   style={{
                     width: "100%",
-                    textAlign: "left",
-                    padding: "12px 13px",
-                    borderRadius: 10,
+                    borderRadius: 11,
                     border: isProduced
                       ? "1px solid rgba(34, 197, 94, 0.35)"
                       : "1px solid rgba(255, 255, 255, 0.08)",
@@ -470,108 +703,309 @@ export function StageProductionDrawer({
                       ? "rgba(34, 197, 94, 0.08)"
                       : "rgba(255, 255, 255, 0.025)",
                     display: "flex",
-                    alignItems: "flex-start",
-                    gap: 12,
-                    cursor: isRowBusy ? "wait" : "pointer",
+                    alignItems: "stretch",
+                    gap: 14,
+                    flexWrap: "wrap",
+                    padding: "14px 15px",
                     opacity: isRowBusy ? 0.72 : 1,
                     transition: "background-color 160ms ease, border-color 160ms ease",
                   }}
                 >
-                  {/* Checkbox */}
-                  <span
+                  {/* Left: toggle button covering checkbox + description */}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleItem(item.lp)}
+                    disabled={busyLp !== null || bulkBusy}
                     style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: 6,
-                      marginTop: 1,
-                      flexShrink: 0,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      border: isProduced
-                        ? "1px solid #22c55e"
-                        : "1.5px solid rgba(148, 163, 184, 0.45)",
-                      background: isProduced ? "#22c55e" : "rgba(15, 23, 42, 0.8)",
-                      color: "#052e16",
-                      transition: "all 150ms ease",
+                      flex: "1 1 320px",
+                      minWidth: 0,
+                      textAlign: "left",
+                      padding: 0,
+                      border: "none",
+                      background: "transparent",
+                      color: "inherit",
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 12,
+                      cursor: isRowBusy ? "wait" : "pointer",
                     }}
                   >
-                    {isProduced && <Check size={13} strokeWidth={3} />}
-                  </span>
-
-                  {/* Content */}
-                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-                    <div
+                    {/* Checkbox */}
+                    <span
                       style={{
-                        display: "flex",
+                        width: 21,
+                        height: 21,
+                        borderRadius: 6,
+                        marginTop: 1,
+                        flexShrink: 0,
+                        display: "inline-flex",
                         alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 8,
-                        flexWrap: "wrap",
+                        justifyContent: "center",
+                        border: isProduced
+                          ? "1px solid #22c55e"
+                          : "1.5px solid rgba(148, 163, 184, 0.45)",
+                        background: isProduced ? "#22c55e" : "rgba(15, 23, 42, 0.8)",
+                        color: "#052e16",
+                        transition: "all 150ms ease",
                       }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      {isProduced && <Check size={13} strokeWidth={3} />}
+                    </span>
+
+                    {/* Content */}
+                    <div
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: "2px 6px",
+                              borderRadius: 5,
+                              background: "rgba(255, 255, 255, 0.08)",
+                              color: "#e2e8f0",
+                            }}
+                          >
+                            Lp. {item.lp}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              color: "#94a3b8",
+                            }}
+                          >
+                            {item.quantity ?? 1} {item.unit}
+                          </span>
+                        </div>
+
                         <span
                           style={{
                             fontSize: 11,
-                            fontWeight: 700,
-                            padding: "2px 6px",
-                            borderRadius: 5,
-                            background: "rgba(255, 255, 255, 0.08)",
-                            color: "#e2e8f0",
-                          }}
-                        >
-                          Lp. {item.lp}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 11.5,
                             fontWeight: 600,
-                            color: "#94a3b8",
+                            padding: "2px 8px",
+                            borderRadius: 9999,
+                            background: isProduced
+                              ? "rgba(34, 197, 94, 0.16)"
+                              : "rgba(249, 115, 22, 0.14)",
+                            color: isProduced ? "#4ade80" : "#fdba74",
+                            border: isProduced
+                              ? "1px solid rgba(34, 197, 94, 0.28)"
+                              : "1px solid rgba(249, 115, 22, 0.26)",
                           }}
                         >
-                          {item.quantity} {item.unit}
+                          {isProduced ? "Wyprodukowano" : "Do produkcji"}
                         </span>
                       </div>
 
-                      <span
+                      <div
                         style={{
-                          fontSize: 11,
-                          fontWeight: 600,
-                          padding: "2px 8px",
-                          borderRadius: 9999,
-                          background: isProduced
-                            ? "rgba(34, 197, 94, 0.16)"
-                            : "rgba(249, 115, 22, 0.14)",
-                          color: isProduced ? "#4ade80" : "#fdba74",
-                          border: isProduced
-                            ? "1px solid rgba(34, 197, 94, 0.28)"
-                            : "1px solid rgba(249, 115, 22, 0.26)",
+                          fontSize: 13.5,
+                          lineHeight: 1.45,
+                          color: isProduced ? "#cbd5e1" : "#f1f5f9",
+                          textDecoration: isProduced ? "line-through" : "none",
+                          textDecorationColor: "rgba(74, 222, 128, 0.45)",
+                          wordBreak: "break-word",
                         }}
                       >
-                        {isProduced ? "Wyprodukowano" : "Do produkcji"}
-                      </span>
+                        {item.description}
+                      </div>
                     </div>
+                  </button>
 
-                    <div
+                  {/* Right: CAD / technical drawing preview */}
+                  {drawingUrl && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setZoomedItem({
+                          lp: item.lp,
+                          description: item.description,
+                          drawingUrl,
+                        });
+                      }}
+                      title="Kliknij, aby powiększyć rysunek"
                       style={{
-                        fontSize: 13.5,
-                        lineHeight: 1.4,
-                        color: isProduced ? "#cbd5e1" : "#f1f5f9",
-                        textDecoration: isProduced ? "line-through" : "none",
-                        textDecorationColor: "rgba(74, 222, 128, 0.45)",
-                        wordBreak: "break-word",
+                        position: "relative",
+                        flex: "0 0 240px",
+                        width: 240,
+                        maxWidth: "100%",
+                        minHeight: 120,
+                        maxHeight: 170,
+                        padding: 6,
+                        borderRadius: 8,
+                        border: "1px solid rgba(255, 255, 255, 0.16)",
+                        background: "#ffffff",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        overflow: "hidden",
+                        cursor: "zoom-in",
+                        alignSelf: "center",
                       }}
                     >
-                      {item.description}
-                    </div>
-                  </div>
-                </button>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={drawingUrl}
+                        alt={`Rysunek pozycji Lp. ${item.lp}`}
+                        style={{
+                          maxWidth: "100%",
+                          maxHeight: 154,
+                          width: "auto",
+                          height: "auto",
+                          objectFit: "contain",
+                          display: "block",
+                        }}
+                      />
+                      <span
+                        style={{
+                          position: "absolute",
+                          right: 6,
+                          bottom: 6,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
+                          padding: "2px 6px",
+                          borderRadius: 5,
+                          background: "rgba(15, 23, 42, 0.78)",
+                          color: "#f8fafc",
+                          fontSize: 10,
+                          fontWeight: 600,
+                        }}
+                      >
+                        <Maximize2 size={10} />
+                        Powiększ
+                      </span>
+                    </button>
+                  )}
+                </div>
               );
             })
           )}
         </div>
       </aside>
+
+      {/* Lightbox for zoomed technical drawing */}
+      {zoomedItem && (
+        <div
+          onClick={() => setZoomedItem(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 140,
+            backgroundColor: "rgba(2, 6, 23, 0.85)",
+            backdropFilter: "blur(4px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "min(980px, 94vw)",
+              maxHeight: "92vh",
+              background: "#0f172a",
+              border: "1px solid rgba(255, 255, 255, 0.14)",
+              borderRadius: 14,
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              boxShadow: "0 24px 64px rgba(0, 0, 0, 0.65)",
+            }}
+          >
+            <div
+              style={{
+                padding: "12px 16px",
+                borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: "#fb923c",
+                    marginRight: 8,
+                  }}
+                >
+                  Lp. {zoomedItem.lp}
+                </span>
+                <span style={{ fontSize: 13, color: "#e2e8f0" }}>
+                  {zoomedItem.description}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedItem(null)}
+                aria-label="Zamknij podgląd"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  border: "1px solid rgba(255, 255, 255, 0.12)",
+                  background: "rgba(255, 255, 255, 0.05)",
+                  color: "#cbd5e1",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div
+              style={{
+                padding: 18,
+                background: "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "auto",
+                maxHeight: "78vh",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={zoomedItem.drawingUrl}
+                alt={`Powiększony rysunek pozycji Lp. ${zoomedItem.lp}`}
+                style={{
+                  maxWidth: "100%",
+                  maxHeight: "72vh",
+                  width: "auto",
+                  height: "auto",
+                  objectFit: "contain",
+                  display: "block",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

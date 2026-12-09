@@ -3,16 +3,19 @@ import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { upsertOrderOcrResultCore } from "./orderOcr";
-import { updateOrderItemsCore } from "./orders";
-import { createOrderProductionStageCore } from "./orderProductionStages";
+import { updateOrderItemsCore, attachOrderItemDrawingsCore } from "./orders";
+import { createOrderProductionStageCore, toggleProducedItemCore } from "./orderProductionStages";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
 }
 
 export const _runOrderOcrTest = internalMutation({
-  args: { tag: v.string() },
-  handler: async (ctx, { tag }) => {
+  args: {
+    tag: v.string(),
+    testStorageId: v.id("_storage"),
+  },
+  handler: async (ctx, { tag, testStorageId }) => {
     const now = Date.now();
 
     let superRole = await ctx.db
@@ -217,7 +220,38 @@ export const _runOrderOcrTest = internalMutation({
       );
       assert(superReplaceRes.valueNetto === 400, "Super admin should be able to replace items");
 
-      return { ok: true };
+      // 4. Drawing storageId & bbox survive OCR cache, attachOrderItemDrawingsCore, and keep producedItemLps
+      await toggleProducedItemCore(ctx, { id: stageId, lp: 1, produced: true }, superUserId);
+      const attachRes = await attachOrderItemDrawingsCore(ctx, {
+        id: orderId,
+        drawings: [
+          {
+            lp: 1,
+            drawingStorageId: testStorageId,
+            drawingFileItemId: "sp-file-1",
+            drawingPage: 1,
+            drawingBbox: { ymin: 100, xmin: 50, ymax: 400, xmax: 500 },
+          },
+        ],
+      });
+      assert(attachRes.updatedCount === 1, "attachOrderItemDrawingsCore should update 1 item");
+
+      const orderWithDrawing = await ctx.db.get(orderId);
+      assert(
+        orderWithDrawing?.items?.[0]?.drawingStorageId === testStorageId &&
+          orderWithDrawing?.items?.[0]?.drawingFileItemId === "sp-file-1" &&
+          orderWithDrawing?.items?.[0]?.drawingPage === 1,
+        "Order item should store drawingStorageId and page metadata"
+      );
+
+      const stageAfterDrawingAttach = await ctx.db.get(stageId);
+      assert(
+        JSON.stringify(stageAfterDrawingAttach?.itemLps) === "[1]" &&
+          JSON.stringify(stageAfterDrawingAttach?.producedItemLps) === "[1]",
+        "Attaching drawings must keep stage itemLps and producedItemLps intact"
+      );
+
+      return { ok: true, drawingPersistenceVerified: true };
     } finally {
       for (const table of [
         "orderOcrResults",
@@ -243,10 +277,17 @@ export const _runOrderOcrTest = internalMutation({
 
 export const runVerification = internalAction({
   args: {},
-  handler: async (ctx): Promise<{ ok: boolean }> => {
+  handler: async (ctx): Promise<{ ok: boolean; drawingPersistenceVerified?: boolean }> => {
     const tag = `${Date.now()}`;
-    return await ctx.runMutation(internal.testing_order_ocr._runOrderOcrTest, {
-      tag,
-    });
+    const pngStub = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const testStorageId = await ctx.storage.store(new Blob([pngStub], { type: "image/png" }));
+    try {
+      return await ctx.runMutation(internal.testing_order_ocr._runOrderOcrTest, {
+        tag,
+        testStorageId,
+      });
+    } finally {
+      await ctx.storage.delete(testStorageId);
+    }
   },
 });

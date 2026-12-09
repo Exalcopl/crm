@@ -28,6 +28,7 @@ import {
   deadlineTone,
   deadlineDaysFromToday,
   ownerInitials,
+  pickClientItemDrawingFields,
   type Quote,
   type QuoteItem,
 } from "../../_lib/quotes";
@@ -809,14 +810,7 @@ function formatEventDateTime(timestamp: number): string {
   return new Date(timestamp).toLocaleString("pl-PL", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-interface OrderItem {
-  lp: number;
-  description: string;
-  quantity: number | null;
-  unit?: string;
-  priceNetto: number | null;
-  valueNetto: number | null;
-}
+type OrderItem = QuoteItem;
 
 function OrderItemsManager({
   orderId,
@@ -1066,6 +1060,7 @@ function OrderItemsManager({
         unit: item.unit ? item.unit.trim() : undefined,
         priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
         valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+        ...pickClientItemDrawingFields(item),
       }));
       await updateItems({ id: orderId, items: validItems });
       toast.success("Zapisano pozycje zlecenia");
@@ -1095,6 +1090,7 @@ function OrderItemsManager({
       unit: item.unit ? item.unit.trim() : undefined,
       priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
       valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+      ...pickClientItemDrawingFields(item),
     }));
     const merged: OrderItem[] = [
       ...base.map((item) => ({
@@ -1104,6 +1100,7 @@ function OrderItemsManager({
         unit: item.unit ? item.unit.trim() : undefined,
         priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
         valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+        ...pickClientItemDrawingFields(item),
       })),
       ...appended,
     ];

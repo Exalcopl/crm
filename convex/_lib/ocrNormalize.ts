@@ -1,3 +1,5 @@
+import type { DrawingBbox } from "./itemSchema";
+
 export type NormalizedOcrItem = {
   lp: number;
   description: string;
@@ -5,6 +7,16 @@ export type NormalizedOcrItem = {
   unit?: string;
   priceNetto: number | null;
   valueNetto: number | null;
+  drawingPage?: number;
+  drawingBbox?: DrawingBbox;
+};
+
+export type RawOcrDrawing = {
+  strona?: unknown;
+  ymin?: unknown;
+  xmin?: unknown;
+  ymax?: unknown;
+  xmax?: unknown;
 };
 
 export type RawOcrPayload = {
@@ -15,6 +27,7 @@ export type RawOcrPayload = {
     jednostka?: unknown;
     cena_netto?: unknown;
     wartosc_netto?: unknown;
+    rysunek?: RawOcrDrawing | null;
   }> | null;
   cena_calosciowa_netto?: unknown;
   podsumowanie?: {
@@ -24,6 +37,44 @@ export type RawOcrPayload = {
     waluta?: string | null;
   } | null;
 };
+
+export function parseDrawingMeta(raw: RawOcrDrawing | null | undefined): {
+  drawingPage?: number;
+  drawingBbox?: DrawingBbox;
+} {
+  if (!raw || typeof raw !== "object") return {};
+  const strona = parseOcrNumeric(raw.strona);
+  const ymin = parseOcrNumeric(raw.ymin);
+  const xmin = parseOcrNumeric(raw.xmin);
+  const ymax = parseOcrNumeric(raw.ymax);
+  const xmax = parseOcrNumeric(raw.xmax);
+
+  if (
+    strona == null ||
+    ymin == null ||
+    xmin == null ||
+    ymax == null ||
+    xmax == null
+  ) {
+    return {};
+  }
+
+  const page = Math.floor(strona);
+  if (page < 1) return {};
+
+  const clamp = (val: number) => Math.max(0, Math.min(1000, Math.round(val)));
+  const cYmin = clamp(ymin);
+  const cXmin = clamp(xmin);
+  const cYmax = clamp(ymax);
+  const cXmax = clamp(xmax);
+
+  if (cYmax - cYmin < 15 || cXmax - cXmin < 15) return {};
+
+  return {
+    drawingPage: page,
+    drawingBbox: { ymin: cYmin, xmin: cXmin, ymax: cYmax, xmax: cXmax },
+  };
+}
 
 export function parseOcrNumeric(val: unknown): number | null {
   if (typeof val === "number" && !isNaN(val)) return val;
@@ -75,6 +126,8 @@ export function normalizeOcrItems(
       continue;
     }
 
+    const drawingMeta = parseDrawingMeta(p.rysunek);
+
     mapped.push({
       lp: mapped.length + 1,
       description,
@@ -82,6 +135,7 @@ export function normalizeOcrItems(
       unit,
       priceNetto,
       valueNetto,
+      ...drawingMeta,
     });
   }
 

@@ -2,24 +2,16 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { query, mutation, internalMutation, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import {
+  OFFER_ITEM_VALIDATOR,
+  drawingBboxValidator,
+  type OfferItemData,
+  type DrawingBbox,
+} from "./_lib/itemSchema";
 
-export const orderOcrItemValidator = v.object({
-  lp: v.number(),
-  description: v.string(),
-  quantity: v.union(v.number(), v.null()),
-  unit: v.optional(v.string()),
-  priceNetto: v.union(v.number(), v.null()),
-  valueNetto: v.union(v.number(), v.null()),
-});
+export const orderOcrItemValidator = OFFER_ITEM_VALIDATOR;
 
-export type OrderOcrNormalizedItem = {
-  lp: number;
-  description: string;
-  quantity: number | null;
-  unit?: string;
-  priceNetto: number | null;
-  valueNetto: number | null;
-};
+export type OrderOcrNormalizedItem = OfferItemData;
 
 export const listByOrder = query({
   args: { orderId: v.id("orders") },
@@ -90,5 +82,57 @@ export const deleteResult = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     await ctx.db.delete(id);
+  },
+});
+
+export const attachDrawingsToResult = mutation({
+  args: {
+    orderId: v.id("orders"),
+    fileItemId: v.string(),
+    drawings: v.array(
+      v.object({
+        lp: v.number(),
+        drawingStorageId: v.optional(v.id("_storage")),
+        drawingPage: v.optional(v.number()),
+        drawingBbox: v.optional(drawingBboxValidator),
+      })
+    ),
+  },
+  handler: async (ctx, { orderId, fileItemId, drawings }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    const existing = await ctx.db
+      .query("orderOcrResults")
+      .withIndex("by_order_file", (q) =>
+        q.eq("orderId", orderId).eq("fileItemId", fileItemId)
+      )
+      .first();
+    if (!existing) return;
+
+    const map = new Map<
+      number,
+      {
+        drawingStorageId?: Id<"_storage">;
+        drawingPage?: number;
+        drawingBbox?: DrawingBbox;
+      }
+    >();
+    for (const d of drawings) {
+      map.set(d.lp, d);
+    }
+
+    const nextItems = existing.items.map((item) => {
+      const match = map.get(item.lp);
+      if (!match) return item;
+      return {
+        ...item,
+        drawingFileItemId: fileItemId,
+        ...(match.drawingStorageId !== undefined ? { drawingStorageId: match.drawingStorageId } : {}),
+        ...(match.drawingPage !== undefined ? { drawingPage: match.drawingPage } : {}),
+        ...(match.drawingBbox !== undefined ? { drawingBbox: match.drawingBbox } : {}),
+      };
+    });
+
+    await ctx.db.patch(existing._id, { items: nextItems });
   },
 });

@@ -1,13 +1,17 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { useAction, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import {
   OfferItemsSharepointOcrModal,
   type SharePointEntry,
 } from "../../../_components/offer-items-sharepoint-ocr-modal";
+import {
+  extractAndUploadDrawingsFromPdf,
+  mergeUploadedDrawingsIntoItems,
+} from "../../../_lib/pdf-drawings";
 import type { QuoteItem } from "../../../_lib/quotes";
 
 const ORDER_OCR_COPY = {
@@ -43,6 +47,10 @@ export function OrderItemsSharePointOcrModal({
   const listQuoteFolder = useAction(api.sharepoint.listFolderContents);
   const listOrderFolder = useAction(api.sharepoint.listOrderFolderContents);
   const runOrderItemsOcr = useAction(api.sharepoint.runOrderItemsOcrForFile);
+  const getOfferPdfForOrder = useAction(api.sharepoint.getOfferPdfForOrder);
+  const detectItemDrawings = useAction(api.sharepoint.detectItemDrawingsFromPageImages);
+  const generateUploadUrl = useMutation(api.orders.generateDrawingUploadUrl);
+  const attachDrawingsToResult = useMutation(api.orderOcr.attachDrawingsToResult);
 
   const orderOcrRaw = useQuery(api.orderOcr.listByOrder, { orderId: order._id });
   const quoteOcrRaw = useQuery(
@@ -117,6 +125,46 @@ export function OrderItemsSharePointOcrModal({
     [runOrderItemsOcr, order._id],
   );
 
+  const extractDrawingsForFile = useCallback(
+    async ({
+      fileItemId,
+      items,
+    }: {
+      fileItemId: string;
+      fileName: string;
+      items: QuoteItem[];
+    }) => {
+      const pdf = await getOfferPdfForOrder({ orderId: order._id, fileId: fileItemId });
+      const uploaded = await extractAndUploadDrawingsFromPdf({
+        pdfBase64: pdf.base64,
+        fileItemId,
+        items,
+        detectDrawings: detectItemDrawings,
+        generateUploadUrl,
+      });
+      if (uploaded.length > 0) {
+        await attachDrawingsToResult({
+          orderId: order._id,
+          fileItemId,
+          drawings: uploaded.map((u) => ({
+            lp: u.lp,
+            drawingStorageId: u.drawingStorageId,
+            drawingPage: u.drawingPage,
+            drawingBbox: u.drawingBbox,
+          })),
+        });
+      }
+      return mergeUploadedDrawingsIntoItems(items, uploaded);
+    },
+    [
+      getOfferPdfForOrder,
+      order._id,
+      detectItemDrawings,
+      generateUploadUrl,
+      attachDrawingsToResult,
+    ],
+  );
+
   return (
     <OfferItemsSharepointOcrModal
       sourceKey={`order:${order._id}:${sourceType ?? "none"}`}
@@ -127,6 +175,7 @@ export function OrderItemsSharePointOcrModal({
       copy={ORDER_OCR_COPY}
       listFolder={listFolder}
       runOcr={runOcr}
+      extractDrawingsForFile={extractDrawingsForFile}
       ocrByFileId={ocrByFileId}
       savedItemsByFileId={savedItemsByFileId}
       onClose={onClose}

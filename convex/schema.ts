@@ -1,6 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
+import { OFFER_ITEM_VALIDATOR } from "./_lib/itemSchema";
 
 const { users: _authUsers, ...otherAuthTables } = authTables;
 
@@ -246,18 +247,7 @@ export default defineSchema({
     notes: v.optional(v.string()),
     checklists: v.optional(v.any()),
     questionListIds: v.optional(v.array(v.id("questionLists"))),
-    items: v.optional(
-      v.array(
-        v.object({
-          lp: v.number(),
-          description: v.string(),
-          quantity: v.union(v.number(), v.null()),
-          unit: v.optional(v.string()),
-          priceNetto: v.union(v.number(), v.null()),
-          valueNetto: v.union(v.number(), v.null()),
-        }),
-      ),
-    ),
+    items: v.optional(v.array(OFFER_ITEM_VALIDATOR)),
     vatRate: v.optional(v.number()),
     requiresPaintShop: v.optional(v.boolean()),
     paintShopDetails: v.optional(v.string()),
@@ -413,16 +403,7 @@ export default defineSchema({
     orderId: v.id("orders"),
     fileItemId: v.string(),
     fileName: v.string(),
-    items: v.array(
-      v.object({
-        lp: v.number(),
-        description: v.string(),
-        quantity: v.union(v.number(), v.null()),
-        unit: v.optional(v.string()),
-        priceNetto: v.union(v.number(), v.null()),
-        valueNetto: v.union(v.number(), v.null()),
-      })
-    ),
+    items: v.array(OFFER_ITEM_VALIDATOR),
     ocrJson: v.any(),
     processedAt: v.number(),
   })
@@ -535,16 +516,7 @@ export default defineSchema({
     valueBrutto: v.number(),
     vatRate: v.number(), // e.g. 23 for 23%
     // Line items
-    items: v.array(
-      v.object({
-        lp: v.number(),
-        description: v.string(),
-        quantity: v.union(v.number(), v.null()),
-        unit: v.optional(v.string()),
-        priceNetto: v.union(v.number(), v.null()),
-        valueNetto: v.union(v.number(), v.null()),
-      }),
-    ),
+    items: v.array(OFFER_ITEM_VALIDATOR),
     // Additional structured data from OCR (supplier, scope, etc.)
     additionalData: v.optional(v.any()),
     // Version notes
@@ -653,16 +625,7 @@ export default defineSchema({
     valueVat: v.number(),
     valueBrutto: v.number(),
     vatRate: v.number(),
-    items: v.array(
-      v.object({
-        lp: v.number(),
-        description: v.string(),
-        quantity: v.union(v.number(), v.null()),
-        unit: v.optional(v.string()),
-        priceNetto: v.union(v.number(), v.null()),
-        valueNetto: v.union(v.number(), v.null()),
-      })
-    ),
+    items: v.array(OFFER_ITEM_VALIDATOR),
     clientName: v.string(),
     clientEmail: v.optional(v.string()),
     clientPhone: v.optional(v.string()),

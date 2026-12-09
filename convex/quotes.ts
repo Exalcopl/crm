@@ -11,6 +11,7 @@ import { internal } from "./_generated/api";
 import { normalizePhone } from "./_lib/phone";
 import type { Id, Doc } from "./_generated/dataModel";
 import { triggerNotification } from "./notifications";
+import { OFFER_ITEM_VALIDATOR } from "./_lib/itemSchema";
 
 
 const STATUS_VALUES = v.union(
@@ -1185,16 +1186,7 @@ export const saveConfiguratorState = mutation({
     valueNetto: v.number(),
     valueVat: v.number(),
     valueBrutto: v.number(),
-    items: v.array(
-      v.object({
-        lp: v.number(),
-        description: v.string(),
-        quantity: v.union(v.number(), v.null()),
-        unit: v.optional(v.string()),
-        priceNetto: v.union(v.number(), v.null()),
-        valueNetto: v.union(v.number(), v.null()),
-      }),
-    ),
+    items: v.array(OFFER_ITEM_VALIDATOR),
   },
   handler: async (ctx, args) => {
     const callerId = await getAuthUserId(ctx);
@@ -1492,14 +1484,7 @@ export const updateChecklists = mutation({
   },
 });
 
-const QUOTE_ITEM_VALUE = v.object({
-  lp: v.number(),
-  description: v.string(),
-  quantity: v.union(v.number(), v.null()),
-  unit: v.optional(v.string()),
-  priceNetto: v.union(v.number(), v.null()),
-  valueNetto: v.union(v.number(), v.null()),
-});
+const QUOTE_ITEM_VALUE = OFFER_ITEM_VALIDATOR;
 
 export const updateItems = mutation({
   args: {

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { CheckSquare, FileText, Folder, Loader2, Square } from "lucide-react";
 import { toast } from "sonner";
 import { I } from "../_lib/icons";
-import type { QuoteItem } from "../_lib/quotes";
+import { pickClientItemDrawingFields, type QuoteItem } from "../_lib/quotes";
 
 export type SharePointEntry = {
   id: string;
@@ -26,8 +26,9 @@ type SelectedFile = {
 
 type FileOcrStatus = {
   file: SelectedFile;
-  state: "pending" | "running" | "done" | "error";
+  state: "pending" | "running" | "cropping" | "done" | "error";
   itemsCount?: number;
+  drawingsCount?: number;
   error?: string;
 };
 
@@ -80,6 +81,7 @@ export function OfferItemsSharepointOcrModal({
   copy,
   listFolder,
   runOcr,
+  extractDrawingsForFile,
   ocrByFileId,
   savedItemsByFileId,
   onClose,
@@ -93,6 +95,11 @@ export function OfferItemsSharepointOcrModal({
   copy: OfferItemsOcrTargetCopy;
   listFolder: (folderId?: string) => Promise<SharePointEntry[]>;
   runOcr: (file: { fileItemId: string; fileName: string }) => Promise<{ items?: QuoteItem[] }>;
+  extractDrawingsForFile?: (file: {
+    fileItemId: string;
+    fileName: string;
+    items: QuoteItem[];
+  }) => Promise<QuoteItem[]>;
   ocrByFileId: Map<string, number>;
   savedItemsByFileId: Map<string, QuoteItem[]>;
   onClose: () => void;
@@ -261,7 +268,23 @@ export function OfferItemsSharepointOcrModal({
           fileName: file.name,
         });
 
-        const fileItems = Array.isArray(res?.items) ? res.items : [];
+        let fileItems = Array.isArray(res?.items) ? res.items : [];
+        if (extractDrawingsForFile && fileItems.length > 0) {
+          setFileStatuses((prev) =>
+            prev.map((s, idx) => (idx === i ? { ...s, state: "cropping" } : s)),
+          );
+          try {
+            fileItems = await extractDrawingsForFile({
+              fileItemId: file.id,
+              fileName: file.name,
+              items: fileItems,
+            });
+          } catch (cropErr) {
+            console.warn("[ocr-modal] Błąd wycinania grafik z PDF:", cropErr);
+          }
+        }
+
+        const drawingsCount = fileItems.filter((it) => Boolean(it.drawingStorageId)).length;
         for (const it of fileItems) {
           collected.push({
             ...it,
@@ -273,7 +296,9 @@ export function OfferItemsSharepointOcrModal({
 
         setFileStatuses((prev) =>
           prev.map((s, idx) =>
-            idx === i ? { ...s, state: "done", itemsCount: fileItems.length } : s,
+            idx === i
+              ? { ...s, state: "done", itemsCount: fileItems.length, drawingsCount }
+              : s,
           ),
         );
         setExtractedRows([...collected]);
@@ -286,6 +311,7 @@ export function OfferItemsSharepointOcrModal({
             unit: row.unit,
             priceNetto: row.priceNetto,
             valueNetto: row.valueNetto,
+            ...pickClientItemDrawingFields(row),
           }));
           const modeForThisFile: "replace" | "append" =
             firstAppliedMode === null ? initialMode : "append";
@@ -348,6 +374,7 @@ export function OfferItemsSharepointOcrModal({
         unit: row.unit,
         priceNetto: row.priceNetto,
         valueNetto: row.valueNetto,
+        ...pickClientItemDrawingFields(row),
       }));
       await onApplyItems(cleanItems, applyMode);
       onClose();
@@ -778,7 +805,7 @@ export function OfferItemsSharepointOcrModal({
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                      {st.state === "running" ? (
+                      {st.state === "running" || st.state === "cropping" ? (
                         <Loader2 size={14} className="animate-spin" color="#58a6ff" />
                       ) : st.state === "done" ? (
                         <span style={{ color: "#56d364", display: "inline-flex" }}>
@@ -818,7 +845,11 @@ export function OfferItemsSharepointOcrModal({
                     >
                       {st.state === "pending" && "Oczekuje…"}
                       {st.state === "running" && "Analizowanie OCR…"}
-                      {st.state === "done" && `Odczytano ${st.itemsCount ?? 0} poz.`}
+                      {st.state === "cropping" && "Wycinanie rysunków z PDF…"}
+                      {st.state === "done" &&
+                        (st.drawingsCount
+                          ? `Odczytano ${st.itemsCount ?? 0} poz. · ${st.drawingsCount} rys.`
+                          : `Odczytano ${st.itemsCount ?? 0} poz.`)}
                       {st.state === "error" && (st.error || "Błąd")}
                     </span>
                   </div>
@@ -917,11 +948,27 @@ export function OfferItemsSharepointOcrModal({
                             <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
                             <td className="qvm-td">
                               <div>{row.description || "—"}</div>
-                              {multipleSources && (
-                                <div style={{ fontSize: 11, color: "#8b949e", marginTop: 2 }}>
-                                  {row.sourceFileName}
-                                </div>
-                              )}
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
+                                {multipleSources && (
+                                  <span style={{ fontSize: 11, color: "#8b949e" }}>
+                                    {row.sourceFileName}
+                                  </span>
+                                )}
+                                {row.drawingStorageId && (
+                                  <span
+                                    style={{
+                                      fontSize: 10.5,
+                                      padding: "1px 6px",
+                                      borderRadius: 999,
+                                      background: "rgba(63, 185, 80, 0.14)",
+                                      color: "#56d364",
+                                      border: "1px solid rgba(63, 185, 80, 0.28)",
+                                    }}
+                                  >
+                                    Rysunek ✓
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="qvm-td">{row.quantity ?? "—"}</td>
                             <td className="qvm-td">{row.unit ?? "—"}</td>

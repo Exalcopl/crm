@@ -17,6 +17,7 @@ import {
   type Quote,
   type QuoteItem,
   type InvestmentInfo,
+  pickClientItemDrawingFields,
 } from "../../_lib/quotes";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
 import { OwnerNamesProvider, useOwnerName } from "../../_lib/owner-names";
@@ -928,6 +929,7 @@ function QuoteItemsManager({
         unit: item.unit ? item.unit.trim() : undefined,
         priceNetto: item.priceNetto != null ? Number(item.priceNetto) : null,
         valueNetto: item.valueNetto != null ? Number(item.valueNetto) : null,
+        ...pickClientItemDrawingFields(item),
       }));
       await updateItems({ id: quote._id, items: validItems, vatRate });
       toast.success("Zapisano pozycje wyceny");

@@ -39,6 +39,13 @@ export type InvestmentInfo = {
   notes?: string;
 };
 
+export type QuoteItemDrawingBbox = {
+  ymin: number;
+  xmin: number;
+  ymax: number;
+  xmax: number;
+};
+
 export type QuoteItem = {
   lp: number;
   description: string;
@@ -46,7 +53,27 @@ export type QuoteItem = {
   unit?: string;
   priceNetto: number | null;
   valueNetto: number | null;
+  drawingStorageId?: Id<"_storage">;
+  drawingFileItemId?: string;
+  drawingPage?: number;
+  drawingBbox?: QuoteItemDrawingBbox;
 };
+
+export function pickClientItemDrawingFields<
+  T extends {
+    drawingStorageId?: Id<"_storage">;
+    drawingFileItemId?: string;
+    drawingPage?: number;
+    drawingBbox?: QuoteItemDrawingBbox;
+  }
+>(item: T) {
+  return {
+    ...(item.drawingStorageId !== undefined ? { drawingStorageId: item.drawingStorageId } : {}),
+    ...(item.drawingFileItemId !== undefined ? { drawingFileItemId: item.drawingFileItemId } : {}),
+    ...(item.drawingPage !== undefined ? { drawingPage: item.drawingPage } : {}),
+    ...(item.drawingBbox !== undefined ? { drawingBbox: item.drawingBbox } : {}),
+  };
+}
 
 export type Quote = {
   _id: Id<"quotes">;

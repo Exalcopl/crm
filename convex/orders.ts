@@ -6,6 +6,13 @@ import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { generateCode } from "./quotes";
 import { triggerNotification } from "./notifications";
+import {
+  OFFER_ITEM_VALIDATOR,
+  drawingBboxValidator,
+  pickItemDrawingFields,
+  type OfferItemData,
+  type DrawingBbox,
+} from "./_lib/itemSchema";
 
 
 const CONTACT_VALUE = v.object({
@@ -179,6 +186,7 @@ export async function convertQuoteToOrderCore(
     unit: it.unit ? it.unit.trim() : undefined,
     priceNetto: it.priceNetto ?? null,
     valueNetto: it.valueNetto ?? null,
+    ...pickItemDrawingFields(it),
   }));
   const effectiveVatRate = quote.vatRate ?? (version ? version.vatRate : 23);
   const computedNetto =
@@ -480,16 +488,7 @@ export const createStandalone = mutation({
     deadline: v.optional(v.string()),
     deliveryDate: v.optional(v.string()),
     acceptanceDate: v.optional(v.string()),
-    items: v.array(
-      v.object({
-        lp: v.number(),
-        description: v.string(),
-        quantity: v.union(v.number(), v.null()),
-        unit: v.optional(v.string()),
-        priceNetto: v.union(v.number(), v.null()),
-        valueNetto: v.union(v.number(), v.null()),
-      })
-    ),
+    items: v.array(OFFER_ITEM_VALIDATOR),
     valueNetto: v.number(),
     valueVat: v.number(),
     valueBrutto: v.number(),
@@ -1162,14 +1161,7 @@ export async function updateOrderItemsCore(
   ctx: MutationCtx,
   args: {
     id: Id<"orders">;
-    items: Array<{
-      lp: number;
-      description: string;
-      quantity: number | null;
-      unit?: string;
-      priceNetto: number | null;
-      valueNetto: number | null;
-    }>;
+    items: OfferItemData[];
   },
   userId: Id<"users">,
 ) {
@@ -1332,16 +1324,7 @@ export async function removeOrderItemCore(
 export const updateItems = mutation({
   args: {
     id: v.id("orders"),
-    items: v.array(
-      v.object({
-        lp: v.number(),
-        description: v.string(),
-        quantity: v.union(v.number(), v.null()),
-        unit: v.optional(v.string()),
-        priceNetto: v.union(v.number(), v.null()),
-        valueNetto: v.union(v.number(), v.null()),
-      })
-    ),
+    items: v.array(OFFER_ITEM_VALIDATOR),
   },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
@@ -1647,6 +1630,107 @@ export const updatePaintShopSchedule = mutation({
     return updatePaintShopScheduleCore(ctx, args, userId);
   },
 });
+
+export const generateDrawingUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const getItemDrawings = query({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, { orderId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+
+    const order = await ctx.db.get(orderId);
+    if (!order) return [];
+
+    return await Promise.all(
+      (order.items ?? []).map(async (item) => {
+        const drawingUrl = item.drawingStorageId
+          ? await ctx.storage.getUrl(item.drawingStorageId)
+          : null;
+        return {
+          lp: item.lp,
+          drawingUrl,
+          drawingStorageId: item.drawingStorageId,
+          drawingFileItemId: item.drawingFileItemId,
+          drawingPage: item.drawingPage,
+          drawingBbox: item.drawingBbox,
+        };
+      })
+    );
+  },
+});
+
+export type ItemDrawingPatch = {
+  lp: number;
+  drawingStorageId?: Id<"_storage">;
+  drawingFileItemId?: string;
+  drawingPage?: number;
+  drawingBbox?: DrawingBbox;
+};
+
+export async function attachOrderItemDrawingsCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    drawings: ItemDrawingPatch[];
+  }
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  const byLp = new Map<number, ItemDrawingPatch>();
+  for (const d of args.drawings) {
+    byLp.set(d.lp, d);
+  }
+
+  let updatedCount = 0;
+  const nextItems = (order.items ?? []).map((item) => {
+    const patch = byLp.get(item.lp);
+    if (!patch) return item;
+    updatedCount += 1;
+    return {
+      ...item,
+      ...(patch.drawingStorageId !== undefined ? { drawingStorageId: patch.drawingStorageId } : {}),
+      ...(patch.drawingFileItemId !== undefined ? { drawingFileItemId: patch.drawingFileItemId } : {}),
+      ...(patch.drawingPage !== undefined ? { drawingPage: patch.drawingPage } : {}),
+      ...(patch.drawingBbox !== undefined ? { drawingBbox: patch.drawingBbox } : {}),
+    };
+  });
+
+  if (updatedCount > 0) {
+    await ctx.db.patch(args.id, { items: nextItems });
+  }
+
+  return { updatedCount };
+}
+
+export const attachItemDrawings = mutation({
+  args: {
+    id: v.id("orders"),
+    drawings: v.array(
+      v.object({
+        lp: v.number(),
+        drawingStorageId: v.optional(v.id("_storage")),
+        drawingFileItemId: v.optional(v.string()),
+        drawingPage: v.optional(v.number()),
+        drawingBbox: v.optional(drawingBboxValidator),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return attachOrderItemDrawingsCore(ctx, args);
+  },
+});
+
 
 
 
