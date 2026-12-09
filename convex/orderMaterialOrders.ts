@@ -885,7 +885,13 @@ export async function listForDashboardCore(ctx: QueryCtx) {
           );
 
           const dashboardItems: DashboardMaterialOrderItem[] = [...mo.items]
-            .sort((a, b) => a.lp - b.lp)
+            .sort((a, b) => {
+              const stA = stageByItemKey.get(`${mo._id}:${a.lp}`);
+              const stB = stageByItemKey.get(`${mo._id}:${b.lp}`);
+              if (Boolean(stA) !== Boolean(stB)) return stA ? -1 : 1;
+              if (stA && stB && stA.order !== stB.order) return stA.order - stB.order;
+              return a.lp - b.lp;
+            })
             .map((it) => {
               const qty = it.quantity > 0 ? it.quantity : 1;
               const itemPicked = mo.pickedUp || it.pickedUp;

@@ -582,6 +582,40 @@ export const verifyOrderMaterialOrders = mutation({
               "7d-7: Gdy etap ma zarówno Produkcję jak i Odbiór (bez Montażu), Produkcja powinna mieć pierwszeństwo."
             );
           }
+
+          // 7d-8: Pozycje wewnątrz zamówienia sortowane wg kolejności etapów (Etap 1 przed Etap 2, nieprzypisane na końcu)
+          await addItemCore(ctx, {
+            id: manualId,
+            description: "Pozycja nieprzypisana",
+            quantity: 1,
+            priceTotal: 10,
+          });
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            { id: st2Id, items: [{ materialOrderId: manualId, lp: 1 }] },
+            null
+          );
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            { id: st1Id, items: [{ materialOrderId: manualId, lp: 2 }] },
+            null
+          );
+          const dashSortedByStage = await listForDashboardCore(ctx);
+          const grpSortedByStage = dashSortedByStage.find((g) => g._id === orderId);
+          const sortedLps = (grpSortedByStage?.materialOrders[0]?.items ?? []).map(
+            (i) => i.lp
+          );
+          if (
+            sortedLps.length !== 3 ||
+            sortedLps[0] !== 2 ||
+            sortedLps[1] !== 1 ||
+            sortedLps[2] !== 3
+          ) {
+            throw new Error(
+              `7d-8: Pozycje nie są posortowane etapami (oczekiwano [2, 1, 3], otrzymano [${sortedLps.join(", ")}]).`
+            );
+          }
+          await removeItemCore(ctx, { id: manualId, lp: 3 });
         } finally {
           if (tempPickedStage1OrderId) {
             await removeCore(ctx, { id: tempPickedStage1OrderId });
