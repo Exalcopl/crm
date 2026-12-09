@@ -498,11 +498,79 @@ export const verifyOrderMaterialOrders = mutation({
             !grpMixedOrders ||
             grpMixedOrders.nearestProductionStartDate !== "2026-12-24" ||
             grpMixedOrders.nearestProductionStage?.name !== "ETAP 2" ||
+            grpMixedOrders.nearestTimingKind !== "production" ||
             grpMixedOrders.materialOrders[0]?._id !== manualId ||
             grpMixedOrders.materialOrders[1]?._id !== tempPickedStage1OrderId
           ) {
             throw new Error(
               "7d-4: Odebrane zamówienie z ETAP 1 nie powinno nadpisywać timingu oczekującego zamówienia z ETAP 2."
+            );
+          }
+
+          // 7d-5: Etap z Odbiorem (deliveryDate) bez Montażu i bez Produkcji -> liczy dni do odbioru
+          await ctx.db.patch(st3NoDateId, { deliveryDate: "2026-12-18" });
+          await setStageMaterialOrderItemsCore(
+            ctx,
+            {
+              id: st3NoDateId,
+              items: [
+                { materialOrderId: manualId, lp: 1 },
+                { materialOrderId: manualId, lp: 2 },
+              ],
+            },
+            null
+          );
+          const dashStageDeliveryOnly = await listForDashboardCore(ctx);
+          const grpStageDeliveryOnly = dashStageDeliveryOnly.find((g) => g._id === orderId);
+          if (
+            !grpStageDeliveryOnly ||
+            grpStageDeliveryOnly.nearestProductionStartDate !== "2026-12-18" ||
+            grpStageDeliveryOnly.nearestTimingKind !== "delivery" ||
+            grpStageDeliveryOnly.nearestProductionStage?.name !== "ETAP 3" ||
+            grpStageDeliveryOnly.materialOrders[0]?.nearestProductionStartDate !== "2026-12-18" ||
+            grpStageDeliveryOnly.materialOrders[0]?.nearestTimingKind !== "delivery"
+          ) {
+            throw new Error(
+              "7d-5: Etap z Odbiorem bez Montażu i Produkcji powinien zwracać timing do odbioru."
+            );
+          }
+
+          // 7d-6: Etap ma Odbiór ORAZ Montaż (brak Produkcji) -> NIE używa Odbioru
+          await ctx.db.patch(st3NoDateId, {
+            assemblyStartDate: "2026-12-21",
+            assemblyEndDate: "2026-12-22",
+          });
+          const dashStageDeliveryWithAsm = await listForDashboardCore(ctx);
+          const grpStageDeliveryWithAsm = dashStageDeliveryWithAsm.find(
+            (g) => g._id === orderId
+          );
+          if (
+            !grpStageDeliveryWithAsm ||
+            grpStageDeliveryWithAsm.nearestProductionStartDate !== undefined ||
+            grpStageDeliveryWithAsm.nearestTimingKind !== undefined
+          ) {
+            throw new Error(
+              "7d-6: Etap z Odbiorem i Montażem (bez Produkcji) nie powinien używać daty odbioru."
+            );
+          }
+
+          // 7d-7: Etap ma Produkcję i Odbiór (bez Montażu) -> Produkcja ma pierwszeństwo
+          await ctx.db.patch(st3NoDateId, {
+            assemblyStartDate: undefined,
+            assemblyEndDate: undefined,
+            productionStartDate: "2026-12-14",
+          });
+          const dashStageProdOverDelivery = await listForDashboardCore(ctx);
+          const grpStageProdOverDelivery = dashStageProdOverDelivery.find(
+            (g) => g._id === orderId
+          );
+          if (
+            !grpStageProdOverDelivery ||
+            grpStageProdOverDelivery.nearestProductionStartDate !== "2026-12-14" ||
+            grpStageProdOverDelivery.nearestTimingKind !== "production"
+          ) {
+            throw new Error(
+              "7d-7: Gdy etap ma zarówno Produkcję jak i Odbiór (bez Montażu), Produkcja powinna mieć pierwszeństwo."
             );
           }
         } finally {
@@ -512,6 +580,65 @@ export const verifyOrderMaterialOrders = mutation({
           await ctx.db.delete(st1Id);
           await ctx.db.delete(st2Id);
           await ctx.db.delete(st3NoDateId);
+        }
+
+        // 7e. Fallback na poziomie zlecenia (bez etapów): Odbiór bez Produkcji i Montażu
+        const deliveryOrderOnlyId = await ctx.db.insert("orders", {
+          orderNumber: `TEST-MAT-DELIVERY-ORDER-${Date.now()}`,
+          status: "nowe",
+          deliveryDate: "2026-12-16",
+          valueNetto: 500,
+          valueVat: 115,
+          valueBrutto: 615,
+          vatRate: 23,
+          items: [],
+          clientName: "Klient Odbiór Zlecenia",
+          createdAt: Date.now(),
+        });
+        try {
+          const matDelId = await createManualCore(
+            ctx,
+            {
+              orderId: deliveryOrderOnlyId,
+              materialName: "Szyba odbiór zlecenia",
+              supplierName: "Dostawca Odbiór",
+            },
+            null
+          );
+          const dashOrderDel = await listForDashboardCore(ctx);
+          const grpOrderDel = dashOrderDel.find((g) => g._id === deliveryOrderOnlyId);
+          if (
+            !grpOrderDel ||
+            grpOrderDel.nearestProductionStartDate !== "2026-12-16" ||
+            grpOrderDel.nearestTimingKind !== "delivery"
+          ) {
+            throw new Error(
+              "7e-1: Zlecenie bez etapów z Odbiorem (bez Produkcji i Montażu) powinno zwracać timing do odbioru."
+            );
+          }
+          // Dodanie Montażu na zleceniu wyłącza fallback do Odbioru
+          await ctx.db.patch(deliveryOrderOnlyId, { assemblyStartDate: "2026-12-19" });
+          const dashOrderDelAsm = await listForDashboardCore(ctx);
+          const grpOrderDelAsm = dashOrderDelAsm.find(
+            (g) => g._id === deliveryOrderOnlyId
+          );
+          if (
+            !grpOrderDelAsm ||
+            grpOrderDelAsm.nearestProductionStartDate !== undefined ||
+            grpOrderDelAsm.nearestTimingKind !== undefined
+          ) {
+            throw new Error(
+              "7e-2: Zlecenie z Odbiorem i Montażem (bez Produkcji) nie powinno używać daty odbioru."
+            );
+          }
+          await removeCore(ctx, { id: matDelId });
+        } finally {
+          const delActs = await ctx.db
+            .query("orderActivity")
+            .withIndex("by_order", (q) => q.eq("orderId", deliveryOrderOnlyId))
+            .collect();
+          for (const a of delActs) await ctx.db.delete(a._id);
+          await ctx.db.delete(deliveryOrderOnlyId);
         }
 
         // 8. Verify sorting order on Dashboard relative to today ("2026-12-09"):

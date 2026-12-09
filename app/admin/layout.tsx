@@ -35,7 +35,6 @@ type TabDef = {
   href: string;
   match: (pathname: string) => boolean;
   visible?: (has: Has) => boolean;
-  superAdminOnly?: boolean;
   resource?: string;
   action?: string;
 };
@@ -87,9 +86,6 @@ const TABS: TabDef[] = [
     label: "Harmonogram etapów",
     href: "/admin/harmonogram-etapow",
     match: (p) => p === "/admin/harmonogram-etapow" || p.startsWith("/admin/harmonogram-etapow/"),
-    superAdminOnly: true,
-    resource: "wyceny",
-    action: "read",
   },
   {
     id: "zamowienia",
@@ -253,7 +249,6 @@ function AdminShell({ children }: { children: ReactNode }) {
 
       <div className="fluent-tabs" role="tablist">
         {(inWms ? WMS_TABS : TABS).map((t) => {
-          if (t.superAdminOnly && user?.role?.name !== "super_admin") return null;
           const visible = t.visible
             ? t.visible(has)
             : !t.resource || !t.action || has(t.resource, t.action);

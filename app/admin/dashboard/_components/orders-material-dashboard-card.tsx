@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import type {
   DashboardLinkedStageSummary,
   DashboardStageBrief,
+  DashboardTimingKind,
   MaterialOrderPickupStatus,
 } from "@/convex/orderMaterialOrders";
 import { toast } from "sonner";
@@ -201,20 +202,31 @@ function getPickupDateTone(
   };
 }
 
-function formatRelativeProdLabel(daysUntilProd: number): string {
-  if (daysUntilProd > 1) return `za ${daysUntilProd} dni do prod.`;
-  if (daysUntilProd === 1) return "jutro prod.";
-  if (daysUntilProd === 0) return "produkcja dziś";
-  const overdue = Math.abs(daysUntilProd);
+function formatRelativeTimingLabel(
+  daysUntil: number,
+  kind: DashboardTimingKind = "production"
+): string {
+  if (kind === "delivery") {
+    if (daysUntil > 1) return `za ${daysUntil} dni do odb.`;
+    if (daysUntil === 1) return "jutro odb.";
+    if (daysUntil === 0) return "odbiór dziś";
+    const overdue = Math.abs(daysUntil);
+    return `odb. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
+  }
+  if (daysUntil > 1) return `za ${daysUntil} dni do prod.`;
+  if (daysUntil === 1) return "jutro prod.";
+  if (daysUntil === 0) return "produkcja dziś";
+  const overdue = Math.abs(daysUntil);
   return `prod. ${overdue} ${overdue === 1 ? "dzień" : "dni"} temu`;
 }
 
 function getProductionBadgeMeta(
-  earliestProdStart: string | undefined,
+  earliestTargetDate: string | undefined,
   hasStages: boolean,
   isDone: boolean,
   stage?: DashboardStageBrief,
-  linkedStages?: DashboardLinkedStageSummary[]
+  linkedStages?: DashboardLinkedStageSummary[],
+  timingKind: DashboardTimingKind = "production"
 ): {
   label: string;
   stage?: { name: string; color: string };
@@ -224,7 +236,7 @@ function getProductionBadgeMeta(
   border: string;
   title: string;
 } | null {
-  const daysUntilProd = earliestProdStart ? getDaysUntilDate(earliestProdStart) : null;
+  const daysUntilTarget = earliestTargetDate ? getDaysUntilDate(earliestTargetDate) : null;
   let color = "#8b949e";
   let bg = "rgba(255, 255, 255, 0.04)";
   let border = "rgba(255, 255, 255, 0.08)";
@@ -237,30 +249,33 @@ function getProductionBadgeMeta(
   const buildStagesBreakdownTitle = (baseTitle: string): string => {
     if (!linkedStages || linkedStages.length <= 1) return baseTitle;
     const lines = linkedStages.map((s) => {
-      const d = s.productionStartDate ? getDaysUntilDate(s.productionStartDate) : null;
-      const dateStr = s.productionStartDate
-        ? `${formatFullDatePl(s.productionStartDate)}${d !== null ? ` (${formatRelativeProdLabel(d)})` : ""}`
-        : "brak daty prod.";
+      const sKind: DashboardTimingKind = s.timingKind ?? "production";
+      const sDate = sKind === "delivery" ? s.deliveryDate : s.productionStartDate;
+      const d = sDate ? getDaysUntilDate(sDate) : null;
+      const prefix = sKind === "delivery" ? "Odbiór" : "Prod.";
+      const dateStr = sDate
+        ? `${prefix} ${formatFullDatePl(sDate)}${d !== null ? ` (${formatRelativeTimingLabel(d, sKind)})` : ""}`
+        : "brak daty prod./odb.";
       return `• ${s.name} (${s.pendingItemsCount}/${s.totalItemsCount} poz. do odbioru): ${dateStr}`;
     });
     return `${baseTitle}\nPowiązane etapy:\n${lines.join("\n")}`;
   };
 
-  if (daysUntilProd !== null && earliestProdStart) {
-    const label = formatRelativeProdLabel(daysUntilProd);
+  if (daysUntilTarget !== null && earliestTargetDate) {
+    const label = formatRelativeTimingLabel(daysUntilTarget, timingKind);
 
     if (!isDone) {
-      if (daysUntilProd < 0) {
-        // Po terminie (prod. X dni temu) -> czerwony
+      if (daysUntilTarget < 0) {
+        // Po terminie -> czerwony
         color = "#fca5a5";
         bg = "rgba(239, 68, 68, 0.18)";
         border = "rgba(248, 113, 113, 0.45)";
-      } else if (daysUntilProd <= 3) {
+      } else if (daysUntilTarget <= 3) {
         // dziś, jutro, 2–3 dni -> pomarańczowy
         color = "#fdba74";
         bg = "rgba(249, 115, 22, 0.17)";
         border = "rgba(251, 146, 60, 0.44)";
-      } else if (daysUntilProd <= 10) {
+      } else if (daysUntilTarget <= 10) {
         // 4–10 dni -> żółty
         color = "#fcd34d";
         bg = "rgba(245, 158, 11, 0.15)";
@@ -273,9 +288,10 @@ function getProductionBadgeMeta(
       }
     }
 
+    const kindLabel = timingKind === "delivery" ? "Odbiór" : "Start produkcji";
     const baseTitle = stage
-      ? `Etap: ${stage.name} · Start produkcji: ${formatFullDatePl(earliestProdStart)}`
-      : `Start produkcji: ${formatFullDatePl(earliestProdStart)}`;
+      ? `Etap: ${stage.name} · ${kindLabel}: ${formatFullDatePl(earliestTargetDate)}`
+      : `${kindLabel}: ${formatFullDatePl(earliestTargetDate)}`;
 
     return {
       label,
@@ -290,10 +306,10 @@ function getProductionBadgeMeta(
 
   if (!isDone || hasStages || Boolean(stage)) {
     const baseTitle = stage
-      ? `Etap „${stage.name}” nie ma jeszcze zaplanowanej daty produkcji w harmonogramie etapów`
+      ? `Etap „${stage.name}” nie ma jeszcze zaplanowanej daty produkcji ani odbioru (bez montażu) w harmonogramie etapów`
       : hasStages
-        ? "Zlecenie ani przypisane etapy nie mają jeszcze zaplanowanej daty produkcji w harmonogramie"
-        : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji w harmonogramie";
+        ? "Zlecenie ani przypisane etapy nie mają jeszcze zaplanowanej daty produkcji ani odbioru (bez montażu) w harmonogramie"
+        : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji ani odbioru (bez montażu) w harmonogramie";
 
     return {
       label: "brak daty prod.",
@@ -676,6 +692,10 @@ export function OrdersMaterialDashboardCard() {
               activeGroupWithDates.length > 0
                 ? activeGroupWithDates[0]!.nearestProductionStartDate
                 : undefined;
+            const effectiveGroupTimingKind: DashboardTimingKind =
+              activeGroupWithDates.length > 0
+                ? (activeGroupWithDates[0]!.nearestTimingKind ?? "production")
+                : "production";
             const effectiveGroupProdStage =
               activeGroupWithDates.length > 0
                 ? activeGroupWithDates[0]!.nearestProductionStage
@@ -707,7 +727,8 @@ export function OrdersMaterialDashboardCard() {
               group.hasStages,
               isVisibleGroupDone,
               effectiveGroupProdStage,
-              mergedGroupStages
+              mergedGroupStages,
+              effectiveGroupTimingKind
             );
 
             const earliestPickupTone = group.earliestPendingPickupDate
@@ -903,7 +924,8 @@ export function OrdersMaterialDashboardCard() {
                         group.hasStages,
                         isDone,
                         mo.nearestProductionStage,
-                        mo.linkedStages
+                        mo.linkedStages,
+                        mo.nearestTimingKind ?? "production"
                       );
 
                       const barColor =
@@ -1030,13 +1052,19 @@ export function OrdersMaterialDashboardCard() {
                                   {mo.linkedStages && mo.linkedStages.length > 1 && (
                                     <>
                                       <span style={{ opacity: 0.35 }}>·</span>
-                                      {mo.linkedStages.map((ls) => (
+                                      {mo.linkedStages.map((ls) => {
+                                        const lsKind: DashboardTimingKind = ls.timingKind ?? "production";
+                                        const lsDate =
+                                          lsKind === "delivery"
+                                            ? ls.deliveryDate
+                                            : ls.productionStartDate;
+                                        return (
                                         <span
                                           key={ls._id}
                                           title={
-                                            ls.productionStartDate
-                                              ? `${ls.name} · prod. ${formatFullDatePl(ls.productionStartDate)} (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
-                                              : `${ls.name} · brak daty prod. (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
+                                            lsDate
+                                              ? `${ls.name} · ${lsKind === "delivery" ? "odb." : "prod."} ${formatFullDatePl(lsDate)} (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
+                                              : `${ls.name} · brak daty prod./odb. (${ls.pendingItemsCount}/${ls.totalItemsCount} do odbioru)`
                                           }
                                           style={{
                                             display: "inline-flex",
@@ -1060,7 +1088,8 @@ export function OrdersMaterialDashboardCard() {
                                           />
                                           {ls.name}
                                         </span>
-                                      ))}
+                                        );
+                                      })}
                                     </>
                                   )}
                                 </div>
