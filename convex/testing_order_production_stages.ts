@@ -216,7 +216,42 @@ export const _runOrderProductionStagesTest = internalMutation({
         throw new Error("Wszystkie etapy powinny zostać usunięte.");
       }
 
-      return { ok: true };
+      // 7. Auto-naming when creating stages without providing `name`: ETAP 1, ETAP 2, ETAP 3
+      const auto1Id = await createOrderProductionStageCore(
+        ctx,
+        { orderId, itemLps: [] },
+        userId
+      );
+      const auto2Id = await createOrderProductionStageCore(
+        ctx,
+        { orderId, itemLps: [] },
+        userId
+      );
+      const auto1 = await ctx.db.get(auto1Id);
+      const auto2 = await ctx.db.get(auto2Id);
+      if (auto1?.name !== "ETAP 1" || auto2?.name !== "ETAP 2") {
+        throw new Error(
+          `Niepoprawne automatyczne nazewnictwo etapów: "${auto1?.name}", "${auto2?.name}" (oczekiwano "ETAP 1", "ETAP 2")`
+        );
+      }
+
+      // Removing ETAP 1 while ETAP 2 exists should still create ETAP 3 next (not duplicate ETAP 2)
+      await removeOrderProductionStageCore(ctx, { id: auto1Id }, userId);
+      const auto3Id = await createOrderProductionStageCore(
+        ctx,
+        { orderId, itemLps: [] },
+        userId
+      );
+      const auto3 = await ctx.db.get(auto3Id);
+      if (auto3?.name !== "ETAP 3") {
+        throw new Error(
+          `Kolejny automatyczny etap po usunięciu ETAP 1 powinien nazywać się "ETAP 3", otrzymano "${auto3?.name}"`
+        );
+      }
+      await removeOrderProductionStageCore(ctx, { id: auto2Id }, userId);
+      await removeOrderProductionStageCore(ctx, { id: auto3Id }, userId);
+
+      return { ok: true, autoNamingVerified: true };
     } finally {
       const stages = await ctx.db
         .query("orderProductionStages")
@@ -243,7 +278,7 @@ export const _runOrderProductionStagesTest = internalMutation({
 
 export const runVerification = internalAction({
   args: {},
-  handler: async (ctx): Promise<{ ok: boolean }> => {
+  handler: async (ctx): Promise<{ ok: boolean; autoNamingVerified?: boolean }> => {
     const tag = `${Date.now()}`;
     return await ctx.runMutation(
       internal.testing_order_production_stages._runOrderProductionStagesTest,

@@ -80,11 +80,32 @@ export const listAllForGantt = query({
   },
 });
 
+export function generateNextAutoStageName(existingNames: string[]): string {
+  let maxNumber = 0;
+  const usedLower = new Set<string>();
+  for (const raw of existingNames) {
+    const trimmed = raw.trim();
+    usedLower.add(trimmed.toLowerCase());
+    const match = trimmed.match(/^etap\s+(\d+)\b/i);
+    if (match && match[1]) {
+      const num = Number(match[1]);
+      if (Number.isFinite(num) && num > maxNumber) {
+        maxNumber = num;
+      }
+    }
+  }
+  let nextNum = Math.max(existingNames.length, maxNumber) + 1;
+  while (usedLower.has(`etap ${nextNum}`)) {
+    nextNum += 1;
+  }
+  return `ETAP ${nextNum}`;
+}
+
 export async function createOrderProductionStageCore(
   ctx: MutationCtx,
   args: {
     orderId: Id<"orders">;
-    name: string;
+    name?: string;
     itemLps: number[];
     color?: string;
   },
@@ -92,9 +113,6 @@ export async function createOrderProductionStageCore(
 ) {
   const order = await ctx.db.get(args.orderId);
   if (!order) throw new Error("Zlecenie nie istnieje.");
-
-  const trimmedName = args.name.trim();
-  if (!trimmedName) throw new Error("Nazwa etapu nie może być pusta.");
 
   const validLps = new Set((order.items ?? []).map((it) => it.lp));
   const cleanLps = dedupeNumbers(args.itemLps.filter((lp) => validLps.has(lp)));
@@ -106,6 +124,8 @@ export async function createOrderProductionStageCore(
     .query("orderProductionStages")
     .withIndex("by_order", (q) => q.eq("orderId", args.orderId))
     .collect();
+  const trimmedName =
+    args.name?.trim() || generateNextAutoStageName(existing.map((s) => s.name));
   const maxOrder = existing.reduce((max, s) => Math.max(max, s.order), -1);
   const color =
     args.color || STAGE_PALETTE[existing.length % STAGE_PALETTE.length];
@@ -380,7 +400,7 @@ export async function removeOrderProductionStageCore(
 export const create = mutation({
   args: {
     orderId: v.id("orders"),
-    name: v.string(),
+    name: v.optional(v.string()),
     itemLps: v.array(v.number()),
     color: v.optional(v.string()),
   },

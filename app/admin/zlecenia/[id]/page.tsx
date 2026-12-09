@@ -837,8 +837,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
 
   // Stage grouping state (Jira Backlog view mode)
   const [creatingStage, setCreatingStage] = useState(false);
-  const [inlineCreateOpen, setInlineCreateOpen] = useState(false);
-  const [inlineStageName, setInlineStageName] = useState("");
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [draggedLps, setDraggedLps] = useState<number[]>([]);
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
@@ -926,18 +924,34 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
     }
   }
 
-  async function handleCreateEmptyStage() {
-    const trimmed = inlineStageName.trim();
-    if (!trimmed) {
-      toast.error("Podaj nazwę etapu");
-      return;
+  function getNextAutoStageName(): string {
+    let maxNumber = 0;
+    const usedLower = new Set<string>();
+    for (const s of stages) {
+      const trimmed = s.name.trim();
+      usedLower.add(trimmed.toLowerCase());
+      const match = trimmed.match(/^etap\s+(\d+)\b/i);
+      if (match && match[1]) {
+        const num = Number(match[1]);
+        if (Number.isFinite(num) && num > maxNumber) {
+          maxNumber = num;
+        }
+      }
     }
+    let nextNum = Math.max(stages.length, maxNumber) + 1;
+    while (usedLower.has(`etap ${nextNum}`)) {
+      nextNum += 1;
+    }
+    return `ETAP ${nextNum}`;
+  }
+
+  async function handleCreateEmptyStage() {
+    if (creatingStage) return;
+    const autoName = getNextAutoStageName();
     setCreatingStage(true);
     try {
-      await createStageMut({ orderId, name: trimmed, itemLps: [] });
-      toast.success(`Utworzono etap „${trimmed}”`);
-      setInlineStageName("");
-      setInlineCreateOpen(false);
+      await createStageMut({ orderId, itemLps: [] });
+      toast.success(`Utworzono etap „${autoName}”`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd tworzenia etapu");
     } finally {
@@ -1263,10 +1277,11 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
             <button
               type="button"
               className="fluent-btn fluent-btn-sm"
-              onClick={() => setInlineCreateOpen((v) => !v)}
+              disabled={creatingStage}
+              onClick={() => void handleCreateEmptyStage()}
               style={{ display: "flex", alignItems: "center", gap: 5, background: "#21262d", color: "#e6edf3" }}
             >
-              <Plus size={13} /> Utwórz etap
+              <Plus size={13} /> {creatingStage ? "Tworzenie..." : "Utwórz etap"}
             </button>
             <button
               type="button"
@@ -1306,64 +1321,6 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
           </div>
         )}
       </div>
-
-      {!isEditing && inlineCreateOpen && (
-        <div
-          style={{
-            padding: "10px 16px",
-            borderBottom: "1px solid #30363d",
-            background: "rgba(33, 38, 45, 0.65)",
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <input
-            type="text"
-            value={inlineStageName}
-            onChange={(e) => setInlineStageName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void handleCreateEmptyStage();
-              if (e.key === "Escape") {
-                setInlineCreateOpen(false);
-                setInlineStageName("");
-              }
-            }}
-            autoFocus
-            placeholder="Nazwa nowego etapu (np. Etap 1 — Parter)"
-            style={{
-              minWidth: 260,
-              flex: 1,
-              maxWidth: 380,
-              background: "#0d1117",
-              border: "1px solid #30363d",
-              color: "white",
-              borderRadius: 4,
-              padding: "5px 9px",
-              fontSize: 12.5,
-            }}
-          />
-          <button
-            type="button"
-            className="fluent-btn fluent-btn-primary fluent-btn-sm"
-            disabled={creatingStage}
-            onClick={() => void handleCreateEmptyStage()}
-          >
-            {creatingStage ? "Tworzenie..." : "Utwórz etap"}
-          </button>
-          <button
-            type="button"
-            className="fluent-btn fluent-btn-ghost fluent-btn-sm"
-            onClick={() => {
-              setInlineCreateOpen(false);
-              setInlineStageName("");
-            }}
-          >
-            Anuluj
-          </button>
-        </div>
-      )}
 
       {!isEditing && (
         <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, background: "#090d13" }}>
@@ -1770,10 +1727,11 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                   <button
                     type="button"
                     className="fluent-btn fluent-btn-sm"
-                    onClick={() => setInlineCreateOpen(true)}
+                    disabled={creatingStage}
+                    onClick={() => void handleCreateEmptyStage()}
                     style={{ display: "flex", alignItems: "center", gap: 4, background: "#21262d", color: "#e6edf3" }}
                   >
-                    <Plus size={12} /> Utwórz etap
+                    <Plus size={12} /> {creatingStage ? "Tworzenie..." : "Utwórz etap"}
                   </button>
                 </div>
 
