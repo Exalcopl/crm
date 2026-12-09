@@ -3,6 +3,7 @@ import { httpAction } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { auth } from "./auth";
+import { extractPartnerSenderName } from "./_lib/partnerSender";
 
 const http = httpRouter();
 auth.addHttpRoutes(http);
@@ -346,7 +347,8 @@ http.route({
 const partnerCorsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Api-Key",
+  "Access-Control-Allow-Headers":
+    "Content-Type, X-Api-Key, X-Partner-User, X-User-Name, X-Author-Name",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -436,7 +438,54 @@ http.route({
     }
 
     // 5. Tworzenie zlecenia
-    const notes = typeof body.notes === "string" || Array.isArray(body.notes) ? body.notes : undefined;
+    const partnerCompanyNames = [partner.name, partner.clientName];
+    const companyAuthor =
+      partner.name?.trim().toUpperCase() === "ADK"
+        ? "ADK Okna"
+        : partner.name?.trim() || partner.clientName?.trim() || "ADK Okna";
+    const partnerUserName = extractPartnerSenderName(
+      body,
+      request.headers,
+      partnerCompanyNames
+    );
+
+    let notes:
+      | string
+      | Array<string | { text: string; partnerUserName?: string }>
+      | undefined;
+    if (typeof body.notes === "string") {
+      notes = body.notes;
+    } else if (Array.isArray(body.notes)) {
+      const mapped: Array<string | { text: string; partnerUserName?: string }> = [];
+      for (const item of body.notes) {
+        if (typeof item === "string") {
+          mapped.push(item);
+        } else if (item && typeof item === "object" && !Array.isArray(item)) {
+          const itemRec = item as Record<string, unknown>;
+          const itemText =
+            typeof itemRec.text === "string"
+              ? itemRec.text
+              : typeof itemRec.note === "string"
+                ? itemRec.note
+                : typeof itemRec.message === "string"
+                  ? itemRec.message
+                  : "";
+          if (itemText.trim()) {
+            const itemSender = extractPartnerSenderName(
+              itemRec,
+              null,
+              partnerCompanyNames
+            );
+            mapped.push({
+              text: itemText,
+              ...(itemSender ? { partnerUserName: itemSender } : {}),
+            });
+          }
+        }
+      }
+      notes = mapped;
+    }
+
     let result: { orderId: string; orderNumber: string };
     try {
       result = await ctx.runMutation(internal.orders.createFromPartnerApi, {
@@ -449,6 +498,8 @@ http.route({
         valueNetto,
         margin: partner.margin,
         notes,
+        authorName: companyAuthor,
+        ...(partnerUserName ? { partnerUserName } : {}),
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Błąd wewnętrzny serwera.";
@@ -675,7 +726,7 @@ http.route({
       );
     }
 
-    const { orderIdOrNumber, notes, authorName } = body;
+    const { orderIdOrNumber, notes } = body;
 
     if (!orderIdOrNumber || typeof orderIdOrNumber !== "string") {
       return new Response(
@@ -691,12 +742,23 @@ http.route({
       );
     }
 
+    const companyAuthor =
+      partner.name?.trim().toUpperCase() === "ADK"
+        ? "ADK Okna"
+        : partner.name?.trim() || partner.clientName?.trim() || "ADK Okna";
+    const partnerUserName = extractPartnerSenderName(
+      body,
+      request.headers,
+      [partner.name, partner.clientName]
+    );
+
     // 4. Dopisywanie notatki do zlecenia
     try {
       const result = await ctx.runMutation(internal.orders.appendNotesFromPartnerApi, {
         orderIdOrNumber,
         notes,
-        authorName: typeof authorName === "string" && authorName.trim() ? authorName.trim() : "ADK Okna",
+        authorName: companyAuthor,
+        ...(partnerUserName ? { partnerUserName } : {}),
       });
 
       return new Response(

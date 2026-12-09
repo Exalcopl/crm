@@ -899,6 +899,14 @@ export const testArchiveAndDelete = mutation({
 });
 
 // ─── Tworzenie zlecenia przez API Partnera (internal) ──────────────────────────
+const partnerInitialNoteValidator = v.union(
+  v.string(),
+  v.object({
+    text: v.string(),
+    partnerUserName: v.optional(v.string()),
+  })
+);
+
 export const createFromPartnerApi = internalMutation({
   args: {
     partnerId: v.id("partners"),
@@ -909,7 +917,10 @@ export const createFromPartnerApi = internalMutation({
     projectType: v.array(v.string()),
     valueNetto: v.number(),
     margin: v.number(),
-    notes: v.optional(v.union(v.string(), v.array(v.string()))),
+    notes: v.optional(v.union(v.string(), v.array(partnerInitialNoteValidator))),
+    authorName: v.optional(v.string()),
+    partnerUserName: v.optional(v.string()),
+    skipSharepoint: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<{ orderId: Id<"orders">; orderNumber: string }> => {
     const createdAt = Date.now();
@@ -923,7 +934,35 @@ export const createFromPartnerApi = internalMutation({
     const valueVat = Math.round(finalValueNetto * (vatRate / 100) * 100) / 100;
     const valueBrutto = Math.round((finalValueNetto + valueVat) * 100) / 100;
 
-    const legacyNotesString = typeof args.notes === "string" ? args.notes : Array.isArray(args.notes) ? args.notes.join("\n\n---\n\n") : undefined;
+    const companyAuthor = args.authorName?.trim() || "ADK Okna";
+    const defaultPartnerUser = args.partnerUserName?.trim() || undefined;
+
+    const normalizedNoteItems: Array<{ text: string; partnerUserName?: string }> =
+      typeof args.notes === "string"
+        ? args.notes
+            .split("\n\n")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((text) => ({ text, partnerUserName: defaultPartnerUser }))
+        : Array.isArray(args.notes)
+          ? args.notes
+              .map((entry) =>
+                typeof entry === "string"
+                  ? { text: entry.trim(), partnerUserName: defaultPartnerUser }
+                  : {
+                      text: entry.text.trim(),
+                      partnerUserName: entry.partnerUserName?.trim() || defaultPartnerUser,
+                    }
+              )
+              .filter((entry) => Boolean(entry.text))
+          : [];
+
+    const legacyNotesString =
+      typeof args.notes === "string"
+        ? args.notes
+        : normalizedNoteItems.length > 0
+          ? normalizedNoteItems.map((n) => n.text).join("\n\n---\n\n")
+          : undefined;
 
     const orderId: Id<"orders"> = await ctx.db.insert("orders", {
       orderNumber,
@@ -965,29 +1004,24 @@ export const createFromPartnerApi = internalMutation({
       entityId: orderId,
     });
 
-
     // Wstawianie notatek początkowych od Partnera do komunikatora orderNotes
-    if (args.notes) {
-      const noteList = Array.isArray(args.notes)
-        ? args.notes
-        : args.notes.split("\n\n").map((s) => s.trim()).filter(Boolean);
-
-      for (let i = 0; i < noteList.length; i++) {
-        const text = noteList[i].trim();
-        if (!text) continue;
-        await ctx.db.insert("orderNotes", {
-          orderId,
-          text,
-          authorId: null,
-          authorName: "ADK Okna",
-          createdAt: createdAt + i * 10,
-          isPartner: true,
-        });
-      }
+    for (let i = 0; i < normalizedNoteItems.length; i++) {
+      const entry = normalizedNoteItems[i]!;
+      await ctx.db.insert("orderNotes", {
+        orderId,
+        text: entry.text,
+        authorId: null,
+        authorName: companyAuthor,
+        ...(entry.partnerUserName ? { partnerUserName: entry.partnerUserName } : {}),
+        createdAt: createdAt + i * 10,
+        isPartner: true,
+      });
     }
 
     // Uruchomienie schedulera SharePoint
-    await ctx.scheduler.runAfter(0, internal.sharepoint.createFolderForOrder, { orderId });
+    if (!args.skipSharepoint) {
+      await ctx.scheduler.runAfter(0, internal.sharepoint.createFolderForOrder, { orderId });
+    }
 
     // Zapis aktywności
     await ctx.db.insert("orderActivity", {
@@ -996,7 +1030,7 @@ export const createFromPartnerApi = internalMutation({
       title: "Zlecenie utworzone przez API Partnera",
       detail: `Partner ID: ${args.partnerId} | Marża: ${args.margin}% | Wartość końcowa: ${finalValueNetto.toLocaleString("pl-PL")} PLN netto`,
       authorId: null,
-      authorName: "ADK Okna",
+      authorName: defaultPartnerUser ? `${companyAuthor} · ${defaultPartnerUser}` : companyAuthor,
       createdAt,
     });
 
@@ -1038,6 +1072,7 @@ export const appendNotesFromPartnerApi = internalMutation({
     orderIdOrNumber: v.string(),
     notes: v.string(),
     authorName: v.optional(v.string()),
+    partnerUserName: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ orderId: Id<"orders">; notes: Array<any> }> => {
     // 1. Znajdź zlecenie po ID lub numerze zlecenia
@@ -1053,7 +1088,8 @@ export const appendNotesFromPartnerApi = internalMutation({
     }
     if (!order) throw new Error("Nie znaleziono zlecenia.");
 
-    const authorName = args.authorName || "ADK Okna";
+    const authorName = args.authorName?.trim() || "ADK Okna";
+    const partnerUserName = args.partnerUserName?.trim() || undefined;
     const trimmed = args.notes.trim();
     const now = Date.now();
 
@@ -1063,14 +1099,17 @@ export const appendNotesFromPartnerApi = internalMutation({
       text: trimmed,
       authorId: null,
       authorName,
+      ...(partnerUserName ? { partnerUserName } : {}),
       createdAt: now,
       isPartner: true,
     });
 
+    const senderDisplay = partnerUserName ? `${partnerUserName} (${authorName})` : authorName;
+
     // 3. Powiadomienie w systemie dla wszystkich pracowników CRM
     await triggerNotification(ctx, {
       type: "partner_note_reply",
-      title: `Wiadomość od ${authorName}`,
+      title: `Wiadomość od ${senderDisplay}`,
       message: `Otrzymano wiadomość w zleceniu ${order.orderNumber}: "${trimmed.slice(0, 60)}${trimmed.length > 60 ? "..." : ""}"`,
       link: `/admin/zlecenia/${order._id}`,
       targetUserId: undefined,
@@ -1081,10 +1120,10 @@ export const appendNotesFromPartnerApi = internalMutation({
     await ctx.db.insert("orderActivity", {
       orderId: order._id,
       type: "comment",
-      title: "Wiadomość z komunikatora (ADK Okna)",
+      title: `Wiadomość z komunikatora (${authorName})`,
       detail: trimmed,
       authorId: null,
-      authorName,
+      authorName: partnerUserName ? `${authorName} · ${partnerUserName}` : authorName,
       createdAt: now,
     });
 
@@ -1101,6 +1140,7 @@ export const appendNotesFromPartnerApi = internalMutation({
         _id: n._id,
         text: n.text,
         authorName: n.authorName,
+        partnerUserName: n.partnerUserName,
         createdAt: n.createdAt,
         isPartner: n.isPartner ?? (n.authorName.includes("ADK")),
       })),

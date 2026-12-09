@@ -319,6 +319,7 @@ export default defineSchema({
     text: v.string(),
     authorId: v.union(v.id("users"), v.null()),
     authorName: v.string(),
+    partnerUserName: v.optional(v.string()),
     createdAt: v.number(),
     isPartner: v.optional(v.boolean()),
     sentToPartner: v.optional(v.boolean()),

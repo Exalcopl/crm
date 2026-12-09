@@ -15,6 +15,7 @@ type OrderNote = {
   text: string;
   authorId: Id<"users"> | null;
   authorName: string;
+  partnerUserName?: string;
   createdAt: number;
   isPartner?: boolean;
   sentToPartner?: boolean;
@@ -22,6 +23,81 @@ type OrderNote = {
   threadId?: Id<"orderNotes">;
   isPartnerThreadRoot?: boolean;
 };
+
+const GENERIC_COMPANY_NAMES = new Set([
+  "adk",
+  "adk okna",
+  "adkcrm",
+  "adk crm",
+  "partner",
+  "partner api",
+  "api partner",
+  "system / wycena",
+  "import / wycena",
+]);
+
+function resolveIncomingPartnerMeta(
+  note: OrderNote,
+  partner?: { name?: string; clientName?: string } | null
+): { companyLabel: string; senderUserName: string | null } {
+  const defaultCompany =
+    partner?.name?.trim().toUpperCase() === "ADK"
+      ? "ADK Okna"
+      : partner?.name?.trim() || partner?.clientName?.trim() || "ADK Okna";
+
+  const blocked = new Set(GENERIC_COMPANY_NAMES);
+  if (partner?.name?.trim()) blocked.add(partner.name.trim().toLowerCase());
+  if (partner?.clientName?.trim()) blocked.add(partner.clientName.trim().toLowerCase());
+
+  if (note.partnerUserName?.trim()) {
+    const rawAuthor = note.authorName?.trim();
+    const companyLabel =
+      rawAuthor && blocked.has(rawAuthor.toLowerCase()) ? rawAuthor : defaultCompany;
+    return {
+      companyLabel,
+      senderUserName: note.partnerUserName.trim(),
+    };
+  }
+
+  const raw = (note.authorName ?? "").trim();
+  if (!raw || blocked.has(raw.toLowerCase())) {
+    return {
+      companyLabel: raw || defaultCompany,
+      senderUserName: null,
+    };
+  }
+
+  const parenMatch = raw.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  if (parenMatch) {
+    const outside = parenMatch[1]!.trim();
+    const inside = parenMatch[2]!.trim();
+    if (blocked.has(outside.toLowerCase()) && !blocked.has(inside.toLowerCase())) {
+      return { companyLabel: outside, senderUserName: inside };
+    }
+    if (blocked.has(inside.toLowerCase()) && !blocked.has(outside.toLowerCase())) {
+      return { companyLabel: inside, senderUserName: outside };
+    }
+  }
+
+  const sepParts = raw
+    .split(/\s*(?:[-–—:|·])\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (sepParts.length === 2) {
+    const [first, second] = sepParts as [string, string];
+    if (blocked.has(first.toLowerCase()) && !blocked.has(second.toLowerCase())) {
+      return { companyLabel: first, senderUserName: second };
+    }
+    if (blocked.has(second.toLowerCase()) && !blocked.has(first.toLowerCase())) {
+      return { companyLabel: second, senderUserName: first };
+    }
+  }
+
+  return {
+    companyLabel: defaultCompany,
+    senderUserName: raw,
+  };
+}
 
 function relTime(ts: number): string {
   const diff = Date.now() - ts;
@@ -368,6 +444,9 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
 
           // Blokada edycji dla wiadomości wysłanych do lub otrzymanych od partnera
           const isLocked = isIncomingPartner || isOutgoingPartner;
+          const incomingMeta = isIncomingPartner
+            ? resolveIncomingPartnerMeta(n, partner)
+            : null;
 
           return (
             <article
@@ -413,7 +492,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                 </div>
 
                 <div className="client-detail-note-body" style={{ flex: 1 }}>
-                  <div className="client-detail-note-head" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                  <div className="client-detail-note-head" style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
                     <span
                       className="client-detail-note-author"
                       style={{
@@ -424,7 +503,8 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                     >
                       {isIncomingPartner ? (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          🏢 {n.authorName} <span style={{ fontSize: 10, opacity: 0.8, fontWeight: 500, background: "rgba(56, 189, 248, 0.15)", padding: "1px 5px", borderRadius: 4 }}>Partner API</span>
+                          🏢 {incomingMeta?.companyLabel || n.authorName}{" "}
+                          <span style={{ fontSize: 10, opacity: 0.8, fontWeight: 500, background: "rgba(56, 189, 248, 0.15)", padding: "1px 5px", borderRadius: 4 }}>Partner API</span>
                         </span>
                       ) : (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
@@ -440,38 +520,51 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                       {relTime(n.createdAt)}
                     </span>
 
+                    {isIncomingPartner && incomingMeta?.senderUserName && (
+                      <span
+                        style={{
+                          marginLeft: "auto",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: "#e6edf3",
+                          background: "rgba(56, 189, 248, 0.12)",
+                          padding: "2px 8px",
+                          borderRadius: 5,
+                          border: "1px solid rgba(56, 189, 248, 0.28)",
+                        }}
+                        title={`Wysłane przez użytkownika ADKCRM: ${incomingMeta.senderUserName}`}
+                      >
+                        👤 {incomingMeta.senderUserName}
+                      </span>
+                    )}
+
                     {/* Akcje: Edycja / Usuwanie (tylko dla notatek wewnętrznych) */}
-                    {!archived && !isEditing && !isConfirming && !n.isLegacy && (
+                    {!isLocked && !archived && !isEditing && !isConfirming && !n.isLegacy && (
                       <span style={{ display: "inline-flex", gap: 4, marginLeft: "auto" }}>
-                        {isLocked ? (
-                          <span style={{ fontSize: 10, color: "#8b949e", background: "rgba(255,255,255,0.04)", padding: "2px 6px", borderRadius: 4, border: "1px solid rgba(255,255,255,0.06)" }} title="Wiadomość zablokowana — oficjalny wpis komunikacji z partnerem">
-                            🔒 Oficjalna komunikacja
-                          </span>
-                        ) : (
-                          <>
-                            {mine && (
-                              <button
-                                type="button"
-                                className="client-detail-note-remove"
-                                onClick={() => { setEditId(n._id); setEditDraft(n.text); }}
-                                title="Edytuj wiadomość"
-                                aria-label="Edytuj wiadomość"
-                              >
-                                <I.edit s={12} />
-                              </button>
-                            )}
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                className="client-detail-note-remove"
-                                onClick={() => setConfirmId(n._id)}
-                                title="Usuń wiadomość"
-                                aria-label="Usuń wiadomość"
-                              >
-                                <I.trash s={12} />
-                              </button>
-                            )}
-                          </>
+                        {mine && (
+                          <button
+                            type="button"
+                            className="client-detail-note-remove"
+                            onClick={() => { setEditId(n._id); setEditDraft(n.text); }}
+                            title="Edytuj wiadomość"
+                            aria-label="Edytuj wiadomość"
+                          >
+                            <I.edit s={12} />
+                          </button>
+                        )}
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="client-detail-note-remove"
+                            onClick={() => setConfirmId(n._id)}
+                            title="Usuń wiadomość"
+                            aria-label="Usuń wiadomość"
+                          >
+                            <I.trash s={12} />
+                          </button>
                         )}
                       </span>
                     )}
