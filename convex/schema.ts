@@ -1358,6 +1358,15 @@ export default defineSchema({
     color: v.optional(v.string()),
     order: v.number(),
     itemLps: v.array(v.number()),
+    // Pozycje z zamówień materiałów (orderMaterialOrders) potrzebne w tym etapie
+    materialOrderItems: v.optional(
+      v.array(
+        v.object({
+          materialOrderId: v.id("orderMaterialOrders"),
+          lp: v.number(),
+        })
+      )
+    ),
     // 5 faz etapu pozycji (1:1 jak na zleceniu)
     kompletacjaStartDate: v.optional(v.string()),
     kompletacjaEndDate: v.optional(v.string()),

@@ -8,6 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { detachMaterialItemsFromStages } from "./orderProductionStages";
 
 export type MaterialOrderPickupStatus = "oczekuje" | "czesciowo" | "odebrane";
 
@@ -396,6 +397,11 @@ export async function removeCore(ctx: MutationCtx, args: { id: Id<"orderMaterial
   const doc = await ctx.db.get(args.id);
   if (!doc) return;
   await ctx.db.delete(args.id);
+  await detachMaterialItemsFromStages(
+    ctx,
+    doc.orderId,
+    (r) => r.materialOrderId === args.id
+  );
 }
 
 export const remove = mutation({
@@ -616,6 +622,12 @@ export async function removeItemCore(
     pickedUpAt: allPicked ? (doc.pickedUpAt ?? Date.now()) : undefined,
     updatedAt: Date.now(),
   });
+
+  await detachMaterialItemsFromStages(
+    ctx,
+    doc.orderId,
+    (r) => r.materialOrderId === args.id && r.lp === args.lp
+  );
 }
 
 export const removeItem = mutation({

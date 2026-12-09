@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
 
 const STAGE_PALETTE = [
   "#0ea5e9", // sky
@@ -596,4 +596,215 @@ export const reorder = mutation({
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return reorderOrderProductionStagesCore(ctx, args, userId);
   },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Powiązania etapów z pozycjami zamówień materiałów (orderMaterialOrders)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type StageMaterialItemRef = {
+  materialOrderId: Id<"orderMaterialOrders">;
+  lp: number;
+};
+
+function materialRefKey(ref: StageMaterialItemRef): string {
+  return `${ref.materialOrderId}:${ref.lp}`;
+}
+
+function dedupeMaterialRefs(refs: StageMaterialItemRef[]): StageMaterialItemRef[] {
+  const seen = new Set<string>();
+  const out: StageMaterialItemRef[] = [];
+  for (const r of refs) {
+    const key = materialRefKey(r);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ materialOrderId: r.materialOrderId, lp: r.lp });
+  }
+  return out;
+}
+
+/**
+ * Usuwa referencje do pozycji zamówień materiałów z etapów zlecenia,
+ * dla których predicate zwraca true.
+ */
+export async function detachMaterialItemsFromStages(
+  ctx: MutationCtx,
+  orderId: Id<"orders">,
+  predicate: (ref: StageMaterialItemRef) => boolean,
+  excludeStageId?: Id<"orderProductionStages">
+) {
+  const stages = await ctx.db
+    .query("orderProductionStages")
+    .withIndex("by_order", (q) => q.eq("orderId", orderId))
+    .collect();
+  for (const stage of stages) {
+    if (excludeStageId && stage._id === excludeStageId) continue;
+    const current = stage.materialOrderItems ?? [];
+    if (current.length === 0) continue;
+    const filtered = current.filter((r) => !predicate(r));
+    if (filtered.length !== current.length) {
+      await ctx.db.patch(stage._id, { materialOrderItems: filtered });
+    }
+  }
+}
+
+export async function setStageMaterialOrderItemsCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderProductionStages">; items: StageMaterialItemRef[] },
+  userId: Id<"users"> | null
+) {
+  const stage = await ctx.db.get(args.id);
+  if (!stage) throw new Error("Etap produkcji nie istnieje.");
+
+  const items = dedupeMaterialRefs(args.items);
+
+  // Walidacja: zamówienia z tego samego zlecenia + istniejące pozycje
+  const matOrderCache = new Map<string, Doc<"orderMaterialOrders"> | null>();
+  for (const ref of items) {
+    const key = String(ref.materialOrderId);
+    if (!matOrderCache.has(key)) {
+      matOrderCache.set(key, await ctx.db.get(ref.materialOrderId));
+    }
+    const mo = matOrderCache.get(key);
+    if (!mo) throw new Error("Wskazane zamówienie nie istnieje.");
+    if (mo.orderId !== stage.orderId) {
+      throw new Error("Zamówienie nie należy do tego zlecenia.");
+    }
+    if (!mo.items.some((it) => it.lp === ref.lp)) {
+      throw new Error(`Nie znaleziono pozycji Lp. ${ref.lp} w zamówieniu ${mo.orderNumber}.`);
+    }
+  }
+
+  // Zasada: 1 pozycja zamówienia → maksymalnie 1 etap
+  const keys = new Set(items.map(materialRefKey));
+  await detachMaterialItemsFromStages(
+    ctx,
+    stage.orderId,
+    (r) => keys.has(materialRefKey(r)),
+    stage._id
+  );
+
+  const before = new Set((stage.materialOrderItems ?? []).map(materialRefKey));
+  const changed =
+    before.size !== keys.size || Array.from(keys).some((k) => !before.has(k));
+
+  await ctx.db.patch(stage._id, { materialOrderItems: items });
+
+  if (changed && userId) {
+    await logStageActivity(
+      ctx,
+      stage.orderId,
+      userId,
+      "production_stage_material_items_updated",
+      "Zaktualizowano pozycje zamówień etapu",
+      `Etap „${stage.name}”: ${items.length} poz. z zamówień.`
+    );
+  }
+}
+
+export async function unlinkMaterialOrderItemCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orderProductionStages">;
+    materialOrderId: Id<"orderMaterialOrders">;
+    lp: number;
+  }
+) {
+  const stage = await ctx.db.get(args.id);
+  if (!stage) throw new Error("Etap produkcji nie istnieje.");
+  const current = stage.materialOrderItems ?? [];
+  const filtered = current.filter(
+    (r) => !(r.materialOrderId === args.materialOrderId && r.lp === args.lp)
+  );
+  if (filtered.length !== current.length) {
+    await ctx.db.patch(stage._id, { materialOrderItems: filtered });
+  }
+}
+
+const materialItemRefValidator = v.object({
+  materialOrderId: v.id("orderMaterialOrders"),
+  lp: v.number(),
+});
+
+export const setMaterialOrderItems = mutation({
+  args: {
+    id: v.id("orderProductionStages"),
+    items: v.array(materialItemRefValidator),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return setStageMaterialOrderItemsCore(ctx, args, userId);
+  },
+});
+
+export const unlinkMaterialOrderItem = mutation({
+  args: {
+    id: v.id("orderProductionStages"),
+    materialOrderId: v.id("orderMaterialOrders"),
+    lp: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return unlinkMaterialOrderItemCore(ctx, args);
+  },
+});
+
+export async function listMaterialItemsByOrderCore(
+  ctx: QueryCtx,
+  orderId: Id<"orders">
+) {
+  const stages = await ctx.db
+    .query("orderProductionStages")
+    .withIndex("by_order", (q) => q.eq("orderId", orderId))
+    .collect();
+  const matOrders = await ctx.db
+    .query("orderMaterialOrders")
+    .withIndex("by_order", (q) => q.eq("orderId", orderId))
+    .collect();
+  const moById = new Map(matOrders.map((mo) => [String(mo._id), mo]));
+
+  return stages.map((stage) => {
+    const items = (stage.materialOrderItems ?? []).flatMap((ref) => {
+      const mo = moById.get(String(ref.materialOrderId));
+      if (!mo) return [];
+      const it = mo.items.find((x) => x.lp === ref.lp);
+      if (!it) return [];
+      const qty = it.quantity > 0 ? it.quantity : 1;
+      const pickedUp = mo.pickedUp || it.pickedUp;
+      const pickedQty = pickedUp
+        ? qty
+        : Math.min(qty, Math.max(0, it.pickedUpQuantity ?? 0));
+      return [
+        {
+          materialOrderId: mo._id,
+          lp: it.lp,
+          orderNumber: mo.orderNumber,
+          supplierName: mo.supplierName,
+          materialName: mo.materialName,
+          thicknessLabel: mo.thicknessLabel,
+          description: it.description,
+          glassPosition: it.glassPosition,
+          widthMm: it.widthMm,
+          heightMm: it.heightMm,
+          quantity: it.quantity,
+          unit: it.unit,
+          priceTotal: it.priceTotal,
+          pickedQuantity: pickedQty,
+          pickupStatus: (pickedQty >= qty
+            ? "odebrane"
+            : pickedQty > 0
+              ? "czesciowo"
+              : "oczekuje") as "odebrane" | "czesciowo" | "oczekuje",
+        },
+      ];
+    });
+    return { stageId: stage._id, items };
+  });
+}
+
+export const listMaterialItemsByOrder = query({
+  args: { orderId: v.id("orders") },
+  handler: async (ctx, { orderId }) => listMaterialItemsByOrderCore(ctx, orderId),
 });

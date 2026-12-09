@@ -126,6 +126,46 @@ export function OrderSubOrdersView({
 
   const orders = useMemo(() => materialOrders ?? [], [materialOrders]);
 
+  // Powiązania pozycji zamówień z etapami produkcji (tylko podgląd)
+  const productionStages = useQuery(api.orderProductionStages.listByOrder, { orderId });
+  const stageByItemKey = useMemo(() => {
+    const map = new Map<string, { name: string; color: string }>();
+    for (const s of productionStages ?? []) {
+      for (const r of s.materialOrderItems ?? []) {
+        map.set(`${r.materialOrderId}:${r.lp}`, { name: s.name, color: s.color || "#0ea5e9" });
+      }
+    }
+    return map;
+  }, [productionStages]);
+
+  function renderStageBadge(matOrderId: string, lp: number) {
+    const st = stageByItemKey.get(`${matOrderId}:${lp}`);
+    if (!st) return null;
+    return (
+      <span
+        title={`Przypisane do etapu „${st.name}”`}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          marginLeft: 8,
+          padding: "1px 7px",
+          borderRadius: 999,
+          border: "1px solid rgba(255, 255, 255, 0.1)",
+          fontSize: 10.5,
+          fontFamily: "inherit",
+          fontWeight: 500,
+          color: "#c9d1d9",
+          verticalAlign: "middle",
+          whiteSpace: "nowrap",
+        }}
+      >
+        <span style={{ width: 6, height: 6, borderRadius: "50%", background: st.color }} />
+        {st.name}
+      </span>
+    );
+  }
+
   const importedFileIds = useMemo(() => {
     const set = new Set<string>();
     for (const o of orders) {
@@ -1020,6 +1060,7 @@ export function OrderSubOrdersView({
                                   }}
                                 >
                                   {displayDesc}
+                                  {renderStageBadge(matOrder._id, item.lp)}
                                 </td>
                                 <td
                                   style={{
@@ -1491,6 +1532,7 @@ export function OrderSubOrdersView({
                                 ) : (
                                   item.description || "—"
                                 )}
+                                {renderStageBadge(matOrder._id, item.lp)}
                               </td>
                               <td
                                 style={{

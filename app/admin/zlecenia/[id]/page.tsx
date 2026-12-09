@@ -14,6 +14,7 @@ import Link from "next/link";
 import { QuoteFileBrowser } from "../../wyceny/[id]/_components/quote-file-browser";
 import { OrderFileBrowser } from "./_components/order-file-browser";
 import { OrderSubOrdersView } from "./_components/order-sub-orders-view";
+import { StageMaterialItemsPicker } from "./_components/stage-material-items-picker";
 import { OrderNotesFeed } from "./_components/order-notes-feed";
 import { OrderFinanceCard } from "./_components/order-finance-card";
 import { OrderMaterialsProgressBar } from "./_components/order-materials-progress-bar";
@@ -830,6 +831,14 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
   const moveItemsMut = useMutation(api.orderProductionStages.moveItems);
   const reorderStagesMut = useMutation(api.orderProductionStages.reorder);
   const removeStageMut = useMutation(api.orderProductionStages.remove);
+  const stageMaterialItems = useQuery(api.orderProductionStages.listMaterialItemsByOrder, { orderId });
+  const unlinkMaterialItemMut = useMutation(api.orderProductionStages.unlinkMaterialOrderItem);
+  const [materialPickerStageId, setMaterialPickerStageId] = useState<Id<"orderProductionStages"> | null>(null);
+  const materialItemsByStage = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof stageMaterialItems>[number]["items"]>();
+    for (const s of stageMaterialItems ?? []) map.set(s.stageId, s.items);
+    return map;
+  }, [stageMaterialItems]);
 
   const [saving, setSaving] = useState(false);
   const [confirmDeleteLp, setConfirmDeleteLp] = useState<number | null>(null);
@@ -1261,6 +1270,13 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
 
   return (
     <div className="cal-card" style={{ padding: 0, overflow: "hidden" }}>
+      {materialPickerStageId && (
+        <StageMaterialItemsPicker
+          orderId={orderId}
+          stageId={materialPickerStageId}
+          onClose={() => setMaterialPickerStageId(null)}
+        />
+      )}
       <div style={{ padding: "12px 16px", borderBottom: "1px solid #30363d", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: "#8b949e", textTransform: "uppercase" }}>
@@ -1335,6 +1351,7 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
             const stageNetto = stageItems.reduce((sum, it) => sum + (it.valueNetto || 0), 0);
             const isRenaming = editingStageId === stage._id;
             const isConfirmingDelete = confirmDeleteStageId === stage._id;
+            const stageMatItems = materialItemsByStage.get(stage._id) ?? [];
 
             const phaseIndicators = [
               { label: "Kompletacja", short: "komp.", color: "#facc15", active: Boolean(stage.kompletacjaStartDate && stage.kompletacjaEndDate) },
@@ -1553,6 +1570,23 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                       <button
                         type="button"
                         className="icon-btn"
+                        onClick={() => setMaterialPickerStageId(stage._id)}
+                        title="Powiąż pozycje z zamówień"
+                        style={{
+                          padding: "2px 5px",
+                          color: stageMatItems.length > 0 ? "#58a6ff" : "#8b949e",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 3,
+                          fontSize: 11,
+                        }}
+                      >
+                        <Package size={13} />
+                        {stageMatItems.length > 0 && <span>{stageMatItems.length}</span>}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
                         onClick={() => {
                           setEditingStageId(stage._id);
                           setEditingStageName(stage.name);
@@ -1628,6 +1662,87 @@ function OrderItemsManager({ orderId, order }: { orderId: Id<"orders">; order: a
                       </div>
                     ) : (
                       stageItems.map((row) => renderJiraItemRow(row, stage._id))
+                    )}
+                    {stageMatItems.length > 0 && (
+                      <div style={{ borderTop: "1px solid #21262d", background: "#0d1117" }}>
+                        <div
+                          style={{
+                            padding: "6px 12px",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                            fontSize: 10.5,
+                            fontWeight: 600,
+                            textTransform: "uppercase",
+                            letterSpacing: "0.04em",
+                            color: "#6e7681",
+                          }}
+                        >
+                          <Package size={12} />
+                          Z zamówień ({stageMatItems.length})
+                        </div>
+                        {stageMatItems.map((mi) => {
+                          const desc =
+                            mi.description ||
+                            mi.glassPosition ||
+                            (mi.widthMm && mi.heightMm ? `${mi.widthMm} × ${mi.heightMm} mm` : "Pozycja");
+                          const statusMeta =
+                            mi.pickupStatus === "odebrane"
+                              ? { label: "Odebrano", color: "#3fb950" }
+                              : mi.pickupStatus === "czesciowo"
+                                ? { label: `Częściowo ${mi.pickedQuantity}/${mi.quantity}`, color: "#d29922" }
+                                : { label: "Oczekuje", color: "#8b949e" };
+                          return (
+                            <div
+                              key={`${mi.materialOrderId}:${mi.lp}`}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 10,
+                                padding: "5px 12px 5px 30px",
+                                borderTop: "1px solid #161b22",
+                                fontSize: 12,
+                              }}
+                            >
+                              <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681", whiteSpace: "nowrap" }}>
+                                {mi.orderNumber}
+                              </span>
+                              <span style={{ fontSize: 11.5, color: "#8b949e", whiteSpace: "nowrap" }}>
+                                {mi.materialName} · {mi.supplierName}
+                              </span>
+                              <span style={{ color: "#e6edf3", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681", marginRight: 6 }}>
+                                  Lp. {mi.lp}
+                                </span>
+                                {desc}
+                              </span>
+                              <span style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "#c9d1d9", whiteSpace: "nowrap" }}>
+                                {mi.quantity} {mi.unit || "szt."}
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 600, color: statusMeta.color, whiteSpace: "nowrap", minWidth: 70, textAlign: "right" }}>
+                                {statusMeta.label}
+                              </span>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                title="Odepnij od etapu"
+                                onClick={() =>
+                                  void unlinkMaterialItemMut({
+                                    id: stage._id,
+                                    materialOrderId: mi.materialOrderId,
+                                    lp: mi.lp,
+                                  }).catch((err) =>
+                                    toast.error(err instanceof Error ? err.message : "Błąd odpinania")
+                                  )
+                                }
+                                style={{ padding: 3, color: "#6e7681" }}
+                              >
+                                <I.x s={12} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                 )}

@@ -91,6 +91,7 @@ import type * as testing_quote_groups from "../testing_quote_groups.js";
 import type * as testing_quote_items from "../testing_quote_items.js";
 import type * as testing_quote_search from "../testing_quote_search.js";
 import type * as testing_search from "../testing_search.js";
+import type * as testing_stage_material_items from "../testing_stage_material_items.js";
 import type * as testing_sub_orders from "../testing_sub_orders.js";
 import type * as testing_super_admin_order_items from "../testing_super_admin_order_items.js";
 import type * as testing_wms from "../testing_wms.js";
@@ -190,6 +191,7 @@ declare const fullApi: ApiFromModules<{
   testing_quote_items: typeof testing_quote_items;
   testing_quote_search: typeof testing_quote_search;
   testing_search: typeof testing_search;
+  testing_stage_material_items: typeof testing_stage_material_items;
   testing_sub_orders: typeof testing_sub_orders;
   testing_super_admin_order_items: typeof testing_super_admin_order_items;
   testing_wms: typeof testing_wms;
