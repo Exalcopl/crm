@@ -262,16 +262,17 @@ export function StagesGanttPanelContent({
 
   const quotesMap = useMemo(() => new Map(quotes.map((q: any) => [q._id, q])), [quotes]);
 
-  // Status filter — domyślnie "produkcja", ale można wybrać wiele
+  // Status filter — domyślnie W kompletacji, W produkcji i Do montażu, z możliwością przełączania w filtrach
   const ALL_ORDER_STATUSES = [
     { id: "nowe", label: "Nowe", color: "#6b7280" },
     { id: "akceptacja", label: "Akceptacja", color: "#f59e0b" },
-    { id: "kompletacja", label: "Kompletacja", color: "#3b82f6" },
+    { id: "kompletacja", label: "W kompletacji", color: "#3b82f6" },
     { id: "produkcja", label: "Produkcja", color: "#10b981" },
-    { id: "montaz", label: "Montaż", color: "#f97316" },
-    { id: "gotowe", label: "Gotowe", color: "#8b5cf6" },
+    { id: "montaz", label: "Do montażu", color: "#f97316" },
+    { id: "gotowe", label: "Zrealizowane", color: "#8b5cf6" },
   ];
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(["produkcja"]);
+  const DEFAULT_ORDER_STATUSES = ["kompletacja", "produkcja", "montaz"];
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(DEFAULT_ORDER_STATUSES);
 
   function toggleStatus(s: string) {
     setSelectedStatuses(prev =>
@@ -375,17 +376,23 @@ export function StagesGanttPanelContent({
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const filterPopoverRef = useRef<HTMLDivElement>(null);
 
+  const isDefaultStatusFilter =
+    selectedStatuses.length === DEFAULT_ORDER_STATUSES.length &&
+    DEFAULT_ORDER_STATUSES.every((s) => selectedStatuses.includes(s));
+
   const activeFilterCount =
     (search.trim() ? 1 : 0) +
     selectedTypes.length +
     selectedClients.length +
-    (barMode !== "all" ? 1 : 0);
+    (barMode !== "all" ? 1 : 0) +
+    (!isDefaultStatusFilter ? 1 : 0);
 
   const clearAllFilters = () => {
     setSearch("");
     setSelectedTypes([]);
     setSelectedClients([]);
     setBarMode("all");
+    setSelectedStatuses(DEFAULT_ORDER_STATUSES);
   };
 
   useEffect(() => {
@@ -2425,6 +2432,40 @@ export function StagesGanttPanelContent({
                       </div>
                     </div>
                   )}
+
+                  {/* Status zlecenia */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Status zlecenia</span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {ALL_ORDER_STATUSES.map((st) => {
+                        const isActive = selectedStatuses.includes(st.id);
+                        return (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => toggleStatus(st.id)}
+                            style={{
+                              background: isActive ? st.color : "#21262d",
+                              color: isActive ? "#ffffff" : "#c9d1d9",
+                              border: `1px solid ${isActive ? "transparent" : "#30363d"}`,
+                              borderRadius: 12,
+                              padding: "3px 10px",
+                              fontSize: 11,
+                              cursor: "pointer",
+                              fontWeight: 600,
+                              transition: "all 0.15s",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                            }}
+                          >
+                            <span style={{ width: 6, height: 6, borderRadius: "50%", background: isActive ? "#ffffff" : st.color }} />
+                            {st.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
                   {/* Obszar realizacji */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
