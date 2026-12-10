@@ -519,16 +519,18 @@ export function StagesGanttPanelContent({
   const dayWidth = 48;
   const leftColWidth = 320;
   const rowHeight = 58; // single row with stacked bars
-  const PAST_BUFFER_DAYS = 30;
-  const TOTAL_TIMELINE_DAYS = 120;
-  const EDGE_THRESHOLD_DAYS = 10;
-  const SHIFT_CHUNK_DAYS = 30;
+  const PAST_BUFFER_DAYS = 90;
+  const INITIAL_TIMELINE_DAYS = 270;
+  const EDGE_THRESHOLD_DAYS = 6;
+  const EXTEND_CHUNK_DAYS = 60;
 
+  const [totalTimelineDays, setTotalTimelineDays] = useState(INITIAL_TIMELINE_DAYS);
+  const totalTimelineDaysRef = useRef(totalTimelineDays);
   const lastShiftRef = useRef<number>(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const panStateRef = useRef<{ startX: number; startY: number; initialScrollLeft: number; hasMoved: boolean; button: number } | null>(null);
   const isAdjustingTimelineRef = useRef(false);
-  const isScrollbarDraggingRef = useRef(false);
+  const leftExtendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingScrollRef = useRef<
     | { type: "absolute"; scrollLeft: number }
     | { type: "delta"; delta: number }
@@ -548,6 +550,7 @@ export function StagesGanttPanelContent({
   useEffect(() => {
     return () => {
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+      if (leftExtendTimerRef.current) clearTimeout(leftExtendTimerRef.current);
     };
   }, []);
 
@@ -564,35 +567,43 @@ export function StagesGanttPanelContent({
       pendingScrollRef.current = null;
     }
     timelineStartRef.current = timelineStart;
+    totalTimelineDaysRef.current = totalTimelineDays;
     isAdjustingTimelineRef.current = false;
-  }, [timelineStart]);
+  }, [timelineStart, totalTimelineDays]);
 
   const checkTimelineEdges = () => {
     const container = scrollContainerRef.current;
     if (!container || isAdjustingTimelineRef.current) return;
-    // While the user is dragging the native scrollbar thumb, shifting the timeline
-    // (and compensating scrollLeft) makes the browser snap the thumb back under the cursor,
-    // which causes the "jumping" effect. Defer edge extension until the thumb is released.
-    if (isScrollbarDraggingRef.current) return;
 
     const thresholdPx = EDGE_THRESHOLD_DAYS * dayWidth;
-    const shiftPx = SHIFT_CHUNK_DAYS * dayWidth;
     const maxScrollLeft = container.scrollWidth - container.clientWidth;
 
+    // Right edge: append more days without touching scrollLeft (zero scrollbar jump).
+    if (maxScrollLeft > thresholdPx * 2 && maxScrollLeft - container.scrollLeft < thresholdPx) {
+      isAdjustingTimelineRef.current = true;
+      setTotalTimelineDays((prev) => prev + EXTEND_CHUNK_DAYS);
+      return;
+    }
+
+    // Left edge: wait until scroll gesture / thumb drag settles before prepending & compensating scrollLeft.
     if (container.scrollLeft < thresholdPx) {
-      isAdjustingTimelineRef.current = true;
-      pendingScrollRef.current = { type: "delta", delta: shiftPx };
-      if (panStateRef.current) {
-        panStateRef.current.initialScrollLeft += shiftPx;
-      }
-      setTimelineStart((prev) => addDays(prev, -SHIFT_CHUNK_DAYS));
-    } else if (maxScrollLeft > thresholdPx * 2 && maxScrollLeft - container.scrollLeft < thresholdPx) {
-      isAdjustingTimelineRef.current = true;
-      pendingScrollRef.current = { type: "delta", delta: -shiftPx };
-      if (panStateRef.current) {
-        panStateRef.current.initialScrollLeft -= shiftPx;
-      }
-      setTimelineStart((prev) => addDays(prev, SHIFT_CHUNK_DAYS));
+      if (leftExtendTimerRef.current) clearTimeout(leftExtendTimerRef.current);
+      leftExtendTimerRef.current = setTimeout(() => {
+        const cur = scrollContainerRef.current;
+        if (!cur || isAdjustingTimelineRef.current) return;
+        if (cur.scrollLeft >= thresholdPx) return;
+        const shiftPx = EXTEND_CHUNK_DAYS * dayWidth;
+        isAdjustingTimelineRef.current = true;
+        pendingScrollRef.current = { type: "delta", delta: shiftPx };
+        if (panStateRef.current) {
+          panStateRef.current.initialScrollLeft += shiftPx;
+        }
+        setTimelineStart((prev) => addDays(prev, -EXTEND_CHUNK_DAYS));
+        setTotalTimelineDays((prev) => prev + EXTEND_CHUNK_DAYS);
+      }, 220);
+    } else if (leftExtendTimerRef.current) {
+      clearTimeout(leftExtendTimerRef.current);
+      leftExtendTimerRef.current = null;
     }
   };
 
@@ -1081,7 +1092,7 @@ export function StagesGanttPanelContent({
   // Generate timeline days (past buffer + future window)
   const days: { dateStr: string; label: string; dayNum: number; isWeekend: boolean; isToday: boolean }[] = [];
   const todayStr = formatDateStr(new Date());
-  for (let i = 0; i < TOTAL_TIMELINE_DAYS; i++) {
+  for (let i = 0; i < totalTimelineDays; i++) {
     const currentStr = addDays(timelineStart, i);
     const dateObj = new Date(currentStr + "T00:00:00");
     const dayOfWeek = dateObj.getDay();
@@ -1341,7 +1352,7 @@ export function StagesGanttPanelContent({
 
       const clampedX = Math.max(timelineLeft, Math.min(timelineRight - 1, clientX));
       const xInTimeline = clampedX - timelineLeft + container.scrollLeft;
-      const dayIdx = Math.max(0, Math.min(TOTAL_TIMELINE_DAYS - 1, Math.floor(xInTimeline / dayWidth)));
+      const dayIdx = Math.max(0, Math.min(totalTimelineDaysRef.current - 1, Math.floor(xInTimeline / dayWidth)));
       const dateStr = addDays(timelineStartRef.current, dayIdx);
 
       if (current.hoverDate !== dateStr) {
@@ -1879,31 +1890,6 @@ export function StagesGanttPanelContent({
     };
   }, [isMarqueeActive]);
 
-  const handleScrollContainerMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    const container = e.currentTarget;
-    const rect = container.getBoundingClientRect();
-    const hasHScrollbarSpace = container.offsetHeight - container.clientHeight > 0;
-    const hasVScrollbarSpace = container.offsetWidth - container.clientWidth > 0;
-    const onHScrollbar = hasHScrollbarSpace
-      ? e.clientY - rect.top >= container.clientHeight
-      : e.target === container && rect.bottom - e.clientY <= 18;
-    const onVScrollbar = hasVScrollbarSpace
-      ? e.clientX - rect.left >= container.clientWidth
-      : e.target === container && rect.right - e.clientX <= 18;
-    if (!onHScrollbar && !onVScrollbar) return;
-
-    isScrollbarDraggingRef.current = true;
-    const release = () => {
-      window.removeEventListener("mouseup", release);
-      window.removeEventListener("blur", release);
-      isScrollbarDraggingRef.current = false;
-      // Extend the timeline once the thumb is released, if we ended near an edge.
-      requestAnimationFrame(() => checkTimelineEdges());
-    };
-    window.addEventListener("mouseup", release);
-    window.addEventListener("blur", release);
-  };
-
   const handleTimelinePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     const isPanButton = e.button === 1 || e.button === 2 || e.button === 0;
     if (!isPanButton || stageDrag || axisPlan || marqueeRef.current) return;
@@ -2163,7 +2149,6 @@ export function StagesGanttPanelContent({
         <div
           ref={scrollContainerRef}
           onScroll={checkTimelineEdges}
-          onMouseDown={handleScrollContainerMouseDown}
           style={{ flex: 1, display: "flex", overflow: "auto", position: "relative" }}
         >
           {/* Windows-style Marquee Selection Rectangle */}
@@ -2197,92 +2182,91 @@ export function StagesGanttPanelContent({
                 height: 54,
                 borderBottom: "2px solid #30363d",
                 display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "0 12px 0 16px",
+                flexDirection: "column",
+                justifyContent: "center",
+                padding: "5px 12px 5px 14px",
                 fontWeight: 600,
                 fontSize: 11,
                 color: "#8b949e",
                 textTransform: "uppercase",
                 letterSpacing: "0.5px",
-                gap: 8,
+                gap: 5,
                 position: "sticky",
                 top: 0,
                 zIndex: 15,
                 background: "#161b22",
               }}
             >
-              <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                <span>Zlecenie / Klient</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 9.5, fontWeight: 500, textTransform: "none", letterSpacing: 0 }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#ea580c", display: "inline-block" }} />
-                    Produkcja
-                  </span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#0d9488", display: "inline-block" }} />
-                    Gotowe do wydania
-                  </span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <span style={{ width: 7, height: 7, borderRadius: 2, background: "#059669", display: "inline-block" }} />
-                    Montaż
-                  </span>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 6,
+                  minWidth: 0,
+                }}
+              >
+                <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  Zlecenie / Klient
                 </span>
-              </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                {orderIdsWithStages.length > 0 && (
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
+                  {orderIdsWithStages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={toggleAllOrderStagesCollapse}
+                      title={allOrdersCollapsed ? "Rozwiń etapy wszystkich zleceń" : "Zwiń etapy wszystkich zleceń"}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "3px 8px",
+                        borderRadius: 6,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        textTransform: "none",
+                        letterSpacing: 0,
+                        whiteSpace: "nowrap",
+                        cursor: "pointer",
+                        background: allOrdersCollapsed ? "rgba(56, 189, 248, 0.16)" : "#21262d",
+                        color: allOrdersCollapsed ? "#7dd3fc" : "#e6edf3",
+                        border: `1px solid ${allOrdersCollapsed ? "rgba(56, 189, 248, 0.45)" : "#30363d"}`,
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      {allOrdersCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                      <span>{allOrdersCollapsed ? "Rozwiń etapy" : "Zwiń etapy"}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={toggleAllOrderStagesCollapse}
-                    title={allOrdersCollapsed ? "Rozwiń etapy wszystkich zleceń" : "Zwiń etapy wszystkich zleceń"}
+                    onClick={() => setIsFilterOpen((v) => !v)}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 5,
-                      padding: "6px 10px",
-                      borderRadius: 7,
-                      fontSize: 12,
+                      padding: "3px 9px",
+                      borderRadius: 6,
+                      fontSize: 11,
                       fontWeight: 600,
+                      textTransform: "none",
+                      letterSpacing: 0,
+                      whiteSpace: "nowrap",
                       cursor: "pointer",
-                      background: allOrdersCollapsed ? "rgba(56, 189, 248, 0.16)" : "#21262d",
-                      color: allOrdersCollapsed ? "#7dd3fc" : "#e6edf3",
-                      border: `1px solid ${allOrdersCollapsed ? "rgba(56, 189, 248, 0.45)" : "#30363d"}`,
+                      background: isFilterOpen || activeFilterCount > 0 ? "var(--accent-primary, #d41d3c)" : "#21262d",
+                      color: isFilterOpen || activeFilterCount > 0 ? "#ffffff" : "#e6edf3",
+                      border: `1px solid ${isFilterOpen || activeFilterCount > 0 ? "transparent" : "#30363d"}`,
+                      boxShadow: isFilterOpen || activeFilterCount > 0 ? "0 2px 10px rgba(212, 29, 60, 0.35)" : "none",
                       transition: "all 0.15s ease",
                     }}
                   >
-                    {allOrdersCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                    <span>{allOrdersCollapsed ? "Rozwiń etapy" : "Zwiń etapy"}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsFilterOpen((v) => !v)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "6px 11px",
-                    borderRadius: 7,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    textTransform: "none",
-                    letterSpacing: 0,
-                    cursor: "pointer",
-                    background: isFilterOpen || activeFilterCount > 0 ? "var(--accent-primary, #d41d3c)" : "#21262d",
-                    color: isFilterOpen || activeFilterCount > 0 ? "#ffffff" : "#e6edf3",
-                    border: `1px solid ${isFilterOpen || activeFilterCount > 0 ? "transparent" : "#30363d"}`,
-                    boxShadow: isFilterOpen || activeFilterCount > 0 ? "0 2px 10px rgba(212, 29, 60, 0.35)" : "none",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  <SlidersHorizontal size={13} />
-                  <span>Filtr</span>
-                  {activeFilterCount > 0 && (
-                    <span
-                      style={{
-                        minWidth: 17,
-                        height: 17,
+                    <SlidersHorizontal size={12} />
+                    <span>Filtr</span>
+                    {activeFilterCount > 0 && (
+                      <span
+                        style={{
+                          minWidth: 16,
+                          height: 16,
                         padding: "0 4px",
                         borderRadius: 999,
                         background: "rgba(255, 255, 255, 0.22)",
@@ -2308,6 +2292,34 @@ export function StagesGanttPanelContent({
                     ✕
                   </button>
                 )}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  fontSize: 9.5,
+                  fontWeight: 500,
+                  textTransform: "none",
+                  letterSpacing: 0,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                }}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: "#ea580c", display: "inline-block" }} />
+                  Produkcja
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: "#0d9488", display: "inline-block" }} />
+                  Gotowe do wydania
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: "#059669", display: "inline-block" }} />
+                  Montaż
+                </span>
               </div>
 
               {/* Filter Popover */}
@@ -3136,7 +3148,7 @@ export function StagesGanttPanelContent({
                       key={`grid-client-${row.clientName}-${idx}`}
                       style={{
                         height: 28,
-                        width: TOTAL_TIMELINE_DAYS * dayWidth,
+                        width: totalTimelineDays * dayWidth,
                         backgroundColor: "#161b22",
                         backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
                         borderTop: idx === 0 ? "none" : "2px solid #30363d",
@@ -3269,7 +3281,7 @@ export function StagesGanttPanelContent({
                       key={`grid-item-stage-${itemStage._id}`}
                       style={{
                         height: ITEM_STAGE_ROW_HEIGHT,
-                        width: TOTAL_TIMELINE_DAYS * dayWidth,
+                        width: totalTimelineDays * dayWidth,
                         borderBottom: "1px solid #21262d",
                         backgroundColor: isPlanning ? "rgba(14, 165, 233, 0.06)" : "rgba(11, 16, 23, 0.7)",
                         backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
@@ -3282,7 +3294,7 @@ export function StagesGanttPanelContent({
                         const rect = e.currentTarget.getBoundingClientRect();
                         const dayIdx = Math.max(
                           0,
-                          Math.min(TOTAL_TIMELINE_DAYS - 1, Math.floor((e.clientX - rect.left) / dayWidth))
+                          Math.min(totalTimelineDays - 1, Math.floor((e.clientX - rect.left) / dayWidth))
                         );
                         const clickedDate = addDays(timelineStart, dayIdx);
                         if (planningPhase === "delivery") {
@@ -3300,7 +3312,7 @@ export function StagesGanttPanelContent({
                         const rect = e.currentTarget.getBoundingClientRect();
                         const dayIdx = Math.max(
                           0,
-                          Math.min(TOTAL_TIMELINE_DAYS - 1, Math.floor((e.clientX - rect.left) / dayWidth))
+                          Math.min(totalTimelineDays - 1, Math.floor((e.clientX - rect.left) / dayWidth))
                         );
                         const hoverDate = addDays(timelineStart, dayIdx);
                         setItemStageAxisPlan((prev) =>
@@ -3754,7 +3766,7 @@ export function StagesGanttPanelContent({
                           : undefined,
                       display: "flex",
                       position: "relative",
-                      width: TOTAL_TIMELINE_DAYS * dayWidth,
+                      width: totalTimelineDays * dayWidth,
                       backgroundColor: isAxisTarget
                         ? "rgba(56, 189, 248, 0.05)"
                         : isSelectionTarget
