@@ -10,10 +10,6 @@ import { BarChart3, ChevronLeft, ChevronRight, ChevronDown, Check, Plus, Search,
 import { useMemo } from "react";
 import { KanbanCustomLabel } from "../../_components/kanban-custom-label";
 
-const OrderPreProdGantt = dynamic(
-  () => import("../../_components/order-pre-prod-gantt").then((m) => m.OrderPreProdGantt),
-  { ssr: false }
-);
 const StageKompletacjaDrawer = dynamic(
   () => import("./stage-kompletacja-drawer").then((m) => m.StageKompletacjaDrawer),
   { ssr: false }
@@ -332,9 +328,6 @@ export function StagesGanttPanelContent({
       prev.includes(s) ? (prev.length > 1 ? prev.filter(x => x !== s) : prev) : [...prev, s]
     );
   }
-
-  // Gantt per zlecenie — otwierany po kliknięciu w wiersz
-  const [preProdOrder, setPreProdOrder] = useState<{ id: Id<"orders">; orderNumber: string; clientName: string } | null>(null);
 
   // Filter orders by selected statuses (excluding hidden)
   const productionOrders = useMemo(() => {
@@ -2813,7 +2806,7 @@ export function StagesGanttPanelContent({
                     transition: "background 0.15s, opacity 0.15s, border-color 0.15s",
                     gap: 4,
                   }}
-                  onClick={() => setPreProdOrder({ id: order._id, orderNumber: order.orderNumber, clientName: order.clientName })}
+                  onClick={() => onOpenOrder(order._id)}
                   onMouseEnter={(e) => {
                     if (order.groupId) setHoveredRowGroupId(order.groupId);
                     if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "#161b22";
@@ -5010,16 +5003,6 @@ export function StagesGanttPanelContent({
         );
       })()}
     </div>
-
-    {/* Pre-production Gantt overlay */}
-    {preProdOrder && (
-      <OrderPreProdGantt
-        orderId={preProdOrder.id}
-        orderNumber={preProdOrder.orderNumber}
-        clientName={preProdOrder.clientName}
-        onClose={() => setPreProdOrder(null)}
-      />
-    )}
 
     {/* Kompletacja per-item drawer for stage */}
     {kompletacjaDrawer && (
