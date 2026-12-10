@@ -528,6 +528,7 @@ export function StagesGanttPanelContent({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const panStateRef = useRef<{ startX: number; startY: number; initialScrollLeft: number; hasMoved: boolean; button: number } | null>(null);
   const isAdjustingTimelineRef = useRef(false);
+  const isScrollbarDraggingRef = useRef(false);
   const pendingScrollRef = useRef<
     | { type: "absolute"; scrollLeft: number }
     | { type: "delta"; delta: number }
@@ -569,6 +570,10 @@ export function StagesGanttPanelContent({
   const checkTimelineEdges = () => {
     const container = scrollContainerRef.current;
     if (!container || isAdjustingTimelineRef.current) return;
+    // While the user is dragging the native scrollbar thumb, shifting the timeline
+    // (and compensating scrollLeft) makes the browser snap the thumb back under the cursor,
+    // which causes the "jumping" effect. Defer edge extension until the thumb is released.
+    if (isScrollbarDraggingRef.current) return;
 
     const thresholdPx = EDGE_THRESHOLD_DAYS * dayWidth;
     const shiftPx = SHIFT_CHUNK_DAYS * dayWidth;
@@ -1874,6 +1879,31 @@ export function StagesGanttPanelContent({
     };
   }, [isMarqueeActive]);
 
+  const handleScrollContainerMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const container = e.currentTarget;
+    const rect = container.getBoundingClientRect();
+    const hasHScrollbarSpace = container.offsetHeight - container.clientHeight > 0;
+    const hasVScrollbarSpace = container.offsetWidth - container.clientWidth > 0;
+    const onHScrollbar = hasHScrollbarSpace
+      ? e.clientY - rect.top >= container.clientHeight
+      : e.target === container && rect.bottom - e.clientY <= 18;
+    const onVScrollbar = hasVScrollbarSpace
+      ? e.clientX - rect.left >= container.clientWidth
+      : e.target === container && rect.right - e.clientX <= 18;
+    if (!onHScrollbar && !onVScrollbar) return;
+
+    isScrollbarDraggingRef.current = true;
+    const release = () => {
+      window.removeEventListener("mouseup", release);
+      window.removeEventListener("blur", release);
+      isScrollbarDraggingRef.current = false;
+      // Extend the timeline once the thumb is released, if we ended near an edge.
+      requestAnimationFrame(() => checkTimelineEdges());
+    };
+    window.addEventListener("mouseup", release);
+    window.addEventListener("blur", release);
+  };
+
   const handleTimelinePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     const isPanButton = e.button === 1 || e.button === 2 || e.button === 0;
     if (!isPanButton || stageDrag || axisPlan || marqueeRef.current) return;
@@ -2133,6 +2163,7 @@ export function StagesGanttPanelContent({
         <div
           ref={scrollContainerRef}
           onScroll={checkTimelineEdges}
+          onMouseDown={handleScrollContainerMouseDown}
           style={{ flex: 1, display: "flex", overflow: "auto", position: "relative" }}
         >
           {/* Windows-style Marquee Selection Rectangle */}
