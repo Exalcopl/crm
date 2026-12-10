@@ -336,16 +336,10 @@ export function StagesGanttPanelContent({
   // Gantt per zlecenie — otwierany po kliknięciu w wiersz
   const [preProdOrder, setPreProdOrder] = useState<{ id: Id<"orders">; orderNumber: string; clientName: string } | null>(null);
 
-  const HARDCODED_CLIENT_ID = "kx7agf54rkn764s0kzap99wnwn89sbnr";
-
-  // Filter orders by selected statuses (excluding hidden), restricted to the hardcoded client for now
+  // Filter orders by selected statuses (excluding hidden)
   const productionOrders = useMemo(() => {
     return orders
-      .filter((o) => {
-        if (o.hideInGantt === true || !selectedStatuses.includes(o.status)) return false;
-        const q = o.quoteId ? quotesMap.get(o.quoteId) : undefined;
-        return o.clientId === HARDCODED_CLIENT_ID || q?.clientId === HARDCODED_CLIENT_ID;
-      })
+      .filter((o) => o.hideInGantt !== true && selectedStatuses.includes(o.status))
       .map((o) => {
         const q = o.quoteId ? quotesMap.get(o.quoteId) : undefined;
         
