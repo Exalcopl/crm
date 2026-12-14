@@ -65,8 +65,31 @@ export default function NoweZleceniePage() {
   const [nipLoading, setNipLoading] = useState(false);
   const [nipError, setNipError] = useState<string | null>(null);
 
-  const fetchNipData = useAction(api.clients.fetchNipData); // This uses action, but wait, fetchNipData is an action. Let's use useAction
-  const fetchNipDataAction = useConvex(); // we will handle nip differently or use action
+  const fetchNipData = useAction(api.clients.fetchNipData);
+
+  async function handleFetchNip() {
+    const cleanNip = nip.replace(/\D/g, "");
+    if (cleanNip.length !== 10) {
+      setNipError("NIP musi mieć 10 cyfr");
+      return;
+    }
+    setNipLoading(true);
+    setNipError(null);
+    try {
+      const data = await fetchNipData({ nip: cleanNip });
+      setName(data.name || "");
+      setStreet(data.street || "");
+      setPostalCity(data.postalCity || "");
+    } catch (err: any) {
+      setNipError(
+        typeof err?.data === "string"
+          ? err.data
+          : err?.message || "Błąd pobierania"
+      );
+    } finally {
+      setNipLoading(false);
+    }
+  }
 
   // ─── Typ projektu ────────────────────────────────────────────────────────────
   const [projectType, setProjectType] = useState<string | null>(null);
@@ -280,7 +303,7 @@ export default function NoweZleceniePage() {
                   clientType={clientType} onClientType={setClientType}
                   nip={nip} onNip={setNip}
                   contactPerson={contactPerson} onContactPerson={setContactPerson}
-                  nipError={nipError} nipLoading={nipLoading} onFetchNip={() => {}}
+                  nipError={nipError} nipLoading={nipLoading} onFetchNip={handleFetchNip}
                   onName={setName} onStreet={setStreet} onPostalCity={setPostalCity} onPhone={setPhone} onEmail={setEmail}
                 />
               ) : (

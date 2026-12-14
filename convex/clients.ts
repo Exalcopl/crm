@@ -9,6 +9,10 @@ import {
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { normalizePhone, normalizeName } from "./_lib/phone";
+import {
+  formatCheckedSourcesLabel,
+  lookupCompanyByNip,
+} from "./_lib/companyLookup";
 import type { Id } from "./_generated/dataModel";
 
 const CONTACT_VALUE = v.object({
@@ -463,60 +467,6 @@ export const _deleteCascade = internalMutation({
   },
 });
 
-function parsePolishAddress(fullAddress: string) {
-  if (!fullAddress) return { street: "", postalCity: "" };
-  const zipRegex = /(\d{2}-\d{3})\s+([^\n,]+)/;
-  const match = fullAddress.match(zipRegex);
-  if (match) {
-    const postalCity = `${match[1]} ${match[2].trim()}`;
-    const street = fullAddress.replace(match[0], "").replace(/^[,\s]+|[,\s]+$/g, "").trim();
-    return { street, postalCity };
-  }
-  return { street: fullAddress, postalCity: "" };
-}
-
-function formatCeidgAddress(addr: any): { street: string; postalCity: string } {
-  if (!addr) return { street: "", postalCity: "" };
-  const streetPart = [addr.ulica, addr.budynek ? (addr.lokal ? `${addr.budynek}/${addr.lokal}` : addr.budynek) : ""]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
-  const postalCity = [addr.kod, addr.miasto].filter(Boolean).join(" ").trim();
-  return { street: streetPart, postalCity };
-}
-
-async function fetchFromCeidg(cleanNip: string, token: string) {
-  const ceidgUrl = `https://dane.biznes.gov.pl/api/ceidg/v3/firmy?nip=${cleanNip}`;
-  const res = await fetch(ceidgUrl, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/json",
-    },
-  });
-
-  if (res.status === 204 || res.status === 404) {
-    return null;
-  }
-  if (!res.ok) {
-    throw new ConvexError(`Błąd API CEIDG: status ${res.status}`);
-  }
-
-  const data = await res.json();
-  const firma = data?.firmy?.[0];
-  if (!firma) {
-    return null;
-  }
-
-  const addr = firma.adresDzialalnosci || firma.adresKorespondencyjny;
-  const { street, postalCity } = formatCeidgAddress(addr);
-  return {
-    name: firma.nazwa || "",
-    nip: firma?.wlasciciel?.nip || cleanNip,
-    street,
-    postalCity,
-  };
-}
-
 export const fetchNipData = action({
   args: { nip: v.string() },
   handler: async (_ctx, { nip }) => {
@@ -525,51 +475,29 @@ export const fetchNipData = action({
       throw new ConvexError("Niepoprawny format NIP (musi mieć 10 cyfr)");
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    const wlUrl = `https://wl-api.mf.gov.pl/api/search/nip/${cleanNip}?date=${today}`;
-
     try {
-      const response = await fetch(wlUrl);
-      if (response.status === 429) {
-        throw new ConvexError("Przekroczono limit zapytań do bazy Białej Listy VAT (spróbuj jutro)");
+      const outcome = await lookupCompanyByNip(cleanNip);
+      if (outcome.found) {
+        return {
+          name: outcome.data.name,
+          nip: outcome.data.nip,
+          street: outcome.data.street,
+          postalCity: outcome.data.postalCity,
+          source: outcome.data.source,
+        };
       }
 
-      if (response.ok) {
-        const data = await response.json();
-        const subject = data?.result?.subject;
-        if (subject) {
-          const fullAddress = subject.workingAddress || subject.residenceAddress || "";
-          const { street, postalCity } = parsePolishAddress(fullAddress);
-          return {
-            name: subject.name,
-            nip: subject.nip,
-            street,
-            postalCity,
-          };
-        }
-      } else if (response.status !== 404) {
-        throw new ConvexError(`Błąd API Białej Listy: status ${response.status}`);
-      }
-
-      // Fallback do CEIDG API v2 (dla firm zwolnionych z VAT / JDG spoza Białej Listy)
-      const ceidgToken = process.env.CEIDG_API_TOKEN;
-      if (ceidgToken) {
-        const ceidgResult = await fetchFromCeidg(cleanNip, ceidgToken);
-        if (ceidgResult) {
-          return ceidgResult;
-        }
-      }
-
+      const sourcesLabel = formatCheckedSourcesLabel(outcome.checkedSources);
       throw new ConvexError(
-        ceidgToken
-          ? "Nie znaleziono firmy o podanym NIP w bazie Białej Listy VAT ani w CEIDG"
-          : "Nie znaleziono firmy o podanym NIP w bazie Białej Listy VAT"
+        `Nie znaleziono firmy o podanym NIP w ${sourcesLabel}`
       );
     } catch (err: any) {
       if (err instanceof ConvexError) {
         throw err;
       }
-      throw new ConvexError(err?.message || "Błąd podczas pobierania danych firmy");
+      throw new ConvexError(
+        err?.message || "Błąd podczas pobierania danych firmy"
+      );
     }
   },
 });

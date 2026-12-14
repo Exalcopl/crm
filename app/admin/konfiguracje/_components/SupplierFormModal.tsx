@@ -128,7 +128,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
       const result = await fetchFromGus({ nip: nipDigits });
       if (!result) {
         setGusStatus("error");
-        setGusMsg("Nie znaleziono firmy o podanym NIP w Białej Liście MF.");
+        setGusMsg("Nie znaleziono firmy o podanym NIP w bazach MF / GUS.");
         return;
       }
       setName(result.name);
@@ -136,7 +136,13 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
       if (result.city) setCity(result.city);
       if (result.postalCode) setPostalCode(result.postalCode);
       setGusStatus("ok");
-      setGusMsg("Dane pobrane z Białej Listy MF!");
+      const sourceLabel =
+        result.source === "gus"
+          ? "GUS (BIR1)"
+          : result.source === "ceidg"
+            ? "CEIDG"
+            : "Białej Listy MF";
+      setGusMsg(`Dane pobrane z ${sourceLabel}!`);
     } catch (e) {
       setGusStatus("error");
       setGusMsg(e instanceof Error ? e.message : "Błąd pobierania danych.");

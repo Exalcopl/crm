@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, mutation, query } from "./_generated/server";
+import { lookupCompanyByNip } from "./_lib/companyLookup";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -237,8 +238,7 @@ export const remove = mutation({
 // ─── GUS / REGON Action ──────────────────────────────────────────────────────
 
 /**
- * Pobiera dane firmy z publicznego API wyszukiwarki NIP.
- * Używa api.podatki.gov.pl (bezpłatne, bez klucza) - Biała Lista Podatników VAT.
+ * Pobiera dane firmy po NIP (Biała Lista VAT MF -> GUS BIR1 -> CEIDG).
  * Zwraca dane adresowe lub null jeśli nie znaleziono.
  */
 export const fetchFromGus = action({
@@ -251,78 +251,26 @@ export const fetchFromGus = action({
       throw new Error("NIP musi mieć dokładnie 10 cyfr.");
     }
 
-    try {
-      // Biała Lista Podatników VAT - Ministerstwo Finansów (bez klucza API)
-      const today = new Date().toISOString().slice(0, 10);
-      const url = `https://wl-api.mf.gov.pl/api/search/nip/${nipNorm}?date=${today}`;
-
-      const res = await fetch(url, {
-        headers: { "Accept": "application/json" },
-        signal: AbortSignal.timeout(10_000),
-      });
-
-      if (!res.ok) {
-        if (res.status === 404) return null; // NIP nie znaleziony
-        throw new Error(`GUS API error: ${res.status}`);
+    const outcome = await lookupCompanyByNip(nipNorm);
+    if (!outcome.found) {
+      if (
+        outcome.errors.length > 0 &&
+        outcome.errors.length === outcome.checkedSources.length
+      ) {
+        throw new Error(
+          "Nie można połączyć z bazami firm (MF / GUS BIR1). Spróbuj ponownie."
+        );
       }
-
-      const data = (await res.json()) as {
-        result?: {
-          subject?: {
-            name?: string;
-            workingAddress?: string;
-            residenceAddress?: string;
-            nip?: string;
-          };
-        };
-      };
-
-      const subject = data?.result?.subject;
-      if (!subject) return null;
-
-      // Parsuj adres — format: "ul. Kowalska 5, 00-001 Warszawa"
-      const rawAddress =
-        subject.workingAddress ?? subject.residenceAddress ?? "";
-      const parsed = parseAddress(rawAddress);
-
-      return {
-        name: subject.name ?? "",
-        nip: subject.nip ?? nipNorm,
-        ...parsed,
-      };
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith("GUS API error")) {
-        throw err;
-      }
-      // Timeout lub inny błąd sieciowy
-      throw new Error("Nie można połączyć z API Białej Listy MF. Sprawdź połączenie.");
+      return null;
     }
+
+    return {
+      name: outcome.data.name,
+      nip: outcome.data.nip,
+      street: outcome.data.street || undefined,
+      postalCode: outcome.data.postalCode || undefined,
+      city: outcome.data.city || undefined,
+      source: outcome.data.source,
+    };
   },
 });
-
-/**
- * Parsuje adres z formatu API MF: "ul. Kowalska 5, 00-001 Warszawa"
- */
-function parseAddress(raw: string): {
-  street?: string;
-  postalCode?: string;
-  city?: string;
-} {
-  if (!raw) return {};
-
-  // Podziel po przecinku
-  const parts = raw.split(",").map((p) => p.trim());
-
-  // Pierwsza część to ulica (bez "ul.", "al." itp.)
-  const street = parts[0]?.replace(/^(ul\.|al\.|os\.|pl\.|skr\.)\s*/i, "").trim();
-
-  // Druga część: "00-001 Warszawa"
-  const cityPart = parts[1] ?? parts[0] ?? "";
-  const postalMatch = cityPart.match(/(\d{2}-\d{3})\s+(.*)/);
-
-  return {
-    street: street ?? undefined,
-    postalCode: postalMatch?.[1],
-    city: postalMatch?.[2]?.trim(),
-  };
-}
