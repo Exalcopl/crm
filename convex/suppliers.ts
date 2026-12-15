@@ -67,6 +67,8 @@ export const list = query({
           s.name.toLowerCase().includes(q) ||
           s.nip.includes(q) ||
           (s.city ?? "").toLowerCase().includes(q) ||
+          (s.email ?? "").toLowerCase().includes(q) ||
+          (s.orderEmail ?? "").toLowerCase().includes(q) ||
           (s.category ?? "").toLowerCase().includes(q) ||
           s.orderCategories.some((c) => c.name.toLowerCase().includes(q))
       );
@@ -120,6 +122,7 @@ export const create = mutation({
     postalCode: v.optional(v.string()),
     phone: v.optional(v.string()),
     email: v.optional(v.string()),
+    orderEmail: v.optional(v.string()),
     iban: v.optional(v.string()),
     paymentDays: v.optional(v.number()),
     category: v.optional(v.string()),
@@ -160,6 +163,7 @@ export const create = mutation({
       postalCode: args.postalCode,
       phone: args.phone,
       email: args.email,
+      orderEmail: args.orderEmail?.trim() || undefined,
       iban: args.iban,
       paymentDays: args.paymentDays,
       category: args.category,
@@ -183,6 +187,7 @@ export const update = mutation({
     postalCode: v.optional(v.string()),
     phone: v.optional(v.string()),
     email: v.optional(v.string()),
+    orderEmail: v.optional(v.string()),
     iban: v.optional(v.string()),
     paymentDays: v.optional(v.number()),
     category: v.optional(v.string()),
@@ -191,13 +196,16 @@ export const update = mutation({
     isActive: v.optional(v.boolean()),
     clientId: v.optional(v.id("clients")),
   },
-  handler: async (ctx, { id, nip, orderCategoryIds, ...fields }) => {
+  handler: async (ctx, { id, nip, orderCategoryIds, orderEmail, ...fields }) => {
     await getAuthUserId(ctx);
 
     const existing = await ctx.db.get(id);
     if (!existing) throw new Error("Dostawca nie istnieje.");
 
     const patch: Record<string, unknown> = { ...fields, updatedAt: Date.now() };
+    if (orderEmail !== undefined) {
+      patch.orderEmail = orderEmail.trim() || undefined;
+    }
     if (orderCategoryIds !== undefined) {
       patch.orderCategoryIds = Array.from(new Set(orderCategoryIds));
     }

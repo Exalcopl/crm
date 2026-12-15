@@ -8,6 +8,8 @@
  * @module
  */
 
+import type * as _lib_companyLookup from "../_lib/companyLookup.js";
+import type * as _lib_gusBir from "../_lib/gusBir.js";
 import type * as _lib_itemSchema from "../_lib/itemSchema.js";
 import type * as _lib_ocrNormalize from "../_lib/ocrNormalize.js";
 import type * as _lib_orderChecklistProgress from "../_lib/orderChecklistProgress.js";
@@ -64,7 +66,6 @@ import type * as seed from "../seed.js";
 import type * as sharepoint from "../sharepoint.js";
 import type * as sharepointWebhook from "../sharepointWebhook.js";
 import type * as sharepointWebhookDb from "../sharepointWebhookDb.js";
-import type * as subOrders from "../subOrders.js";
 import type * as suppliers from "../suppliers.js";
 import type * as systemSettings from "../systemSettings.js";
 import type * as tasks from "../tasks.js";
@@ -95,7 +96,6 @@ import type * as testing_quote_items from "../testing_quote_items.js";
 import type * as testing_quote_search from "../testing_quote_search.js";
 import type * as testing_search from "../testing_search.js";
 import type * as testing_stage_material_items from "../testing_stage_material_items.js";
-import type * as testing_sub_orders from "../testing_sub_orders.js";
 import type * as testing_super_admin_order_items from "../testing_super_admin_order_items.js";
 import type * as testing_wms from "../testing_wms.js";
 import type * as testing_wms_csv_import from "../testing_wms_csv_import.js";
@@ -111,6 +111,8 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/companyLookup": typeof _lib_companyLookup;
+  "_lib/gusBir": typeof _lib_gusBir;
   "_lib/itemSchema": typeof _lib_itemSchema;
   "_lib/ocrNormalize": typeof _lib_ocrNormalize;
   "_lib/orderChecklistProgress": typeof _lib_orderChecklistProgress;
@@ -167,7 +169,6 @@ declare const fullApi: ApiFromModules<{
   sharepoint: typeof sharepoint;
   sharepointWebhook: typeof sharepointWebhook;
   sharepointWebhookDb: typeof sharepointWebhookDb;
-  subOrders: typeof subOrders;
   suppliers: typeof suppliers;
   systemSettings: typeof systemSettings;
   tasks: typeof tasks;
@@ -198,7 +199,6 @@ declare const fullApi: ApiFromModules<{
   testing_quote_search: typeof testing_quote_search;
   testing_search: typeof testing_search;
   testing_stage_material_items: typeof testing_stage_material_items;
-  testing_sub_orders: typeof testing_sub_orders;
   testing_super_admin_order_items: typeof testing_super_admin_order_items;
   testing_wms: typeof testing_wms;
   testing_wms_csv_import: typeof testing_wms_csv_import;

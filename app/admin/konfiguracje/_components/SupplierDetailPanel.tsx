@@ -10,6 +10,7 @@ import {
   MapPin,
   Phone,
   Mail,
+  Send,
   CreditCard,
   Clock,
   Tag,
@@ -286,6 +287,11 @@ export function SupplierDetailPanel({
 
         <Row icon={<Phone size={13} />} label="Telefon" value={supplier.phone} />
         <Row icon={<Mail size={13} />} label="Email" value={supplier.email} />
+        <Row
+          icon={<Send size={13} />}
+          label="Email na zamówienia"
+          value={supplier.orderEmail}
+        />
         <Row
           icon={<MapPin size={13} />}
           label="Adres"

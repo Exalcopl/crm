@@ -14,6 +14,7 @@ import {
   Building2,
   Phone,
   Mail,
+  Send,
   MapPin,
   CreditCard,
   Clock,
@@ -77,6 +78,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
   const [postalCode, setPostalCode] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [orderEmail, setOrderEmail] = useState("");
   const [iban, setIban] = useState("");
   const [paymentDays, setPaymentDays] = useState("");
   const [category, setCategory] = useState("");
@@ -101,6 +103,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
       setPostalCode(existing.postalCode ?? "");
       setPhone(existing.phone ?? "");
       setEmail(existing.email ?? "");
+      setOrderEmail(existing.orderEmail ?? "");
       setIban(existing.iban ?? "");
       setPaymentDays(existing.paymentDays?.toString() ?? "");
       setCategory(existing.category ?? "");
@@ -163,6 +166,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
         postalCode: postalCode || undefined,
         phone: phone || undefined,
         email: email || undefined,
+        orderEmail: editingId ? orderEmail.trim() : orderEmail.trim() || undefined,
         iban: iban || undefined,
         paymentDays: paymentDays ? parseInt(paymentDays) : undefined,
         category: category || undefined,
@@ -439,6 +443,25 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                   style={inputStyle}
                 />
               </div>
+            </div>
+
+            {/* Email na zamówienia */}
+            <div style={fieldStyle}>
+              <label style={labelStyle}>
+                <Send size={12} />
+                Email na zamówienia
+              </label>
+              <input
+                id="supplier-order-email"
+                type="email"
+                value={orderEmail}
+                onChange={(e) => setOrderEmail(e.target.value)}
+                placeholder="zamowienia@firma.pl"
+                style={inputStyle}
+              />
+              <span style={{ fontSize: 10.5, color: "#6e7681", marginTop: 4 }}>
+                Adres e-mail, na który będą wysyłane zamówienia towaru
+              </span>
             </div>
 
             {/* IBAN */}

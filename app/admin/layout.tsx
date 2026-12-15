@@ -74,24 +74,10 @@ const TABS: TabDef[] = [
     action: "read",
   },
   {
-    id: "harmonogram",
-    label: "Harmonogram",
-    href: "/admin/harmonogram",
-    match: (p) => p === "/admin/harmonogram" || p.startsWith("/admin/harmonogram/"),
-    resource: "wyceny",
-    action: "read",
-  },
-  {
     id: "harmonogram-etapow",
     label: "Harmonogram etapów",
     href: "/admin/harmonogram-etapow",
     match: (p) => p === "/admin/harmonogram-etapow" || p.startsWith("/admin/harmonogram-etapow/"),
-  },
-  {
-    id: "zamowienia",
-    label: "Zamówienia",
-    href: "/admin/zamowienia",
-    match: (p) => p.startsWith("/admin/zamowienia"),
   },
   {
     id: "klienci",

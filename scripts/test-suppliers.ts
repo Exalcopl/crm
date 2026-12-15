@@ -1,16 +1,12 @@
 #!/usr/bin/env node
-export {};
 /**
  * Test automatyczny — weryfikacja zapisu i odczytu dostawców (suppliers) w Convex local.
- * Uruchamiać: npx tsx scripts/test-suppliers.ts
+ * Uruchamiać: node scripts/test-suppliers.ts
  */
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { ConvexHttpClient } = require("convex/browser");
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { api } = require("../convex/_generated/api");
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-require("dotenv").config({ path: ".env.local" });
+import { ConvexHttpClient } from "convex/browser";
+import { api } from "../convex/_generated/api.js";
+import type { Id } from "../convex/_generated/dataModel.js";
 
 const CONVEX_URL = process.env.NEXT_PUBLIC_CONVEX_URL ?? "http://127.0.0.1:3212";
 
@@ -28,7 +24,7 @@ async function main() {
 
   const testNip = "5261040828"; // NIP z prawidłową sumą kontrolną (test)
   const testName = "TEST Dostawca Sp. z o.o.";
-  let createdId: string | null = null;
+  let createdId: Id<"suppliers"> | null = null;
 
   try {
     // 1. Sprawdź czy lista jest dostępna
@@ -56,6 +52,7 @@ async function main() {
       street: "ul. Testowa 1",
       phone: "+48 123 456 789",
       email: "test@dostawca.pl",
+      orderEmail: "zamowienia@dostawca.pl",
       iban: "PL61109010140000071219812874",
       paymentDays: 30,
       category: "IT / Technologia",
@@ -69,7 +66,22 @@ async function main() {
     const fetched = await client.query(api.suppliers.get, { id: createdId });
     if (!fetched) { fail("Brak rekordu po ID"); }
     else if (fetched.name !== testName) { fail(`Nazwa niezgodna: ${fetched.name}`); }
-    else ok(`Odczytano: „${fetched.name}" | NIP: ${fetched.nip}`);
+    else if (fetched.orderEmail !== "zamowienia@dostawca.pl") {
+      fail(`orderEmail niezgodny: ${fetched.orderEmail}`);
+    } else {
+      ok(`Odczytano: „${fetched.name}" | NIP: ${fetched.nip} | orderEmail: ${fetched.orderEmail}`);
+    }
+
+    // 4b. Wyszukiwanie po orderEmail
+    console.log("4b️⃣ Wyszukiwanie po orderEmail…");
+    const byOrderEmail = await client.query(api.suppliers.list, {
+      search: "zamowienia@dostawca.pl",
+    });
+    if (byOrderEmail.some((s: { _id: string }) => s._id === createdId)) {
+      ok("Wyszukiwanie po orderEmail działa poprawnie");
+    } else {
+      fail("Nie znaleziono dostawcy po orderEmail");
+    }
 
     // 5. Odczyt po NIP
     console.log("5️⃣  Odczyt po NIP…");
@@ -78,17 +90,37 @@ async function main() {
     else ok(`getByNip działa poprawnie`);
 
     // 6. Aktualizacja
-    console.log("6️⃣  Aktualizacja danych…");
+    console.log("6️⃣  Aktualizacja danych (w tym orderEmail)…");
     await client.mutation(api.suppliers.update, {
       id: createdId,
       paymentDays: 45,
       category: "Materiały budowlane",
+      orderEmail: "nowe-zamowienia@dostawca.pl",
     });
     const updated = await client.query(api.suppliers.get, { id: createdId });
-    if (updated?.paymentDays === 45 && updated?.category === "Materiały budowlane") {
-      ok(`Update działa: paymentDays=${updated.paymentDays}, category=${updated.category}`);
+    if (
+      updated?.paymentDays === 45 &&
+      updated?.category === "Materiały budowlane" &&
+      updated?.orderEmail === "nowe-zamowienia@dostawca.pl"
+    ) {
+      ok(
+        `Update działa: paymentDays=${updated.paymentDays}, category=${updated.category}, orderEmail=${updated.orderEmail}`
+      );
     } else {
       fail(`Dane po update niezgodne: ${JSON.stringify(updated)}`);
+    }
+
+    // 6b. Wyczyszczenie orderEmail
+    console.log("6b️⃣ Czyszczenie orderEmail…");
+    await client.mutation(api.suppliers.update, {
+      id: createdId,
+      orderEmail: "",
+    });
+    const cleared = await client.query(api.suppliers.get, { id: createdId });
+    if (cleared && cleared.orderEmail === undefined) {
+      ok("Czyszczenie orderEmail działa poprawnie");
+    } else {
+      fail(`orderEmail nie zostało wyczyszczone: ${JSON.stringify(cleared?.orderEmail)}`);
     }
 
     // 7. Duplikat NIP — powinien rzucić błąd

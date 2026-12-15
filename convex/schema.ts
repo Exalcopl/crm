@@ -749,48 +749,6 @@ export default defineSchema({
     value: v.any(),
   }).index("by_key", ["key"]),
 
-  subOrders: defineTable({
-    orderId: v.optional(v.id("orders")),
-    orderIds: v.optional(v.array(v.id("orders"))),
-    supplierId: v.optional(v.id("suppliers")),
-    status: v.string(),
-    orderNumber: v.string(),
-    externalOrderNumber: v.optional(v.string()),
-    pickupDate: v.optional(v.string()), // YYYY-MM-DD
-    notes: v.optional(v.string()),
-    createdAt: v.number(),
-  })
-    .index("by_order", ["orderId"])
-    .index("by_supplier", ["supplierId"])
-    .index("by_status", ["status"]),
-
-  subOrderItems: defineTable({
-    subOrderId: v.id("subOrders"),
-    orderId: v.optional(v.id("orders")),
-    productId: v.optional(v.id("products")),
-    status: v.union(
-      v.literal("todo"),
-      v.literal("in_progress"),
-      v.literal("done")
-    ),
-    startDate: v.optional(v.string()), // YYYY-MM-DD
-    endDate: v.optional(v.string()),   // YYYY-MM-DD
-    dependsOn: v.optional(v.id("subOrderItems")),
-    order: v.number(),
-    name: v.string(),
-    priceNetto: v.optional(v.number()),
-    quantity: v.number(),
-    receivedQuantity: v.optional(v.number()),
-    receivedStatus: v.optional(
-      v.union(v.literal("pending"), v.literal("partial"), v.literal("received"))
-    ),
-    receivedAt: v.optional(v.number()),
-    receivedNotes: v.optional(v.string()),
-  })
-    .index("by_subOrder", ["subOrderId"])
-    .index("by_order", ["orderId"])
-    .index("by_dependsOn", ["dependsOn"]),
-
   // Baza materiałów / indeksów magazynowych
   materials: defineTable({
     name: v.string(),
@@ -914,6 +872,7 @@ export default defineSchema({
     postalCode: v.optional(v.string()),
     phone: v.optional(v.string()),
     email: v.optional(v.string()),
+    orderEmail: v.optional(v.string()),  // Adres e-mail do wysyłki zamówień towaru
     iban: v.optional(v.string()),        // Numer konta IBAN
     paymentDays: v.optional(v.number()), // Termin płatności w dniach
     category: v.optional(v.string()),    // Kategoria / branża (legacy tekst)

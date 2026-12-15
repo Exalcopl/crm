@@ -2562,7 +2562,7 @@ export default function OrderDetailPage({
 
   const handleBack = () => {
     if (fromGantt) {
-      router.push("/admin/harmonogram");
+      router.push("/admin/harmonogram-etapow");
     } else {
       router.back();
     }
