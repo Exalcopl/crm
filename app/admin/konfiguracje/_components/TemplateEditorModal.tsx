@@ -574,7 +574,7 @@ export function TemplateEditorModal({
                       setNewListTitle("");
                     }}
                     style={{
-                      background: "rgba(13, 17, 23, 0.4)",
+                      background: "var(--bg-nested)",
                       border: "1.5px dashed var(--overlay-border)",
                       borderRadius: 6,
                       minHeight: 220,
@@ -591,7 +591,7 @@ export function TemplateEditorModal({
                       e.currentTarget.style.borderColor = "rgba(59, 130, 246, 0.4)";
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "rgba(13, 17, 23, 0.4)";
+                      e.currentTarget.style.background = "var(--bg-nested)";
                       e.currentTarget.style.borderColor = "var(--overlay-border)";
                     }}
                   >

@@ -362,7 +362,7 @@ export function StageKompletacjaDrawer({
                       alignItems: "flex-start",
                       justifyContent: "space-between",
                       gap: 10,
-                      background: "rgba(13, 17, 23, 0.55)",
+                      background: "var(--bg-nested)",
                     }}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>

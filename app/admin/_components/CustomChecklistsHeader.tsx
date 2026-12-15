@@ -422,14 +422,14 @@ export function CustomChecklistsHeader({
   const remainingSlots = Math.max(0, 3 - lists.length);
 
   return (
-    <div style={{ background: "rgba(13, 17, 23, 0.95)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "16px 18px", marginTop: 12, boxShadow: "0 4px 20px rgba(0,0,0,0.25)" }}>
+    <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: 12, padding: "16px 18px", marginTop: 12, boxShadow: "var(--shadow-card)" }}>
       {/* Bar top control: Header title & Presets */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, padding: "0 2px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-main)", display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <CheckSquare size={17} style={{ color: "#3b82f6" }} />
+          <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-primary)", display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <CheckSquare size={17} style={{ color: "var(--tone-info)" }} />
             <span>Listy zadań i weryfikacji</span>
-            <span style={{ fontSize: 11, fontWeight: 700, background: "rgba(59, 130, 246, 0.15)", color: "#60a5fa", border: "1px solid rgba(59, 130, 246, 0.3)", padding: "2px 8px", borderRadius: 12 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, background: "var(--tone-info-bg)", color: "var(--tone-info)", border: "1px solid var(--tone-info-border)", padding: "2px 8px", borderRadius: 12 }}>
               {lists.length} {lists.length === 1 ? "lista" : lists.length >= 2 && lists.length <= 4 ? "listy" : "list"}
             </span>
           </span>
@@ -441,10 +441,10 @@ export function CustomChecklistsHeader({
               type="button"
               onClick={() => setIsSaveTemplateModalOpen(true)}
               style={{
-                background: "rgba(245, 158, 11, 0.12)",
-                border: "1px solid rgba(245, 158, 11, 0.3)",
+                background: "var(--tone-warning-bg)",
+                border: "1px solid var(--tone-warning-border)",
                 borderRadius: 6,
-                color: "#fbbf24",
+                color: "var(--tone-warning)",
                 fontSize: 12,
                 fontWeight: 600,
                 padding: "6px 12px",
@@ -468,10 +468,10 @@ export function CustomChecklistsHeader({
                 type="button"
                 onClick={() => setIsPresetDropdownOpen(!isPresetDropdownOpen)}
                 style={{
-                  background: "rgba(59, 130, 246, 0.12)",
-                  border: "1px solid rgba(59, 130, 246, 0.3)",
+                  background: "var(--tone-info-bg)",
+                  border: "1px solid var(--tone-info-border)",
                   borderRadius: 6,
-                  color: "#60a5fa",
+                  color: "var(--tone-info)",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "6px 12px",
@@ -787,7 +787,7 @@ export function CustomChecklistsHeader({
                                   <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                     {st.name}
                                   </span>
-                                  <span style={{ fontSize: 10, color: "var(--text-muted)", background: "rgba(255,255,255,0.05)", padding: "1px 5px", borderRadius: 4 }}>
+                                  <span style={{ fontSize: 10, color: "var(--text-muted)", background: "var(--overlay-subtle)", padding: "1px 5px", borderRadius: 4 }}>
                                     {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
                                   </span>
                                 </div>
@@ -819,7 +819,7 @@ export function CustomChecklistsHeader({
               </div>
 
               {/* Progress bar */}
-              <div style={{ width: "100%", height: 6, background: "rgba(255,255,255,0.06)", borderRadius: 4, overflow: "hidden", marginTop: 2 }}>
+              <div style={{ width: "100%", height: 6, background: "var(--bg-progress-track)", borderRadius: 4, overflow: "hidden", marginTop: 2 }}>
                 <div style={{ width: `${pct}%`, height: "100%", background: list.color, borderRadius: 4, boxShadow: `0 0 8px ${list.color}88`, transition: "width 0.25s ease-out" }} />
               </div>
 
@@ -1150,8 +1150,8 @@ export function CustomChecklistsHeader({
             <div
               key={`empty_slot_${slotIndex}`}
               style={{
-                background: "rgba(22, 27, 34, 0.4)",
-                border: "2px dashed var(--overlay-border)",
+                background: "var(--bg-nested)",
+                border: "1.5px dashed var(--border-dashed)",
                 borderRadius: 10,
                 padding: "24px 16px",
                 display: "flex",
@@ -1175,10 +1175,10 @@ export function CustomChecklistsHeader({
                     setNewListTitle("");
                   }}
                   style={{
-                    background: "rgba(59, 130, 246, 0.12)",
-                    border: "1px solid rgba(59, 130, 246, 0.3)",
+                    background: "var(--tone-info-bg)",
+                    border: "1px solid var(--tone-info-border)",
                     borderRadius: 6,
-                    color: "#60a5fa",
+                    color: "var(--tone-info)",
                     fontSize: 12,
                     fontWeight: 600,
                     padding: "6px 12px",
@@ -1200,10 +1200,10 @@ export function CustomChecklistsHeader({
                       setActiveSingleLoadSlotIndex(isLoadSingleSlotOpen ? null : slotIndex);
                     }}
                     style={{
-                      background: "rgba(236, 72, 153, 0.12)",
-                      border: "1px solid rgba(236, 72, 153, 0.3)",
+                      background: "var(--tone-danger-bg)",
+                      border: "1px solid var(--tone-danger-border)",
                       borderRadius: 6,
-                      color: "#f472b6",
+                      color: "var(--tone-danger)",
                       fontSize: 12,
                       fontWeight: 600,
                       padding: "6px 12px",
@@ -1286,7 +1286,7 @@ export function CustomChecklistsHeader({
             left: 0,
             right: 0,
             bottom: 0,
-            background: "rgba(0,0,0,0.65)",
+            background: "var(--backdrop-modal)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1362,7 +1362,7 @@ export function CustomChecklistsHeader({
             left: 0,
             right: 0,
             bottom: 0,
-            background: "rgba(0,0,0,0.65)",
+            background: "var(--backdrop-modal)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
