@@ -669,7 +669,6 @@ export function OrderSubOrdersView({
                 color: manualExpectedPickupDate ? "var(--text-primary)" : "var(--text-muted)",
                 fontSize: 12,
                 fontFamily: "var(--mono)",
-                colorScheme: "dark",
                 outline: "none",
                 cursor: "pointer",
                 width: 116,
@@ -962,13 +961,13 @@ export function OrderSubOrdersView({
                           matOrder.expectedPickupDate &&
                           matOrder.expectedPickupDateSource === "supplier_email"
                             ? "1px solid rgba(167, 139, 250, 0.38)"
-                            : "1px solid rgba(255, 255, 255, 0.08)",
+                            : "1px solid var(--border-default)",
                         background:
                           matOrder.expectedPickupDate &&
                           matOrder.expectedPickupDateSource === "supplier_email"
-                            ? "rgba(139, 92, 246, 0.1)"
+                            ? "var(--tone-violet-bg)"
                             : matOrder.expectedPickupDate
-                              ? "rgba(255, 255, 255, 0.04)"
+                              ? "var(--overlay-subtle)"
                               : "transparent",
                         color: matOrder.expectedPickupDate ? "var(--text-secondary)" : "var(--text-dim)",
                         fontSize: 11.5,
@@ -978,12 +977,12 @@ export function OrderSubOrdersView({
                       <Calendar
                         size={12}
                         style={{
-                          opacity: 0.85,
+                          opacity: 0.9,
                           flexShrink: 0,
                           color:
                             matOrder.expectedPickupDate &&
                             matOrder.expectedPickupDateSource === "supplier_email"
-                              ? "#a78bfa"
+                              ? "var(--tone-violet)"
                               : undefined,
                         }}
                       />
@@ -999,10 +998,9 @@ export function OrderSubOrdersView({
                         style={{
                           background: "transparent",
                           border: "none",
-                          color: matOrder.expectedPickupDate ? "var(--text-secondary)" : "var(--text-dim)",
+                          color: matOrder.expectedPickupDate ? "var(--text-primary)" : "var(--text-dim)",
                           fontSize: 11.5,
                           fontFamily: "var(--mono)",
-                          colorScheme: "dark",
                           outline: "none",
                           cursor: "pointer",
                           width: 112,
@@ -1014,8 +1012,9 @@ export function OrderSubOrdersView({
                             style={{
                               padding: "1px 5px",
                               borderRadius: 4,
-                              background: "rgba(167, 139, 250, 0.16)",
-                              color: "#c4b5fd",
+                              background: "var(--tone-violet-bg)",
+                              border: "1px solid var(--tone-violet-border)",
+                              color: "var(--tone-violet)",
                               fontSize: 10,
                               fontWeight: 600,
                               whiteSpace: "nowrap",
@@ -1042,17 +1041,21 @@ export function OrderSubOrdersView({
                         borderRadius: 5,
                         border:
                           (matOrder.unreadRepliesCount ?? 0) > 0
-                            ? "1px solid rgba(52, 211, 153, 0.4)"
-                            : "1px solid rgba(255, 255, 255, 0.1)",
+                            ? "1px solid var(--tone-success-border)"
+                            : (matOrder.emailsCount ?? 0) > 0
+                              ? "1px solid var(--tone-info-border)"
+                              : "1px solid var(--border-default)",
                         background:
                           (matOrder.unreadRepliesCount ?? 0) > 0
-                            ? "rgba(16, 185, 129, 0.14)"
-                            : "rgba(255, 255, 255, 0.03)",
+                            ? "var(--tone-success-bg)"
+                            : (matOrder.emailsCount ?? 0) > 0
+                              ? "var(--tone-info-bg)"
+                              : "var(--overlay-subtle)",
                         color:
                           (matOrder.unreadRepliesCount ?? 0) > 0
-                            ? "#6ee7b7"
+                            ? "var(--tone-success)"
                             : (matOrder.emailsCount ?? 0) > 0
-                              ? "#7dd3fc"
+                              ? "var(--tone-info)"
                               : "var(--text-muted)",
                         fontSize: 11.5,
                         fontWeight: 600,
@@ -1071,8 +1074,8 @@ export function OrderSubOrdersView({
                           style={{
                             padding: "0 5px",
                             borderRadius: 999,
-                            background: "#10b981",
-                            color: "#052e16",
+                            background: "var(--tone-success-strong)",
+                            color: "#ffffff",
                             fontSize: 10,
                             fontWeight: 800,
                           }}

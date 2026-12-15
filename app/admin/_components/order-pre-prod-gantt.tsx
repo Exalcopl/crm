@@ -1165,7 +1165,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                       borderRadius: 6,
                       padding: "8px 10px",
                       color: "var(--text-primary)",
-                      colorScheme: "dark",
+                      
                       fontSize: 12,
                       fontWeight: 600,
                       outline: "none",
@@ -1187,7 +1187,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                       borderRadius: 6,
                       padding: "8px 10px",
                       color: "var(--text-primary)",
-                      colorScheme: "dark",
+                      
                       fontSize: 12,
                       fontWeight: 600,
                       outline: "none",
@@ -1331,7 +1331,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                             color: "var(--text-primary)",
                             fontSize: 11,
                             fontWeight: 600,
-                            colorScheme: "dark",
+                            
                             outline: "none",
                           }}
                         />
@@ -1351,7 +1351,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                             color: "var(--text-primary)",
                             fontSize: 11,
                             fontWeight: 600,
-                            colorScheme: "dark",
+                            
                             outline: "none",
                           }}
                         />

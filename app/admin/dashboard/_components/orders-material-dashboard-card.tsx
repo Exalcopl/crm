@@ -1602,7 +1602,6 @@ export function OrdersMaterialDashboardCard() {
                                     borderRadius: 5,
                                     padding: "3px 8px",
                                     fontSize: 12,
-                                    colorScheme: "dark",
                                     cursor: "pointer",
                                   }}
                                 />

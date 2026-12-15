@@ -4475,7 +4475,7 @@ export function StagesGanttPanelContent({
                               borderRadius: 5,
                               padding: "3px 6px",
                               fontSize: 11.5,
-                              colorScheme: "dark",
+                              
                               cursor: "pointer",
                             }}
                           />
@@ -4514,7 +4514,7 @@ export function StagesGanttPanelContent({
                                 borderRadius: 5,
                                 padding: "3px 6px",
                                 fontSize: 11.5,
-                                colorScheme: "dark",
+                                
                                 cursor: "pointer",
                               }}
                             />
@@ -4900,7 +4900,7 @@ export function StagesGanttPanelContent({
                               borderRadius: 5,
                               padding: "3px 6px",
                               fontSize: 11.5,
-                              colorScheme: "dark",
+                              
                               cursor: "pointer",
                             }}
                           />
@@ -4939,7 +4939,7 @@ export function StagesGanttPanelContent({
                                 borderRadius: 5,
                                 padding: "3px 6px",
                                 fontSize: 11.5,
-                                colorScheme: "dark",
+                                
                                 cursor: "pointer",
                               }}
                             />

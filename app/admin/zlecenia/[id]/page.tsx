@@ -2232,7 +2232,7 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
             ) : (
               <input
                 type="date"
-                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140 }}
                 onChange={(e) => void setOrderDateInline("productionStartDate", e.target.value)}
               />
             )}
@@ -2254,7 +2254,7 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
             ) : (
               <input
                 type="date"
-                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140 }}
                 onChange={(e) => void setOrderDateInline("productionEndDate", e.target.value)}
               />
             )}
@@ -2276,7 +2276,7 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
             ) : (
               <input
                 type="date"
-                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140 }}
                 onChange={(e) => void setOrderDateInline("assemblyStartDate", e.target.value)}
               />
             )}
@@ -2298,7 +2298,7 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
             ) : (
               <input
                 type="date"
-                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140 }}
                 onChange={(e) => void setOrderDateInline("assemblyEndDate", e.target.value)}
               />
             )}
@@ -2320,7 +2320,7 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
             ) : (
               <input
                 type="date"
-                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140 }}
                 onChange={(e) => void setOrderDateInline("deliveryDate", e.target.value)}
               />
             )}

@@ -942,7 +942,6 @@ function DashboardExpandableCard({
                                     borderRadius: 5,
                                     padding: "3px 7px",
                                     fontSize: 12,
-                                    colorScheme: "dark",
                                     cursor: "pointer",
                                   }}
                                 />
@@ -974,7 +973,6 @@ function DashboardExpandableCard({
                                     borderRadius: 5,
                                     padding: "3px 7px",
                                     fontSize: 12,
-                                    colorScheme: "dark",
                                     cursor: "pointer",
                                   }}
                                 />
