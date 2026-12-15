@@ -213,6 +213,9 @@ function ComposeModalBody({
             <div style={{ fontSize: 12.5, color: "var(--text-primary)", fontWeight: 600 }}>
               {preview.senderEmail}
             </div>
+            <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginTop: 2 }}>
+              UDW (kopia): {preview.senderEmail}
+            </div>
           </div>
           <div>
             <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 2 }}>

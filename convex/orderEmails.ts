@@ -275,11 +275,17 @@ export const sendOrderEmail = action({
       },
     });
 
+    const bccAddress =
+      toEmail.trim().toLowerCase() !== cfg.user.trim().toLowerCase()
+        ? cfg.user
+        : undefined;
+
     try {
       await transporter.sendMail({
         from: `"${cfg.fromName}" <${cfg.user}>`,
         replyTo: cfg.user,
         to: toEmail,
+        ...(bccAddress ? { bcc: bccAddress } : {}),
         subject: finalSubject,
         text: textBody,
         html: htmlBody,

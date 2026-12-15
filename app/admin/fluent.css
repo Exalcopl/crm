@@ -10132,3 +10132,136 @@ select.fluent-input {
 :root[data-theme="light"] .notification-bell-btn.has-unread {
   color: #e11d48;
 }
+
+/* ── Kanban Board & Cards (Warm Paper / Alabaster) ── */
+:root[data-theme="light"] .kanban-column {
+  background: #f3efe7;
+  border: 1px solid #e5dfd5;
+  border-top: 1px solid #e5dfd5;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 1px 2px rgba(45, 38, 30, 0.03);
+}
+
+:root[data-theme="light"] .kanban-column-header {
+  padding-bottom: 2px;
+  letter-spacing: 0.45px;
+}
+
+:root[data-theme="light"] .kanban-column-body.is-over {
+  background: rgba(44, 40, 36, 0.06);
+  border-radius: 10px;
+}
+
+:root[data-theme="light"] .kanban-card {
+  background: #fcfbf8;
+  border: 1px solid #e5dfd5;
+  border-radius: 12px;
+  padding: 11px 12px 10px;
+  box-shadow: 0 1px 3px rgba(45, 38, 30, 0.05);
+}
+
+:root[data-theme="light"] .kanban-card::after {
+  display: none;
+}
+
+:root[data-theme="light"] .kanban-card:hover {
+  background: #fcfbf8;
+  border-color: #cfc6b8;
+  box-shadow:
+    0 6px 16px rgba(45, 38, 30, 0.08),
+    0 1px 3px rgba(45, 38, 30, 0.05);
+  transform: translateY(-1px);
+}
+
+:root[data-theme="light"] .kanban-card.is-dragging {
+  opacity: 0.4;
+  border-color: #bfb6a8;
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .kanban-card.is-overlay {
+  background: #fcfbf8;
+  border-color: #2c2824;
+  box-shadow: 0 16px 36px rgba(45, 38, 30, 0.16);
+}
+
+:root[data-theme="light"] .kanban-card-custom-label {
+  color: #26231f;
+  background: #f7f4ee;
+  border-left: 3px solid #2c2824;
+  border-radius: 0 6px 6px 0;
+  padding: 4px 8px;
+}
+
+:root[data-theme="light"] .kanban-card-id {
+  color: #26231f;
+}
+
+:root[data-theme="light"] .kanban-card-id--subtle {
+  color: #787066;
+}
+
+:root[data-theme="light"] .kanban-card-client {
+  color: #3d3832;
+}
+
+:root[data-theme="light"] .kanban-card-client--secondary {
+  color: #5e5850;
+}
+
+:root[data-theme="light"] .kanban-card-owner-avatar {
+  background: #ebe5da;
+  color: #3d3832;
+  border: 1px solid #ded7cc;
+}
+
+:root[data-theme="light"] .kanban-card-progress-track {
+  background: #e6dfd3;
+}
+
+:root[data-theme="light"] .kanban-card-progress-fill {
+  background: #0284c7;
+}
+
+:root[data-theme="light"] .kanban-card-progress.is-complete .kanban-card-progress-fill {
+  background: #059669;
+}
+
+:root[data-theme="light"] .kanban-card-archive-btn {
+  background: rgba(5, 150, 105, 0.1);
+  border-color: rgba(5, 150, 105, 0.28);
+  color: #047857;
+}
+
+:root[data-theme="light"] .kanban-card-archive-btn:hover {
+  background: #047857;
+  border-color: #047857;
+  color: #faf8f4;
+}
+
+:root[data-theme="light"] .kanban-card-value-empty {
+  background: #f7f4ee;
+  border-color: #ded7cc;
+  color: #5e5850;
+}
+
+:root[data-theme="light"] .kanban-card-value-empty:hover {
+  background: #efece4;
+  border-color: #cfc6b8;
+  color: #26231f;
+}
+
+:root[data-theme="light"] .kanban-chip-deadline {
+  background: #f3efe7;
+  border-color: #e5dfd5;
+  color: #4a453f;
+}
+
+:root[data-theme="light"] .kanban-label-tooltip {
+  background: #fcfbf8;
+  color: #26231f;
+  border: 1px solid #e5dfd5;
+  border-left: 3px solid #2c2824;
+  box-shadow: 0 10px 28px rgba(45, 38, 30, 0.14);
+}

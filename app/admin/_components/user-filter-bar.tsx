@@ -51,7 +51,7 @@ export function UserFilterBar({
                     ? {
                         borderColor: color,
                         background: `${color}18`,
-                        color: "#ffffff",
+                        color: "var(--text-primary)",
                         boxShadow: `0 0 12px ${color}25`,
                       }
                     : {}
@@ -84,7 +84,7 @@ export function UserFilterBar({
             selectedUserIds.length === 0
               ? {
                   borderColor: "#3b82f6",
-                  color: "#ffffff",
+                  color: "var(--text-primary)",
                   background: "rgba(59, 130, 246, 0.15)",
                   boxShadow: "0 0 12px rgba(59, 130, 246, 0.2)",
                 }
@@ -99,7 +99,7 @@ export function UserFilterBar({
             });
           }}
         >
-          <span className="cal-category-chip-dot" style={{ backgroundColor: "#ffffff" }} />
+          <span className="cal-category-chip-dot" style={{ backgroundColor: "var(--text-primary)" }} />
           Wszystkie
         </button>
 
@@ -119,7 +119,7 @@ export function UserFilterBar({
                 isSelected
                   ? {
                       borderColor: color,
-                      color: "#ffffff",
+                      color: "var(--text-primary)",
                       background: `${color}25`,
                       boxShadow: `0 0 12px ${color}20`,
                     }
