@@ -188,6 +188,7 @@ export function OrderEmailThreadModal({
             borderBottom: "1px solid #30363d",
             background: "#0d1117",
             gap: 12,
+            flexShrink: 0,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
@@ -295,6 +296,7 @@ export function OrderEmailThreadModal({
         <div
           style={{
             flex: 1,
+            minHeight: 0,
             overflowY: "auto",
             padding: 18,
             display: "flex",
@@ -354,6 +356,7 @@ export function OrderEmailThreadModal({
                 <div
                   key={em._id}
                   style={{
+                    flexShrink: 0,
                     background: "#0d1117",
                     border: `1px solid ${
                       isFailed
@@ -602,6 +605,7 @@ export function OrderEmailThreadModal({
           <form
             onSubmit={(e) => void handleSendReply(e)}
             style={{
+              flexShrink: 0,
               padding: "12px 18px",
               borderTop: "1px solid #30363d",
               background: "#0d1117",

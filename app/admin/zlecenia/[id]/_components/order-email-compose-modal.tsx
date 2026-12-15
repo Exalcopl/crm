@@ -187,6 +187,8 @@ function ComposeModalBody({
     >
       <div
         style={{
+          flex: 1,
+          minHeight: 0,
           overflowY: "auto",
           padding: 18,
           display: "flex",
@@ -364,6 +366,7 @@ function ComposeModalBody({
         {/* Podgląd tabeli pozycji */}
         <div
           style={{
+            flexShrink: 0,
             background: "#0d1117",
             border: "1px solid #21262d",
             borderRadius: 7,
