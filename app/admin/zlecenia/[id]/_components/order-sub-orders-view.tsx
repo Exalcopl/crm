@@ -336,7 +336,7 @@ export function OrderSubOrdersView({
   async function handleSaveNewItem(matOrderId: Id<"orderMaterialOrders">, isManual: boolean) {
     if (savingItem) return;
     if (isManual && !draftItem.description.trim()) {
-      toast.error("Wybierz indeks WMS lub podaj opis pozycji.");
+      toast.error("Podaj opis pozycji lub wybierz indeks WMS.");
       return;
     }
     setSavingItem(true);

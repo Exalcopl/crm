@@ -35,14 +35,14 @@ export function WmsIndexCombobox({
   onSelectIndex,
   onChangeText,
   onCreateNew,
-  placeholder = "Szukaj indeksu WMS (kod SKU, nazwa, system)...",
+  placeholder = "Wpisz nazwę pozycji lub wybierz z WMS...",
   autoFocus = false,
   disabled = false,
   style,
 }: WmsIndexComboboxProps) {
   const indexes = useQuery(api.wms.listIndexes, {});
   const [open, setOpen] = useState(false);
-  const [highlightedIdx, setHighlightedIdx] = useState(0);
+  const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const [dropdownRect, setDropdownRect] = useState<{
     top: number;
     left: number;
@@ -91,7 +91,7 @@ export function WmsIndexCombobox({
   }, [indexes, query]);
 
   useEffect(() => {
-    setHighlightedIdx(0);
+    setHighlightedIdx(-1);
   }, [query, open]);
 
   const updatePosition = useCallback(() => {
@@ -162,11 +162,16 @@ export function WmsIndexCombobox({
       return;
     }
 
+    if (e.key === "Tab") {
+      setOpen(false);
+      return;
+    }
+
     if (e.key === "ArrowDown") {
       e.preventDefault();
       e.stopPropagation();
       if (filtered.length > 0) {
-        setHighlightedIdx((prev) => (prev + 1) % filtered.length);
+        setHighlightedIdx((prev) => (prev < 0 ? 0 : (prev + 1) % filtered.length));
       }
       return;
     }
@@ -175,15 +180,19 @@ export function WmsIndexCombobox({
       e.preventDefault();
       e.stopPropagation();
       if (filtered.length > 0) {
-        setHighlightedIdx((prev) => (prev - 1 + filtered.length) % filtered.length);
+        setHighlightedIdx((prev) => (prev <= 0 ? filtered.length - 1 : prev - 1));
       }
       return;
     }
 
-    if (e.key === "Enter" && filtered.length > 0 && highlightedIdx < filtered.length) {
-      e.preventDefault();
-      e.stopPropagation();
-      pickRow(filtered[highlightedIdx]!);
+    if (e.key === "Enter") {
+      if (highlightedIdx >= 0 && highlightedIdx < filtered.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        pickRow(filtered[highlightedIdx]!);
+      } else {
+        setOpen(false);
+      }
     }
   }
 
@@ -331,13 +340,57 @@ export function WmsIndexCombobox({
             }}
           >
             <div style={{ maxHeight: 260, overflowY: "auto", padding: "4px 0" }}>
+              {value.trim() && !selectedMaterialId && !hasExactMatch && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setOpen(false);
+                  }}
+                  style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    padding: "8px 12px",
+                    border: "none",
+                    borderBottom: "1px solid #21262d",
+                    background: "rgba(56, 189, 248, 0.08)",
+                    color: "#f0f6fc",
+                    fontFamily: "inherit",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: "#7dd3fc",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Użyj „{value.trim()}” bez dodawania do WMS
+                    </div>
+                    <div style={{ fontSize: 10.5, color: "#8b949e", marginTop: 1 }}>
+                      Dodaj jako zwykłą pozycję zamówienia (powiązanie z WMS jest opcjonalne)
+                    </div>
+                  </div>
+                  <Check size={13} style={{ color: "#7dd3fc", flexShrink: 0 }} />
+                </button>
+              )}
+
               {indexes === undefined ? (
                 <div style={{ padding: "10px 12px", fontSize: 11.5, color: "#8b949e" }}>
                   Ładowanie indeksów WMS…
                 </div>
               ) : filtered.length === 0 ? (
-                <div style={{ padding: "12px 14px", fontSize: 12, color: "#8b949e" }}>
-                  Brak indeksu pasującego do „{value.trim()}” w kartotece WMS.
+                <div style={{ padding: "10px 12px", fontSize: 11.5, color: "#8b949e" }}>
+                  Brak pasującego indeksu w WMS — możesz zapisać pozycję bez WMS lub opcjonalnie utworzyć indeks poniżej.
                 </div>
               ) : (
                 filtered.map((row, idx) => {
@@ -465,23 +518,19 @@ export function WmsIndexCombobox({
                   gap: 5,
                   padding: "4px 9px",
                   borderRadius: 5,
-                  border: !hasExactMatch
-                    ? "1px solid rgba(56, 189, 248, 0.45)"
-                    : "1px solid rgba(255, 255, 255, 0.12)",
-                  background: !hasExactMatch
-                    ? "rgba(56, 189, 248, 0.14)"
-                    : "rgba(255, 255, 255, 0.04)",
-                  color: !hasExactMatch ? "#7dd3fc" : "#c9d1d9",
+                  border: "1px solid rgba(255, 255, 255, 0.12)",
+                  background: "rgba(255, 255, 255, 0.04)",
+                  color: "#c9d1d9",
                   fontFamily: "inherit",
                   fontSize: 11.5,
-                  fontWeight: 600,
+                  fontWeight: 500,
                   cursor: "pointer",
                 }}
               >
                 <Plus size={12} />
                 {value.trim() && !hasExactMatch
-                  ? `Dodaj nowy indeks „${value.trim()}” do WMS`
-                  : "Dodaj nowy indeks do WMS"}
+                  ? `Dodaj „${value.trim()}” do WMS (opcjonalnie)`
+                  : "Dodaj nowy indeks do WMS (opcjonalnie)"}
               </button>
 
               <a
