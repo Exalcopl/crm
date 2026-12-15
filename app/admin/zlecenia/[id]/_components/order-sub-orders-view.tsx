@@ -108,7 +108,6 @@ export function OrderSubOrdersView({
   const [manualCategoryId, setManualCategoryId] = useState<Id<"orderCategories"> | null>(null);
   const [manualMaterial, setManualMaterial] = useState("");
   const [manualSupplier, setManualSupplier] = useState("");
-  const [manualNumber, setManualNumber] = useState("");
   const [manualExpectedPickupDate, setManualExpectedPickupDate] = useState("");
   const [creatingManual, setCreatingManual] = useState(false);
 
@@ -259,14 +258,12 @@ export function OrderSubOrdersView({
         orderId,
         materialName: manualMaterial.trim(),
         supplierName: manualSupplier.trim(),
-        orderNumber: manualNumber.trim() || undefined,
         expectedPickupDate: manualExpectedPickupDate || undefined,
       });
       toast.success("Dodano zamówienie");
       setManualCategoryId(null);
       setManualMaterial("");
       setManualSupplier("");
-      setManualNumber("");
       setManualExpectedPickupDate("");
       setShowManualForm(false);
       openAddItemRow(newId);
@@ -588,20 +585,45 @@ export function OrderSubOrdersView({
             required
             style={{ flex: "1.6 1 220px" }}
           />
-          <input
-            type="text"
-            value={manualNumber}
-            onChange={(e) => setManualNumber(e.target.value)}
-            placeholder="Nr zamówienia (opcj.)"
-            style={{ ...INLINE_INPUT_STYLE, width: 160 }}
-          />
-          <input
-            type="date"
-            value={manualExpectedPickupDate}
-            onChange={(e) => setManualExpectedPickupDate(e.target.value)}
+          <label
             title="Przewidywana data odbioru (opcjonalnie)"
-            style={{ ...INLINE_INPUT_STYLE, width: 142, colorScheme: "dark", cursor: "pointer" }}
-          />
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "4px 8px",
+              borderRadius: 5,
+              border: "1px solid rgba(255, 255, 255, 0.1)",
+              background: "#0d1117",
+              cursor: "pointer",
+            }}
+          >
+            <span
+              style={{
+                fontSize: 11.5,
+                color: "#8b949e",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Przew. data odbioru:
+            </span>
+            <input
+              type="date"
+              value={manualExpectedPickupDate}
+              onChange={(e) => setManualExpectedPickupDate(e.target.value)}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: manualExpectedPickupDate ? "#f0f6fc" : "#8b949e",
+                fontSize: 12,
+                fontFamily: "var(--mono)",
+                colorScheme: "dark",
+                outline: "none",
+                cursor: "pointer",
+                width: 116,
+              }}
+            />
+          </label>
           <button
             type="submit"
             disabled={creatingManual}
