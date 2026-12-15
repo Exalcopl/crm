@@ -875,3 +875,125 @@ export const verifyOrderMaterialOrders = mutation({
     }
   },
 });
+
+export const verifyWmsIndexOrderItem = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const testSku = `TEST-PE50-${now}`;
+    const orderId = await ctx.db.insert("orders", {
+      orderNumber: `TEST-WMS-ITEM-${now}`,
+      status: "nowe",
+      projectType: ["Stolarka aluminiowa"],
+      valueNetto: 1000,
+      valueVat: 230,
+      valueBrutto: 1230,
+      vatRate: 23,
+      items: [],
+      clientName: "Klient Testowy WMS Index Item",
+      createdAt: now,
+    });
+
+    const materialId = await ctx.db.insert("materials", {
+      name: "Profil testowy PE50",
+      sku: testSku,
+      unit: "mb.",
+      priceUnit: 45.5,
+      category: "PROFILE",
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    try {
+      const matOrderId = await createManualCore(
+        ctx,
+        {
+          orderId,
+          materialName: "Profile aluminiowe",
+          supplierName: "Procural",
+        },
+        null
+      );
+
+      // 1. Dodanie pozycji z materialId (auto-uzupełnienie SKU, nazwy, j.m. z indeksu WMS)
+      const lp1 = await addItemCore(ctx, {
+        id: matOrderId,
+        materialId,
+        quantity: 3,
+        pricePerUnit: 45.5,
+        priceTotal: 136.5,
+      });
+
+      // 2. Dodanie pozycji z materialId + jawnym opisem/jednostką
+      const lp2 = await addItemCore(ctx, {
+        id: matOrderId,
+        materialId,
+        materialSku: testSku,
+        description: "Profil testowy PE50 (cięty na wymiar)",
+        unit: "szt.",
+        quantity: 2,
+        pricePerUnit: 50,
+        priceTotal: 100,
+      });
+
+      const doc = await ctx.db.get(matOrderId);
+      if (!doc || doc.items.length !== 2) {
+        throw new Error("Nie zapisano obu pozycji powiązanych z indeksem WMS.");
+      }
+
+      const item1 = doc.items[0]!;
+      if (
+        lp1 !== 1 ||
+        item1.materialId !== materialId ||
+        item1.materialSku !== testSku ||
+        item1.description !== "Profil testowy PE50" ||
+        item1.unit !== "mb." ||
+        item1.priceTotal !== 136.5
+      ) {
+        throw new Error(`Nieprawidłowy zapis pozycji 1 (auto-resolve z WMS): ${JSON.stringify(item1)}`);
+      }
+
+      const item2 = doc.items[1]!;
+      if (
+        lp2 !== 2 ||
+        item2.materialId !== materialId ||
+        item2.materialSku !== testSku ||
+        item2.description !== "Profil testowy PE50 (cięty na wymiar)" ||
+        item2.unit !== "szt." ||
+        item2.priceTotal !== 100
+      ) {
+        throw new Error(`Nieprawidłowy zapis pozycji 2: ${JSON.stringify(item2)}`);
+      }
+
+      if (doc.totals.quantity !== 5 || doc.totals.priceTotal !== 236.5) {
+        throw new Error(`Nieprawidłowe sumy zamówienia: ${JSON.stringify(doc.totals)}`);
+      }
+
+      return {
+        ok: true,
+        materialId,
+        materialSku: testSku,
+        itemsCount: doc.items.length,
+        priceTotal: doc.totals.priceTotal,
+      };
+    } finally {
+      const matOrders = await ctx.db
+        .query("orderMaterialOrders")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const mo of matOrders) {
+        await ctx.db.delete(mo._id);
+      }
+      const acts = await ctx.db
+        .query("orderActivity")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const a of acts) {
+        await ctx.db.delete(a._id);
+      }
+      await ctx.db.delete(orderId);
+      await ctx.db.delete(materialId);
+    }
+  },
+});

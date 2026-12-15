@@ -1389,6 +1389,8 @@ export default defineSchema({
     items: v.array(
       v.object({
         lp: v.number(),
+        materialId: v.optional(v.id("materials")),
+        materialSku: v.optional(v.string()),
         description: v.optional(v.string()),
         unit: v.optional(v.string()),
         widthMm: v.optional(v.number()),

@@ -77,6 +77,8 @@ function normalizeIsoDate(raw?: string | null): string | undefined {
 
 export const materialOrderItemValidator = v.object({
   lp: v.number(),
+  materialId: v.optional(v.id("materials")),
+  materialSku: v.optional(v.string()),
   description: v.optional(v.string()),
   unit: v.optional(v.string()),
   widthMm: v.optional(v.number()),
@@ -512,6 +514,8 @@ export async function addItemCore(
   ctx: MutationCtx,
   args: {
     id: Id<"orderMaterialOrders">;
+    materialId?: Id<"materials">;
+    materialSku?: string;
     description?: string;
     unit?: string;
     widthMm?: number;
@@ -529,8 +533,19 @@ export async function addItemCore(
   const doc = await ctx.db.get(args.id);
   if (!doc) throw new Error("Zamówienie nie istnieje.");
 
+  const linkedMaterial = args.materialId ? await ctx.db.get(args.materialId) : null;
+  if (args.materialId && !linkedMaterial) {
+    throw new Error("Wybrany indeks WMS nie istnieje.");
+  }
+
   const nextLp = doc.items.reduce((max, it) => Math.max(max, it.lp), 0) + 1;
   const qty = Number.isFinite(args.quantity) && args.quantity > 0 ? args.quantity : 1;
+
+  const resolvedDescription =
+    args.description?.trim() || linkedMaterial?.name?.trim() || undefined;
+  const resolvedUnit = args.unit?.trim() || linkedMaterial?.unit?.trim() || undefined;
+  const resolvedSku =
+    args.materialSku?.trim() || linkedMaterial?.sku?.trim() || undefined;
 
   const computedAreaUnit =
     args.areaUnitM2 !== undefined
@@ -548,8 +563,10 @@ export async function addItemCore(
 
   const newItem = {
     lp: nextLp,
-    ...(args.description?.trim() ? { description: args.description.trim() } : {}),
-    ...(args.unit?.trim() ? { unit: args.unit.trim() } : {}),
+    ...(linkedMaterial ? { materialId: linkedMaterial._id } : {}),
+    ...(resolvedSku ? { materialSku: resolvedSku } : {}),
+    ...(resolvedDescription ? { description: resolvedDescription } : {}),
+    ...(resolvedUnit ? { unit: resolvedUnit } : {}),
     ...(args.widthMm !== undefined ? { widthMm: Math.round(args.widthMm) } : {}),
     ...(args.heightMm !== undefined ? { heightMm: Math.round(args.heightMm) } : {}),
     quantity: qty,
@@ -580,6 +597,8 @@ export async function addItemCore(
 export const addItem = mutation({
   args: {
     id: v.id("orderMaterialOrders"),
+    materialId: v.optional(v.id("materials")),
+    materialSku: v.optional(v.string()),
     description: v.optional(v.string()),
     unit: v.optional(v.string()),
     widthMm: v.optional(v.number()),

@@ -12,6 +12,11 @@ import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { SupplierCombobox } from "@/components/ui/supplier-combobox";
 import { OrderCategoryCombobox } from "@/components/ui/order-category-combobox";
 import {
+  WmsIndexCombobox,
+  type WmsIndexSelection,
+} from "@/components/ui/wms-index-combobox";
+import { WmsIndexQuickCreateModal } from "@/components/ui/wms-index-quick-create-modal";
+import {
   MATERIAL_ORDER_PICKUP_STATUS_META,
   computeClientReceiptSummary,
 } from "../../../dashboard/_components/orders-material-dashboard-card";
@@ -36,6 +41,8 @@ function parseInputNum(val: string): number | undefined {
 }
 
 interface DraftItemState {
+  materialId: Id<"materials"> | null;
+  materialSku: string;
   description: string;
   unit: string;
   widthMm: string;
@@ -50,6 +57,8 @@ interface DraftItemState {
 }
 
 const EMPTY_DRAFT_ITEM: DraftItemState = {
+  materialId: null,
+  materialSku: "",
   description: "",
   unit: "szt.",
   widthMm: "",
@@ -115,6 +124,10 @@ export function OrderSubOrdersView({
   const [addingForOrderId, setAddingForOrderId] = useState<Id<"orderMaterialOrders"> | null>(null);
   const [draftItem, setDraftItem] = useState<DraftItemState>(EMPTY_DRAFT_ITEM);
   const [savingItem, setSavingItem] = useState(false);
+  const [quickCreateState, setQuickCreateState] = useState<{
+    initialQuery: string;
+    supplierName: string;
+  } | null>(null);
 
   // Confirm delete modal state
   const [pendingDeleteOrder, setPendingDeleteOrder] = useState<{
@@ -293,16 +306,30 @@ export function OrderSubOrdersView({
     }
   }
 
+  function applySelectedWmsIndex(sel: WmsIndexSelection) {
+    setDraftItem((prev) => ({
+      ...prev,
+      materialId: sel.materialId,
+      materialSku: sel.sku,
+      description: sel.name,
+      unit: sel.unit || "szt.",
+      pricePerUnit: sel.priceUnit > 0 ? String(sel.priceUnit) : prev.pricePerUnit,
+      totalManuallyEdited: false,
+    }));
+  }
+
   async function handleSaveNewItem(matOrderId: Id<"orderMaterialOrders">, isManual: boolean) {
     if (savingItem) return;
     if (isManual && !draftItem.description.trim()) {
-      toast.error("Podaj opis pozycji.");
+      toast.error("Wybierz indeks WMS lub podaj opis pozycji.");
       return;
     }
     setSavingItem(true);
     try {
       await addItemMut({
         id: matOrderId,
+        materialId: isManual && draftItem.materialId ? draftItem.materialId : undefined,
+        materialSku: isManual && draftItem.materialSku ? draftItem.materialSku : undefined,
         description: isManual ? draftItem.description.trim() : undefined,
         unit: isManual ? (draftItem.unit.trim() || "szt.") : undefined,
         widthMm: isManual ? undefined : computedDraft.widthMm,
@@ -1081,6 +1108,27 @@ export function OrderSubOrdersView({
                                     fontWeight: 500,
                                   }}
                                 >
+                                  {item.materialSku && (
+                                    <span
+                                      title={`Indeks WMS: ${item.materialSku}`}
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        marginRight: 7,
+                                        padding: "1px 6px",
+                                        borderRadius: 4,
+                                        background: "rgba(56, 189, 248, 0.12)",
+                                        border: "1px solid rgba(56, 189, 248, 0.25)",
+                                        color: "#7dd3fc",
+                                        fontFamily: "var(--mono)",
+                                        fontSize: 10.5,
+                                        fontWeight: 700,
+                                        verticalAlign: "middle",
+                                      }}
+                                    >
+                                      {item.materialSku}
+                                    </span>
+                                  )}
                                   {displayDesc}
                                   {renderStageBadge(matOrder._id, item.lp)}
                                 </td>
@@ -1269,15 +1317,26 @@ export function OrderSubOrdersView({
                               >
                                 +
                               </td>
-                              <td style={{ padding: "6px 10px" }}>
-                                <input
-                                  type="text"
-                                  placeholder="Nazwa / opis unikalnej pozycji..."
+                              <td style={{ padding: "6px 10px", minWidth: 260 }}>
+                                <WmsIndexCombobox
                                   value={draftItem.description}
-                                  onChange={(e) =>
-                                    setDraftItem((p) => ({ ...p, description: e.target.value }))
+                                  selectedMaterialId={draftItem.materialId}
+                                  selectedMaterialSku={draftItem.materialSku}
+                                  onSelectIndex={applySelectedWmsIndex}
+                                  onChangeText={(text) =>
+                                    setDraftItem((p) => ({
+                                      ...p,
+                                      materialId: null,
+                                      materialSku: "",
+                                      description: text,
+                                    }))
                                   }
-                                  style={{ ...INLINE_INPUT_STYLE, fontFamily: "inherit", width: "100%", minWidth: 220 }}
+                                  onCreateNew={(q) =>
+                                    setQuickCreateState({
+                                      initialQuery: q,
+                                      supplierName: matOrder.supplierName,
+                                    })
+                                  }
                                   autoFocus
                                 />
                               </td>
@@ -2108,6 +2167,14 @@ export function OrderSubOrdersView({
           onClose={() => setShowOcrModal(false)}
         />
       )}
+
+      <WmsIndexQuickCreateModal
+        open={quickCreateState !== null}
+        initialQuery={quickCreateState?.initialQuery ?? ""}
+        defaultSupplier={quickCreateState?.supplierName ?? ""}
+        onClose={() => setQuickCreateState(null)}
+        onCreated={applySelectedWmsIndex}
+      />
 
       <ConfirmModal
         open={pendingDeleteOrder !== null}
