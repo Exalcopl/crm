@@ -1204,10 +1204,13 @@ export default defineSchema({
         v.literal("EXACT"),
         v.literal("DIMENSION_EXACT"),
         v.literal("DIMENSION_TOLERANCE"),
+        v.literal("AI_HIGH"),
+        v.literal("AI_SUGGESTION"),
         v.literal("MANUAL"),
         v.literal("UNMATCHED"),
       ),
     ),
+    matchReason: v.optional(v.string()),
   })
     .index("by_document", ["documentId"])
     .index("by_matched_material_order", ["matchedMaterialOrderId"]),

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useMemo, useRef, useEffect } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -434,8 +435,10 @@ export function DocumentDetailView({
   const removeLine = useMutation(api.wms.removeLine);
   const generateUploadUrl = useMutation(api.wms.generateUploadUrl);
   const updateDocumentLineMatch = useMutation(api.wmsCsvImport.updateDocumentLineMatch);
+  const aiMatchDraftLines = useAction(api.wmsCsvImport.aiMatchDocumentDraftLines);
 
   const [busy, setBusy] = useState(false);
+  const [aiMatchBusy, setAiMatchBusy] = useState(false);
   const [showAddLine, setShowAddLine] = useState(false);
 
   // Natywne modale potwierdzeń (zamiast window.confirm)
@@ -1130,7 +1133,60 @@ export function DocumentDetailView({
         </Card>
       )}
 
-      <Card title={`Pozycje dokumentu (${lines.length})`} pad={false}>
+      <Card
+        title={`Pozycje dokumentu (${lines.length})`}
+        right={
+          type === "PZ" &&
+          isDraft &&
+          lines.some((l) => !l.matchedMaterialOrderId || l.matchedItemLp === undefined) ? (
+            <button
+              type="button"
+              disabled={aiMatchBusy}
+              onClick={async () => {
+                setAiMatchBusy(true);
+                try {
+                  const res = await aiMatchDraftLines({ documentId: id });
+                  if (res.updated > 0) {
+                    toast.success(
+                      `AI dopasowało ${res.updated} z ${res.totalUnmatched} nierozpoznanych pozycji`,
+                    );
+                  } else {
+                    toast.info(
+                      res.warning || "AI nie znalazło jednoznacznych powiązań dla pozostałych pozycji.",
+                    );
+                  }
+                } catch (err) {
+                  toast.error(errMsg(err));
+                } finally {
+                  setAiMatchBusy(false);
+                }
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                padding: "4px 10px",
+                borderRadius: 6,
+                border: "1px solid rgba(139, 92, 246, 0.45)",
+                background: "rgba(139, 92, 246, 0.14)",
+                color: "#ddd6fe",
+                fontSize: 11.5,
+                fontWeight: 600,
+                cursor: aiMatchBusy ? "wait" : "pointer",
+                opacity: aiMatchBusy ? 0.75 : 1,
+              }}
+            >
+              {aiMatchBusy ? (
+                <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
+              ) : (
+                <Sparkles size={12} />
+              )}
+              {aiMatchBusy ? "AI dopasowuje…" : "Dopasuj nierozpoznane przez AI"}
+            </button>
+          ) : undefined
+        }
+        pad={false}
+      >
         {lines.length === 0 ? (
           <Empty title="Dokument nie zawiera pozycji" text={isDraft ? "Użyj przycisku powyżej, aby dodać pozycje." : ""} />
         ) : (
@@ -1186,7 +1242,30 @@ export function DocumentDetailView({
                 {type === "PZ" && (
                   <Td>
                     {isDraft ? (
-                      <select
+                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          {(line.matchConfidence === "AI_HIGH" ||
+                            line.matchConfidence === "AI_SUGGESTION") && (
+                            <span
+                              title={line.matchReason || "Dopasowano przez AI"}
+                              style={{
+                                padding: "1px 5px",
+                                borderRadius: 4,
+                                fontSize: 10,
+                                fontWeight: 700,
+                                background:
+                                  line.matchConfidence === "AI_HIGH"
+                                    ? "rgba(139, 92, 246, 0.2)"
+                                    : "rgba(245, 158, 11, 0.16)",
+                                color:
+                                  line.matchConfidence === "AI_HIGH" ? "#c4b5fd" : "#fbbf24",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {line.matchConfidence === "AI_HIGH" ? "AI" : "AI?"}
+                            </span>
+                          )}
+                          <select
                         value={
                           line.matchedOrderId &&
                           line.matchedMaterialOrderId &&
@@ -1245,7 +1324,16 @@ export function DocumentDetailView({
                             )}
                           </optgroup>
                         ))}
-                      </select>
+                        </select>
+                        </div>
+                        {(line.matchConfidence === "AI_HIGH" ||
+                          line.matchConfidence === "AI_SUGGESTION") &&
+                          line.matchReason && (
+                            <span style={{ fontSize: 10.5, color: "#c4b5fd" }}>
+                              {line.matchReason}
+                            </span>
+                          )}
+                      </div>
                     ) : line.matchedOrderId && line.matchedOrderNumber ? (
                       <Link
                         href={`/admin/zlecenia/${line.matchedOrderId}`}

@@ -1,10 +1,24 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { action, mutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  action,
+  internalMutation,
+  internalQuery,
+  mutation,
+  query,
+} from "./_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { createDocument } from "./_lib/wmsCore";
-import { matchCsvLinesCore, type MatchConfidence } from "./_lib/pzOrderMatcher";
+import {
+  buildAiMatchCandidatesContext,
+  matchCsvLinesCore,
+  validateAndBuildAiMatchResult,
+  type CsvLineMatchResult,
+  type MatchConfidence,
+  type RawAiLineMatchDecision,
+} from "./_lib/pzOrderMatcher";
 
 async function requireUser(ctx: { auth: QueryCtx["auth"] }) {
   const userId = await getAuthUserId(ctx);
@@ -16,6 +30,8 @@ const matchConfidenceValidator = v.union(
   v.literal("EXACT"),
   v.literal("DIMENSION_EXACT"),
   v.literal("DIMENSION_TOLERANCE"),
+  v.literal("AI_HIGH"),
+  v.literal("AI_SUGGESTION"),
   v.literal("MANUAL"),
   v.literal("UNMATCHED"),
 );
@@ -35,6 +51,7 @@ const csvLineInput = v.object({
   matchedMaterialOrderId: v.optional(v.id("orderMaterialOrders")),
   matchedItemLp: v.optional(v.number()),
   matchConfidence: v.optional(matchConfidenceValidator),
+  matchReason: v.optional(v.string()),
 });
 
 export const getProfileBySignature = query({
@@ -200,6 +217,7 @@ export async function importPzFromCsvCore(
       matchedMaterialOrderId?: Id<"orderMaterialOrders">;
       matchedItemLp?: number;
       matchConfidence?: MatchConfidence;
+      matchReason?: string;
     }>;
   },
 ): Promise<{
@@ -286,6 +304,7 @@ export async function importPzFromCsvCore(
       matchedMaterialOrderId: line.matchedMaterialOrderId,
       matchedItemLp: line.matchedItemLp,
       matchConfidence: line.matchConfidence,
+      matchReason: line.matchReason,
     });
     insertedCount++;
   }
@@ -533,6 +552,7 @@ export const updateDocumentLineMatch = mutation({
         matchedMaterialOrderId: undefined,
         matchedItemLp: undefined,
         matchConfidence: "UNMATCHED",
+        matchReason: undefined,
       });
       return { ok: true };
     }
@@ -545,7 +565,515 @@ export const updateDocumentLineMatch = mutation({
       matchedMaterialOrderId: args.matchedMaterialOrderId,
       matchedItemLp: args.matchedItemLp,
       matchConfidence: "MANUAL",
+      matchReason: undefined,
     });
     return { ok: true };
+  },
+});
+
+export const PZ_MATCHING_SYSTEM_PROMPT = `Jesteś ekspertem logistyki magazynowej i zakupów w firmie Exalco (stolarka aluminiowa, szyby zespolone, profile, okucia i akcesoria).
+Otrzymujesz:
+1) "csvLines": nierozpoznane automatycznie pozycje z dokumentu dostawy PZ (CSV) — zawierają m.in. rowIndex, referencje z CSV (productionJob, recipientOrderNumber, supplierOrderNumber), numer pozycji (positionNo), wymiary (widthMm, heightMm), ilość (quantityPieces), opis (description) i kod dostawy.
+2) "candidates": listę realnych zamówień materiałowych w zleceniach CRM (każde ma materialOrderId, orderNumber, customLabel, clientName, supplierName, materialName oraz pozycje items z lp, description, materialSku, glassPosition, widthMm, heightMm, remainingQty).
+
+Twoim zadaniem jest dopasowanie każdej linii z "csvLines" do dokładnie jednego kandydata (materialOrderId + lp), jeśli dane z wysokim lub sensownym prawdopodobieństwem wskazują na tę pozycję.
+
+Zasady dopasowania:
+1. Zlecenie / klient / inwestycja: dostawcy często wpisują w CSV nazwę własną inwestycji (customLabel), nazwę klienta (clientName), skróty lub warianty numeru zlecenia (np. bez prefiksu, z dodatkowymi opisami po myślniku lub dwukropku).
+2. Wymiary i pakiety szybowe: porównuj wymiary (szerokość × wysokość w mm, dopuszczalna zamiana stron lub różnica ±1–2 mm przy szybach) oraz budowę pakietu szybowego w opisach (np. "PLTHXN6/16/4" odpowiada "6/16Ar/4" itp.).
+3. Okucia, profile i akcesoria bez wymiarów: dopasowuj po kodach SKU (materialSku / externalCode) oraz podobieństwie opisów (np. klamka, zamek, zawias, profil, kod RAL).
+4. Priorytet nieodebranych pozycji: preferuj pozycje z remainingQty > 0 oraz zamówienia pasującego dostawcy (supplierName).
+5. ZERO ZGADYWANIA: jeśli nie ma wyraźnego powiązania ani po zleceniu/kliencie/inwestycji, ani po wymiarach/opisie/SKU, ustaw matchedMaterialOrderId: null i matchedItemLp: null.
+6. Nigdy nie wymyślaj ID ani lp — używaj wyłącznie dokładnych wartości materialOrderId i lp z listy "candidates".
+
+Zwróć WYŁĄCZNIE poprawny JSON (tablica obiektów, bez markdown i bez dodatkowego tekstu):
+[
+  {
+    "rowIndex": number,
+    "matchedMaterialOrderId": string | null,
+    "matchedItemLp": number | null,
+    "confidence": "high" | "medium" | "low",
+    "reason": "krótkie wyjaśnienie po polsku (maks. 110 znaków)"
+  }
+]`;
+
+const csvLineMatchValidator = v.object({
+  rowIndex: v.number(),
+  productionJob: v.optional(v.string()),
+  recipientOrderNumber: v.optional(v.string()),
+  supplierOrderNumber: v.optional(v.string()),
+  positionNo: v.optional(v.string()),
+  widthMm: v.optional(v.number()),
+  heightMm: v.optional(v.number()),
+  quantityPieces: v.number(),
+  ssccCode: v.optional(v.string()),
+  description: v.optional(v.string()),
+});
+
+export function parseAiPzMatchingDecisions(raw: string): RawAiLineMatchDecision[] {
+  const cleaned = raw
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+  const arrStart = cleaned.indexOf("[");
+  const arrEnd = cleaned.lastIndexOf("]");
+  if (arrStart === -1 || arrEnd === -1 || arrEnd <= arrStart) return [];
+
+  try {
+    const parsed = JSON.parse(cleaned.slice(arrStart, arrEnd + 1)) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: RawAiLineMatchDecision[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const obj = item as Record<string, unknown>;
+      const rowIndex = typeof obj.rowIndex === "number" ? obj.rowIndex : Number(obj.rowIndex);
+      if (!Number.isFinite(rowIndex)) continue;
+      const matchedMaterialOrderId =
+        typeof obj.matchedMaterialOrderId === "string" && obj.matchedMaterialOrderId.trim()
+          ? obj.matchedMaterialOrderId.trim()
+          : null;
+      const rawLp = obj.matchedItemLp;
+      const matchedItemLp =
+        typeof rawLp === "number" && Number.isFinite(rawLp)
+          ? rawLp
+          : typeof rawLp === "string" && /^\d+$/.test(rawLp.trim())
+            ? Number(rawLp.trim())
+            : null;
+      const confidence =
+        obj.confidence === "high" || obj.confidence === "medium" || obj.confidence === "low"
+          ? obj.confidence
+          : "medium";
+      const reason = typeof obj.reason === "string" ? obj.reason.trim().slice(0, 120) : undefined;
+      out.push({
+        rowIndex,
+        matchedMaterialOrderId,
+        matchedItemLp,
+        confidence,
+        reason,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function runAiMatchingBatch(
+  ctx: ActionCtx,
+  params: {
+    csvLines: Array<{
+      rowIndex: number;
+      productionJob?: string;
+      recipientOrderNumber?: string;
+      supplierOrderNumber?: string;
+      positionNo?: string;
+      widthMm?: number;
+      heightMm?: number;
+      quantityPieces: number;
+      ssccCode?: string;
+      description?: string;
+    }>;
+    candidates: Awaited<ReturnType<typeof buildAiMatchCandidatesContext>>["candidates"];
+    supplierHint?: string;
+  },
+): Promise<{ decisions: RawAiLineMatchDecision[]; provider: string | null; error?: string }> {
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!anthropicKey && !geminiKey) {
+    return {
+      decisions: [],
+      provider: null,
+      error: "Brak kluczy API (ANTHROPIC_API_KEY / GEMINI_API_KEY) w konfiguracji Convex.",
+    };
+  }
+
+  const preferred = await ctx.runQuery(api.systemSettings.getOcrProvider, {});
+  const useGemini = (preferred === "gemini" && Boolean(geminiKey)) || (!anthropicKey && Boolean(geminiKey));
+
+  const userPayload = JSON.stringify({
+    supplierHint: params.supplierHint ?? null,
+    csvLines: params.csvLines,
+    candidates: params.candidates,
+  });
+
+  let lastErr = "";
+
+  if (useGemini && geminiKey) {
+    for (const gModel of ["gemini-2.0-flash", "gemini-1.5-flash"]) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: PZ_MATCHING_SYSTEM_PROMPT }] },
+              contents: [{ parts: [{ text: userPayload }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0,
+                maxOutputTokens: 2048,
+              },
+            }),
+          },
+        );
+        if (!res.ok) {
+          lastErr = await res.text();
+          continue;
+        }
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const decisions = parseAiPzMatchingDecisions(rawText);
+        if (decisions.length > 0 || rawText.trim().startsWith("[")) {
+          return { decisions, provider: `gemini:${gModel}` };
+        }
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : String(err);
+      }
+    }
+  }
+
+  if (anthropicKey) {
+    for (const aModel of ["claude-haiku-4-5-20251001", "claude-sonnet-4-5-20250929"]) {
+      try {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": anthropicKey,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            model: aModel,
+            max_tokens: 2048,
+            temperature: 0,
+            system: PZ_MATCHING_SYSTEM_PROMPT,
+            messages: [{ role: "user", content: userPayload }],
+          }),
+        });
+        if (!res.ok) {
+          lastErr = await res.text();
+          continue;
+        }
+        const json = (await res.json()) as {
+          content?: Array<{ type?: string; text?: string }>;
+        };
+        const rawText = json.content?.find((c) => c.type === "text")?.text ?? "";
+        const decisions = parseAiPzMatchingDecisions(rawText);
+        if (decisions.length > 0 || rawText.trim().startsWith("[")) {
+          return { decisions, provider: `anthropic:${aModel}` };
+        }
+      } catch (err) {
+        lastErr = err instanceof Error ? err.message : String(err);
+      }
+    }
+  }
+
+  return {
+    decisions: [],
+    provider: null,
+    error: lastErr ? lastErr.slice(0, 140) : "Model AI nie zwrócił poprawnej listy dopasowań.",
+  };
+}
+
+export const _getAiMatchContext = internalQuery({
+  args: {
+    supplierHint: v.optional(v.string()),
+    lines: v.array(csvLineMatchValidator),
+  },
+  handler: async (ctx, args) => {
+    return buildAiMatchCandidatesContext(ctx, {
+      lines: args.lines,
+      supplierHint: args.supplierHint,
+      maxOrders: 40,
+    });
+  },
+});
+
+async function runAiMatchingForLines(
+  ctx: ActionCtx,
+  params: {
+    lines: Array<{
+      rowIndex: number;
+      productionJob?: string;
+      recipientOrderNumber?: string;
+      supplierOrderNumber?: string;
+      positionNo?: string;
+      widthMm?: number;
+      heightMm?: number;
+      quantityPieces: number;
+      ssccCode?: string;
+      description?: string;
+    }>;
+    candidates: Awaited<ReturnType<typeof buildAiMatchCandidatesContext>>["candidates"];
+    existingSsccSet: string[];
+    supplierHint?: string;
+  },
+): Promise<{
+  matches: CsvLineMatchResult[];
+  provider: string | null;
+  firstWarning?: string;
+}> {
+  const allDecisions: RawAiLineMatchDecision[] = [];
+  let usedProvider: string | null = null;
+  let firstWarning: string | undefined;
+
+  const batchSize = 30;
+  for (let i = 0; i < params.lines.length; i += batchSize) {
+    const slice = params.lines.slice(i, i + batchSize);
+    const res = await runAiMatchingBatch(ctx, {
+      csvLines: slice,
+      candidates: params.candidates,
+      supplierHint: params.supplierHint,
+    });
+    if (res.provider) usedProvider = res.provider;
+    if (res.error && !firstWarning) firstWarning = res.error;
+    allDecisions.push(...res.decisions);
+  }
+
+  const matches = validateAndBuildAiMatchResult(
+    params.lines,
+    params.candidates,
+    allDecisions,
+    params.existingSsccSet,
+  );
+  return { matches, provider: usedProvider, firstWarning };
+}
+
+export const matchUnmatchedLinesWithAi = action({
+  args: {
+    supplierHint: v.optional(v.string()),
+    lines: v.array(csvLineMatchValidator),
+  },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    matches: CsvLineMatchResult[];
+    matchedCount: number;
+    provider: string | null;
+    warning?: string;
+  }> => {
+    await requireUser(ctx);
+    if (args.lines.length === 0) {
+      return { matches: [], matchedCount: 0, provider: null };
+    }
+
+    const { candidates, existingSsccSet } = await ctx.runQuery(
+      internal.wmsCsvImport._getAiMatchContext,
+      {
+        supplierHint: args.supplierHint,
+        lines: args.lines,
+      },
+    );
+
+    if (candidates.length === 0) {
+      return {
+        matches: [],
+        matchedCount: 0,
+        provider: null,
+        warning: "Brak otwartych zamówień materiałowych w zleceniach do dopasowania.",
+      };
+    }
+
+    const { matches, provider, firstWarning } = await runAiMatchingForLines(ctx, {
+      lines: args.lines,
+      candidates,
+      existingSsccSet,
+      supplierHint: args.supplierHint,
+    });
+    const matchedCount = matches.filter(
+      (m) => m.matchedMaterialOrderId !== undefined && m.matchedItemLp !== undefined,
+    ).length;
+
+    return {
+      matches,
+      matchedCount,
+      provider,
+      ...(firstWarning && matchedCount === 0 ? { warning: firstWarning } : {}),
+    };
+  },
+});
+
+export const _getDraftUnmatchedLines = internalQuery({
+  args: { documentId: v.id("wms_documents") },
+  handler: async (ctx, { documentId }) => {
+    const doc = await ctx.db.get(documentId);
+    if (!doc || doc.type !== "PZ" || doc.status !== "DRAFT") return null;
+
+    const lines = await ctx.db
+      .query("wms_document_lines")
+      .withIndex("by_document", (q) => q.eq("documentId", documentId))
+      .collect();
+
+    const unmatched = lines
+      .map((l, idx) => ({ line: l, rowIndex: idx + 1 }))
+      .filter(({ line }) => !line.matchedMaterialOrderId || line.matchedItemLp === undefined);
+
+    const formatted = await Promise.all(
+      unmatched.map(async ({ line, rowIndex }) => {
+        const mat = line.materialId ? await ctx.db.get(line.materialId) : null;
+        const attrs = (line.customAttributes ?? {}) as Record<string, unknown>;
+        return {
+          lineId: line._id,
+          rowIndex,
+          productionJob:
+            typeof attrs.productionJob === "string" ? attrs.productionJob : undefined,
+          recipientOrderNumber:
+            typeof attrs.recipientOrderNumber === "string" ? attrs.recipientOrderNumber : undefined,
+          supplierOrderNumber:
+            typeof attrs.supplierOrderNumber === "string" ? attrs.supplierOrderNumber : undefined,
+          positionNo: typeof attrs.positionNo === "string" ? attrs.positionNo : undefined,
+          widthMm: line.widthMm,
+          heightMm: line.heightMm,
+          quantityPieces: line.quantityPieces,
+          ssccCode: line.ssccCode,
+          description:
+            typeof attrs.glazingType === "string"
+              ? attrs.glazingType
+              : mat?.name || line.note || undefined,
+        };
+      }),
+    );
+
+    return {
+      supplier: doc.supplier,
+      unmatched: formatted,
+    };
+  },
+});
+
+export const _applyAiMatchesToDraft = internalMutation({
+  args: {
+    documentId: v.id("wms_documents"),
+    updates: v.array(
+      v.object({
+        lineId: v.id("wms_document_lines"),
+        matchedOrderId: v.id("orders"),
+        matchedMaterialOrderId: v.id("orderMaterialOrders"),
+        matchedItemLp: v.number(),
+        matchConfidence: v.union(v.literal("AI_HIGH"), v.literal("AI_SUGGESTION")),
+        matchReason: v.optional(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, { documentId, updates }) => {
+    const doc = await ctx.db.get(documentId);
+    if (!doc || doc.status !== "DRAFT") return { updated: 0 };
+
+    let updated = 0;
+    for (const u of updates) {
+      const line = await ctx.db.get(u.lineId);
+      if (!line || line.documentId !== documentId) continue;
+      if (line.matchedMaterialOrderId && line.matchedItemLp !== undefined) continue;
+      await ctx.db.patch(u.lineId, {
+        matchedOrderId: u.matchedOrderId,
+        matchedMaterialOrderId: u.matchedMaterialOrderId,
+        matchedItemLp: u.matchedItemLp,
+        matchConfidence: u.matchConfidence,
+        matchReason: u.matchReason,
+      });
+      updated++;
+    }
+    return { updated };
+  },
+});
+
+export const aiMatchDocumentDraftLines = action({
+  args: { documentId: v.id("wms_documents") },
+  handler: async (
+    ctx,
+    { documentId },
+  ): Promise<{ updated: number; totalUnmatched: number; provider: string | null; warning?: string }> => {
+    await requireUser(ctx);
+    const draft = await ctx.runQuery(internal.wmsCsvImport._getDraftUnmatchedLines, {
+      documentId,
+    });
+    if (!draft) {
+      throw new Error("Dokument PZ musi być w statusie Szkic.");
+    }
+    if (draft.unmatched.length === 0) {
+      return { updated: 0, totalUnmatched: 0, provider: null };
+    }
+
+    const csvLines = draft.unmatched.map((u) => ({
+      rowIndex: u.rowIndex,
+      productionJob: u.productionJob,
+      recipientOrderNumber: u.recipientOrderNumber,
+      supplierOrderNumber: u.supplierOrderNumber,
+      positionNo: u.positionNo,
+      widthMm: u.widthMm,
+      heightMm: u.heightMm,
+      quantityPieces: u.quantityPieces,
+      ssccCode: u.ssccCode,
+      description: u.description,
+    }));
+
+    const { candidates, existingSsccSet } = await ctx.runQuery(
+      internal.wmsCsvImport._getAiMatchContext,
+      {
+        supplierHint: draft.supplier,
+        lines: csvLines,
+      },
+    );
+
+    if (candidates.length === 0) {
+      return {
+        updated: 0,
+        totalUnmatched: draft.unmatched.length,
+        provider: null,
+        warning: "Brak otwartych zamówień materiałowych do dopasowania.",
+      };
+    }
+
+    const { matches: validated, provider: usedProvider, firstWarning } = await runAiMatchingForLines(
+      ctx,
+      {
+        lines: csvLines,
+        candidates,
+        existingSsccSet,
+        supplierHint: draft.supplier,
+      },
+    );
+
+    const lineIdByRow = new Map(draft.unmatched.map((u) => [u.rowIndex, u.lineId]));
+    const updates = validated
+      .filter(
+        (m) =>
+          !m.duplicateSscc &&
+          m.matchedOrderId &&
+          m.matchedMaterialOrderId &&
+          m.matchedItemLp !== undefined &&
+          (m.confidence === "AI_HIGH" || m.confidence === "AI_SUGGESTION"),
+      )
+      .map((m) => ({
+        lineId: lineIdByRow.get(m.rowIndex)!,
+        matchedOrderId: m.matchedOrderId!,
+        matchedMaterialOrderId: m.matchedMaterialOrderId!,
+        matchedItemLp: m.matchedItemLp!,
+        matchConfidence: m.confidence as "AI_HIGH" | "AI_SUGGESTION",
+        ...(m.reason ? { matchReason: m.reason } : {}),
+      }));
+
+    if (updates.length === 0) {
+      return {
+        updated: 0,
+        totalUnmatched: draft.unmatched.length,
+        provider: usedProvider,
+        ...(firstWarning ? { warning: firstWarning } : {}),
+      };
+    }
+
+    const applied = await ctx.runMutation(internal.wmsCsvImport._applyAiMatchesToDraft, {
+      documentId,
+      updates,
+    });
+    return {
+      updated: applied.updated,
+      totalUnmatched: draft.unmatched.length,
+      provider: usedProvider,
+    };
   },
 });

@@ -5,6 +5,8 @@ export type MatchConfidence =
   | "EXACT"
   | "DIMENSION_EXACT"
   | "DIMENSION_TOLERANCE"
+  | "AI_HIGH"
+  | "AI_SUGGESTION"
   | "MANUAL"
   | "UNMATCHED";
 
@@ -697,4 +699,289 @@ export async function revertPzReceiptsFromMaterialOrders(
   }
 
   return { revertedMaterialOrders, revertedItems };
+}
+
+export interface AiCandidateItem {
+  lp: number;
+  description?: string;
+  materialSku?: string;
+  glassPosition?: string;
+  widthMm?: number;
+  heightMm?: number;
+  quantity: number;
+  alreadyPickedUpQty: number;
+  remainingQty: number;
+}
+
+export interface AiCandidateMaterialOrder {
+  materialOrderId: Id<"orderMaterialOrders">;
+  orderId: Id<"orders">;
+  orderNumber: string;
+  customLabel?: string;
+  clientName: string;
+  supplierName: string;
+  materialName: string;
+  materialOrderNumber: string;
+  orderStatus?: string;
+  pickedUp: boolean;
+  items: AiCandidateItem[];
+}
+
+export interface RawAiLineMatchDecision {
+  rowIndex: number;
+  matchedMaterialOrderId: string | null;
+  matchedItemLp: number | null;
+  confidence?: "high" | "medium" | "low";
+  reason?: string;
+}
+
+function tokenizeSearchText(raw?: string | null): string[] {
+  if (!raw) return [];
+  return raw
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 2);
+}
+
+/**
+ * Zbiera i rankinguje nieodebrane zamówienia materiałowe jako kontekst kandydatów dla AI.
+ */
+export async function buildAiMatchCandidatesContext(
+  ctx: QueryCtx | MutationCtx,
+  params: {
+    lines: CsvLineForMatch[];
+    supplierHint?: string;
+    maxOrders?: number;
+  },
+): Promise<{
+  candidates: AiCandidateMaterialOrder[];
+  existingSsccSet: string[];
+}> {
+  const [orders, allMaterialOrders] = await Promise.all([
+    ctx.db.query("orders").collect(),
+    ctx.db.query("orderMaterialOrders").collect(),
+  ]);
+
+  const orderById = new Map<Id<"orders">, Doc<"orders">>(orders.map((o) => [o._id, o]));
+  const normalizedSupplierHint = params.supplierHint?.trim().toLowerCase() || "";
+
+  const csvTokens = new Set<string>();
+  const csvDims = new Set<string>();
+  const csvSsccs = new Set<string>();
+  for (const l of params.lines) {
+    for (const field of [l.productionJob, l.recipientOrderNumber, l.supplierOrderNumber, l.description]) {
+      for (const tok of tokenizeSearchText(field)) csvTokens.add(tok);
+    }
+    if (l.widthMm !== undefined && l.heightMm !== undefined) {
+      csvDims.add(`${Math.round(l.widthMm)}x${Math.round(l.heightMm)}`);
+      csvDims.add(`${Math.round(l.heightMm)}x${Math.round(l.widthMm)}`);
+    }
+    if (l.ssccCode?.trim()) csvSsccs.add(l.ssccCode.trim());
+  }
+
+  const existingReceiptSsccs = new Set<string>();
+  const scored: Array<{ score: number; createdAt: number; candidate: AiCandidateMaterialOrder }> = [];
+
+  for (const mo of allMaterialOrders) {
+    for (const item of mo.items) {
+      for (const r of item.pzReceipts ?? []) {
+        for (const c of r.ssccCodes ?? []) {
+          const norm = c.trim();
+          if (norm) existingReceiptSsccs.add(norm);
+        }
+      }
+    }
+
+    const order = orderById.get(mo.orderId);
+    if (!order || order.archived) continue;
+    if (mo.items.length === 0) continue;
+
+    const candidateItems: AiCandidateItem[] = mo.items.map((it) => {
+      const picked = getEffectivePickedUpQty(it);
+      return {
+        lp: it.lp,
+        ...(it.description ? { description: it.description } : {}),
+        ...(it.materialSku ? { materialSku: it.materialSku } : {}),
+        ...(it.glassPosition ? { glassPosition: it.glassPosition } : {}),
+        ...(it.widthMm !== undefined ? { widthMm: it.widthMm } : {}),
+        ...(it.heightMm !== undefined ? { heightMm: it.heightMm } : {}),
+        quantity: it.quantity,
+        alreadyPickedUpQty: picked,
+        remainingQty: Math.max(0, it.quantity - picked),
+      };
+    });
+
+    const hasRemainingAny = candidateItems.some((it) => it.remainingQty > 0);
+    let score = hasRemainingAny ? 100 : 0;
+    if (mo.orderStatus === "zamowione" || mo.orderStatus === "potwierdzone") score += 40;
+    if (
+      normalizedSupplierHint &&
+      (mo.supplierName.toLowerCase().includes(normalizedSupplierHint) ||
+        normalizedSupplierHint.includes(mo.supplierName.toLowerCase()))
+    ) {
+      score += 80;
+    }
+
+    const orderTokens = new Set([
+      ...tokenizeSearchText(order.orderNumber),
+      ...tokenizeSearchText(order.customLabel),
+      ...tokenizeSearchText(order.clientName),
+      ...tokenizeSearchText(mo.materialName),
+      ...tokenizeSearchText(mo.supplierName),
+    ]);
+    for (const it of candidateItems) {
+      for (const tok of [
+        ...tokenizeSearchText(it.description),
+        ...tokenizeSearchText(it.materialSku),
+        ...tokenizeSearchText(it.glassPosition),
+      ]) {
+        orderTokens.add(tok);
+      }
+      if (it.widthMm !== undefined && it.heightMm !== undefined) {
+        if (csvDims.has(`${Math.round(it.widthMm)}x${Math.round(it.heightMm)}`)) {
+          score += 35;
+        }
+      }
+    }
+    for (const tok of orderTokens) {
+      if (csvTokens.has(tok)) score += 25;
+    }
+
+    scored.push({
+      score,
+      createdAt: order.createdAt,
+      candidate: {
+        materialOrderId: mo._id,
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        ...(order.customLabel ? { customLabel: order.customLabel } : {}),
+        clientName: order.clientName,
+        supplierName: mo.supplierName,
+        materialName: mo.materialName,
+        materialOrderNumber: mo.orderNumber,
+        ...(mo.orderStatus ? { orderStatus: mo.orderStatus } : {}),
+        pickedUp: mo.pickedUp,
+        items: candidateItems.slice(0, 60),
+      },
+    });
+  }
+
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : b.createdAt - a.createdAt));
+  const limit = params.maxOrders ?? 40;
+  const candidates = scored.slice(0, limit).map((s) => s.candidate);
+
+  const existingLotSsccs = new Set<string>();
+  for (const code of csvSsccs) {
+    const lot = await ctx.db
+      .query("wms_lots")
+      .withIndex("by_sscc", (q) => q.eq("ssccCode", code))
+      .first();
+    if (lot) existingLotSsccs.add(code);
+  }
+
+  return {
+    candidates,
+    existingSsccSet: Array.from(new Set([...existingReceiptSsccs, ...existingLotSsccs])),
+  };
+}
+
+/**
+ * Waliduje decyzje zwrócone przez AI względem rzeczywistych kandydatów z bazy (zero halucynowanych ID).
+ */
+export function validateAndBuildAiMatchResult(
+  lines: CsvLineForMatch[],
+  candidates: AiCandidateMaterialOrder[],
+  decisions: RawAiLineMatchDecision[],
+  existingSsccSet: string[],
+): CsvLineMatchResult[] {
+  const byMatOrderId = new Map<string, AiCandidateMaterialOrder>(
+    candidates.map((c) => [String(c.materialOrderId), c]),
+  );
+  const decisionByRow = new Map<number, RawAiLineMatchDecision>(
+    decisions.map((d) => [d.rowIndex, d]),
+  );
+  const knownSsccs = new Set(existingSsccSet);
+  const seenSsccInFile = new Set<string>();
+  const virtualAddedQty = new Map<string, number>();
+
+  return lines.map((line) => {
+    const qty = line.quantityPieces > 0 ? Math.round(line.quantityPieces) : 1;
+    const sscc = line.ssccCode?.trim() || "";
+    const isDuplicateSscc = Boolean(sscc && (knownSsccs.has(sscc) || seenSsccInFile.has(sscc)));
+    if (sscc) seenSsccInFile.add(sscc);
+
+    const dec = decisionByRow.get(line.rowIndex);
+    if (!dec || !dec.matchedMaterialOrderId || dec.matchedItemLp === null || dec.matchedItemLp === undefined) {
+      return {
+        rowIndex: line.rowIndex,
+        confidence: "UNMATCHED" as MatchConfidence,
+        duplicateSscc: isDuplicateSscc,
+        alreadyFullyPickedUp: false,
+        warning: isDuplicateSscc ? `Duplikat KOD SZYBY (${sscc})` : undefined,
+        reason: dec?.reason?.trim() || "AI nie znalazło jednoznacznego dopasowania.",
+      };
+    }
+
+    const cand = byMatOrderId.get(dec.matchedMaterialOrderId);
+    const item = cand?.items.find((it) => it.lp === dec.matchedItemLp);
+    if (!cand || !item) {
+      return {
+        rowIndex: line.rowIndex,
+        confidence: "UNMATCHED" as MatchConfidence,
+        duplicateSscc: isDuplicateSscc,
+        alreadyFullyPickedUp: false,
+        warning: isDuplicateSscc ? `Duplikat KOD SZYBY (${sscc})` : undefined,
+        reason: "Odrzucono odpowiedź AI (nieistniejące ID zamówienia lub pozycji).",
+      };
+    }
+
+    const itemKey = `${cand.materialOrderId}:${item.lp}`;
+    const prevVirtual = virtualAddedQty.get(itemKey) ?? 0;
+    const afterQty = isDuplicateSscc
+      ? item.alreadyPickedUpQty + prevVirtual
+      : item.alreadyPickedUpQty + prevVirtual + qty;
+    if (!isDuplicateSscc) {
+      virtualAddedQty.set(itemKey, prevVirtual + qty);
+    }
+
+    const isAlreadyFull = item.alreadyPickedUpQty >= item.quantity;
+    const warnings: string[] = [];
+    if (isDuplicateSscc) {
+      warnings.push(`Duplikat KOD SZYBY (${sscc}) — nie zostanie zaliczony podwójnie`);
+    }
+    if (isAlreadyFull) {
+      warnings.push(`Pozycja jest już w pełni odebrana (${item.alreadyPickedUpQty}/${item.quantity} szt.)`);
+    } else if (afterQty > item.quantity) {
+      warnings.push(`Nadwyżka odbioru (${afterQty}/${item.quantity} szt.)`);
+    }
+
+    const mappedConfidence: MatchConfidence =
+      dec.confidence === "high" ? "AI_HIGH" : "AI_SUGGESTION";
+
+    return {
+      rowIndex: line.rowIndex,
+      confidence: mappedConfidence,
+      matchedOrderId: cand.orderId,
+      matchedOrderNumber: cand.orderNumber,
+      matchedClientName: cand.clientName,
+      matchedMaterialOrderId: cand.materialOrderId,
+      matchedMaterialOrderNumber: cand.materialOrderNumber,
+      matchedMaterialName: cand.materialName,
+      matchedSupplierName: cand.supplierName,
+      matchedItemLp: item.lp,
+      matchedItemDimensions:
+        item.widthMm && item.heightMm
+          ? `${item.widthMm} × ${item.heightMm} mm`
+          : item.description || `Poz. ${item.lp}`,
+      itemOrderedQty: item.quantity,
+      itemAlreadyPickedUpQty: item.alreadyPickedUpQty,
+      itemAfterPzQty: afterQty,
+      duplicateSscc: isDuplicateSscc,
+      alreadyFullyPickedUp: isAlreadyFull,
+      ...(warnings.length > 0 ? { warning: warnings.join(" · ") } : {}),
+      reason: dec.reason?.trim() || "Dopasowano przez AI na podstawie opisu i kontekstu zamówienia.",
+    };
+  });
 }

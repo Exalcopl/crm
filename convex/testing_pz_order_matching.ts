@@ -1,8 +1,12 @@
 import { internalMutation } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { approveDocument, deleteDocumentCore } from "./_lib/wmsCore";
-import { matchCsvLinesCore } from "./_lib/pzOrderMatcher";
-import { importPzFromCsvCore } from "./wmsCsvImport";
+import {
+  buildAiMatchCandidatesContext,
+  matchCsvLinesCore,
+  validateAndBuildAiMatchResult,
+} from "./_lib/pzOrderMatcher";
+import { importPzFromCsvCore, parseAiPzMatchingDecisions } from "./wmsCsvImport";
 
 /**
  * Automatyczny test weryfikacyjny algorytmu dopasowania CSV PZ <-> zamówienia w zleceniach.
@@ -36,6 +40,7 @@ export const runPzOrderMatchingTest = internalMutation({
     let matOrder2Id: Id<"orderMaterialOrders"> | null = null;
     let pz1Id: Id<"wms_documents"> | null = null;
     let pz2Id: Id<"wms_documents"> | null = null;
+    let pz3Id: Id<"wms_documents"> | null = null;
 
     try {
       // Upewnij się, że istnieje lokalizacja odbiorcza w WMS
@@ -322,19 +327,117 @@ export const runPzOrderMatchingTest = internalMutation({
       assert(mo1AfterRevert?.items[1]?.pickedUpQuantity === 1 && mo1AfterRevert.items[1]?.pickedUp === false, "Po usunięciu PZ 2: LP 2 cofnięte do 1/2 (pickedUp=false)");
       assert(mo1AfterRevert?.pickedUp === false, "Po usunięciu PZ 2: nagłówek zamówienia 1 cofnięty z Odebrano");
 
+      // 7. Warstwa AI: kontekst kandydatów, walidacja decyzji AI, zapis AI_HIGH + matchReason i zatwierdzenie PZ 3
+      const aiCsvBatch = [
+        {
+          rowIndex: 1,
+          recipientOrderNumber: "Nieznany opis klienta bez ST",
+          widthMm: 855,
+          heightMm: 1802,
+          quantityPieces: 1,
+          ssccCode: `SSCC-AI-${now}`,
+          description: "Szyba zespolona do uzupełnienia LP 2",
+        },
+        {
+          rowIndex: 2,
+          recipientOrderNumber: "Brak dopasowania XYZ",
+          quantityPieces: 1,
+          description: "Pozycja z halucynowanym ID",
+        },
+      ];
+
+      const aiCtx = await buildAiMatchCandidatesContext(ctx, {
+        lines: aiCsvBatch,
+        supplierHint: "SGG Lubartów",
+      });
+      assert(
+        aiCtx.candidates.some((c) => c.materialOrderId === matOrder1Id),
+        "buildAiMatchCandidatesContext zwraca otwarte zamówienie matOrder1Id",
+      );
+
+      const rawAiJson = `\`\`\`json
+      [
+        {
+          "rowIndex": 1,
+          "matchedMaterialOrderId": "${String(matOrder1Id)}",
+          "matchedItemLp": 2,
+          "confidence": "high",
+          "reason": "Pasujący dostawca i wymiary 855x1802 z brakującą 1 szt."
+        },
+        {
+          "rowIndex": 2,
+          "matchedMaterialOrderId": "fake_nonexistent_id",
+          "matchedItemLp": 99,
+          "confidence": "high",
+          "reason": "Halucynacja"
+        }
+      ]
+      \`\`\``;
+      const parsedDecisions = parseAiPzMatchingDecisions(rawAiJson);
+      assert(parsedDecisions.length === 2, "parseAiPzMatchingDecisions parsuje JSON z blokiem markdown");
+
+      const validatedAi = validateAndBuildAiMatchResult(
+        aiCsvBatch,
+        aiCtx.candidates,
+        parsedDecisions,
+        aiCtx.existingSsccSet,
+      );
+      assert(
+        validatedAi[0]?.confidence === "AI_HIGH" &&
+          validatedAi[0]?.matchedMaterialOrderId === matOrder1Id &&
+          validatedAi[0]?.matchedItemLp === 2 &&
+          Boolean(validatedAi[0]?.reason),
+        "validateAndBuildAiMatchResult mapuje poprawne wskazanie AI na AI_HIGH z uzasadnieniem",
+      );
+      assert(
+        validatedAi[1]?.confidence === "UNMATCHED" && validatedAi[1]?.matchedMaterialOrderId === undefined,
+        "validateAndBuildAiMatchResult odrzuca halucynowane ID zamówienia",
+      );
+
+      const pz3Created = await importPzFromCsvCore(ctx, userId, {
+        supplier: "SGG Lubartów",
+        defaultToLocationId: targetLocId,
+        lines: [
+          {
+            quantityPieces: 1,
+            widthMm: 855,
+            heightMm: 1802,
+            ssccCode: `SSCC-AI-${now}`,
+            matchedOrderId: validatedAi[0]?.matchedOrderId,
+            matchedMaterialOrderId: validatedAi[0]?.matchedMaterialOrderId,
+            matchedItemLp: validatedAi[0]?.matchedItemLp,
+            matchConfidence: validatedAi[0]?.confidence,
+            matchReason: validatedAi[0]?.reason,
+          },
+        ],
+      });
+      pz3Id = pz3Created.documentId;
+
+      const pz3Lines = await ctx.db
+        .query("wms_document_lines")
+        .withIndex("by_document", (q) => q.eq("documentId", pz3Id!))
+        .collect();
+      assert(
+        pz3Lines[0]?.matchConfidence === "AI_HIGH" && Boolean(pz3Lines[0]?.matchReason),
+        "Linia w bazie zapisuje matchConfidence=AI_HIGH i matchReason",
+      );
+
+      await approveDocument(ctx, userId, pz3Id);
+      const mo1AfterAiPz = await ctx.db.get(matOrder1Id);
+      assert(
+        mo1AfterAiPz?.items[1]?.pickedUpQuantity === 2 &&
+          mo1AfterAiPz.items[1]?.pickedUp === true &&
+          mo1AfterAiPz.pickedUp === true,
+        "Zatwierdzenie PZ z dopasowaniem AI_HIGH poprawnie aktualizuje odbiór w zleceniu",
+      );
+
       return { ok: true, checks };
     } finally {
       // Sprzątanie dokumentów PZ (wraz z partiami i ruchami)
-      if (pz2Id) {
+      for (const pzDocId of [pz3Id, pz2Id, pz1Id]) {
+        if (!pzDocId) continue;
         try {
-          await deleteDocumentCore(ctx, pz2Id);
-        } catch {
-          // ignore
-        }
-      }
-      if (pz1Id) {
-        try {
-          await deleteDocumentCore(ctx, pz1Id);
+          await deleteDocumentCore(ctx, pzDocId);
         } catch {
           // ignore
         }

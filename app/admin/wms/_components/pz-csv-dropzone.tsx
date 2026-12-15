@@ -1,10 +1,18 @@
 "use client";
 
-import { useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { Upload, Sparkles, FileUp, AlertTriangle, CheckCircle2, X } from "lucide-react";
+import {
+  Upload,
+  Sparkles,
+  FileUp,
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  X,
+} from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { SupplierCombobox } from "@/components/ui/supplier-combobox";
@@ -46,6 +54,7 @@ export function PzCsvDropzone({
   const defaultGlassMaterial = useQuery(api.wmsCsvImport.resolveDefaultGlassMaterial, {});
 
   const analyzeCsvWithAi = useAction(api.wmsCsvImport.analyzeCsvWithAi);
+  const matchUnmatchedLinesWithAi = useAction(api.wmsCsvImport.matchUnmatchedLinesWithAi);
   const saveImportProfile = useMutation(api.wmsCsvImport.saveImportProfile);
   const importPzFromCsv = useMutation(api.wmsCsvImport.importPzFromCsv);
 
@@ -54,6 +63,7 @@ export function PzCsvDropzone({
   const [schema, setSchema] = useState<CsvMappingSchema | null>(null);
   const [schemaSource, setSchemaSource] = useState<"preset" | "profile" | "ai" | "heuristic">("preset");
   const [aiBusy, setAiBusy] = useState(false);
+  const [aiMatchBusy, setAiMatchBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
 
   // Pola edytowalne w podglądzie
@@ -62,6 +72,10 @@ export function PzCsvDropzone({
   const [materialId, setMaterialId] = useState<string>("__AUTO__");
   const [toLocationId, setToLocationId] = useState<string>("");
   const [saveProfile, setSaveProfile] = useState(true);
+  const [aiMatchOverrides, setAiMatchOverrides] = useState<
+    Record<number, NonNullable<typeof matchData>["matches"][number]>
+  >({});
+  const lastAutoAiKeyRef = useRef<string>("");
   const [manualMatchOverrides, setManualMatchOverrides] = useState<
     Record<
       number,
@@ -121,6 +135,100 @@ export function PzCsvDropzone({
     return map;
   }, [matchData]);
 
+  const getAutoMatch = useCallback(
+    (rowIndex: number) => {
+      const ruleMatch = matchByRow.get(rowIndex);
+      if (
+        ruleMatch &&
+        ruleMatch.matchedMaterialOrderId &&
+        ruleMatch.matchedItemLp !== undefined
+      ) {
+        return ruleMatch;
+      }
+      return aiMatchOverrides[rowIndex] ?? ruleMatch;
+    },
+    [matchByRow, aiMatchOverrides],
+  );
+
+  const handleRunAiMatch = useCallback(
+    async (silent = false) => {
+      if (matchQueryLines.length === 0 || !matchData) return;
+      const unmatched = matchQueryLines.filter((l) => {
+        const ov = manualMatchOverrides[l.rowIndex];
+        if (ov && ("materialOrderId" in ov || "clear" in ov)) return false;
+        const rule = matchByRow.get(l.rowIndex);
+        if (!rule || rule.duplicateSscc) return false;
+        return !rule.matchedMaterialOrderId || rule.matchedItemLp === undefined;
+      });
+      if (unmatched.length === 0) {
+        if (!silent) toast.info("Wszystkie pozycje mają już przypisane powiązanie.");
+        return;
+      }
+
+      setAiMatchBusy(true);
+      try {
+        const res = await matchUnmatchedLinesWithAi({
+          supplierHint: supplier.trim() || activeSchema?.suggestedSupplier || undefined,
+          lines: unmatched,
+        });
+        if (res.matches.length > 0) {
+          setAiMatchOverrides((prev) => {
+            const next = { ...prev };
+            for (const m of res.matches) {
+              next[m.rowIndex] = m;
+            }
+            return next;
+          });
+        }
+        if (res.matchedCount > 0) {
+          toast.success(`AI dopasowało ${res.matchedCount} z ${unmatched.length} nierozpoznanych pozycji`);
+        } else if (!silent) {
+          toast.info(res.warning || "AI nie znalazło jednoznacznych powiązań dla pozostałych pozycji.");
+        }
+      } catch (e) {
+        if (!silent) toast.error(errMsg(e));
+      } finally {
+        setAiMatchBusy(false);
+      }
+    },
+    [
+      matchQueryLines,
+      matchData,
+      manualMatchOverrides,
+      matchByRow,
+      matchUnmatchedLinesWithAi,
+      supplier,
+      activeSchema,
+    ],
+  );
+
+  useEffect(() => {
+    if (!rawCsv || !matchData || aiMatchBusy) return;
+    const unmatchedRows = matchData.matches
+      .filter(
+        (m) =>
+          m.confidence === "UNMATCHED" &&
+          !m.duplicateSscc &&
+          !manualMatchOverrides[m.rowIndex] &&
+          !aiMatchOverrides[m.rowIndex],
+      )
+      .map((m) => m.rowIndex);
+    if (unmatchedRows.length === 0) return;
+
+    const autoKey = `${rawCsv.fileName}:${schemaSource}:${unmatchedRows.join(",")}`;
+    if (lastAutoAiKeyRef.current === autoKey) return;
+    lastAutoAiKeyRef.current = autoKey;
+    void handleRunAiMatch(true);
+  }, [
+    rawCsv,
+    matchData,
+    aiMatchBusy,
+    schemaSource,
+    manualMatchOverrides,
+    aiMatchOverrides,
+    handleRunAiMatch,
+  ]);
+
   const effectiveSummary = useMemo(() => {
     if (!parsed) return null;
     let matched = 0;
@@ -129,7 +237,7 @@ export function PzCsvDropzone({
     let dupSscc = 0;
     const orderIds = new Set<string>();
     for (const line of parsed.lines) {
-      const auto = matchByRow.get(line.rowIndex);
+      const auto = getAutoMatch(line.rowIndex);
       const ov = manualMatchOverrides[line.rowIndex];
       if (auto?.duplicateSscc) dupSscc++;
       if (ov && "clear" in ov) {
@@ -147,7 +255,7 @@ export function PzCsvDropzone({
       }
     }
     return { matched, unmatched, warnings, dupSscc, ordersCount: orderIds.size };
-  }, [parsed, matchByRow, manualMatchOverrides]);
+  }, [parsed, getAutoMatch, manualMatchOverrides]);
 
   const ssccList = useMemo(
     () => (parsed ? parsed.lines.map((l) => l.ssccCode).filter(Boolean) as string[] : []),
@@ -194,6 +302,8 @@ export function PzCsvDropzone({
       setMaterialId(defaultGlassMaterial?._id ?? "__AUTO__");
       setToLocationId("");
       setManualMatchOverrides({});
+      setAiMatchOverrides({});
+      lastAutoAiKeyRef.current = "";
 
       const preset = matchPresetSchema(raw.headers);
       if (preset) {
@@ -263,6 +373,9 @@ export function PzCsvDropzone({
   function closeModal() {
     setRawCsv(null);
     setSchema(null);
+    setAiMatchOverrides({});
+    setManualMatchOverrides({});
+    lastAutoAiKeyRef.current = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -313,7 +426,7 @@ export function PzCsvDropzone({
           ? (toLocationId as Id<"wms_locations">)
           : undefined,
         lines: parsed.lines.map((l) => {
-          const auto = matchByRow.get(l.rowIndex);
+          const auto = getAutoMatch(l.rowIndex);
           const ov = manualMatchOverrides[l.rowIndex];
           let matchedOrderId: Id<"orders"> | undefined;
           let matchedMaterialOrderId: Id<"orderMaterialOrders"> | undefined;
@@ -322,8 +435,11 @@ export function PzCsvDropzone({
             | "EXACT"
             | "DIMENSION_EXACT"
             | "DIMENSION_TOLERANCE"
+            | "AI_HIGH"
+            | "AI_SUGGESTION"
             | "MANUAL"
             | "UNMATCHED" = "UNMATCHED";
+          let matchReason: string | undefined;
 
           if (ov && "clear" in ov) {
             matchConfidence = "UNMATCHED";
@@ -342,6 +458,9 @@ export function PzCsvDropzone({
             matchedMaterialOrderId = auto.matchedMaterialOrderId;
             matchedItemLp = auto.matchedItemLp;
             matchConfidence = auto.confidence;
+            if (auto.confidence === "AI_HIGH" || auto.confidence === "AI_SUGGESTION") {
+              matchReason = auto.reason;
+            }
           }
 
           return {
@@ -366,6 +485,7 @@ export function PzCsvDropzone({
             matchedMaterialOrderId,
             matchedItemLp,
             matchConfidence,
+            matchReason,
           };
         }),
       });
@@ -719,9 +839,41 @@ export function PzCsvDropzone({
                           </span>
                         )}
                       </div>
-                      <span style={{ fontSize: 11, color: C.muted }}>
-                        Status „Odebrano” zaktualizuje się automatycznie po zatwierdzeniu PZ.
-                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        {(effectiveSummary.unmatched > 0 || aiMatchBusy) && (
+                          <button
+                            type="button"
+                            disabled={aiMatchBusy}
+                            onClick={() => void handleRunAiMatch(false)}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 5,
+                              padding: "4px 10px",
+                              borderRadius: 6,
+                              border: "1px solid rgba(139, 92, 246, 0.45)",
+                              background: "rgba(139, 92, 246, 0.14)",
+                              color: "#ddd6fe",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: aiMatchBusy ? "wait" : "pointer",
+                              opacity: aiMatchBusy ? 0.75 : 1,
+                            }}
+                          >
+                            {aiMatchBusy ? (
+                              <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} />
+                            ) : (
+                              <Sparkles size={12} />
+                            )}
+                            {aiMatchBusy
+                              ? "AI dopasowuje pozycje…"
+                              : "Dopasuj nierozpoznane przez AI"}
+                          </button>
+                        )}
+                        <span style={{ fontSize: 11, color: C.muted }}>
+                          Status „Odebrano” zaktualizuje się automatycznie po zatwierdzeniu PZ.
+                        </span>
+                      </div>
                     </div>
                   )}
 
@@ -748,7 +900,7 @@ export function PzCsvDropzone({
                       </thead>
                       <tbody>
                         {parsed.lines.map((line) => {
-                          const auto = matchByRow.get(line.rowIndex);
+                          const auto = getAutoMatch(line.rowIndex);
                           const ov = manualMatchOverrides[line.rowIndex];
                           const selectedValue =
                             ov && "clear" in ov
@@ -783,6 +935,10 @@ export function PzCsvDropzone({
                                 return { label: "Wymiar", color: "#38bdf8", bg: "rgba(56,189,248,0.14)" };
                               case "DIMENSION_TOLERANCE":
                                 return { label: "±1 mm", color: "#f59e0b", bg: "rgba(245,158,11,0.14)" };
+                              case "AI_HIGH":
+                                return { label: "AI (pewne)", color: "#c4b5fd", bg: "rgba(139,92,246,0.2)" };
+                              case "AI_SUGGESTION":
+                                return { label: "AI (sprawdź)", color: "#fbbf24", bg: "rgba(245,158,11,0.16)" };
                               case "MANUAL":
                                 return { label: "Ręczne", color: "#a78bfa", bg: "rgba(167,139,250,0.14)" };
                               default:
@@ -885,6 +1041,24 @@ export function PzCsvDropzone({
                                       ⚠ {auto.warning}
                                     </div>
                                   )}
+                                  {!(ov && ("materialOrderId" in ov || "clear" in ov)) &&
+                                    auto?.reason &&
+                                    (effectiveConfidence === "AI_HIGH" ||
+                                      effectiveConfidence === "AI_SUGGESTION" ||
+                                      effectiveConfidence === "UNMATCHED") && (
+                                      <div
+                                        style={{
+                                          fontSize: 10.5,
+                                          color:
+                                            effectiveConfidence === "UNMATCHED"
+                                              ? C.muted
+                                              : "#c4b5fd",
+                                        }}
+                                      >
+                                        {effectiveConfidence !== "UNMATCHED" ? "AI: " : ""}
+                                        {auto.reason}
+                                      </div>
+                                    )}
                                 </div>
                               </td>
                             </tr>
