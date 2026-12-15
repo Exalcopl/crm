@@ -1201,7 +1201,12 @@ export function OrdersMaterialDashboardCard() {
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                title="Ustaw lub zmień przewidywaną datę odbioru"
+                                title={
+                                  mo.expectedPickupDateSource === "supplier_email"
+                                    ? mo.expectedPickupDateNote ||
+                                      "Data wskazana przez dostawcę w odpowiedzi e-mail (kliknij, aby edytować)"
+                                    : "Ustaw lub zmień przewidywaną datę odbioru"
+                                }
                                 onClick={() =>
                                   isEditingDate
                                     ? setEditingDateForId(null)
@@ -1230,11 +1235,27 @@ export function OrdersMaterialDashboardCard() {
                               >
                                 <Calendar size={12} style={{ opacity: 0.8 }} />
                                 {mo.expectedPickupDate ? (
-                                  <span>
-                                    {formatFullDatePl(mo.expectedPickupDate)}
-                                    {dateTone.shortRelative
-                                      ? ` · ${dateTone.shortRelative}`
-                                      : ""}
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                                    <span>
+                                      {formatFullDatePl(mo.expectedPickupDate)}
+                                      {dateTone.shortRelative
+                                        ? ` · ${dateTone.shortRelative}`
+                                        : ""}
+                                    </span>
+                                    {mo.expectedPickupDateSource === "supplier_email" && (
+                                      <span
+                                        style={{
+                                          padding: "0 5px",
+                                          borderRadius: 4,
+                                          background: "rgba(167, 139, 250, 0.18)",
+                                          color: "#c4b5fd",
+                                          fontSize: 10,
+                                          fontWeight: 600,
+                                        }}
+                                      >
+                                        od dostawcy
+                                      </span>
+                                    )}
                                   </span>
                                 ) : (
                                   <span>Data odbioru</span>

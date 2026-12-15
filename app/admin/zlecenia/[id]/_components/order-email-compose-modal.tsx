@@ -411,7 +411,6 @@ function ComposeModalBody({
                 <thead>
                   <tr style={{ color: "#6e7681", borderBottom: "1px solid #21262d" }}>
                     <th style={{ padding: "6px 8px", textAlign: "center", width: 34 }}>Lp</th>
-                    <th style={{ padding: "6px 8px", textAlign: "left" }}>SKU</th>
                     <th style={{ padding: "6px 8px", textAlign: "left" }}>Pozycja</th>
                     <th style={{ padding: "6px 8px", textAlign: "right" }}>Ilość</th>
                     <th style={{ padding: "6px 8px", textAlign: "left" }}>J.m.</th>
@@ -425,9 +424,6 @@ function ComposeModalBody({
                     <tr key={it.lp} style={{ borderBottom: "1px solid #161b22", color: "#c9d1d9" }}>
                       <td style={{ padding: "5px 8px", textAlign: "center", color: "#6e7681" }}>
                         {it.lp}
-                      </td>
-                      <td style={{ padding: "5px 8px", fontFamily: "var(--mono)", color: "#7dd3fc" }}>
-                        {it.sku || "—"}
                       </td>
                       <td style={{ padding: "5px 8px" }}>
                         {it.description}

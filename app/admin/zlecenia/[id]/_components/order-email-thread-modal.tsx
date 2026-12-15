@@ -449,6 +449,59 @@ export function OrderEmailThreadModal({
                       </span>
                     </div>
 
+                    {em.aiExtraction && (
+                      <div
+                        style={{
+                          marginBottom: 8,
+                          padding: "6px 10px",
+                          borderRadius: 6,
+                          background: "rgba(139, 92, 246, 0.1)",
+                          border: "1px solid rgba(167, 139, 250, 0.3)",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          fontSize: 11.5,
+                          color: "#ddd6fe",
+                        }}
+                      >
+                        <span
+                          style={{
+                            padding: "1px 6px",
+                            borderRadius: 4,
+                            background: em.aiExtraction.confirmed
+                              ? "rgba(16, 185, 129, 0.2)"
+                              : "rgba(255, 255, 255, 0.08)",
+                            color: em.aiExtraction.confirmed ? "#6ee7b7" : "#c9d1d9",
+                            fontWeight: 700,
+                            fontSize: 10.5,
+                          }}
+                        >
+                          {em.aiExtraction.confirmed
+                            ? "AI: Potwierdzono zamówienie"
+                            : "AI: Bez potwierdzenia"}
+                        </span>
+                        {em.aiExtraction.pickupDate && (
+                          <span
+                            style={{
+                              padding: "1px 6px",
+                              borderRadius: 4,
+                              background: "rgba(167, 139, 250, 0.2)",
+                              color: "#e9d5ff",
+                              fontFamily: "var(--mono)",
+                              fontWeight: 600,
+                              fontSize: 10.5,
+                            }}
+                          >
+                            Data odbioru: {em.aiExtraction.pickupDate}
+                          </span>
+                        )}
+                        {em.aiExtraction.summary && (
+                          <span style={{ color: "#c4b5fd" }}>{em.aiExtraction.summary}</span>
+                        )}
+                      </div>
+                    )}
+
                     {isFailed && em.errorMessage && (
                       <div
                         style={{

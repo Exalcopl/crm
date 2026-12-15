@@ -1385,6 +1385,10 @@ export default defineSchema({
     materialVariant: v.optional(v.string()),
     thicknessLabel: v.optional(v.string()),
     expectedPickupDate: v.optional(v.string()), // YYYY-MM-DD — przewidywana data odbioru
+    expectedPickupDateSource: v.optional(
+      v.union(v.literal("manual"), v.literal("supplier_email"))
+    ),
+    expectedPickupDateNote: v.optional(v.string()),
     orderStatus: v.optional(
       v.union(
         v.literal("oczekuje"),
@@ -1478,6 +1482,16 @@ export default defineSchema({
           storageId: v.optional(v.id("_storage")),
         })
       )
+    ),
+    aiExtraction: v.optional(
+      v.object({
+        confirmed: v.boolean(),
+        pickupDate: v.optional(v.string()),
+        confidence: v.optional(v.string()),
+        summary: v.optional(v.string()),
+        provider: v.optional(v.string()),
+        analyzedAt: v.number(),
+      })
     ),
     sentAt: v.number(),
     createdAt: v.number(),

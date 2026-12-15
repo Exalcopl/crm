@@ -6,8 +6,25 @@ import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
 import { simpleParser, type ParsedMail } from "mailparser";
 import { action, internalAction, type ActionCtx } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+
+const SUPPLIER_REPLY_SYSTEM_PROMPT = `Jesteś asystentem systemu CRM firmy Exalco analizującym przychodzące odpowiedzi e-mail od dostawców na złożone zamówienia materiałów.
+Twoim zadaniem jest dokładne odczytanie z wiadomości dostawcy dwóch informacji i zwrócenie WYŁĄCZNIE poprawnego obiektu JSON (bez markdown, bez komentarzy):
+{
+  "confirmed": boolean,
+  "pickupDate": "YYYY-MM-DD" | null,
+  "confidence": "high" | "medium" | "low",
+  "summary": string
+}
+
+Zasady interpretacji:
+1. "confirmed": ustaw true WYŁĄCZNIE wtedy, gdy z odpowiedzi dostawcy jasno wynika potwierdzenie przyjęcia zamówienia do realizacji, akceptacja zamówienia, potwierdzenie wysyłki lub gotowości (np. "Potwierdzamy zamówienie", "Przyjęte do realizacji", "OK, realizujemy", "Towar będzie gotowy...").
+   Ustaw false, jeśli wiadomość to: automatyczna odpowiedź (autoresponder / urlop), prośba o doprecyzowanie lub brakujące dane, odmowa / anulowanie, albo wiadomość nie zawiera potwierdzenia przyjęcia zamówienia.
+2. "pickupDate": jeśli dostawca wskazał planowaną datę odbioru, dostawy, wysyłki lub gotowości towaru (np. "14.01.2027", "14 stycznia", "w przyszły czwartek", "za tydzień"), przelicz ją na format "YYYY-MM-DD" względem podanej w wiadomości daty referencyjnej. Jeśli nie wskazano żadnego konkretnego terminu, zwróć null.
+   Uwaga: ignoruj datę pierwotnego zamówienia lub stare daty z cytowanej historii poprzednich wiadomości poniżej linii odpowiedzi, chyba że dostawca wyraźnie wskazuje ten termin jako datę odbioru/dostawy.
+3. "confidence": "high" gdy potwierdzenie i/lub data są jednoznaczne, "medium" przy sformułowaniach pośrednich, "low" przy niejasności.
+4. "summary": krótkie, zwięzłe podsumowanie odpowiedzi dostawcy po polsku (maks. 140 znaków).`;
 
 function getMailConfig() {
   const host = process.env.ORDER_MAIL_HOST || "s66.cyber-folks.pl";
@@ -46,7 +63,6 @@ function buildOrderEmailContent(params: {
   orderNumber: string;
   customLabel?: string;
   materialName: string;
-  expectedPickupDate?: string;
   threadToken: string;
   includeItemsTable: boolean;
   includePrices: boolean;
@@ -77,7 +93,6 @@ function buildOrderEmailContent(params: {
         it.description ||
         it.glassPosition ||
         (it.widthMm && it.heightMm ? `${it.widthMm} × ${it.heightMm} mm` : "Pozycja");
-      const skuPart = it.materialSku ? `[${it.materialSku}] ` : "";
       const dimsPart =
         it.widthMm && it.heightMm && it.description
           ? ` (${it.widthMm} × ${it.heightMm} mm)`
@@ -85,15 +100,12 @@ function buildOrderEmailContent(params: {
       const pricePart = params.includePrices
         ? ` | cena jedn.: ${it.pricePerUnit !== undefined ? formatNum(it.pricePerUnit) : "—"} zł | razem: ${formatNum(it.priceTotal)} zł`
         : "";
-      return `${it.lp}. ${skuPart}${desc}${dimsPart} — ${it.quantity} ${it.unit || "szt."}${pricePart}`;
+      return `${it.lp}. ${desc}${dimsPart} — ${it.quantity} ${it.unit || "szt."}${pricePart}`;
     });
 
     textItemsBlock =
       `\n\n--- Pozycje zamówienia (${params.materialName}) ---\n` +
-      textLines.join("\n") +
-      (params.expectedPickupDate
-        ? `\n\nOczekiwana data odbioru / dostawy: ${params.expectedPickupDate}`
-        : "");
+      textLines.join("\n");
 
     const rowsHtml = params.items
       .map((it) => {
@@ -108,7 +120,6 @@ function buildOrderEmailContent(params: {
         return `
           <tr>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;color:#475569;">${it.lp}</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-family:monospace;color:#0f172a;">${it.materialSku ? escapeHtml(it.materialSku) : "—"}</td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:500;">${escapeHtml(desc)}${dims}</td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;color:#0f172a;">${it.quantity}</td>
             <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#475569;">${escapeHtml(it.unit || "szt.")}</td>
@@ -128,16 +139,10 @@ function buildOrderEmailContent(params: {
         <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:8px;">
           Zestawienie pozycji · Zlecenie ${escapeHtml(orderLabel)} (${escapeHtml(params.materialName)})
         </div>
-        ${
-          params.expectedPickupDate
-            ? `<div style="font-size:12px;color:#334155;margin-bottom:10px;">Oczekiwana data odbioru / dostawy: <strong>${escapeHtml(params.expectedPickupDate)}</strong></div>`
-            : ""
-        }
         <table style="width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;border-radius:6px;">
           <thead>
             <tr style="background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;">
               <th style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;">Lp</th>
-              <th style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;">SKU</th>
               <th style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;">Pozycja / Opis</th>
               <th style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;">Ilość</th>
               <th style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left;">J.m.</th>
@@ -230,7 +235,6 @@ export const sendOrderEmail = action({
       orderNumber: ctxData.order.orderNumber,
       customLabel: ctxData.order.customLabel,
       materialName: ctxData.matOrder.materialName,
-      expectedPickupDate: ctxData.matOrder.expectedPickupDate,
       threadToken: ctxData.threadToken,
       includeItemsTable: args.includeItemsTable ?? true,
       includePrices: args.includePrices ?? false,
@@ -341,6 +345,120 @@ export const sendOrderEmail = action({
     }
   },
 });
+
+function parseAiJsonResponse(raw: string): {
+  confirmed: boolean;
+  pickupDate: string | null;
+  confidence: string;
+  summary: string;
+} | null {
+  const cleaned = raw
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(cleaned.slice(start, end + 1)) as Record<string, unknown>;
+    const confirmed = parsed.confirmed === true;
+    const rawDate =
+      typeof parsed.pickupDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.pickupDate.trim())
+        ? parsed.pickupDate.trim()
+        : null;
+    const confidence =
+      parsed.confidence === "high" || parsed.confidence === "medium" || parsed.confidence === "low"
+        ? parsed.confidence
+        : "medium";
+    const summary =
+      typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 140) : "";
+    return { confirmed, pickupDate: rawDate, confidence, summary };
+  } catch {
+    return null;
+  }
+}
+
+async function analyzeSupplierReplyWithAi(
+  ctx: ActionCtx,
+  params: { from: string; subject: string; textBody: string; sentAt: number }
+): Promise<{
+  confirmed: boolean;
+  pickupDate: string | null;
+  confidence: string;
+  summary: string;
+  provider: string;
+} | null> {
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!anthropicKey && !geminiKey) return null;
+
+  const preferred = await ctx.runQuery(api.systemSettings.getOcrProvider, {});
+  const useGemini = (preferred === "gemini" && Boolean(geminiKey)) || (!anthropicKey && Boolean(geminiKey));
+
+  const refDate = new Date(params.sentAt).toISOString().split("T")[0];
+  const userMessage = `Data referencyjna wiadomości: ${refDate}\nNadawca: ${params.from}\nTemat: ${params.subject}\n\nTreść odpowiedzi dostawcy:\n${params.textBody.slice(0, 6000)}`;
+
+  try {
+    if (useGemini && geminiKey) {
+      for (const gModel of ["gemini-2.0-flash", "gemini-1.5-flash"]) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SUPPLIER_REPLY_SYSTEM_PROMPT }] },
+              contents: [{ parts: [{ text: userMessage }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0,
+                maxOutputTokens: 512,
+              },
+            }),
+          }
+        );
+        if (!res.ok) continue;
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const parsed = parseAiJsonResponse(rawText);
+        if (parsed) return { ...parsed, provider: `gemini:${gModel}` };
+      }
+    }
+
+    if (anthropicKey) {
+      for (const aModel of ["claude-haiku-4-5-20251001", "claude-sonnet-4-5-20250929"]) {
+        const res = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": anthropicKey,
+            "anthropic-version": "2023-06-01",
+          },
+          body: JSON.stringify({
+            model: aModel,
+            max_tokens: 512,
+            temperature: 0,
+            system: SUPPLIER_REPLY_SYSTEM_PROMPT,
+            messages: [{ role: "user", content: userMessage }],
+          }),
+        });
+        if (!res.ok) continue;
+        const json = (await res.json()) as {
+          content?: Array<{ type?: string; text?: string }>;
+        };
+        const rawText = json.content?.find((c) => c.type === "text")?.text ?? "";
+        const parsed = parseAiJsonResponse(rawText);
+        if (parsed) return { ...parsed, provider: `anthropic:${aModel}` };
+      }
+    }
+  } catch (err) {
+    console.warn("[orderEmails] Błąd analizy AI odpowiedzi dostawcy:", err);
+  }
+
+  return null;
+}
 
 function formatAddressList(
   addrObj: ParsedMail["from"] | ParsedMail["to"]
@@ -468,6 +586,10 @@ async function runImapSyncCore(ctx: ActionCtx): Promise<{
               ? parsed.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
               : "");
 
+          const sentAt = parsed.date ? parsed.date.getTime() : Date.now();
+          const finalSubject = parsed.subject?.trim() || "(Bez tematu)";
+          const finalTextBody = textBody || "(Pusta wiadomość)";
+
           const res = await ctx.runMutation(internal.orderEmailsDb._ingestInboundEmail, {
             messageId,
             inReplyTo,
@@ -475,15 +597,33 @@ async function runImapSyncCore(ctx: ActionCtx): Promise<{
             imapUid: msg.uid,
             from: fromEmail,
             to: toList.length > 0 ? toList : [cfg.user],
-            subject: parsed.subject?.trim() || "(Bez tematu)",
-            textBody: textBody || "(Pusta wiadomość)",
+            subject: finalSubject,
+            textBody: finalTextBody,
             htmlBody: typeof parsed.html === "string" ? parsed.html : undefined,
-            sentAt: parsed.date ? parsed.date.getTime() : Date.now(),
+            sentAt,
             attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
           });
 
           if (res.matched && !res.duplicate) {
             matched += 1;
+            if (res.emailId) {
+              const aiResult = await analyzeSupplierReplyWithAi(ctx, {
+                from: fromEmail,
+                subject: finalSubject,
+                textBody: finalTextBody,
+                sentAt,
+              });
+              if (aiResult) {
+                await ctx.runMutation(internal.orderEmailsDb._applyAiAnalysisToInboundEmail, {
+                  emailId: res.emailId,
+                  confirmed: aiResult.confirmed,
+                  pickupDate: aiResult.pickupDate,
+                  confidence: aiResult.confidence,
+                  summary: aiResult.summary,
+                  provider: aiResult.provider,
+                });
+              }
+            }
           } else {
             // Jeśli wiadomość nie pasowała do żadnego zamówienia, usuń wrzucone załączniki
             if (!res.matched) {

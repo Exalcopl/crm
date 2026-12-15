@@ -9,6 +9,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { computeMaterialOrderReceiptSummary } from "./orderMaterialOrders";
 
 const IMAP_SYNC_KEY = "order_mail_imap_state";
 
@@ -133,15 +134,12 @@ export const getComposePreview = query({
 
     const defaultSubject = `Zamówienie ${orderTag} – ${matOrder.materialName} [${threadToken}]`;
 
-    const pickupLine = matOrder.expectedPickupDate
-      ? `\nOczekiwana data odbioru / dostawy: ${matOrder.expectedPickupDate}`
-      : "";
-
     const defaultNote =
       `Dzień dobry,\n\n` +
-      `przesyłamy zamówienie materiałów do zlecenia ${orderTag} (${matOrder.materialName}).` +
-      pickupLine +
-      `\n\nProsimy o potwierdzenie przyjęcia zamówienia oraz terminu realizacji w odpowiedzi na tę wiadomość.`;
+      `przesyłamy zamówienie materiałów do zlecenia ${orderTag} (${matOrder.materialName}).\n\n` +
+      `Prosimy o odpowiedź bezpośrednio w tym wątku e-mail z:\n` +
+      `1. Potwierdzeniem przyjęcia zamówienia do realizacji,\n` +
+      `2. Wskazaniem planowanej daty odbioru / dostawy.`;
 
     return {
       materialOrderId,
@@ -591,6 +589,115 @@ export const _getImapSyncState = internalQuery({
       .withIndex("by_key", (q) => q.eq("key", IMAP_SYNC_KEY))
       .first();
     return (row?.value as { lastUid: number; uidValidity: number; lastSyncedAt: number } | undefined) ?? null;
+  },
+});
+
+export async function applyAiExtractionCore(
+  ctx: MutationCtx,
+  args: {
+    emailId: Id<"materialOrderEmails">;
+    confirmed: boolean;
+    pickupDate?: string | null;
+    confidence?: string;
+    summary?: string;
+    provider?: string;
+  }
+): Promise<{
+  statusUpdated: boolean;
+  dateUpdated: boolean;
+  newStatus?: string;
+  newPickupDate?: string;
+}> {
+  const email = await ctx.db.get(args.emailId);
+  if (!email) throw new Error("Wiadomość nie istnieje.");
+
+  const matOrder = await ctx.db.get(email.materialOrderId);
+  if (!matOrder) throw new Error("Zamówienie nie istnieje.");
+
+  const rawDate = args.pickupDate?.trim() || undefined;
+  const validPickupDate =
+    rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
+
+  const now = Date.now();
+  await ctx.db.patch(args.emailId, {
+    aiExtraction: {
+      confirmed: args.confirmed,
+      ...(validPickupDate ? { pickupDate: validPickupDate } : {}),
+      ...(args.confidence ? { confidence: args.confidence } : {}),
+      ...(args.summary ? { summary: args.summary } : {}),
+      ...(args.provider ? { provider: args.provider } : {}),
+      analyzedAt: now,
+    },
+  });
+
+  const receipt = computeMaterialOrderReceiptSummary(matOrder);
+  const patch: Record<string, unknown> = {};
+  let dateUpdated = false;
+  let statusUpdated = false;
+
+  if (validPickupDate) {
+    const sentDateStr = new Date(email.sentAt).toLocaleDateString("pl-PL", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+    patch.expectedPickupDate = validPickupDate;
+    patch.expectedPickupDateSource = "supplier_email";
+    patch.expectedPickupDateNote = `Wskazana przez dostawcę (${email.from}) w odpowiedzi z ${sentDateStr}`;
+    dateUpdated = true;
+  }
+
+  if (
+    args.confirmed &&
+    !matOrder.pickedUp &&
+    receipt.pickupStatus !== "odebrane" &&
+    receipt.pickupStatus !== "czesciowo" &&
+    matOrder.orderStatus !== "potwierdzone"
+  ) {
+    patch.orderStatus = "potwierdzone";
+    statusUpdated = true;
+  }
+
+  if (dateUpdated || statusUpdated) {
+    patch.updatedAt = now;
+    await ctx.db.patch(matOrder._id, patch);
+
+    const parts: string[] = [];
+    if (statusUpdated) parts.push("status → Potwierdzone");
+    if (dateUpdated && validPickupDate) {
+      parts.push(`data odbioru → ${validPickupDate} (wskazana przez dostawcę)`);
+    }
+
+    await ctx.db.insert("orderActivity", {
+      orderId: matOrder.orderId,
+      type: "material_order_ai_updated",
+      title: `AI zaktualizowało zamówienie (${matOrder.supplierName})`,
+      detail: `${parts.join(" · ")}${args.summary ? ` · ${args.summary}` : ""}`,
+      authorId: null,
+      authorName: "AI Asystent Poczty",
+      createdAt: now,
+    });
+  }
+
+  return {
+    statusUpdated,
+    dateUpdated,
+    ...(statusUpdated ? { newStatus: "potwierdzone" } : {}),
+    ...(dateUpdated && validPickupDate ? { newPickupDate: validPickupDate } : {}),
+  };
+}
+
+export const _applyAiAnalysisToInboundEmail = internalMutation({
+  args: {
+    emailId: v.id("materialOrderEmails"),
+    confirmed: v.boolean(),
+    pickupDate: v.optional(v.union(v.string(), v.null())),
+    confidence: v.optional(v.string()),
+    summary: v.optional(v.string()),
+    provider: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    return applyAiExtractionCore(ctx, args);
   },
 });
 

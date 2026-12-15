@@ -946,23 +946,47 @@ export function OrderSubOrdersView({
                     {/* Przewidywana data odbioru */}
                     <label
                       onClick={(e) => e.stopPropagation()}
-                      title="Przewidywana data odbioru zamówienia"
+                      title={
+                        matOrder.expectedPickupDateSource === "supplier_email"
+                          ? matOrder.expectedPickupDateNote ||
+                            "Data odbioru wskazana przez dostawcę w odpowiedzi e-mail"
+                          : "Przewidywana data odbioru zamówienia"
+                      }
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
                         gap: 5,
                         padding: "2px 7px",
                         borderRadius: 5,
-                        border: "1px solid rgba(255, 255, 255, 0.08)",
-                        background: matOrder.expectedPickupDate
-                          ? "rgba(255, 255, 255, 0.04)"
-                          : "transparent",
+                        border:
+                          matOrder.expectedPickupDate &&
+                          matOrder.expectedPickupDateSource === "supplier_email"
+                            ? "1px solid rgba(167, 139, 250, 0.38)"
+                            : "1px solid rgba(255, 255, 255, 0.08)",
+                        background:
+                          matOrder.expectedPickupDate &&
+                          matOrder.expectedPickupDateSource === "supplier_email"
+                            ? "rgba(139, 92, 246, 0.1)"
+                            : matOrder.expectedPickupDate
+                              ? "rgba(255, 255, 255, 0.04)"
+                              : "transparent",
                         color: matOrder.expectedPickupDate ? "#c9d1d9" : "#6e7681",
                         fontSize: 11.5,
                         cursor: "pointer",
                       }}
                     >
-                      <Calendar size={12} style={{ opacity: 0.75, flexShrink: 0 }} />
+                      <Calendar
+                        size={12}
+                        style={{
+                          opacity: 0.85,
+                          flexShrink: 0,
+                          color:
+                            matOrder.expectedPickupDate &&
+                            matOrder.expectedPickupDateSource === "supplier_email"
+                              ? "#a78bfa"
+                              : undefined,
+                        }}
+                      />
                       <input
                         type="date"
                         value={matOrder.expectedPickupDate ?? ""}
@@ -984,6 +1008,22 @@ export function OrderSubOrdersView({
                           width: 112,
                         }}
                       />
+                      {matOrder.expectedPickupDate &&
+                        matOrder.expectedPickupDateSource === "supplier_email" && (
+                          <span
+                            style={{
+                              padding: "1px 5px",
+                              borderRadius: 4,
+                              background: "rgba(167, 139, 250, 0.16)",
+                              color: "#c4b5fd",
+                              fontSize: 10,
+                              fontWeight: 600,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            od dostawcy
+                          </span>
+                        )}
                     </label>
 
                     {/* Wątek e-mail */}

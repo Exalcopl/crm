@@ -3,8 +3,10 @@ import {
   addItemCore,
   createManualCore,
   removeCore,
+  updateExpectedPickupDateCore,
 } from "./orderMaterialOrders";
 import {
+  applyAiExtractionCore,
   buildThreadTokenForMaterialOrder,
   ingestInboundEmailCore,
   recordOutboundEmailCore,
@@ -153,6 +155,66 @@ export const verifyOrderEmailsFlow = mutation({
         throw new Error(
           `Nieprawidłowe liczniki wątku: emailsCount=${matOrder3?.emailsCount}, unreadRepliesCount=${matOrder3?.unreadRepliesCount}`
         );
+      }
+
+      // 6b. Analiza AI bez potwierdzenia -> status pozostaje 'zamowione', brak daty od dostawcy
+      if (!reply2.emailId || !reply1.emailId) {
+        throw new Error("Brak emailId dla odpowiedzi testowych.");
+      }
+      const nonConfRes = await applyAiExtractionCore(ctx, {
+        emailId: reply2.emailId,
+        confirmed: false,
+        pickupDate: null,
+        confidence: "high",
+        summary: "Wysłano tylko fakturę proforma bez potwierdzenia terminu.",
+        provider: "test",
+      });
+      const afterNonConf = await ctx.db.get(matOrderId);
+      if (
+        nonConfRes.statusUpdated ||
+        nonConfRes.dateUpdated ||
+        afterNonConf?.orderStatus !== "zamowione"
+      ) {
+        throw new Error("Niepotwierdzająca odpowiedź nie powinna zmieniać statusu na 'potwierdzone'.");
+      }
+
+      // 6c. Analiza AI z potwierdzeniem + datą odbioru -> status 'potwierdzone' i data z adnotacją 'supplier_email'
+      const confRes = await applyAiExtractionCore(ctx, {
+        emailId: reply1.emailId,
+        confirmed: true,
+        pickupDate: "2027-01-14",
+        confidence: "high",
+        summary: "Dostawca potwierdził przyjęcie zamówienia z odbiorem 14.01.2027.",
+        provider: "test",
+      });
+      const afterConf = await ctx.db.get(matOrderId);
+      const email1Doc = await ctx.db.get(reply1.emailId);
+      if (
+        !confRes.statusUpdated ||
+        !confRes.dateUpdated ||
+        afterConf?.orderStatus !== "potwierdzone" ||
+        afterConf?.expectedPickupDate !== "2027-01-14" ||
+        afterConf?.expectedPickupDateSource !== "supplier_email" ||
+        !afterConf?.expectedPickupDateNote?.includes("zamowienia-test@dostawca.pl") ||
+        !email1Doc?.aiExtraction?.confirmed ||
+        email1Doc.aiExtraction.pickupDate !== "2027-01-14"
+      ) {
+        throw new Error(`Analiza AI nie zaktualizowała poprawnie zamówienia: ${JSON.stringify(afterConf)}`);
+      }
+
+      // 6d. Ręczna zmiana daty nadpisuje źródło z 'supplier_email' na 'manual'
+      await updateExpectedPickupDateCore(
+        ctx,
+        { id: matOrderId, expectedPickupDate: "2027-01-20" },
+        null
+      );
+      const afterManualDate = await ctx.db.get(matOrderId);
+      if (
+        afterManualDate?.expectedPickupDate !== "2027-01-20" ||
+        afterManualDate?.expectedPickupDateSource !== "manual" ||
+        afterManualDate?.expectedPickupDateNote !== undefined
+      ) {
+        throw new Error("Ręczna zmiana daty nie zaktualizowała expectedPickupDateSource na 'manual'.");
       }
 
       // 7. Kaskadowe usunięcie wiadomości przy usunięciu zamówienia

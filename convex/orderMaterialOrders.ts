@@ -766,6 +766,8 @@ export async function updateExpectedPickupDateCore(
   const now = Date.now();
   await ctx.db.patch(args.id, {
     expectedPickupDate: nextDate,
+    expectedPickupDateSource: nextDate ? "manual" : undefined,
+    expectedPickupDateNote: undefined,
     updatedAt: now,
   });
 
@@ -1128,6 +1130,8 @@ export async function listForDashboardCore(ctx: QueryCtx) {
             materialVariant: mo.materialVariant,
             thicknessLabel: mo.thicknessLabel,
             expectedPickupDate: mo.expectedPickupDate,
+            expectedPickupDateSource: mo.expectedPickupDateSource,
+            expectedPickupDateNote: mo.expectedPickupDateNote,
             pickedUp: isOrderDone,
             pickedUpAt: mo.pickedUpAt,
             pickupStatus: receipt.pickupStatus,
