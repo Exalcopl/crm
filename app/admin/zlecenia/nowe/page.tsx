@@ -98,12 +98,37 @@ export default function NoweZleceniePage() {
 
   // ─── Wartość i Pozycje ──────────────────────────────────────────────────────────────────
   const [items, setItems] = useState([{ lp: 1, description: "Konstrukcje aluminiowe", quantity: 1, unit: "kpl", priceNetto: 0, valueNetto: 0 }]);
+  const [nettoText, setNettoText] = useState<string | null>(null);
   const [vatRateText, setVatRateText] = useState("23");
 
-  const valueNetto = items.reduce((sum, item) => sum + (item.valueNetto || 0), 0);
-  const vatRate = parseFloat(vatRateText.replace(",", ".")) || 23;
+  const itemsSumNetto = items.reduce((sum, item) => sum + (item.valueNetto || 0), 0);
+  const valueNetto = useMemo(() => {
+    if (nettoText !== null) {
+      const parsed = parseFloat(nettoText.replace(/\s+/g, "").replace(",", "."));
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    }
+    return itemsSumNetto;
+  }, [nettoText, itemsSumNetto]);
+  const parsedVat = parseFloat(vatRateText.replace(",", "."));
+  const vatRate = Number.isFinite(parsedVat) && parsedVat >= 0 ? parsedVat : 23;
   const valueVat = valueNetto * (vatRate / 100);
   const valueBrutto = valueNetto + valueVat;
+
+  function handleNettoChange(raw: string) {
+    setNettoText(raw);
+    const parsed = parseFloat(raw.replace(/\s+/g, "").replace(",", "."));
+    const num = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    if (items.length === 1) {
+      const qty = items[0].quantity || 1;
+      setItems([
+        {
+          ...items[0],
+          priceNetto: Number((num / qty).toFixed(2)),
+          valueNetto: num,
+        },
+      ]);
+    }
+  }
 
   // ─── Lokalizacja inwestycji ──────────────────────────────────────────────────
   const [investmentAddress, setInvestmentAddress] = useState("");
@@ -358,9 +383,18 @@ export default function NoweZleceniePage() {
                       className="fluent-input quote-new-v2-money-input"
                       type="text"
                       inputMode="decimal"
-                      value={valueNetto.toFixed(2)}
-                      readOnly
-                      style={{ background: "rgba(255,255,255,0.05)" }}
+                      value={nettoText !== null ? nettoText : (itemsSumNetto > 0 ? itemsSumNetto.toFixed(2) : "")}
+                      onChange={(e) => handleNettoChange(e.target.value)}
+                      onBlur={() => {
+                        if (nettoText !== null) {
+                          const parsed = parseFloat(nettoText.replace(/\s+/g, "").replace(",", "."));
+                          if (Number.isFinite(parsed) && parsed > 0) {
+                            setNettoText(parsed.toFixed(2));
+                          } else {
+                            setNettoText(null);
+                          }
+                        }
+                      }}
                       placeholder="0,00"
                     />
                     <span className="quote-new-v2-money-unit">PLN</span>
@@ -411,6 +445,7 @@ export default function NoweZleceniePage() {
                         newItems[i].quantity = q;
                         newItems[i].valueNetto = q * newItems[i].priceNetto;
                         setItems(newItems);
+                        setNettoText(null);
                       }} />
                     </label>
                     <label className="fluent-field" style={{ flex: "0 0 60px", marginBottom: 0 }}>
@@ -427,6 +462,7 @@ export default function NoweZleceniePage() {
                         newItems[i].priceNetto = p;
                         newItems[i].valueNetto = newItems[i].quantity * p;
                         setItems(newItems);
+                        setNettoText(null);
                       }} />
                     </label>
                     {items.length > 1 && (
@@ -435,6 +471,7 @@ export default function NoweZleceniePage() {
                         onClick={() => {
                           const newItems = items.filter((_, idx) => idx !== i).map((it, idx) => ({ ...it, lp: idx + 1 }));
                           setItems(newItems);
+                          setNettoText(null);
                         }}
                         style={{
                           background: "none", border: "none", color: "#f85149", cursor: "pointer",
