@@ -1522,21 +1522,21 @@ export function OrdersMaterialDashboardCard() {
                                           padding: "2px 8px",
                                           borderRadius: 5,
                                           border: isItemDone
-                                            ? "1px solid rgba(52, 211, 153, 0.34)"
+                                            ? "1px solid var(--tone-success-border)"
                                             : it.pickupStatus === "czesciowo"
-                                              ? "1px solid rgba(251, 191, 36, 0.36)"
-                                              : "1px solid rgba(255, 255, 255, 0.1)",
+                                              ? "1px solid var(--tone-warning-border)"
+                                              : "1px solid var(--border-hover)",
                                           background: isItemDone
-                                            ? "rgba(16, 185, 129, 0.13)"
+                                            ? "var(--tone-success-bg)"
                                             : it.pickupStatus === "czesciowo"
-                                              ? "rgba(245, 158, 11, 0.14)"
-                                              : "rgba(255, 255, 255, 0.03)",
+                                              ? "var(--tone-warning-bg)"
+                                              : "var(--bg-elevated)",
                                           color: isItemDone
-                                            ? "#34d399"
+                                            ? "var(--tone-success)"
                                             : it.pickupStatus === "czesciowo"
-                                              ? "#fbbf24"
-                                              : "var(--text-secondary)",
-                                          fontSize: 10.5,
+                                              ? "var(--tone-warning)"
+                                              : "var(--text-primary)",
+                                          fontSize: 11,
                                           fontWeight: 600,
                                           cursor:
                                             isItemBusy || isBusy

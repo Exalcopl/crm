@@ -2246,7 +2246,7 @@ export function StagesGanttPanelContent({
                       letterSpacing: 0,
                       whiteSpace: "nowrap",
                       cursor: "pointer",
-                      background: isFilterOpen || activeFilterCount > 0 ? "var(--accent-primary, #d41d3c)" : "#21262d",
+                      background: isFilterOpen || activeFilterCount > 0 ? "var(--accent-primary, #d41d3c)" : "var(--bg-elevated)",
                       color: isFilterOpen || activeFilterCount > 0 ? "#ffffff" : "var(--text-primary)",
                       border: `1px solid ${isFilterOpen || activeFilterCount > 0 ? "transparent" : "var(--border-subtle)"}`,
                       boxShadow: isFilterOpen || activeFilterCount > 0 ? "0 2px 10px rgba(212, 29, 60, 0.35)" : "none",
@@ -2647,7 +2647,7 @@ export function StagesGanttPanelContent({
                     key={`left-item-stage-${itemStage._id}`}
                     style={{
                       height: ITEM_STAGE_ROW_HEIGHT,
-                      background: isPlanning ? "#0b1f2c" : "#0b1017",
+                      background: isPlanning ? "var(--tone-info-bg)" : "var(--bg-nested)",
                       borderBottom: "1px solid var(--border-default)",
                       borderLeft: isPlanning
                         ? `3px solid ${STAGE_META[itemStageAxisPlan!.phase].border}`
@@ -2722,15 +2722,15 @@ export function StagesGanttPanelContent({
                             background:
                               itemStagePlanMenu?.stageId === itemStage._id || isPlanning
                                 ? "#ea580c"
-                                : "#431407",
-                            border: "1px solid #ea580c",
+                                : "var(--tone-orange-bg)",
+                            border: "1px solid var(--tone-orange-border)",
                             borderRadius: 3,
                             padding: "1px 6px",
                             cursor: "pointer",
                             color:
                               itemStagePlanMenu?.stageId === itemStage._id || isPlanning
                                 ? "#fff"
-                                : "#ffedd5",
+                                : "var(--tone-orange)",
                             fontSize: 9,
                             fontWeight: 600,
                             whiteSpace: "nowrap",
@@ -2982,12 +2982,12 @@ export function StagesGanttPanelContent({
                         title="Wybierz etap do zaplanowania na osi czasu"
                         onClick={(e) => handleOpenPlanMenu(e, order._id)}
                         style={{
-                          background: planMenu?.orderId === order._id || isAxisTarget ? "#ea580c" : "#431407",
-                          border: "1px solid #ea580c",
+                          background: planMenu?.orderId === order._id || isAxisTarget ? "#ea580c" : "var(--tone-orange-bg)",
+                          border: "1px solid var(--tone-orange-border)",
                           borderRadius: 3,
                           padding: "1px 6px",
                           cursor: "pointer",
-                          color: planMenu?.orderId === order._id || isAxisTarget ? "#fff" : "#ffedd5",
+                          color: planMenu?.orderId === order._id || isAxisTarget ? "#fff" : "var(--tone-orange)",
                           fontSize: 9,
                           fontWeight: 600,
                           whiteSpace: "nowrap",
@@ -2998,8 +2998,8 @@ export function StagesGanttPanelContent({
                         }}
                         onMouseLeave={(e) => {
                           if (planMenu?.orderId !== order._id && !isAxisTarget) {
-                            e.currentTarget.style.background = "#431407";
-                            e.currentTarget.style.color = "#ffedd5";
+                            e.currentTarget.style.background = "var(--tone-orange-bg)";
+                            e.currentTarget.style.color = "var(--tone-orange)";
                           }
                         }}
                       >
@@ -3276,7 +3276,7 @@ export function StagesGanttPanelContent({
                         height: ITEM_STAGE_ROW_HEIGHT,
                         width: totalTimelineDays * dayWidth,
                         borderBottom: "1px solid var(--border-default)",
-                        backgroundColor: isPlanning ? "rgba(14, 165, 233, 0.06)" : "rgba(11, 16, 23, 0.7)",
+                        backgroundColor: isPlanning ? "var(--tone-info-bg)" : "var(--bg-nested)",
                         backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth}px)`,
                         display: "flex",
                         position: "relative",

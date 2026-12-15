@@ -1350,21 +1350,25 @@ export function OrderSubOrdersView({
                                       style={{
                                         display: "inline-flex",
                                         alignItems: "center",
-                                        gap: 4,
-                                        padding: "2px 8px",
-                                        borderRadius: 5,
-                                        border: "none",
+                                        gap: 5,
+                                        padding: "4px 10px",
+                                        borderRadius: 6,
+                                        border: item.pickedUp
+                                          ? "1px solid var(--tone-success-border)"
+                                          : "1px solid var(--border-hover)",
                                         background: item.pickedUp
-                                          ? "rgba(16, 185, 129, 0.12)"
-                                          : "rgba(255, 255, 255, 0.03)",
-                                        color: item.pickedUp ? "#6ee7b7" : "var(--text-dim)",
-                                        fontSize: 11,
-                                        fontWeight: 500,
+                                          ? "var(--tone-success-bg)"
+                                          : "var(--bg-elevated)",
+                                        color: item.pickedUp
+                                          ? "var(--tone-success)"
+                                          : "var(--text-primary)",
+                                        fontSize: 11.5,
+                                        fontWeight: 600,
                                         cursor: "pointer",
                                       }}
                                     >
-                                      <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
-                                      Odebrano
+                                      <Check size={12} strokeWidth={2.4} style={{ opacity: item.pickedUp ? 1 : 0.7 }} />
+                                      {item.pickedUp ? "Odebrano" : "Odbierz"}
                                     </button>
                                     <button
                                       type="button"
@@ -1875,21 +1879,25 @@ export function OrderSubOrdersView({
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
-                                      gap: 4,
-                                      padding: "2px 8px",
-                                      borderRadius: 5,
-                                      border: "none",
+                                      gap: 5,
+                                      padding: "4px 10px",
+                                      borderRadius: 6,
+                                      border: item.pickedUp
+                                        ? "1px solid var(--tone-success-border)"
+                                        : "1px solid var(--border-hover)",
                                       background: item.pickedUp
-                                        ? "rgba(16, 185, 129, 0.12)"
-                                        : "rgba(255, 255, 255, 0.03)",
-                                      color: item.pickedUp ? "#6ee7b7" : "var(--text-dim)",
-                                      fontSize: 11,
-                                      fontWeight: 500,
+                                        ? "var(--tone-success-bg)"
+                                        : "var(--bg-elevated)",
+                                      color: item.pickedUp
+                                        ? "var(--tone-success)"
+                                        : "var(--text-primary)",
+                                      fontSize: 11.5,
+                                      fontWeight: 600,
                                       cursor: "pointer",
                                     }}
                                   >
-                                    <Check size={11} style={{ opacity: item.pickedUp ? 1 : 0.4 }} />
-                                    Odebrano
+                                    <Check size={12} strokeWidth={2.4} style={{ opacity: item.pickedUp ? 1 : 0.7 }} />
+                                    {item.pickedUp ? "Odebrano" : "Odbierz"}
                                   </button>
                                   <button
                                     type="button"
