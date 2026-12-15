@@ -224,7 +224,7 @@ export function WmsIndexCombobox({
               background: "rgba(56, 189, 248, 0.14)",
               border: "1px solid rgba(56, 189, 248, 0.3)",
               color: "#7dd3fc",
-              fontFamily: "var(--mono)",
+              fontFamily: 'var(--mono, ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace)',
               fontSize: 10.5,
               fontWeight: 700,
               flexShrink: 0,
@@ -327,6 +327,7 @@ export function WmsIndexCombobox({
               borderRadius: 8,
               boxShadow: "0 16px 40px rgba(0, 0, 0, 0.72)",
               overflow: "hidden",
+              fontFamily: 'var(--font, "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif)',
             }}
           >
             <div style={{ maxHeight: 260, overflowY: "auto", padding: "4px 0" }}>
@@ -369,6 +370,7 @@ export function WmsIndexCombobox({
                             ? "rgba(255, 255, 255, 0.04)"
                             : "transparent",
                         color: "#f0f6fc",
+                        fontFamily: "inherit",
                         textAlign: "left",
                         cursor: "pointer",
                       }}
@@ -378,7 +380,8 @@ export function WmsIndexCombobox({
                           {m.sku && (
                             <span
                               style={{
-                                fontFamily: "var(--mono)",
+                                fontFamily:
+                                  'var(--mono, ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace)',
                                 fontSize: 11,
                                 fontWeight: 700,
                                 color: "#7dd3fc",
@@ -469,6 +472,7 @@ export function WmsIndexCombobox({
                     ? "rgba(56, 189, 248, 0.14)"
                     : "rgba(255, 255, 255, 0.04)",
                   color: !hasExactMatch ? "#7dd3fc" : "#c9d1d9",
+                  fontFamily: "inherit",
                   fontSize: 11.5,
                   fontWeight: 600,
                   cursor: "pointer",
@@ -501,7 +505,7 @@ export function WmsIndexCombobox({
               </a>
             </div>
           </div>,
-          document.body
+          (containerRef.current?.closest(".fluent-shell") as Element | null) ?? document.body
         )}
     </div>
   );
