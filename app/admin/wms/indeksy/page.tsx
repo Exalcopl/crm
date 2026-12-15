@@ -305,7 +305,7 @@ export default function WmsIndeksyPage() {
                   </select>
                   <span style={{ fontSize: 11, color: C.muted, marginTop: 4, display: "block" }}>
                     Nie ma Twojego systemu?{" "}
-                    <Link href={`/admin/wms/ustawienia?tab=objects${form.categoryId ? `&cat=${form.categoryId}` : ""}`} target="_blank" style={{ color: C.accent, textDecoration: "none" }}>
+                    <Link href={`/admin/wms/ustawienia${form.categoryId ? `?cat=${form.categoryId}` : ""}`} target="_blank" style={{ color: C.accent, textDecoration: "none" }}>
                       + Dodaj w Ustawieniach ↗
                     </Link>
                   </span>

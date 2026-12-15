@@ -9,8 +9,15 @@ import type {
   DashboardLinkedStageSummary,
   DashboardStageBrief,
   DashboardTimingKind,
+  MaterialOrderEditableStatus,
   MaterialOrderPickupStatus,
+  MaterialOrderPrePickupStatus,
 } from "@/convex/orderMaterialOrders";
+import {
+  MATERIAL_ORDER_PICKUP_STATUS_META,
+  MaterialOrderStatusSelect,
+} from "@/components/ui/material-order-status-select";
+export { MATERIAL_ORDER_PICKUP_STATUS_META };
 import { toast } from "sonner";
 import {
   ArrowUpRight,
@@ -30,37 +37,9 @@ import {
 
 type PickupFilter = "pending" | "picked_up" | "all";
 
-export const MATERIAL_ORDER_PICKUP_STATUS_META: Record<
-  MaterialOrderPickupStatus,
-  {
-    label: string;
-    color: string;
-    bg: string;
-    border: string;
-  }
-> = {
-  oczekuje: {
-    label: "Oczekuje",
-    color: "#8b949e",
-    bg: "rgba(255, 255, 255, 0.04)",
-    border: "rgba(255, 255, 255, 0.1)",
-  },
-  czesciowo: {
-    label: "Częściowo",
-    color: "#fbbf24",
-    bg: "rgba(245, 158, 11, 0.14)",
-    border: "rgba(251, 191, 36, 0.36)",
-  },
-  odebrane: {
-    label: "Odebrane",
-    color: "#34d399",
-    bg: "rgba(16, 185, 129, 0.13)",
-    border: "rgba(52, 211, 153, 0.34)",
-  },
-};
-
 export function computeClientReceiptSummary(doc: {
   pickedUp: boolean;
+  orderStatus?: MaterialOrderPrePickupStatus;
   items: Array<{
     quantity: number;
     pickedUp: boolean;
@@ -71,9 +50,10 @@ export function computeClientReceiptSummary(doc: {
   pickedPieces: number;
   totalPieces: number;
 } {
+  const prePickupStatus: MaterialOrderPrePickupStatus = doc.orderStatus ?? "oczekuje";
   if (doc.items.length === 0) {
     return {
-      pickupStatus: doc.pickedUp ? "odebrane" : "oczekuje",
+      pickupStatus: doc.pickedUp ? "odebrane" : prePickupStatus,
       pickedPieces: doc.pickedUp ? 1 : 0,
       totalPieces: 1,
     };
@@ -91,7 +71,7 @@ export function computeClientReceiptSummary(doc: {
   }
   const isFull = doc.pickedUp || (totalPieces > 0 && pickedPieces >= totalPieces);
   return {
-    pickupStatus: isFull ? "odebrane" : pickedPieces > 0 ? "czesciowo" : "oczekuje",
+    pickupStatus: isFull ? "odebrane" : pickedPieces > 0 ? "czesciowo" : prePickupStatus,
     pickedPieces: Math.round(pickedPieces * 100) / 100,
     totalPieces: Math.round(totalPieces * 100) / 100,
   };
@@ -452,6 +432,7 @@ export function OrdersMaterialDashboardCard() {
     api.orderMaterialOrders.updateExpectedPickupDate
   );
   const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
+  const updateStatusMut = useMutation(api.orderMaterialOrders.updateStatus);
   const toggleItemPickedUpMut = useMutation(api.orderMaterialOrders.toggleItemPickedUp);
 
   const [pickupFilter, setPickupFilter] = useState<PickupFilter>("pending");
@@ -546,6 +527,24 @@ export function OrdersMaterialDashboardCard() {
       setEditingDateForId(null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd zapisu daty odbioru");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleStatusChange(
+    matOrderId: Id<"orderMaterialOrders">,
+    materialName: string,
+    nextStatus: MaterialOrderEditableStatus
+  ) {
+    setBusyId(matOrderId);
+    try {
+      await updateStatusMut({ id: matOrderId, status: nextStatus });
+      toast.success(
+        `Zmieniono status (${materialName}): ${MATERIAL_ORDER_PICKUP_STATUS_META[nextStatus].label}`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji statusu");
     } finally {
       setBusyId(null);
     }
@@ -1058,7 +1057,11 @@ export function OrdersMaterialDashboardCard() {
                           ? "rgba(52, 211, 153, 0.55)"
                           : mo.pickupStatus === "czesciowo"
                             ? "rgba(251, 191, 36, 0.75)"
-                            : "rgba(56, 189, 248, 0.65)";
+                            : mo.pickupStatus === "potwierdzone"
+                              ? "rgba(167, 139, 250, 0.75)"
+                              : mo.pickupStatus === "zamowione"
+                                ? "rgba(96, 165, 250, 0.75)"
+                                : "rgba(56, 189, 248, 0.65)";
 
                       return (
                         <div
@@ -1239,45 +1242,33 @@ export function OrdersMaterialDashboardCard() {
                               </button>
 
                               {/* 2. Status odbioru + Akcja potwierdzenia / cofnięcia */}
-                              <span
-                                title={
-                                  mo.totalItemsCount > 0
-                                    ? `Odebrano ${mo.pickedPieces} z ${mo.totalPieces} szt. (${mo.pickedItemsCount}/${mo.totalItemsCount} poz.)`
-                                    : pickupMeta.label
-                                }
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 5,
-                                  padding: "4px 9px",
-                                  borderRadius: 6,
-                                  border: `1px solid ${pickupMeta.border}`,
-                                  background: pickupMeta.bg,
-                                  color: pickupMeta.color,
-                                  fontSize: 11.5,
-                                  fontWeight: 600,
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {isDone && <Check size={12} />}
-                                <span>
-                                  {pickupMeta.label}
-                                  {mo.pickupStatus === "czesciowo"
-                                    ? ` · ${mo.pickedPieces}/${mo.totalPieces}`
+                              <MaterialOrderStatusSelect
+                                status={mo.pickupStatus}
+                                disabled={isBusy}
+                                labelOverride={
+                                  mo.pickupStatus === "czesciowo"
+                                    ? `${pickupMeta.label} · ${mo.pickedPieces}/${mo.totalPieces}`
                                     : isDone && mo.pickedUpAt
-                                      ? ` · ${new Date(mo.pickedUpAt).toLocaleDateString(
+                                      ? `${pickupMeta.label} · ${new Date(mo.pickedUpAt).toLocaleDateString(
                                           "pl-PL",
                                           {
                                             day: "2-digit",
                                             month: "2-digit",
                                           }
                                         )}`
-                                      : mo.pickupStatus === "oczekuje" &&
-                                          mo.totalItemsCount > 0
-                                        ? ` · 0/${mo.totalPieces}`
-                                        : ""}
-                                </span>
-                              </span>
+                                      : mo.totalItemsCount > 0
+                                        ? `${pickupMeta.label} · 0/${mo.totalPieces}`
+                                        : pickupMeta.label
+                                }
+                                title={
+                                  mo.totalItemsCount > 0 && mo.pickupStatus !== "odebrane"
+                                    ? `Status: ${pickupMeta.label} (${mo.pickedPieces}/${mo.totalPieces} szt.)`
+                                    : `Zmień status zamówienia (${pickupMeta.label})`
+                                }
+                                onChange={(nextStatus) =>
+                                  void handleStatusChange(mo._id, mo.materialName, nextStatus)
+                                }
+                              />
 
                               {isDone ? (
                                 <button

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -45,74 +45,55 @@ const fieldLabelStyle: React.CSSProperties = {
   marginBottom: 4,
 };
 
-export function WmsIndexQuickCreateModal({
-  open,
+function WmsIndexQuickCreateModalBody({
   initialQuery,
-  defaultSupplier = "",
+  defaultSupplier,
   onClose,
   onCreated,
-}: WmsIndexQuickCreateModalProps) {
-  const categories = useQuery(api.wms.listCategories, open ? {} : "skip");
-  const objects = useQuery(api.wms.listObjects, open ? {} : "skip");
+}: Omit<WmsIndexQuickCreateModalProps, "open">) {
+  const categories = useQuery(api.wms.listCategories, {});
+  const objects = useQuery(api.wms.listObjects, {});
   const upsertIndex = useMutation(api.wms.upsertIndex);
+
+  const trimmedInit = initialQuery.trim();
+  const initLooksLikeSku = Boolean(trimmedInit && !/\s/.test(trimmedInit) && trimmedInit.length <= 24);
 
   const [categoryId, setCategoryId] = useState("");
   const [wmsObjectId, setWmsObjectId] = useState("");
-  const [sku, setSku] = useState("");
-  const [name, setName] = useState("");
+  const [sku, setSku] = useState(() => (initLooksLikeSku ? trimmedInit.toUpperCase() : ""));
+  const [name, setName] = useState(() => (initLooksLikeSku ? "" : trimmedInit));
   const [priceUnit, setPriceUnit] = useState("");
-  const [supplier, setSupplier] = useState("");
+  const [supplier, setSupplier] = useState(() => defaultSupplier ?? "");
   const [description, setDescription] = useState("");
   const [customAttributes, setCustomAttributes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  // Initialize form state when modal opens
-  useEffect(() => {
-    if (!open) return;
-    const trimmed = initialQuery.trim();
-    const looksLikeSku = Boolean(trimmed && !/\s/.test(trimmed) && trimmed.length <= 24);
-    setSku(looksLikeSku ? trimmed.toUpperCase() : "");
-    setName(looksLikeSku ? "" : trimmed);
-    setPriceUnit("");
-    setSupplier(defaultSupplier);
-    setDescription("");
-    setCustomAttributes({});
-  }, [open, initialQuery, defaultSupplier]);
-
-  // Pick initial category & object once loaded
-  useEffect(() => {
-    if (!open || !categories || !objects) return;
-    setCategoryId((prevCat) => {
-      if (prevCat && categories.some((c) => c._id === prevCat)) return prevCat;
-      return categories[0]?._id ?? "";
-    });
-  }, [open, categories, objects]);
+  const effectiveCategoryId = useMemo(() => {
+    if (!categories) return "";
+    if (categoryId && categories.some((c) => c._id === categoryId)) return categoryId;
+    return categories[0]?._id ?? "";
+  }, [categories, categoryId]);
 
   const availableObjects = useMemo(
-    () => (objects ?? []).filter((o) => !categoryId || o.categoryId === categoryId),
-    [objects, categoryId]
+    () => (objects ?? []).filter((o) => !effectiveCategoryId || o.categoryId === effectiveCategoryId),
+    [objects, effectiveCategoryId]
   );
 
-  useEffect(() => {
-    if (!open || !objects) return;
-    setWmsObjectId((prevObj) => {
-      if (prevObj && availableObjects.some((o) => o._id === prevObj)) return prevObj;
-      return availableObjects[0]?._id ?? "";
-    });
-  }, [open, objects, availableObjects]);
+  const effectiveWmsObjectId = useMemo(() => {
+    if (wmsObjectId && availableObjects.some((o) => o._id === wmsObjectId)) return wmsObjectId;
+    return availableObjects[0]?._id ?? "";
+  }, [availableObjects, wmsObjectId]);
 
   const selectedObj = useMemo(
-    () => (objects ?? []).find((o) => o._id === wmsObjectId),
-    [objects, wmsObjectId]
+    () => (objects ?? []).find((o) => o._id === effectiveWmsObjectId),
+    [objects, effectiveWmsObjectId]
   );
 
   const customFields: CustomFieldDef[] = (selectedObj?.customFields ?? []) as CustomFieldDef[];
 
-  if (!open) return null;
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!wmsObjectId) {
+    if (!effectiveWmsObjectId) {
       toast.error("Wybierz system / podgrupę (np. Procural)");
       return;
     }
@@ -144,8 +125,8 @@ export function WmsIndexQuickCreateModal({
     setSaving(true);
     try {
       const materialId = await upsertIndex({
-        wmsObjectId: wmsObjectId as Id<"wms_objects">,
-        wmsCategoryId: (categoryId as Id<"wms_categories">) || selectedObj?.categoryId,
+        wmsObjectId: effectiveWmsObjectId as Id<"wms_objects">,
+        wmsCategoryId: (effectiveCategoryId as Id<"wms_categories">) || selectedObj?.categoryId,
         sku: cleanSku,
         name: cleanName,
         priceUnit: parsedPrice,
@@ -270,7 +251,7 @@ export function WmsIndexQuickCreateModal({
             >
               Brak zdefiniowanych systemów / podgrup w WMS. Dodaj najpierw grupę i system w{" "}
               <Link
-                href="/admin/wms/ustawienia?tab=objects"
+                href="/admin/wms/ustawienia"
                 target="_blank"
                 style={{ color: "#7dd3fc", textDecoration: "underline" }}
               >
@@ -285,7 +266,7 @@ export function WmsIndexQuickCreateModal({
                   <label style={fieldLabelStyle}>1. Grupa towarowa *</label>
                   <select
                     style={fieldInputStyle}
-                    value={categoryId}
+                    value={effectiveCategoryId}
                     onChange={(e) => {
                       const newCatId = e.target.value;
                       const nextObjs = (objects ?? []).filter(
@@ -308,7 +289,7 @@ export function WmsIndexQuickCreateModal({
                   <label style={fieldLabelStyle}>2. System / Podgrupa *</label>
                   <select
                     style={fieldInputStyle}
-                    value={wmsObjectId}
+                    value={effectiveWmsObjectId}
                     onChange={(e) => {
                       const objId = e.target.value;
                       const obj = (objects ?? []).find((o) => o._id === objId);
@@ -493,5 +474,24 @@ export function WmsIndexQuickCreateModal({
         </div>
       </div>
     </div>
+  );
+}
+
+export function WmsIndexQuickCreateModal({
+  open,
+  initialQuery,
+  defaultSupplier = "",
+  onClose,
+  onCreated,
+}: WmsIndexQuickCreateModalProps) {
+  if (!open) return null;
+  return (
+    <WmsIndexQuickCreateModalBody
+      key={`${initialQuery}:${defaultSupplier}`}
+      initialQuery={initialQuery}
+      defaultSupplier={defaultSupplier}
+      onClose={onClose}
+      onCreated={onCreated}
+    />
   );
 }

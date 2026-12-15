@@ -10,10 +10,17 @@ import {
 import type { Doc, Id } from "./_generated/dataModel";
 import { detachMaterialItemsFromStages } from "./orderProductionStages";
 
-export type MaterialOrderPickupStatus = "oczekuje" | "czesciowo" | "odebrane";
+export type MaterialOrderPrePickupStatus = "oczekuje" | "zamowione" | "potwierdzone";
+export type MaterialOrderPickupStatus =
+  | MaterialOrderPrePickupStatus
+  | "czesciowo"
+  | "odebrane";
+export type MaterialOrderEditableStatus = MaterialOrderPrePickupStatus | "odebrane";
 
 export function computeMaterialOrderReceiptSummary(
-  doc: Pick<Doc<"orderMaterialOrders">, "pickedUp" | "items">
+  doc: Pick<Doc<"orderMaterialOrders">, "pickedUp" | "items"> & {
+    orderStatus?: MaterialOrderPrePickupStatus;
+  }
 ): {
   pickupStatus: MaterialOrderPickupStatus;
   pickedPieces: number;
@@ -21,10 +28,11 @@ export function computeMaterialOrderReceiptSummary(
   pickedItemsCount: number;
   totalItemsCount: number;
 } {
+  const prePickupStatus: MaterialOrderPrePickupStatus = doc.orderStatus ?? "oczekuje";
   const totalItemsCount = doc.items.length;
   if (totalItemsCount === 0) {
     return {
-      pickupStatus: doc.pickedUp ? "odebrane" : "oczekuje",
+      pickupStatus: doc.pickedUp ? "odebrane" : prePickupStatus,
       pickedPieces: doc.pickedUp ? 1 : 0,
       totalPieces: 1,
       pickedItemsCount: doc.pickedUp ? 1 : 0,
@@ -54,7 +62,7 @@ export function computeMaterialOrderReceiptSummary(
     ? "odebrane"
     : pickedPieces > 0
       ? "czesciowo"
-      : "oczekuje";
+      : prePickupStatus;
 
   return {
     pickupStatus,
@@ -348,6 +356,60 @@ export const toggleOrderPickedUp = mutation({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return toggleOrderPickedUpCore(ctx, args);
+  },
+});
+
+export async function updateOrderStatusCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderMaterialOrders">; status: MaterialOrderEditableStatus }
+) {
+  const doc = await ctx.db.get(args.id);
+  if (!doc) throw new Error("Zamówienie nie istnieje.");
+
+  const now = Date.now();
+  if (args.status === "odebrane") {
+    const nextItems = doc.items.map((it) => ({
+      ...it,
+      pickedUp: true,
+      pickedUpAt: it.pickedUpAt ?? now,
+    }));
+    await ctx.db.patch(args.id, {
+      pickedUp: true,
+      pickedUpAt: doc.pickedUpAt ?? now,
+      items: nextItems,
+      updatedAt: now,
+    });
+    return;
+  }
+
+  const nextItems = doc.items.map((it) => ({
+    ...it,
+    pickedUp: false,
+    pickedUpAt: undefined,
+  }));
+  await ctx.db.patch(args.id, {
+    orderStatus: args.status,
+    pickedUp: false,
+    pickedUpAt: undefined,
+    items: nextItems,
+    updatedAt: now,
+  });
+}
+
+export const updateStatus = mutation({
+  args: {
+    id: v.id("orderMaterialOrders"),
+    status: v.union(
+      v.literal("oczekuje"),
+      v.literal("zamowione"),
+      v.literal("potwierdzone"),
+      v.literal("odebrane")
+    ),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return updateOrderStatusCore(ctx, args);
   },
 });
 

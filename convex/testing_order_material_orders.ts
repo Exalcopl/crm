@@ -1,6 +1,7 @@
 import { mutation } from "./_generated/server";
 import {
   addItemCore,
+  computeMaterialOrderReceiptSummary,
   createManualCore,
   listForDashboardCore,
   removeCore,
@@ -8,6 +9,7 @@ import {
   toggleItemPickedUpCore,
   toggleOrderPickedUpCore,
   updateExpectedPickupDateCore,
+  updateOrderStatusCore,
   upsertFromOcrCore,
 } from "./orderMaterialOrders";
 import { setStageMaterialOrderItemsCore } from "./orderProductionStages";
@@ -994,6 +996,136 @@ export const verifyWmsIndexOrderItem = mutation({
       }
       await ctx.db.delete(orderId);
       await ctx.db.delete(materialId);
+    }
+  },
+});
+
+export const verifyOrderMaterialOrderStatuses = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const orderId = await ctx.db.insert("orders", {
+      orderNumber: `TEST-STATUS-${now}`,
+      status: "nowe",
+      projectType: ["Stolarka aluminiowa"],
+      valueNetto: 1000,
+      valueVat: 230,
+      valueBrutto: 1230,
+      vatRate: 23,
+      items: [],
+      clientName: "Klient Testowy Statusy",
+      createdAt: now,
+    });
+
+    try {
+      const matOrderId = await createManualCore(
+        ctx,
+        {
+          orderId,
+          materialName: "Automatyka",
+          supplierName: "Dostawca Statusy",
+        },
+        null
+      );
+
+      // 1. Domyślny status: oczekuje
+      const d0 = await ctx.db.get(matOrderId);
+      if (!d0 || computeMaterialOrderReceiptSummary(d0).pickupStatus !== "oczekuje") {
+        throw new Error("Domyślny status zamówienia powinien wynosić 'oczekuje'.");
+      }
+
+      // 2. Zmiana na 'zamowione'
+      await updateOrderStatusCore(ctx, { id: matOrderId, status: "zamowione" });
+      const d1 = await ctx.db.get(matOrderId);
+      if (
+        !d1 ||
+        d1.orderStatus !== "zamowione" ||
+        computeMaterialOrderReceiptSummary(d1).pickupStatus !== "zamowione"
+      ) {
+        throw new Error("Status 'zamowione' nie został zapisany lub odczytany poprawnie.");
+      }
+
+      const dashOrdered = await listForDashboardCore(ctx);
+      const ordGroup = dashOrdered.find((g) => g._id === orderId);
+      if (ordGroup?.materialOrders[0]?.pickupStatus !== "zamowione") {
+        throw new Error("Dashboard nie zwrócił statusu 'zamowione'.");
+      }
+
+      // 3. Zmiana na 'potwierdzone'
+      await updateOrderStatusCore(ctx, { id: matOrderId, status: "potwierdzone" });
+      const d2 = await ctx.db.get(matOrderId);
+      if (
+        !d2 ||
+        d2.orderStatus !== "potwierdzone" ||
+        computeMaterialOrderReceiptSummary(d2).pickupStatus !== "potwierdzone"
+      ) {
+        throw new Error("Status 'potwierdzone' nie został zapisany poprawnie.");
+      }
+
+      // 4. Dodanie 2 pozycji i częściowy odbiór -> 'czesciowo', po cofnięciu wraca do 'potwierdzone'
+      await addItemCore(ctx, {
+        id: matOrderId,
+        description: "Poz 1",
+        quantity: 1,
+        priceTotal: 100,
+      });
+      await addItemCore(ctx, {
+        id: matOrderId,
+        description: "Poz 2",
+        quantity: 1,
+        priceTotal: 100,
+      });
+      await toggleItemPickedUpCore(ctx, { id: matOrderId, lp: 1 });
+      const d3 = await ctx.db.get(matOrderId);
+      if (!d3 || computeMaterialOrderReceiptSummary(d3).pickupStatus !== "czesciowo") {
+        throw new Error("Częściowy odbiór nie ustawił statusu 'czesciowo'.");
+      }
+
+      await toggleItemPickedUpCore(ctx, { id: matOrderId, lp: 1 });
+      const d4 = await ctx.db.get(matOrderId);
+      if (!d4 || computeMaterialOrderReceiptSummary(d4).pickupStatus !== "potwierdzone") {
+        throw new Error("Cofnięcie częściowego odbioru powinno przywrócić status 'potwierdzone'.");
+      }
+
+      // 5. Zmiana na 'odebrane' -> wszystkie pozycje odebrane
+      await updateOrderStatusCore(ctx, { id: matOrderId, status: "odebrane" });
+      const d5 = await ctx.db.get(matOrderId);
+      if (
+        !d5 ||
+        !d5.pickedUp ||
+        !d5.items.every((i) => i.pickedUp) ||
+        computeMaterialOrderReceiptSummary(d5).pickupStatus !== "odebrane"
+      ) {
+        throw new Error("Status 'odebrane' nie oznaczył wszystkich pozycji jako odebrane.");
+      }
+
+      // 6. Powrót z 'odebrane' do 'zamowione'
+      await updateOrderStatusCore(ctx, { id: matOrderId, status: "zamowione" });
+      const d6 = await ctx.db.get(matOrderId);
+      if (
+        !d6 ||
+        d6.pickedUp ||
+        d6.items.some((i) => i.pickedUp) ||
+        computeMaterialOrderReceiptSummary(d6).pickupStatus !== "zamowione"
+      ) {
+        throw new Error("Powrót ze statusu 'odebrane' do 'zamowione' nie zadziałał poprawnie.");
+      }
+
+      return { ok: true, statusesVerified: ["oczekuje", "zamowione", "potwierdzone", "czesciowo", "odebrane"] };
+    } finally {
+      const matOrders = await ctx.db
+        .query("orderMaterialOrders")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const mo of matOrders) await ctx.db.delete(mo._id);
+
+      const acts = await ctx.db
+        .query("orderActivity")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const a of acts) await ctx.db.delete(a._id);
+
+      await ctx.db.delete(orderId);
     }
   },
 });

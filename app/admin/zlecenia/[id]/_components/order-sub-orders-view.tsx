@@ -18,6 +18,10 @@ import {
 import { WmsIndexQuickCreateModal } from "@/components/ui/wms-index-quick-create-modal";
 import {
   MATERIAL_ORDER_PICKUP_STATUS_META,
+  MaterialOrderStatusSelect,
+} from "@/components/ui/material-order-status-select";
+import type { MaterialOrderEditableStatus } from "@/convex/orderMaterialOrders";
+import {
   computeClientReceiptSummary,
 } from "../../../dashboard/_components/orders-material-dashboard-card";
 
@@ -97,7 +101,7 @@ export function OrderSubOrdersView({
 }) {
   const materialOrders = useQuery(api.orderMaterialOrders.listByOrder, { orderId });
   const activeSuppliers = useQuery(api.suppliers.list, { onlyActive: true });
-  const toggleOrderPickedUpMut = useMutation(api.orderMaterialOrders.toggleOrderPickedUp);
+  const updateStatusMut = useMutation(api.orderMaterialOrders.updateStatus);
   const toggleItemPickedUpMut = useMutation(api.orderMaterialOrders.toggleItemPickedUp);
   const removeOrderMut = useMutation(api.orderMaterialOrders.remove);
   const createManualMut = useMutation(api.orderMaterialOrders.createManual);
@@ -362,23 +366,18 @@ export function OrderSubOrdersView({
     }
   }
 
-  async function handleToggleOrderPickedUp(
+  async function handleOrderStatusChange(
     id: Id<"orderMaterialOrders">,
     orderNumber: string,
-    currentVal: boolean,
-    e: React.MouseEvent
+    nextStatus: MaterialOrderEditableStatus
   ) {
-    e.stopPropagation();
-    const nextVal = !currentVal;
     try {
-      await toggleOrderPickedUpMut({ id, pickedUp: nextVal });
+      await updateStatusMut({ id, status: nextStatus });
       toast.success(
-        nextVal
-          ? `Oznaczono ${orderNumber} jako odebrane`
-          : `Cofnięto odbiór ${orderNumber}`
+        `Zmieniono status (${orderNumber}): ${MATERIAL_ORDER_PICKUP_STATUS_META[nextStatus].label}`
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji odbioru");
+      toast.error(err instanceof Error ? err.message : "Błąd aktualizacji statusu");
     }
   }
 
@@ -780,8 +779,6 @@ export function OrderSubOrdersView({
             const pickedItemsCount = matOrder.items.filter((it) => it.pickedUp).length;
             const totalItemsCount = matOrder.items.length;
             const receipt = computeClientReceiptSummary(matOrder);
-            const pickupMeta = MATERIAL_ORDER_PICKUP_STATUS_META[receipt.pickupStatus];
-            const isFullyPicked = receipt.pickupStatus === "odebrane";
             const isAddingHere = addingForOrderId === matOrder._id;
 
             return (
@@ -963,44 +960,19 @@ export function OrderSubOrdersView({
                       />
                     </label>
 
-                    {/* Status odbioru / Bulk Toggle */}
-                    <button
-                      type="button"
-                      title={
-                        isFullyPicked
-                          ? "Cofnij odbiór całego zamówienia"
-                          : "Oznacz całe zamówienie jako odebrane"
+                    {/* Status zamówienia (Oczekuje / Zamówione / Potwierdzone / Odebrane) */}
+                    <MaterialOrderStatusSelect
+                      status={receipt.pickupStatus}
+                      labelOverride={
+                        receipt.pickupStatus === "czesciowo"
+                          ? `Częściowo ${receipt.pickedPieces}/${receipt.totalPieces}`
+                          : undefined
                       }
-                      onClick={(e) =>
-                        void handleToggleOrderPickedUp(
-                          matOrder._id,
-                          matOrder.orderNumber,
-                          isFullyPicked,
-                          e
-                        )
+                      title="Zmień status zamówienia"
+                      onChange={(nextStatus) =>
+                        void handleOrderStatusChange(matOrder._id, matOrder.orderNumber, nextStatus)
                       }
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 5,
-                        padding: "3px 9px",
-                        borderRadius: 5,
-                        border: `1px solid ${pickupMeta.border}`,
-                        background: pickupMeta.bg,
-                        color: pickupMeta.color,
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      <Check size={12} style={{ opacity: isFullyPicked ? 1 : 0.5 }} />
-                      {receipt.pickupStatus === "czesciowo"
-                        ? `Częściowo ${receipt.pickedPieces}/${receipt.totalPieces}`
-                        : isFullyPicked
-                          ? "Odebrano"
-                          : "Oczekuje"}
-                    </button>
+                    />
 
                     <button
                       type="button"
