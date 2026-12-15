@@ -31,9 +31,9 @@ export const MATERIAL_ORDER_PICKUP_STATUS_META: Record<
   },
   potwierdzone: {
     label: "Potwierdzone",
-    color: "var(--tone-violet)",
-    bg: "var(--tone-violet-bg)",
-    border: "var(--tone-violet-border)",
+    color: "var(--tone-orange)",
+    bg: "var(--tone-orange-bg)",
+    border: "var(--tone-orange-border)",
   },
   czesciowo: {
     label: "Częściowo",

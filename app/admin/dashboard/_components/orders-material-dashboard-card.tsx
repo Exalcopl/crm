@@ -1247,8 +1247,9 @@ export function OrdersMaterialDashboardCard() {
                                         style={{
                                           padding: "0 5px",
                                           borderRadius: 4,
-                                          background: "rgba(167, 139, 250, 0.18)",
-                                          color: "#c4b5fd",
+                                          background: "var(--tone-orange-bg)",
+                                          border: "1px solid var(--tone-orange-border)",
+                                          color: "var(--tone-orange)",
                                           fontSize: 10,
                                           fontWeight: 600,
                                         }}

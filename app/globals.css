@@ -175,6 +175,10 @@
   --tone-violet-bg: rgba(124, 58, 237, 0.11);
   --tone-violet-border: rgba(124, 58, 237, 0.3);
 
+  --tone-orange: #c2410c;
+  --tone-orange-bg: rgba(234, 88, 12, 0.12);
+  --tone-orange-border: rgba(234, 88, 12, 0.34);
+
   /* Overlays, Selection, Shadows, Skeletons */
   --overlay-subtle: rgba(45, 38, 30, 0.04);
   --overlay-hover: rgba(45, 38, 30, 0.07);
@@ -334,6 +338,10 @@
   --tone-violet: #a78bfa;
   --tone-violet-bg: rgba(139, 92, 246, 0.14);
   --tone-violet-border: rgba(167, 139, 250, 0.36);
+
+  --tone-orange: #fb923c;
+  --tone-orange-bg: rgba(249, 115, 22, 0.15);
+  --tone-orange-border: rgba(251, 146, 60, 0.38);
 
   --overlay-subtle: rgba(255, 255, 255, 0.04);
   --overlay-hover: rgba(255, 255, 255, 0.08);

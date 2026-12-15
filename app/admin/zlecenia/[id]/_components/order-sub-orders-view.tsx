@@ -960,12 +960,12 @@ export function OrderSubOrdersView({
                         border:
                           matOrder.expectedPickupDate &&
                           matOrder.expectedPickupDateSource === "supplier_email"
-                            ? "1px solid rgba(167, 139, 250, 0.38)"
+                            ? "1px solid var(--tone-orange-border)"
                             : "1px solid var(--border-default)",
                         background:
                           matOrder.expectedPickupDate &&
                           matOrder.expectedPickupDateSource === "supplier_email"
-                            ? "var(--tone-violet-bg)"
+                            ? "var(--tone-orange-bg)"
                             : matOrder.expectedPickupDate
                               ? "var(--overlay-subtle)"
                               : "transparent",
@@ -982,7 +982,7 @@ export function OrderSubOrdersView({
                           color:
                             matOrder.expectedPickupDate &&
                             matOrder.expectedPickupDateSource === "supplier_email"
-                              ? "var(--tone-violet)"
+                              ? "var(--tone-orange)"
                               : undefined,
                         }}
                       />
@@ -1012,9 +1012,9 @@ export function OrderSubOrdersView({
                             style={{
                               padding: "1px 5px",
                               borderRadius: 4,
-                              background: "var(--tone-violet-bg)",
-                              border: "1px solid var(--tone-violet-border)",
-                              color: "var(--tone-violet)",
+                              background: "var(--tone-orange-bg)",
+                              border: "1px solid var(--tone-orange-border)",
+                              color: "var(--tone-orange)",
                               fontSize: 10,
                               fontWeight: 600,
                               whiteSpace: "nowrap",
