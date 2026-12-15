@@ -155,8 +155,8 @@ async function fetchFromCeidg(
 
 /**
  * Kaskadowe wyszukiwanie danych firmy po NIP:
- * 1. Biała Lista VAT (MF)
- * 2. GUS BIR1 / BIR1.1 / BIR1.2 (jeśli ustawiono GUS_BIR_API_KEY)
+ * 1. GUS BIR1 / BIR1.1 / BIR1.2 (jeśli ustawiono GUS_BIR_API_KEY)
+ * 2. Biała Lista VAT (MF)
  * 3. CEIDG API v3 (jeśli ustawiono CEIDG_API_TOKEN)
  */
 export async function lookupCompanyByNip(
@@ -165,20 +165,7 @@ export async function lookupCompanyByNip(
   const checkedSources: CompanyLookupSource[] = [];
   const errors: string[] = [];
 
-  // 1. Biała Lista VAT (MF)
-  checkedSources.push("mf");
-  try {
-    const mfResult = await fetchFromMfWhitelist(cleanNip);
-    if (mfResult) {
-      return { found: true, data: mfResult };
-    }
-  } catch (err: any) {
-    const msg = err?.message || "Błąd Białej Listy MF";
-    console.warn("[lookupCompanyByNip] MF error, falling back:", msg);
-    errors.push(msg);
-  }
-
-  // 2. GUS BIR1 (REGON)
+  // 1. GUS BIR1 (REGON)
   const gusApiKey = process.env.GUS_BIR_API_KEY;
   if (gusApiKey) {
     checkedSources.push("gus");
@@ -203,6 +190,19 @@ export async function lookupCompanyByNip(
       console.warn("[lookupCompanyByNip] GUS BIR1 error, falling back:", msg);
       errors.push(msg);
     }
+  }
+
+  // 2. Biała Lista VAT (MF)
+  checkedSources.push("mf");
+  try {
+    const mfResult = await fetchFromMfWhitelist(cleanNip);
+    if (mfResult) {
+      return { found: true, data: mfResult };
+    }
+  } catch (err: any) {
+    const msg = err?.message || "Błąd Białej Listy MF";
+    console.warn("[lookupCompanyByNip] MF error, falling back:", msg);
+    errors.push(msg);
   }
 
   // 3. CEIDG API v3

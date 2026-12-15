@@ -1,8 +1,15 @@
 .users-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 20px 28px 40px;
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.users-content > * {
+  flex-shrink: 0;
 }
 
 .users-kpis {

@@ -238,7 +238,7 @@ export const remove = mutation({
 // ─── GUS / REGON Action ──────────────────────────────────────────────────────
 
 /**
- * Pobiera dane firmy po NIP (Biała Lista VAT MF -> GUS BIR1 -> CEIDG).
+ * Pobiera dane firmy po NIP (GUS BIR1 -> Biała Lista VAT MF -> CEIDG).
  * Zwraca dane adresowe lub null jeśli nie znaleziono.
  */
 export const fetchFromGus = action({
