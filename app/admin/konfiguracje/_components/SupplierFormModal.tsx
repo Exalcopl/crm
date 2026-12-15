@@ -32,12 +32,12 @@ interface Props {
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
-  background: "#0d1117",
-  border: "1px solid #30363d",
+  background: "var(--bg-base)",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
   padding: "8px 10px",
   fontSize: 12,
-  color: "#f0f6fc",
+  color: "var(--text-primary)",
   outline: "none",
   boxSizing: "border-box",
   transition: "border-color 0.15s",
@@ -46,7 +46,7 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 600,
-  color: "#8b949e",
+  color: "var(--text-muted)",
   marginBottom: 4,
   display: "flex",
   alignItems: "center",
@@ -209,8 +209,8 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
     >
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 12,
           width: "100%",
           maxWidth: 620,
@@ -229,8 +229,8 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             alignItems: "center",
             justifyContent: "space-between",
             padding: "16px 20px",
-            borderBottom: "1px solid #30363d",
-            background: "#0d1117",
+            borderBottom: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -250,11 +250,11 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             </div>
             <div>
               <div
-                style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}
+                style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}
               >
                 {isEditing ? "Edytuj dostawcę" : "Dodaj nowego dostawcę"}
               </div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 {isEditing
                   ? "Zmień dane dostawcy"
                   : "Wpisz NIP i pobierz dane z GUS lub uzupełnij ręcznie"}
@@ -267,7 +267,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
             }}
@@ -459,7 +459,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                 placeholder="zamowienia@firma.pl"
                 style={inputStyle}
               />
-              <span style={{ fontSize: 10.5, color: "#6e7681", marginTop: 4 }}>
+              <span style={{ fontSize: 10.5, color: "var(--text-dim)", marginTop: 4 }}>
                 Adres e-mail, na który będą wysyłane zamówienia towaru
               </span>
             </div>
@@ -509,11 +509,11 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                 <div
                   style={{
                     fontSize: 11.5,
-                    color: "#6e7681",
+                    color: "var(--text-dim)",
                     padding: "8px 10px",
                     borderRadius: 6,
-                    background: "#0d1117",
-                    border: "1px dashed #30363d",
+                    background: "var(--bg-base)",
+                    border: "1px dashed var(--border-subtle)",
                   }}
                 >
                   Brak utworzonych kategorii — dodaj je przyciskiem „Kategorie zamówień” w zakładce Dostawcy.
@@ -540,9 +540,9 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                           gap: 5,
                           padding: "5px 10px",
                           borderRadius: 999,
-                          border: `1px solid ${selected ? c : "#30363d"}`,
-                          background: selected ? `${c}24` : "#0d1117",
-                          color: selected ? "#f0f6fc" : "#8b949e",
+                          border: `1px solid ${selected ? c : "var(--border-subtle)"}`,
+                          background: selected ? `${c}24` : "var(--bg-base)",
+                          color: selected ? "var(--text-primary)" : "var(--text-muted)",
                           fontSize: 11.5,
                           fontWeight: selected ? 600 : 500,
                           cursor: "pointer",
@@ -593,8 +593,8 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                 display: "flex",
                 alignItems: "center",
                 gap: 10,
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 8,
                 padding: "10px 14px",
               }}
@@ -609,10 +609,10 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                   flex: 1,
                 }}
               >
-                <span style={{ fontSize: 12, color: "#c9d1d9", fontWeight: 600 }}>
+                <span style={{ fontSize: 12, color: "var(--text-secondary)", fontWeight: 600 }}>
                   Dostawca aktywny
                 </span>
-                <span style={{ fontSize: 11, color: "#8b949e" }}>
+                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                   (nieaktywni są ukryci domyślnie na liście)
                 </span>
               </label>
@@ -621,7 +621,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                 id="supplier-active"
                 onClick={() => setIsActive((v) => !v)}
                 style={{
-                  background: isActive ? "#238636" : "#30363d",
+                  background: isActive ? "#238636" : "var(--border-subtle)",
                   border: "none",
                   borderRadius: 20,
                   width: 40,
@@ -656,8 +656,8 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             justifyContent: "flex-end",
             gap: 8,
             padding: "14px 20px",
-            borderTop: "1px solid #30363d",
-            background: "#0d1117",
+            borderTop: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
           }}
         >
           <button
@@ -665,9 +665,9 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             onClick={onClose}
             style={{
               background: "transparent",
-              border: "1px solid #30363d",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#8b949e",
+              color: "var(--text-muted)",
               fontSize: 12,
               fontWeight: 600,
               padding: "8px 18px",

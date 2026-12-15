@@ -1338,9 +1338,9 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
     const activeBorder = variant === "red" ? "rgba(248,81,73,0.4)" : variant === "green" ? "rgba(46,160,67,0.4)" : "rgba(96,165,250,0.4)";
 
     return {
-      background: isActive ? activeBg : "#21262d",
-      border: isActive ? `1px solid ${activeBorder}` : "1px solid #30363d",
-      color: isActive ? activeColor : "#c9d1d9",
+      background: isActive ? activeBg : "var(--bg-elevated)",
+      border: isActive ? `1px solid ${activeBorder}` : "1px solid var(--border-subtle)",
+      color: isActive ? activeColor : "var(--text-secondary)",
       borderRadius: 6,
       padding: "6px 12px",
       cursor: "pointer",
@@ -1361,7 +1361,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
               position: "fixed",
               inset: 0,
               zIndex: 99990,
-              background: "#0d1117",
+              background: "var(--bg-base)",
               padding: 16,
               display: "flex",
               flexDirection: "column",
@@ -1384,10 +1384,10 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
           display: "flex",
           flexWrap: "wrap",
           gap: 8,
-          background: "#161b22",
+          background: "var(--bg-surface)",
           padding: 12,
           borderRadius: 8,
-          border: "1px solid #30363d",
+          border: "1px solid var(--border-subtle)",
           alignItems: "center",
         }}
       >
@@ -1436,7 +1436,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
           <Pen size={14} /> ✏️ Ołówek
         </button>
 
-        <span style={{ borderLeft: "1px solid #30363d", height: 20, margin: "0 4px" }} />
+        <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 20, margin: "0 4px" }} />
 
         {/* PRZELICZNIK SKALI MM */}
         <label
@@ -1445,7 +1445,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             alignItems: "center",
             gap: 6,
             fontSize: 12,
-            color: "#8b949e",
+            color: "var(--text-muted)",
             fontWeight: 600,
           }}
           title="Mnożnik przelicznika z pikseli na mm"
@@ -1460,10 +1460,10 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             onChange={(e) => setScaleFactor(Math.max(0.1, parseFloat(e.target.value) || 1))}
             style={{
               width: 50,
-              background: "#0d1117",
-              border: "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 4,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               fontSize: 12,
               padding: "2px 6px",
             }}
@@ -1477,7 +1477,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             alignItems: "center",
             gap: 6,
             fontSize: 12,
-            color: "#8b949e",
+            color: "var(--text-muted)",
             fontWeight: 600,
             marginLeft: 4,
           }}
@@ -1527,7 +1527,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
           <Redo2 size={14} />
         </button>
 
-        <span style={{ borderLeft: "1px solid #30363d", height: 20, margin: "0 4px" }} />
+        <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 20, margin: "0 4px" }} />
 
         {/* PRZEŁĄCZNIK LEGENDY */}
         <button
@@ -1560,8 +1560,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             display: "flex",
             alignItems: "center",
             gap: 2,
-            background: "#21262d",
-            border: "1px solid #30363d",
+            background: "var(--bg-elevated)",
+            border: "1px solid var(--border-subtle)",
             borderRadius: 6,
             padding: "2px 6px",
           }}
@@ -1582,7 +1582,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             style={{
               background: "transparent",
               border: "none",
-              color: "#c9d1d9",
+              color: "var(--text-secondary)",
               cursor: "pointer",
               padding: "2px 4px",
               display: "flex",
@@ -1625,7 +1625,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             style={{
               background: "transparent",
               border: "none",
-              color: "#c9d1d9",
+              color: "var(--text-secondary)",
               cursor: "pointer",
               padding: "2px 4px",
               display: "flex",
@@ -1701,14 +1701,14 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             gap: 8,
             overflowX: "auto",
             padding: "8px 12px",
-            background: "#161b22",
+            background: "var(--bg-surface)",
             borderRadius: 8,
-            border: "1px solid #30363d",
+            border: "1px solid var(--border-subtle)",
             fontSize: 12,
             scrollbarWidth: "thin",
           }}
         >
-          <span style={{ color: "#8b949e", fontWeight: 700, fontSize: 11, whiteSpace: "nowrap" }}>
+          <span style={{ color: "var(--text-muted)", fontWeight: 700, fontSize: 11, whiteSpace: "nowrap" }}>
             📐 Wymiary (kliknij aby edytować):
           </span>
           {nodes.slice(0, -1).map((_, i) => {
@@ -1732,8 +1732,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 5,
-                  background: "#21262d",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
                   color: "#58a6ff",
                   padding: "4px 10px",
                   borderRadius: 6,
@@ -1752,8 +1752,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
 
           {nodes.length > 2 && (
             <>
-              <span style={{ borderLeft: "1px solid #30363d", height: 18, margin: "0 4px" }} />
-              <span style={{ color: "#8b949e", fontWeight: 700, fontSize: 11, whiteSpace: "nowrap" }}>
+              <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 18, margin: "0 4px" }} />
+              <span style={{ color: "var(--text-muted)", fontWeight: 700, fontSize: 11, whiteSpace: "nowrap" }}>
                 📐 Kąty:
               </span>
               {nodes.slice(1, -1).map((_, idx) => {
@@ -1781,8 +1781,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 5,
-                      background: "#21262d",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-elevated)",
+                      border: "1px solid var(--border-subtle)",
                       color: "#a5d6ff",
                       padding: "4px 10px",
                       borderRadius: 6,
@@ -1811,8 +1811,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
           flex: 1,
           minHeight: isFullscreen ? 500 : 450,
           position: "relative",
-          background: "#0d1117",
-          border: "2px dashed #30363d",
+          background: "var(--bg-base)",
+          border: "2px dashed var(--border-subtle)",
           borderRadius: 8,
           display: "flex",
           alignItems: "center",
@@ -1893,7 +1893,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
               display: "flex",
               alignItems: "center",
               gap: 8,
-              border: "1px solid rgba(255,255,255,0.18)",
+              border: "1px solid var(--overlay-border)",
             }}
           >
             <ZoomIn size={16} style={{ color: "#60a5fa" }} />
@@ -1917,8 +1917,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
         >
           <div
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               padding: 20,
               width: 340,
@@ -1928,12 +1928,12 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
               boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8 }}>
               <Type size={16} style={{ color: "#60a5fa" }} /> Edycja Wymiaru Segmentu
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: 12, color: "#8b949e", fontWeight: 600 }}>Etykieta litery (np. A, B, C):</label>
+              <label style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600 }}>Etykieta litery (np. A, B, C):</label>
               <input
                 type="text"
                 value={editingLabelValue}
@@ -1944,11 +1944,11 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                   if (e.key === "Escape") setEditingSegmentIndex(null);
                 }}
                 style={{
-                  background: "#0d1117",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "8px 12px",
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   fontSize: 14,
                   outline: "none",
                 }}
@@ -1956,7 +1956,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: 12, color: "#8b949e", fontWeight: 600 }}>Długość w milimetrach (mm):</label>
+              <label style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600 }}>Długość w milimetrach (mm):</label>
               <input
                 type="text"
                 autoFocus
@@ -1969,11 +1969,11 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                   if (e.key === "Escape") setEditingSegmentIndex(null);
                 }}
                 style={{
-                  background: "#0d1117",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "8px 12px",
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   fontSize: 14,
                   outline: "none",
                 }}
@@ -1985,9 +1985,9 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                 type="button"
                 onClick={() => setEditingSegmentIndex(null)}
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
-                  color: "#c9d1d9",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-secondary)",
                   borderRadius: 6,
                   padding: "6px 14px",
                   fontSize: 12,
@@ -2033,8 +2033,8 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
         >
           <div
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               padding: 20,
               width: 320,
@@ -2044,12 +2044,12 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
               boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8 }}>
               <CornerDownRight size={16} style={{ color: "#60a5fa" }} /> Edycja Kąta Gięcia
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <label style={{ fontSize: 12, color: "#8b949e", fontWeight: 600 }}>Wartość kąta (np. 90°, 135°, 45°):</label>
+              <label style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600 }}>Wartość kąta (np. 90°, 135°, 45°):</label>
               <input
                 type="text"
                 autoFocus
@@ -2061,11 +2061,11 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                   if (e.key === "Escape") setEditingAngleIndex(null);
                 }}
                 style={{
-                  background: "#0d1117",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "8px 12px",
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   fontSize: 14,
                   outline: "none",
                 }}
@@ -2077,9 +2077,9 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
                 type="button"
                 onClick={() => setEditingAngleIndex(null)}
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
-                  color: "#c9d1d9",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-secondary)",
                   borderRadius: 6,
                   padding: "6px 14px",
                   fontSize: 12,
@@ -2112,7 +2112,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
 
       {/* STOPKA I INSTRUKCJA */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
-        <div style={{ fontSize: 11, color: "#8b949e", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span>💡 <b>Shift</b>: Blokowanie kątów (0°, 45°, 90°).</span>
           <span>🔍 <b>Kółko myszy / Ctrl+Scroll</b>: Zoom widoku.</span>
           <span>✋ <b>Spacja / Śr. przycisk</b>: Przesuwanie widoku (Pan).</span>
@@ -2125,10 +2125,10 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
               type="button"
               onClick={() => setIsFullscreen(false)}
               style={{
-                background: "#21262d",
-                border: "1px solid #30363d",
+                background: "var(--bg-elevated)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
-                color: "#c9d1d9",
+                color: "var(--text-secondary)",
                 fontSize: 13,
                 fontWeight: 600,
                 padding: "8px 16px",

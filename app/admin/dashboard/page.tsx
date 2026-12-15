@@ -115,9 +115,9 @@ function getProductionBadgeMeta(
   isProminent: boolean;
 } | null {
   const daysUntilProd = earliestProdStart ? getDaysUntilDate(earliestProdStart) : null;
-  let color = "#8b949e";
+  let color = "var(--text-muted)";
   let bg = "rgba(255, 255, 255, 0.04)";
-  let border = "rgba(255, 255, 255, 0.08)";
+  let border = "var(--overlay-border)";
 
   if (daysUntilProd !== null && earliestProdStart) {
     let label: string;
@@ -298,8 +298,8 @@ function DashboardExpandableCard({
       style={{
         width: "100%",
         maxWidth: 720,
-        background: "#11161d",
-        border: "1px solid rgba(255, 255, 255, 0.07)",
+        background: "var(--bg-surface)",
+        border: "1px solid var(--overlay-border)",
         borderRadius: 10,
         overflow: "hidden",
       }}
@@ -308,7 +308,7 @@ function DashboardExpandableCard({
       <div
         style={{
           padding: "12px 16px",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+          borderBottom: "1px solid var(--overlay-border)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -330,13 +330,13 @@ function DashboardExpandableCard({
               style={{
                 fontSize: 13.5,
                 fontWeight: 600,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 letterSpacing: "-0.01em",
               }}
             >
               {title}
             </span>
-            <span style={{ fontSize: 12, color: "#6e7681" }}>
+            <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
               {visibleItemsCount}
             </span>
           </div>
@@ -349,7 +349,7 @@ function DashboardExpandableCard({
               gap: 2,
               padding: 2,
               borderRadius: 7,
-              background: "rgba(255, 255, 255, 0.03)",
+              background: "var(--overlay-subtle)",
             }}
           >
             {(
@@ -372,8 +372,8 @@ function DashboardExpandableCard({
                     fontSize: 11.5,
                     fontWeight: active ? 600 : 500,
                     cursor: "pointer",
-                    background: active ? "rgba(255, 255, 255, 0.09)" : "transparent",
-                    color: active ? "#f0f6fc" : "#8b949e",
+                    background: active ? "var(--overlay-hover)" : "transparent",
+                    color: active ? "var(--text-primary)" : "var(--text-muted)",
                     transition: "background 0.12s, color 0.12s",
                   }}
                 >
@@ -390,11 +390,11 @@ function DashboardExpandableCard({
 
       {/* Expandable Orders -> Individual Items */}
       {orders === undefined ? (
-        <div style={{ padding: "28px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+        <div style={{ padding: "28px 16px", textAlign: "center", color: "var(--text-dim)", fontSize: 12.5 }}>
           Ładowanie…
         </div>
       ) : filteredOrders.length === 0 ? (
-        <div style={{ padding: "28px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+        <div style={{ padding: "28px 16px", textAlign: "center", color: "var(--text-dim)", fontSize: 12.5 }}>
           {ordersList.length === 0 ? emptyOrdersText : emptyFilteredText}
         </div>
       ) : (
@@ -429,7 +429,7 @@ function DashboardExpandableCard({
               <div
                 key={order._id}
                 style={{
-                  borderTop: orderIdx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
+                  borderTop: orderIdx === 0 ? "none" : "1px solid var(--overlay-border)",
                 }}
               >
                 {/* Order Group Header (clickable to expand/collapse, collapsed by default) */}
@@ -460,7 +460,7 @@ function DashboardExpandableCard({
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        color: "#6e7681",
+                        color: "var(--text-dim)",
                         flexShrink: 0,
                       }}
                     >
@@ -473,7 +473,7 @@ function DashboardExpandableCard({
                         fontFamily: "var(--mono)",
                         fontSize: 12,
                         fontWeight: 600,
-                        color: "#8b949e",
+                        color: "var(--text-muted)",
                         textDecoration: "none",
                         flexShrink: 0,
                       }}
@@ -486,7 +486,7 @@ function DashboardExpandableCard({
                       style={{
                         fontSize: 12.5,
                         fontWeight: 600,
-                        color: allOrderPicked ? "#8b949e" : "#e6edf3",
+                        color: allOrderPicked ? "var(--text-muted)" : "var(--text-primary)",
                         textDecoration: "none",
                         whiteSpace: "nowrap",
                         overflow: "hidden",
@@ -543,7 +543,7 @@ function DashboardExpandableCard({
                           width: 56,
                           height: 5,
                           borderRadius: 999,
-                          background: "rgba(255, 255, 255, 0.08)",
+                          background: "var(--overlay-hover)",
                           overflow: "hidden",
                         }}
                       >
@@ -562,7 +562,7 @@ function DashboardExpandableCard({
                           fontFamily: "var(--mono)",
                           fontSize: 11,
                           fontWeight: 600,
-                          color: allOrderPicked ? "#34d399" : "#8b949e",
+                          color: allOrderPicked ? "#34d399" : "var(--text-muted)",
                           minWidth: 26,
                           textAlign: "right",
                         }}
@@ -592,7 +592,7 @@ function DashboardExpandableCard({
                             setHoveredItemKey((prev) => (prev === itemKey ? null : prev))
                           }
                           style={{
-                            borderTop: "1px solid rgba(255, 255, 255, 0.04)",
+                            borderTop: "1px solid var(--overlay-border)",
                             background: isHovered ? "rgba(255, 255, 255, 0.025)" : "transparent",
                             transition: "background 0.12s",
                           }}
@@ -667,9 +667,9 @@ function DashboardExpandableCard({
                                     minHeight: 46,
                                     padding: "5px 0",
                                     borderRadius: 5,
-                                    background: "rgba(255, 255, 255, 0.05)",
-                                    border: "1px solid rgba(255, 255, 255, 0.14)",
-                                    color: "#8b949e",
+                                    background: "var(--overlay-subtle)",
+                                    border: "1px solid var(--overlay-border)",
+                                    color: "var(--text-muted)",
                                     fontSize: 10,
                                     fontWeight: 700,
                                     letterSpacing: "0.03em",
@@ -712,7 +712,7 @@ function DashboardExpandableCard({
                                     fontSize: 13,
                                     fontWeight: 500,
                                     lineHeight: 1.4,
-                                    color: isPickedUp ? "#8b949e" : "#f0f6fc",
+                                    color: isPickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                     textDecoration: isPickedUp ? "line-through" : "none",
                                     wordBreak: "break-word",
                                   }}
@@ -799,7 +799,7 @@ function DashboardExpandableCard({
                                     : hasAnyDate
                                       ? "rgba(255, 255, 255, 0.03)"
                                       : "transparent",
-                                  color: hasAnyDate ? "#c9d1d9" : "#6e7681",
+                                  color: hasAnyDate ? "var(--text-secondary)" : "var(--text-dim)",
                                   fontSize: 12,
                                   fontWeight: 500,
                                   cursor: isBusy ? "not-allowed" : "pointer",
@@ -810,7 +810,7 @@ function DashboardExpandableCard({
                                 {hasAnyDate ? (
                                   <span>
                                     {formatShortDate(item.startDate)}
-                                    <span style={{ margin: "0 5px", color: "#484f58" }}>→</span>
+                                    <span style={{ margin: "0 5px", color: "var(--text-faint)" }}>→</span>
                                     {formatShortDate(item.pickupDate)}
                                   </span>
                                 ) : (
@@ -861,7 +861,7 @@ function DashboardExpandableCard({
                                       borderRadius: 5,
                                       border: "none",
                                       background: "transparent",
-                                      color: "#6e7681",
+                                      color: "var(--text-dim)",
                                       cursor: isBusy ? "not-allowed" : "pointer",
                                     }}
                                   >
@@ -916,7 +916,7 @@ function DashboardExpandableCard({
                                   alignItems: "center",
                                   gap: 6,
                                   fontSize: 11.5,
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                 }}
                               >
                                 <span>{startLabel}</span>
@@ -936,9 +936,9 @@ function DashboardExpandableCard({
                                     }
                                   }}
                                   style={{
-                                    background: "#0d1117",
+                                    background: "var(--bg-base)",
                                     border: "1px solid rgba(255, 255, 255, 0.1)",
-                                    color: "#e6edf3",
+                                    color: "var(--text-primary)",
                                     borderRadius: 5,
                                     padding: "3px 7px",
                                     fontSize: 12,
@@ -954,7 +954,7 @@ function DashboardExpandableCard({
                                   alignItems: "center",
                                   gap: 6,
                                   fontSize: 11.5,
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                 }}
                               >
                                 <span>{pickupLabel}</span>
@@ -968,9 +968,9 @@ function DashboardExpandableCard({
                                   }}
                                   onChange={(e) => setDraftPickupDate(e.target.value)}
                                   style={{
-                                    background: "#0d1117",
+                                    background: "var(--bg-base)",
                                     border: "1px solid rgba(255, 255, 255, 0.1)",
-                                    color: "#e6edf3",
+                                    color: "var(--text-primary)",
                                     borderRadius: 5,
                                     padding: "3px 7px",
                                     fontSize: 12,
@@ -987,9 +987,9 @@ function DashboardExpandableCard({
                                 style={{
                                   padding: "4px 10px",
                                   borderRadius: 5,
-                                  border: "1px solid rgba(255, 255, 255, 0.14)",
-                                  background: "#f0f6fc",
-                                  color: "#0d1117",
+                                  border: "1px solid var(--overlay-border)",
+                                  background: "var(--text-primary)",
+                                  color: "var(--bg-base)",
                                   fontSize: 11.5,
                                   fontWeight: 600,
                                   cursor: isBusy ? "not-allowed" : "pointer",
@@ -1011,7 +1011,7 @@ function DashboardExpandableCard({
                                   borderRadius: 5,
                                   border: "none",
                                   background: "transparent",
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                   cursor: "pointer",
                                 }}
                               >

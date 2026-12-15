@@ -100,10 +100,10 @@ export function SuppliersTab() {
     textAlign: "left",
     fontSize: 11,
     fontWeight: 700,
-    color: "#8b949e",
-    borderBottom: "1px solid #30363d",
+    color: "var(--text-muted)",
+    borderBottom: "1px solid var(--border-subtle)",
     whiteSpace: "nowrap",
-    background: "#0d1117",
+    background: "var(--bg-base)",
     cursor: "pointer",
     userSelect: "none",
   };
@@ -111,8 +111,8 @@ export function SuppliersTab() {
   const tdStyle: React.CSSProperties = {
     padding: "10px 12px",
     fontSize: 12,
-    color: "#c9d1d9",
-    borderBottom: "1px solid #21262d",
+    color: "var(--text-secondary)",
+    borderBottom: "1px solid var(--border-default)",
     verticalAlign: "middle",
   };
 
@@ -137,7 +137,7 @@ export function SuppliersTab() {
               left: 10,
               top: "50%",
               transform: "translateY(-50%)",
-              color: "#8b949e",
+              color: "var(--text-muted)",
             }}
           />
           <input
@@ -148,12 +148,12 @@ export function SuppliersTab() {
             placeholder="Szukaj po nazwie, NIP, mieście…"
             style={{
               width: "100%",
-              background: "#0d1117",
-              border: "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
               padding: "6px 10px 6px 32px",
               fontSize: 12,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               outline: "none",
               boxSizing: "border-box",
             }}
@@ -168,9 +168,9 @@ export function SuppliersTab() {
             onClick={() => setOnlyActive((v) => !v)}
             style={{
               background: onlyActive ? "rgba(34,197,94,0.12)" : "transparent",
-              border: `1px solid ${onlyActive ? "rgba(34,197,94,0.4)" : "#30363d"}`,
+              border: `1px solid ${onlyActive ? "rgba(34,197,94,0.4)" : "var(--border-subtle)"}`,
               borderRadius: 6,
-              color: onlyActive ? "#4ade80" : "#8b949e",
+              color: onlyActive ? "#4ade80" : "var(--text-muted)",
               fontSize: 11,
               fontWeight: 600,
               padding: "6px 12px",
@@ -258,7 +258,7 @@ export function SuppliersTab() {
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: 11, color: "#6e7681", marginRight: 2 }}>
+          <span style={{ fontSize: 11, color: "var(--text-dim)", marginRight: 2 }}>
             Kategoria zamówienia:
           </span>
           <button
@@ -267,9 +267,9 @@ export function SuppliersTab() {
             style={{
               padding: "3px 10px",
               borderRadius: 999,
-              border: `1px solid ${selectedCategoryId === null ? "rgba(255,255,255,0.22)" : "#30363d"}`,
-              background: selectedCategoryId === null ? "rgba(255,255,255,0.08)" : "transparent",
-              color: selectedCategoryId === null ? "#f0f6fc" : "#8b949e",
+              border: `1px solid ${selectedCategoryId === null ? "rgba(255,255,255,0.22)" : "var(--border-subtle)"}`,
+              background: selectedCategoryId === null ? "var(--overlay-hover)" : "transparent",
+              color: selectedCategoryId === null ? "var(--text-primary)" : "var(--text-muted)",
               fontSize: 11,
               fontWeight: 600,
               cursor: "pointer",
@@ -293,9 +293,9 @@ export function SuppliersTab() {
                   gap: 5,
                   padding: "3px 10px",
                   borderRadius: 999,
-                  border: `1px solid ${active ? c : "#30363d"}`,
+                  border: `1px solid ${active ? c : "var(--border-subtle)"}`,
                   background: active ? `${c}22` : "transparent",
-                  color: active ? "#f0f6fc" : "#8b949e",
+                  color: active ? "var(--text-primary)" : "var(--text-muted)",
                   fontSize: 11,
                   fontWeight: active ? 600 : 500,
                   cursor: "pointer",
@@ -325,11 +325,11 @@ export function SuppliersTab() {
           alignItems: "center",
           gap: 16,
           fontSize: 11,
-          color: "#8b949e",
+          color: "var(--text-muted)",
         }}
       >
         <span>
-          <strong style={{ color: "#f0f6fc" }}>{sorted.length}</strong> dostawców
+          <strong style={{ color: "var(--text-primary)" }}>{sorted.length}</strong> dostawców
         </span>
         <span>
           <strong style={{ color: "#4ade80" }}>
@@ -348,8 +348,8 @@ export function SuppliersTab() {
       {/* Table */}
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 8,
           overflow: "hidden",
         }}
@@ -359,12 +359,12 @@ export function SuppliersTab() {
             style={{
               textAlign: "center",
               padding: "60px 20px",
-              color: "#484f58",
+              color: "var(--text-faint)",
             }}
           >
             <Truck size={36} style={{ marginBottom: 12 }} />
             <div
-              style={{ fontSize: 14, fontWeight: 700, color: "#8b949e" }}
+              style={{ fontSize: 14, fontWeight: 700, color: "var(--text-muted)" }}
             >
               {search
                 ? "Brak dostawców pasujących do wyszukiwania"
@@ -492,7 +492,7 @@ export function SuppliersTab() {
                         </div>
                         <span
                           style={{
-                            color: "#f0f6fc",
+                            color: "var(--text-primary)",
                             fontWeight: 600,
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -510,7 +510,7 @@ export function SuppliersTab() {
                         style={{
                           fontFamily: "monospace",
                           fontSize: 11,
-                          color: "#8b949e",
+                          color: "var(--text-muted)",
                           letterSpacing: "0.04em",
                         }}
                       >
@@ -522,7 +522,7 @@ export function SuppliersTab() {
                     <td style={{ ...tdStyle, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {s.city
                         ? `${s.postalCode ? s.postalCode + " " : ""}${s.city}`
-                        : <span style={{ color: "#484f58" }}>—</span>}
+                        : <span style={{ color: "var(--text-faint)" }}>—</span>}
                     </td>
 
                     {/* Kategoria */}
@@ -576,7 +576,7 @@ export function SuppliersTab() {
                           {s.category}
                         </span>
                       ) : (
-                        <span style={{ color: "#484f58" }}>—</span>
+                        <span style={{ color: "var(--text-faint)" }}>—</span>
                       )}
                     </td>
 
@@ -590,7 +590,7 @@ export function SuppliersTab() {
                             alignItems: "center",
                             gap: 5,
                             maxWidth: "100%",
-                            color: "#c9d1d9",
+                            color: "var(--text-secondary)",
                             fontSize: 11.5,
                           }}
                         >
@@ -606,7 +606,7 @@ export function SuppliersTab() {
                           </span>
                         </span>
                       ) : (
-                        <span style={{ color: "#484f58" }}>—</span>
+                        <span style={{ color: "var(--text-faint)" }}>—</span>
                       )}
                     </td>
 
@@ -658,9 +658,9 @@ export function SuppliersTab() {
                           }
                           style={{
                             background: "transparent",
-                            border: "1px solid #30363d",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 5,
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             padding: "4px 6px",
                             cursor: "pointer",
                             display: "flex",
@@ -678,9 +678,9 @@ export function SuppliersTab() {
                           }}
                           style={{
                             background: "transparent",
-                            border: "1px solid #30363d",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 5,
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             padding: "4px 6px",
                             cursor: "pointer",
                             display: "flex",
@@ -767,7 +767,7 @@ export function SuppliersTab() {
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: "1px solid rgba(248,81,73,0.4)",
               borderRadius: 10,
               padding: 24,
@@ -792,9 +792,9 @@ export function SuppliersTab() {
               <AlertTriangle size={18} />
               <span>Usunięcie dostawcy</span>
             </div>
-            <div style={{ fontSize: 13, color: "#c9d1d9", lineHeight: 1.6 }}>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
               Czy na pewno chcesz usunąć dostawcę{" "}
-              <strong style={{ color: "#f0f6fc" }}>
+              <strong style={{ color: "var(--text-primary)" }}>
                 „{deletingSupplier.name}"
               </strong>
               ? Operacji tej nie można cofnąć.
@@ -813,9 +813,9 @@ export function SuppliersTab() {
                 onClick={() => setDeletingSupplier(null)}
                 style={{
                   background: "transparent",
-                  border: "1px solid #30363d",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "7px 16px",

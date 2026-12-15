@@ -153,8 +153,8 @@ export function StageMaterialItemsPicker({
           maxHeight: "85vh",
           display: "flex",
           flexDirection: "column",
-          background: "#0d1117",
-          border: "1px solid #30363d",
+          background: "var(--bg-base)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           overflow: "hidden",
           boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
@@ -164,7 +164,7 @@ export function StageMaterialItemsPicker({
         <div
           style={{
             padding: "12px 16px",
-            borderBottom: "1px solid #21262d",
+            borderBottom: "1px solid var(--border-default)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -172,11 +172,11 @@ export function StageMaterialItemsPicker({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <Package size={15} style={{ color: "#8b949e" }} />
-            <span style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>Pozycje z zamówień</span>
+            <Package size={15} style={{ color: "var(--text-muted)" }} />
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>Pozycje z zamówień</span>
             {stage && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: "#c9d1d9" }}>
-                <span style={{ color: "#484f58" }}>—</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, color: "var(--text-secondary)" }}>
+                <span style={{ color: "var(--text-faint)" }}>—</span>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: stage.color || "#0ea5e9" }} />
                 {stage.name}
               </span>
@@ -186,7 +186,7 @@ export function StageMaterialItemsPicker({
             type="button"
             onClick={onClose}
             title="Zamknij"
-            style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 4, display: "inline-flex" }}
+            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4, display: "inline-flex" }}
           >
             <X size={16} />
           </button>
@@ -194,7 +194,7 @@ export function StageMaterialItemsPicker({
 
         {/* Supplier filter */}
         {suppliers.length > 1 && (
-          <div style={{ padding: "8px 16px", borderBottom: "1px solid #21262d", display: "flex", gap: 2, flexWrap: "wrap" }}>
+          <div style={{ padding: "8px 16px", borderBottom: "1px solid var(--border-default)", display: "flex", gap: 2, flexWrap: "wrap" }}>
             {["all", ...suppliers].map((s) => {
               const active = supplierFilter === s;
               return (
@@ -206,8 +206,8 @@ export function StageMaterialItemsPicker({
                     padding: "3px 9px",
                     borderRadius: 6,
                     border: "none",
-                    background: active ? "rgba(255,255,255,0.08)" : "transparent",
-                    color: active ? "#f0f6fc" : "#8b949e",
+                    background: active ? "var(--overlay-hover)" : "transparent",
+                    color: active ? "var(--text-primary)" : "var(--text-muted)",
                     fontSize: 12,
                     fontWeight: active ? 600 : 500,
                     cursor: "pointer",
@@ -223,9 +223,9 @@ export function StageMaterialItemsPicker({
         {/* Body */}
         <div style={{ flex: 1, overflowY: "auto", padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
           {loading ? (
-            <div style={{ padding: 32, textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>Ładowanie…</div>
+            <div style={{ padding: 32, textAlign: "center", color: "var(--text-dim)", fontSize: 12.5 }}>Ładowanie…</div>
           ) : visibleOrders.length === 0 ? (
-            <div style={{ padding: 32, textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+            <div style={{ padding: 32, textAlign: "center", color: "var(--text-dim)", fontSize: 12.5 }}>
               Brak zamówień z pozycjami w tym zleceniu. Dodaj je w zakładce „Zamówienia”.
             </div>
           ) : (
@@ -238,7 +238,7 @@ export function StageMaterialItemsPicker({
               return (
                 <section
                   key={mo._id}
-                  style={{ border: "1px solid #21262d", borderRadius: 8, background: "#161b22", overflow: "hidden" }}
+                  style={{ border: "1px solid var(--bg-elevated)", borderRadius: 8, background: "var(--bg-surface)", overflow: "hidden" }}
                 >
                   <div
                     style={{
@@ -246,13 +246,13 @@ export function StageMaterialItemsPicker({
                       display: "flex",
                       alignItems: "center",
                       gap: 8,
-                      borderBottom: isCollapsed ? "none" : "1px solid #21262d",
+                      borderBottom: isCollapsed ? "none" : "1px solid var(--border-default)",
                     }}
                   >
                     <button
                       type="button"
                       onClick={() => setCollapsed((p) => ({ ...p, [mo._id]: !p[mo._id] }))}
-                      style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 2, display: "inline-flex" }}
+                      style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 2, display: "inline-flex" }}
                     >
                       {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                     </button>
@@ -263,7 +263,7 @@ export function StageMaterialItemsPicker({
                       style={{
                         background: "none",
                         border: "none",
-                        color: selCount > 0 ? "#58a6ff" : "#6e7681",
+                        color: selCount > 0 ? "#58a6ff" : "var(--text-dim)",
                         cursor: "pointer",
                         padding: 2,
                         display: "inline-flex",
@@ -271,15 +271,15 @@ export function StageMaterialItemsPicker({
                     >
                       <HeaderIcon size={15} />
                     </button>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: "#f0f6fc" }}>{mo.materialName}</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>{mo.materialName}</span>
                     {mo.thicknessLabel && (
                       <span style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "#8b949e" }}>{mo.thicknessLabel}</span>
                     )}
-                    <span style={{ color: "#30363d" }}>·</span>
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>{mo.supplierName}</span>
-                    <span style={{ color: "#30363d" }}>·</span>
+                    <span style={{ color: "var(--border-subtle)" }}>·</span>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{mo.supplierName}</span>
+                    <span style={{ color: "var(--border-subtle)" }}>·</span>
                     <span style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "#6e7681" }}>{mo.orderNumber}</span>
-                    <span style={{ marginLeft: "auto", fontSize: 11.5, color: "#8b949e" }}>
+                    <span style={{ marginLeft: "auto", fontSize: 11.5, color: "var(--text-muted)" }}>
                       {selCount}/{lps.length} poz.
                     </span>
                   </div>
@@ -303,9 +303,9 @@ export function StageMaterialItemsPicker({
                             alignItems: "center",
                             gap: 10,
                             padding: "6px 12px 6px 36px",
-                            borderTop: "1px solid #1c2128",
+                            borderTop: "1px solid var(--bg-elevated)",
                             cursor: "pointer",
-                            background: checked ? "rgba(56, 139, 253, 0.08)" : "#0d1117",
+                            background: checked ? "rgba(56, 139, 253, 0.08)" : "var(--bg-base)",
                             fontSize: 12,
                           }}
                         >
@@ -318,7 +318,7 @@ export function StageMaterialItemsPicker({
                           <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681", width: 34 }}>
                             Lp. {it.lp}
                           </span>
-                          <span style={{ color: "#e6edf3", flex: 1, minWidth: 0 }}>
+                          <span style={{ color: "var(--text-primary)", flex: 1, minWidth: 0 }}>
                             {desc}
                             {dims && (
                               <span style={{ marginLeft: 8, fontFamily: "var(--mono)", fontSize: 11, color: "#8b949e" }}>
@@ -334,8 +334,8 @@ export function StageMaterialItemsPicker({
                                 alignItems: "center",
                                 gap: 4,
                                 fontSize: 10.5,
-                                color: "#c9d1d9",
-                                border: "1px solid #30363d",
+                                color: "var(--text-secondary)",
+                                border: "1px solid var(--border-subtle)",
                                 borderRadius: 999,
                                 padding: "1px 7px",
                                 textDecoration: checked ? "line-through" : "none",
@@ -355,7 +355,7 @@ export function StageMaterialItemsPicker({
                               fontWeight: 600,
                               width: 64,
                               textAlign: "right",
-                              color: picked ? "#3fb950" : "#8b949e",
+                              color: picked ? "#3fb950" : "var(--text-muted)",
                             }}
                           >
                             {picked ? "Odebrano" : "Oczekuje"}
@@ -373,15 +373,15 @@ export function StageMaterialItemsPicker({
         <div
           style={{
             padding: "10px 16px",
-            borderTop: "1px solid #21262d",
+            borderTop: "1px solid var(--border-default)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 12,
           }}
         >
-          <span style={{ fontSize: 12, color: "#8b949e" }}>
-            Zaznaczono: <strong style={{ color: "#f0f6fc" }}>{sel.size}</strong> poz.
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+            Zaznaczono: <strong style={{ color: "var(--text-primary)" }}>{sel.size}</strong> poz.
             {movedCount > 0 && (
               <span style={{ marginLeft: 8, color: "#d29922" }}>
                 ({movedCount} zostanie przeniesionych z innych etapów)

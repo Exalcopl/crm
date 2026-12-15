@@ -212,7 +212,7 @@ export function WmsIndexCombobox({
           display: "flex",
           alignItems: "center",
           gap: 6,
-          background: "#0d1117",
+          background: "var(--bg-base)",
           border: open
             ? "1px solid rgba(56, 189, 248, 0.5)"
             : "1px solid rgba(255, 255, 255, 0.1)",
@@ -246,7 +246,7 @@ export function WmsIndexCombobox({
           <Search
             size={12}
             style={{
-              color: "#6e7681",
+              color: "var(--text-dim)",
               flexShrink: 0,
               pointerEvents: "none",
             }}
@@ -275,7 +275,7 @@ export function WmsIndexCombobox({
             minWidth: 160,
             background: "transparent",
             border: "none",
-            color: "#e6edf3",
+            color: "var(--text-primary)",
             fontSize: 12,
             fontFamily: "inherit",
             outline: "none",
@@ -304,7 +304,7 @@ export function WmsIndexCombobox({
               borderRadius: 4,
               border: "none",
               background: "transparent",
-              color: "#6e7681",
+              color: "var(--text-dim)",
               cursor: "pointer",
               flexShrink: 0,
             }}
@@ -331,8 +331,8 @@ export function WmsIndexCombobox({
               width: dropdownRect.width,
               maxWidth: "calc(100vw - 16px)",
               zIndex: 9995,
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               boxShadow: "0 16px 40px rgba(0, 0, 0, 0.72)",
               overflow: "hidden",
@@ -355,9 +355,9 @@ export function WmsIndexCombobox({
                     gap: 8,
                     padding: "8px 12px",
                     border: "none",
-                    borderBottom: "1px solid #21262d",
+                    borderBottom: "1px solid var(--border-default)",
                     background: "rgba(56, 189, 248, 0.08)",
-                    color: "#f0f6fc",
+                    color: "var(--text-primary)",
                     fontFamily: "inherit",
                     textAlign: "left",
                     cursor: "pointer",
@@ -376,7 +376,7 @@ export function WmsIndexCombobox({
                     >
                       Użyj „{value.trim()}” bez dodawania do WMS
                     </div>
-                    <div style={{ fontSize: 10.5, color: "#8b949e", marginTop: 1 }}>
+                    <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginTop: 1 }}>
                       Dodaj jako zwykłą pozycję zamówienia (powiązanie z WMS jest opcjonalne)
                     </div>
                   </div>
@@ -385,11 +385,11 @@ export function WmsIndexCombobox({
               )}
 
               {indexes === undefined ? (
-                <div style={{ padding: "10px 12px", fontSize: 11.5, color: "#8b949e" }}>
+                <div style={{ padding: "10px 12px", fontSize: 11.5, color: "var(--text-muted)" }}>
                   Ładowanie indeksów WMS…
                 </div>
               ) : filtered.length === 0 ? (
-                <div style={{ padding: "10px 12px", fontSize: 11.5, color: "#8b949e" }}>
+                <div style={{ padding: "10px 12px", fontSize: 11.5, color: "var(--text-muted)" }}>
                   Brak pasującego indeksu w WMS — możesz zapisać pozycję bez WMS lub opcjonalnie utworzyć indeks poniżej.
                 </div>
               ) : (
@@ -422,7 +422,7 @@ export function WmsIndexCombobox({
                           : isSelected
                             ? "rgba(255, 255, 255, 0.04)"
                             : "transparent",
-                        color: "#f0f6fc",
+                        color: "var(--text-primary)",
                         fontFamily: "inherit",
                         textAlign: "left",
                         cursor: "pointer",
@@ -452,7 +452,7 @@ export function WmsIndexCombobox({
                             style={{
                               fontSize: 12.5,
                               fontWeight: isSelected ? 700 : 500,
-                              color: isSelected ? "#7dd3fc" : "#f0f6fc",
+                              color: isSelected ? "#7dd3fc" : "var(--text-primary)",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
@@ -464,7 +464,7 @@ export function WmsIndexCombobox({
                         <div
                           style={{
                             fontSize: 10.5,
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             marginTop: 2,
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -496,9 +496,9 @@ export function WmsIndexCombobox({
             {/* Footer: Quick-create new index in WMS */}
             <div
               style={{
-                borderTop: "1px solid #21262d",
+                borderTop: "1px solid var(--border-default)",
                 padding: "6px 10px",
-                background: "#0d1117",
+                background: "var(--bg-base)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -518,9 +518,9 @@ export function WmsIndexCombobox({
                   gap: 5,
                   padding: "4px 9px",
                   borderRadius: 5,
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  background: "rgba(255, 255, 255, 0.04)",
-                  color: "#c9d1d9",
+                  border: "1px solid var(--overlay-border)",
+                  background: "var(--overlay-subtle)",
+                  color: "var(--text-secondary)",
                   fontFamily: "inherit",
                   fontSize: 11.5,
                   fontWeight: 500,
@@ -542,7 +542,7 @@ export function WmsIndexCombobox({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 4,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 11,
                   textDecoration: "none",
                   whiteSpace: "nowrap",

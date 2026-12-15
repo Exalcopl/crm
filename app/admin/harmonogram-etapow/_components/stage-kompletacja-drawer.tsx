@@ -40,7 +40,7 @@ const STATUS_META: Record<
     label: "Do zrobienia",
     bg: "rgba(110, 118, 129, 0.16)",
     border: "rgba(110, 118, 129, 0.45)",
-    color: "#c9d1d9",
+    color: "var(--text-secondary)",
   },
   ordered: {
     label: "Zamówione",
@@ -228,10 +228,10 @@ export function StageKompletacjaDrawer({
         style={{
           width: "100%",
           height: "100%",
-          background: "#0d1117",
+          background: "var(--bg-base)",
           display: "flex",
           flexDirection: "column",
-          color: "#e6edf3",
+          color: "var(--text-primary)",
           transform: isVisible ? "translateX(0)" : "translateX(100%)",
           transition: `transform ${slideDurationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
           willChange: "transform",
@@ -241,8 +241,8 @@ export function StageKompletacjaDrawer({
         <div
           style={{
             padding: "18px 28px",
-            background: "#161b22",
-            borderBottom: "1px solid #30363d",
+            background: "var(--bg-surface)",
+            borderBottom: "1px solid var(--border-subtle)",
             display: "flex",
             flexDirection: "column",
             gap: 10,
@@ -264,10 +264,10 @@ export function StageKompletacjaDrawer({
                   Kompletacja etapu
                 </span>
               </div>
-              <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 700, color: "#f0f6fc" }}>
+              <h3 style={{ margin: "4px 0 2px", fontSize: 17, fontWeight: 700, color: "var(--text-primary)" }}>
                 {stage.name}
               </h3>
-              <div style={{ fontSize: 12, color: "#8b949e" }}>
+              <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                 {order.orderNumber} · {order.clientName}
                 {stage.kompletacjaStartDate && stage.kompletacjaEndDate && (
                   <span style={{ color: "#fde047", marginLeft: 8 }}>
@@ -282,9 +282,9 @@ export function StageKompletacjaDrawer({
               onClick={handleClose}
               title="Zamknij (Esc)"
               style={{
-                background: "#21262d",
-                border: "1px solid #30363d",
-                color: "#c9d1d9",
+                background: "var(--bg-elevated)",
+                border: "1px solid var(--border-subtle)",
+                color: "var(--text-secondary)",
                 borderRadius: 6,
                 width: 30,
                 height: 30,
@@ -301,15 +301,15 @@ export function StageKompletacjaDrawer({
 
           {/* Progress */}
           <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#8b949e" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--text-muted)" }}>
               <span>
-                Postęp kompletacji: <strong style={{ color: "#f0f6fc" }}>{readyCount} / {totalCount}</strong> elementów
+                Postęp kompletacji: <strong style={{ color: "var(--text-primary)" }}>{readyCount} / {totalCount}</strong> elementów
               </span>
               <span style={{ color: progressPct === 100 && totalCount > 0 ? "#34d399" : "#fde047", fontWeight: 700 }}>
                 {progressPct}%
               </span>
             </div>
-            <div style={{ height: 6, borderRadius: 999, background: "#21262d", overflow: "hidden" }}>
+            <div style={{ height: 6, borderRadius: 999, background: "var(--bg-elevated)", overflow: "hidden" }}>
               <div
                 style={{
                   width: `${progressPct}%`,
@@ -330,8 +330,8 @@ export function StageKompletacjaDrawer({
                 padding: 28,
                 textAlign: "center",
                 borderRadius: 8,
-                border: "1px dashed #30363d",
-                color: "#8b949e",
+                border: "1px dashed var(--border-subtle)",
+                color: "var(--text-muted)",
                 fontSize: 13,
               }}
             >
@@ -348,8 +348,8 @@ export function StageKompletacjaDrawer({
                   key={itemRow.lp}
                   style={{
                     borderRadius: 8,
-                    border: "1px solid #30363d",
-                    background: "#161b22",
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-surface)",
                     overflow: "hidden",
                   }}
                 >
@@ -357,7 +357,7 @@ export function StageKompletacjaDrawer({
                   <div
                     style={{
                       padding: "10px 12px",
-                      borderBottom: "1px solid #21262d",
+                      borderBottom: "1px solid var(--border-default)",
                       display: "flex",
                       alignItems: "flex-start",
                       justifyContent: "space-between",
@@ -380,7 +380,7 @@ export function StageKompletacjaDrawer({
                         >
                           Lp. {itemRow.lp}
                         </span>
-                        <span style={{ fontSize: 11, color: "#8b949e" }}>
+                        <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                           {itemRow.quantity ?? "—"} {itemRow.unit ?? ""}
                         </span>
                         <span
@@ -388,13 +388,13 @@ export function StageKompletacjaDrawer({
                             marginLeft: "auto",
                             fontSize: 11,
                             fontWeight: 600,
-                            color: kItems.length > 0 && itemReady === kItems.length ? "#34d399" : "#8b949e",
+                            color: kItems.length > 0 && itemReady === kItems.length ? "#34d399" : "var(--text-muted)",
                           }}
                         >
                           {itemReady}/{kItems.length} got.
                         </span>
                       </div>
-                      <div style={{ fontSize: 12.5, color: "#e6edf3", lineHeight: 1.35 }}>
+                      <div style={{ fontSize: 12.5, color: "var(--text-primary)", lineHeight: 1.35 }}>
                         {itemRow.description}
                       </div>
                     </div>
@@ -407,7 +407,7 @@ export function StageKompletacjaDrawer({
                         style={{
                           padding: "4px 0",
                           fontSize: 12,
-                          color: "#6e7681",
+                          color: "var(--text-dim)",
                         }}
                       >
                         Brak elementów kompletacji dla tej pozycji
@@ -424,8 +424,8 @@ export function StageKompletacjaDrawer({
                               gap: 8,
                               padding: "6px 8px",
                               borderRadius: 6,
-                              background: "#0d1117",
-                              border: "1px solid #21262d",
+                              background: "var(--bg-base)",
+                              border: "1px solid var(--border-default)",
                             }}
                           >
                             <button
@@ -456,7 +456,7 @@ export function StageKompletacjaDrawer({
                               style={{
                                 flex: 1,
                                 fontSize: 12.5,
-                                color: k.status === "ready" ? "#8b949e" : "#e6edf3",
+                                color: k.status === "ready" ? "var(--text-muted)" : "var(--text-primary)",
                                 textDecoration: k.status === "ready" ? "line-through" : "none",
                                 minWidth: 0,
                                 overflow: "hidden",
@@ -469,7 +469,7 @@ export function StageKompletacjaDrawer({
                             </span>
 
                             {k.quantity != null && (
-                              <span style={{ fontSize: 11.5, color: "#8b949e", flexShrink: 0 }}>
+                              <span style={{ fontSize: 11.5, color: "var(--text-muted)", flexShrink: 0 }}>
                                 {k.quantity} {k.unit || ""}
                               </span>
                             )}
@@ -502,7 +502,7 @@ export function StageKompletacjaDrawer({
                               style={{
                                 background: "none",
                                 border: "none",
-                                color: "#6e7681",
+                                color: "var(--text-dim)",
                                 cursor: "pointer",
                                 padding: 2,
                                 display: "inline-flex",
@@ -534,9 +534,9 @@ export function StageKompletacjaDrawer({
                         style={{
                           flex: 1,
                           minWidth: 0,
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
-                          color: "#e6edf3",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
+                          color: "var(--text-primary)",
                           borderRadius: 5,
                           padding: "5px 8px",
                           fontSize: 12,
@@ -553,9 +553,9 @@ export function StageKompletacjaDrawer({
                         }
                         style={{
                           width: 56,
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
-                          color: "#e6edf3",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
+                          color: "var(--text-primary)",
                           borderRadius: 5,
                           padding: "5px 6px",
                           fontSize: 12,
@@ -574,9 +574,9 @@ export function StageKompletacjaDrawer({
                         }
                         style={{
                           width: 50,
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
-                          color: "#e6edf3",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
+                          color: "var(--text-primary)",
                           borderRadius: 5,
                           padding: "5px 6px",
                           fontSize: 12,
@@ -593,9 +593,9 @@ export function StageKompletacjaDrawer({
                           gap: 4,
                           padding: "5px 10px",
                           borderRadius: 5,
-                          border: "1px solid #30363d",
-                          background: "#21262d",
-                          color: "#f0f6fc",
+                          border: "1px solid var(--border-subtle)",
+                          background: "var(--bg-elevated)",
+                          color: "var(--text-primary)",
                           fontSize: 12,
                           fontWeight: 600,
                           cursor: "pointer",

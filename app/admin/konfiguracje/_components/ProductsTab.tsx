@@ -132,9 +132,9 @@ export function ProductsTab() {
   const withSupplierCount = products?.filter((p) => p.supplierId).length ?? 0;
 
   const inputStyle: React.CSSProperties = {
-    background: "#0d1117",
-    border: "1px solid #30363d",
-    color: "#f0f6fc",
+    background: "var(--bg-base)",
+    border: "1px solid var(--border-subtle)",
+    color: "var(--text-primary)",
     borderRadius: 6,
     padding: "6px 10px",
     fontSize: 12,
@@ -146,41 +146,41 @@ export function ProductsTab() {
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {/* Stat Cards */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ padding: 8, background: "rgba(59,130,246,0.12)", color: "#60a5fa", borderRadius: 6 }}>
               <Boxes size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "#8b949e", fontWeight: 600 }}>Wszystkie Pozycje</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{totalCount}</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 600 }}>Wszystkie Pozycje</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)" }}>{totalCount}</div>
             </div>
           </div>
 
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ padding: 8, background: "rgba(168,85,247,0.12)", color: "#c084fc", borderRadius: 6 }}>
               <Wrench size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "#8b949e", fontWeight: 600 }}>Obróbka Zewnętrzna</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{outsourcingCount}</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 600 }}>Obróbka Zewnętrzna</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)" }}>{outsourcingCount}</div>
             </div>
           </div>
 
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ padding: 8, background: "rgba(34,197,94,0.12)", color: "#4ade80", borderRadius: 6 }}>
               <Truck size={18} />
             </div>
             <div>
-              <div style={{ fontSize: 10, color: "#8b949e", fontWeight: 600 }}>Z Przypisanym Dostawcą</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc" }}>{withSupplierCount}</div>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 600 }}>Z Przypisanym Dostawcą</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)" }}>{withSupplierCount}</div>
             </div>
           </div>
         </div>
 
         {/* Filters Bar */}
-        <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 12, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 12, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ position: "relative", flex: 1, minWidth: 240 }}>
-            <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "#8b949e" }} />
+            <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
             <input
               type="text"
               placeholder="Szukaj po nazwie, SKU, kodzie dostawcy, kategorii..."
@@ -191,7 +191,7 @@ export function ProductsTab() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 11, color: "#8b949e", display: "flex", alignItems: "center", gap: 4 }}>
+            <span style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4 }}>
               <Filter size={12} /> Filtry:
             </span>
 
@@ -219,7 +219,7 @@ export function ProductsTab() {
               ))}
             </select>
 
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "#c9d1d9", cursor: "pointer", marginLeft: 4 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--text-secondary)", cursor: "pointer", marginLeft: 4 }}>
               <input
                 type="checkbox"
                 checked={onlyActive}
@@ -232,20 +232,20 @@ export function ProductsTab() {
         </div>
 
         {/* Main Table Container */}
-        <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, overflow: "hidden" }}>
+        <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden" }}>
           {products === undefined ? (
-            <div style={{ padding: 40, textAlign: "center", color: "#8b949e", fontSize: 12 }}>Ładowanie katalogu...</div>
+            <div style={{ padding: 40, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>Ładowanie katalogu...</div>
           ) : products.length === 0 ? (
-            <div style={{ padding: 40, textAlign: "center", color: "#8b949e", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-              <Boxes size={32} style={{ color: "#484f58", margin: "0 auto" }} />
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc" }}>Brak pozycji w katalogu.</div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>Nie znaleziono pozycji spełniających podane kryteria.</div>
+            <div style={{ padding: 40, textAlign: "center", color: "var(--text-muted)", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+              <Boxes size={32} style={{ color: "var(--text-faint)", margin: "0 auto" }} />
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Brak pozycji w katalogu.</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Nie znaleziono pozycji spełniających podane kryteria.</div>
             </div>
           ) : (
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 12 }}>
                 <thead>
-                  <tr style={{ background: "#0d1117", borderBottom: "1px solid #30363d", color: "#8b949e", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                  <tr style={{ background: "var(--bg-base)", borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em" }}>
                     <th style={{ padding: "10px 14px", width: 44 }}>Obraz</th>
                     <th style={{ padding: "10px 14px" }}>Nazwa & SKU</th>
                     <th style={{ padding: "10px 14px" }}>Typ & Kategoria</th>
@@ -260,8 +260,8 @@ export function ProductsTab() {
                   {products.map((item) => (
                     <tr
                       key={item._id}
-                      style={{ borderBottom: "1px solid #21262d", transition: "background 100ms" }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "#1c2128")}
+                      style={{ borderBottom: "1px solid var(--bg-elevated)", transition: "background 100ms" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-elevated)")}
                       onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
                       <td style={{ padding: "10px 14px", verticalAlign: "middle" }}>
@@ -274,8 +274,8 @@ export function ProductsTab() {
                               height: 38,
                               borderRadius: 6,
                               overflow: "hidden",
-                              border: "1px solid #30363d",
-                              background: "#0d1117",
+                              border: "1px solid var(--border-subtle)",
+                              background: "var(--bg-base)",
                               cursor: "pointer",
                               position: "relative",
                               transition: "transform 0.15s ease, border-color 0.15s ease",
@@ -286,7 +286,7 @@ export function ProductsTab() {
                             }}
                             onMouseLeave={(e) => {
                               e.currentTarget.style.transform = "scale(1)";
-                              e.currentTarget.style.borderColor = "#30363d";
+                              e.currentTarget.style.borderColor = "var(--border-subtle)";
                             }}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -297,7 +297,7 @@ export function ProductsTab() {
                             />
                           </div>
                         ) : (
-                          <div style={{ width: 38, height: 38, borderRadius: 6, background: "#0d1117", border: "1px solid #21262d", display: "grid", placeItems: "center", color: "#484f58" }}>
+                          <div style={{ width: 38, height: 38, borderRadius: 6, background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", display: "grid", placeItems: "center", color: "var(--text-faint)" }}>
                             <ImageIcon size={16} />
                           </div>
                         )}
@@ -306,12 +306,12 @@ export function ProductsTab() {
                       <td style={{ padding: "12px 14px" }}>
                         <Link
                           href={`/admin/produkty/${item._id}`}
-                          style={{ fontWeight: 700, color: "#f0f6fc", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
+                          style={{ fontWeight: 700, color: "var(--text-primary)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}
                         >
                           {item.name}
-                          <ExternalLink size={11} style={{ color: "#8b949e" }} />
+                          <ExternalLink size={11} style={{ color: "var(--text-muted)" }} />
                         </Link>
-                        <div style={{ fontSize: 10, color: "#8b949e", marginTop: 2 }}>
+                        <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 2 }}>
                           {item.code ? `SKU: ${item.code} • ` : ""}Jednostka: {item.unit}
                         </div>
                       </td>
@@ -319,7 +319,7 @@ export function ProductsTab() {
                       <td style={{ padding: "12px 14px" }}>
                         <div>{getTypeBadge(item.type)}</div>
                         {item.category && (
-                          <div style={{ fontSize: 10, color: "#8b949e", marginTop: 3 }}>
+                          <div style={{ fontSize: 10, color: "var(--text-muted)", marginTop: 3 }}>
                             {item.category}
                           </div>
                         )}
@@ -337,22 +337,22 @@ export function ProductsTab() {
                             </Link>
                           </div>
                         ) : (
-                          <span style={{ fontSize: 11, color: "#6e7681", fontStyle: "italic" }}>Brak dostawcy</span>
+                          <span style={{ fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" }}>Brak dostawcy</span>
                         )}
                       </td>
 
                       <td style={{ padding: "12px 14px", textAlign: "right" }}>
                         {item.priceNetto !== undefined ? (
                           <div>
-                            <div style={{ fontWeight: 700, color: "#f0f6fc" }}>
+                            <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
                               {item.priceNetto.toFixed(2)} {item.currency ?? "PLN"}
                             </div>
-                            <div style={{ fontSize: 10, color: "#8b949e" }}>
+                            <div style={{ fontSize: 10, color: "var(--text-muted)" }}>
                               +{item.vatRate}% VAT
                             </div>
                           </div>
                         ) : (
-                          <span style={{ fontSize: 11, color: "#6e7681" }}>—</span>
+                          <span style={{ fontSize: 11, color: "var(--text-dim)" }}>—</span>
                         )}
                       </td>
 
@@ -363,7 +363,7 @@ export function ProductsTab() {
                             {item.leadTimeDays} {item.leadTimeDays === 1 ? "dzień" : "dni"}
                           </span>
                         ) : (
-                          <span style={{ fontSize: 11, color: "#6e7681" }}>—</span>
+                          <span style={{ fontSize: 11, color: "var(--text-dim)" }}>—</span>
                         )}
                       </td>
 
@@ -373,7 +373,7 @@ export function ProductsTab() {
                             <CheckCircle2 size={11} /> Aktywny
                           </span>
                         ) : (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: "rgba(139, 148, 158, 0.1)", border: "1px solid rgba(139, 148, 158, 0.3)", borderRadius: 4, padding: "2px 6px", fontSize: 10, fontWeight: 700, color: "#8b949e" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: "rgba(139, 148, 158, 0.1)", border: "1px solid rgba(139, 148, 158, 0.3)", borderRadius: 4, padding: "2px 6px", fontSize: 10, fontWeight: 700, color: "var(--text-muted)" }}>
                             <XCircle size={11} /> Nieaktywny
                           </span>
                         )}
@@ -391,7 +391,7 @@ export function ProductsTab() {
 
                           <Link
                             href={`/admin/produkty/${item._id}/edytuj`}
-                            style={{ padding: 4, color: "#c9d1d9", background: "rgba(255, 255, 255, 0.05)", border: "1px solid #30363d", borderRadius: 4, textDecoration: "none" }}
+                            style={{ padding: 4, color: "var(--text-secondary)", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border-subtle)", borderRadius: 4, textDecoration: "none" }}
                             title="Edytuj"
                           >
                             <Edit3 size={13} />
@@ -437,8 +437,8 @@ export function ProductsTab() {
               position: "relative",
               maxWidth: "90vw",
               maxHeight: "90vh",
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 12,
               padding: 20,
               boxShadow: "0 20px 50px rgba(0,0,0,0.7)",
@@ -449,17 +449,17 @@ export function ProductsTab() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 16, borderBottom: "1px solid #21262d", paddingBottom: 12 }}>
-              <span style={{ fontWeight: 700, color: "#f0f6fc", fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 16, borderBottom: "1px solid var(--border-default)", paddingBottom: 12 }}>
+              <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
                 <ImageIcon size={18} color="#58a6ff" /> {selectedModalImage.name}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedModalImage(null)}
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
-                  color: "#c9d1d9",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-secondary)",
                   borderRadius: 6,
                   padding: "6px 12px",
                   cursor: "pointer",
@@ -469,13 +469,13 @@ export function ProductsTab() {
                   fontSize: 12,
                   fontWeight: 600,
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = "#f0f6fc")}
-                onMouseLeave={(e) => (e.currentTarget.style.color = "#c9d1d9")}
+                onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text-primary)")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-secondary)")}
               >
                 <X size={16} /> Zamknij
               </button>
             </div>
-            <div style={{ background: "#0d1117", borderRadius: 8, padding: 8, border: "1px solid #21262d", display: "grid", placeItems: "center" }}>
+            <div style={{ background: "var(--bg-base)", borderRadius: 8, padding: 8, border: "1px solid var(--bg-elevated)", display: "grid", placeItems: "center" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={selectedModalImage.url}

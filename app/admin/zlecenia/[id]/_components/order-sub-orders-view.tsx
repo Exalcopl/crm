@@ -79,9 +79,9 @@ const EMPTY_DRAFT_ITEM: DraftItemState = {
 };
 
 const INLINE_INPUT_STYLE: React.CSSProperties = {
-  background: "#0d1117",
+  background: "var(--bg-base)",
   border: "1px solid rgba(255, 255, 255, 0.1)",
-  color: "#e6edf3",
+  color: "var(--text-primary)",
   borderRadius: 5,
   padding: "4px 6px",
   fontSize: 11.5,
@@ -182,7 +182,7 @@ export function OrderSubOrdersView({
           fontSize: 10.5,
           fontFamily: "inherit",
           fontWeight: 500,
-          color: "#c9d1d9",
+          color: "var(--text-secondary)",
           verticalAlign: "middle",
           whiteSpace: "nowrap",
         }}
@@ -468,8 +468,8 @@ export function OrderSubOrdersView({
                 padding: "4px 9px",
                 borderRadius: 6,
                 border: "none",
-                background: supplierFilter === "all" ? "rgba(255, 255, 255, 0.08)" : "transparent",
-                color: supplierFilter === "all" ? "#f0f6fc" : "#8b949e",
+                background: supplierFilter === "all" ? "var(--overlay-hover)" : "transparent",
+                color: supplierFilter === "all" ? "var(--text-primary)" : "var(--text-muted)",
                 fontSize: 12,
                 fontWeight: supplierFilter === "all" ? 600 : 500,
                 cursor: "pointer",
@@ -489,8 +489,8 @@ export function OrderSubOrdersView({
                     padding: "4px 9px",
                     borderRadius: 6,
                     border: "none",
-                    background: active ? "rgba(255, 255, 255, 0.08)" : "transparent",
-                    color: active ? "#f0f6fc" : "#8b949e",
+                    background: active ? "var(--overlay-hover)" : "transparent",
+                    color: active ? "var(--text-primary)" : "var(--text-muted)",
                     fontSize: 12,
                     fontWeight: active ? 600 : 500,
                     cursor: "pointer",
@@ -509,7 +509,7 @@ export function OrderSubOrdersView({
                 style={{
                   width: 1,
                   height: 14,
-                  background: "rgba(255, 255, 255, 0.08)",
+                  background: "var(--overlay-hover)",
                 }}
               />
 
@@ -524,7 +524,7 @@ export function OrderSubOrdersView({
                   borderRadius: 6,
                   border: "none",
                   background: onlyPickedUp ? "rgba(16, 185, 129, 0.14)" : "transparent",
-                  color: onlyPickedUp ? "#6ee7b7" : "#8b949e",
+                  color: onlyPickedUp ? "#6ee7b7" : "var(--text-muted)",
                   fontSize: 12,
                   fontWeight: onlyPickedUp ? 600 : 500,
                   cursor: "pointer",
@@ -549,9 +549,9 @@ export function OrderSubOrdersView({
               gap: 5,
               padding: "5px 10px",
               borderRadius: 6,
-              border: "1px solid rgba(255, 255, 255, 0.08)",
-              background: showManualForm ? "rgba(255, 255, 255, 0.08)" : "transparent",
-              color: showManualForm ? "#f0f6fc" : "#8b949e",
+              border: "1px solid var(--overlay-border)",
+              background: showManualForm ? "var(--overlay-hover)" : "transparent",
+              color: showManualForm ? "var(--text-primary)" : "var(--text-muted)",
               fontSize: 12,
               fontWeight: 500,
               cursor: "pointer",
@@ -571,8 +571,8 @@ export function OrderSubOrdersView({
               padding: "5px 11px",
               borderRadius: 6,
               border: "1px solid rgba(255, 255, 255, 0.1)",
-              background: "rgba(255, 255, 255, 0.03)",
-              color: "#c9d1d9",
+              background: "var(--overlay-subtle)",
+              color: "var(--text-secondary)",
               fontSize: 12,
               fontWeight: 500,
               cursor: "pointer",
@@ -589,8 +589,8 @@ export function OrderSubOrdersView({
         <form
           onSubmit={(e) => void handleCreateManualOrder(e)}
           style={{
-            background: "#11161d",
-            border: "1px solid rgba(255, 255, 255, 0.08)",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--overlay-border)",
             borderRadius: 8,
             padding: "10px 14px",
             display: "flex",
@@ -646,14 +646,14 @@ export function OrderSubOrdersView({
               padding: "4px 8px",
               borderRadius: 5,
               border: "1px solid rgba(255, 255, 255, 0.1)",
-              background: "#0d1117",
+              background: "var(--bg-base)",
               cursor: "pointer",
             }}
           >
             <span
               style={{
                 fontSize: 11.5,
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 whiteSpace: "nowrap",
               }}
             >
@@ -666,7 +666,7 @@ export function OrderSubOrdersView({
               style={{
                 background: "transparent",
                 border: "none",
-                color: manualExpectedPickupDate ? "#f0f6fc" : "#8b949e",
+                color: manualExpectedPickupDate ? "var(--text-primary)" : "var(--text-muted)",
                 fontSize: 12,
                 fontFamily: "var(--mono)",
                 colorScheme: "dark",
@@ -683,8 +683,8 @@ export function OrderSubOrdersView({
               padding: "5px 12px",
               borderRadius: 5,
               border: "none",
-              background: "#f0f6fc",
-              color: "#0d1117",
+              background: "var(--text-primary)",
+              color: "var(--bg-base)",
               fontSize: 12,
               fontWeight: 600,
               cursor: creatingManual ? "not-allowed" : "pointer",
@@ -705,7 +705,7 @@ export function OrderSubOrdersView({
               borderRadius: 5,
               border: "none",
               background: "transparent",
-              color: "#6e7681",
+              color: "var(--text-dim)",
               cursor: "pointer",
             }}
           >
@@ -720,11 +720,11 @@ export function OrderSubOrdersView({
           style={{
             padding: "32px 16px",
             textAlign: "center",
-            color: "#6e7681",
+            color: "var(--text-dim)",
             fontSize: 12.5,
-            border: "1px solid rgba(255, 255, 255, 0.06)",
+            border: "1px solid var(--overlay-border)",
             borderRadius: 8,
-            background: "#11161d",
+            background: "var(--bg-surface)",
           }}
         >
           Ładowanie zamówień…
@@ -734,11 +734,11 @@ export function OrderSubOrdersView({
           style={{
             padding: "36px 16px",
             textAlign: "center",
-            color: "#6e7681",
+            color: "var(--text-dim)",
             fontSize: 12.5,
-            border: "1px solid rgba(255, 255, 255, 0.06)",
+            border: "1px solid var(--overlay-border)",
             borderRadius: 8,
-            background: "#11161d",
+            background: "var(--bg-surface)",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -761,9 +761,9 @@ export function OrderSubOrdersView({
                   gap: 6,
                   padding: "6px 12px",
                   borderRadius: 6,
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  background: "rgba(255, 255, 255, 0.04)",
-                  color: "#e6edf3",
+                  border: "1px solid var(--overlay-border)",
+                  background: "var(--overlay-subtle)",
+                  color: "var(--text-primary)",
                   fontSize: 12,
                   fontWeight: 500,
                   cursor: "pointer",
@@ -781,9 +781,9 @@ export function OrderSubOrdersView({
                   gap: 5,
                   padding: "6px 12px",
                   borderRadius: 6,
-                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                  border: "1px solid var(--overlay-border)",
                   background: "transparent",
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 12,
                   fontWeight: 500,
                   cursor: "pointer",
@@ -811,8 +811,8 @@ export function OrderSubOrdersView({
               <section
                 key={matOrder._id}
                 style={{
-                  background: "#11161d",
-                  border: "1px solid rgba(255, 255, 255, 0.06)",
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--overlay-border)",
                   borderRadius: 8,
                   overflow: "hidden",
                 }}
@@ -829,7 +829,7 @@ export function OrderSubOrdersView({
                     flexWrap: "wrap",
                     cursor: "pointer",
                     userSelect: "none",
-                    borderBottom: isExpanded ? "1px solid rgba(255, 255, 255, 0.05)" : "none",
+                    borderBottom: isExpanded ? "1px solid var(--overlay-border)" : "none",
                   }}
                 >
                   <div
@@ -846,7 +846,7 @@ export function OrderSubOrdersView({
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        color: "#6e7681",
+                        color: "var(--text-dim)",
                         flexShrink: 0,
                       }}
                     >
@@ -857,7 +857,7 @@ export function OrderSubOrdersView({
                       style={{
                         fontSize: 13.5,
                         fontWeight: 600,
-                        color: "#f0f6fc",
+                        color: "var(--text-primary)",
                         letterSpacing: "-0.01em",
                       }}
                     >
@@ -869,7 +869,7 @@ export function OrderSubOrdersView({
                         style={{
                           fontFamily: "var(--mono)",
                           fontSize: 11.5,
-                          color: "#8b949e",
+                          color: "var(--text-muted)",
                         }}
                       >
                         {matOrder.thicknessLabel}
@@ -878,7 +878,7 @@ export function OrderSubOrdersView({
 
                     <span style={{ color: "rgba(255,255,255,0.14)" }}>·</span>
 
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>{matOrder.supplierName}</span>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{matOrder.supplierName}</span>
 
                     <span style={{ color: "rgba(255,255,255,0.14)" }}>·</span>
 
@@ -886,7 +886,7 @@ export function OrderSubOrdersView({
                       style={{
                         fontFamily: "var(--mono)",
                         fontSize: 11.5,
-                        color: "#6e7681",
+                        color: "var(--text-dim)",
                       }}
                     >
                       {matOrder.orderNumber}
@@ -897,7 +897,7 @@ export function OrderSubOrdersView({
                         style={{
                           fontFamily: "var(--mono)",
                           fontSize: 11,
-                          color: "#484f58",
+                          color: "var(--text-faint)",
                         }}
                       >
                         {matOrder.documentDate}
@@ -922,7 +922,7 @@ export function OrderSubOrdersView({
                         gap: 8,
                         fontFamily: "var(--mono)",
                         fontSize: 12,
-                        color: "#8b949e",
+                        color: "var(--text-muted)",
                         marginRight: 4,
                       }}
                     >
@@ -938,7 +938,7 @@ export function OrderSubOrdersView({
                         </>
                       )}
                       <span style={{ opacity: 0.3 }}>·</span>
-                      <span style={{ color: "#e6edf3", fontWeight: 600 }}>
+                      <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
                         {formatPLN(matOrder.totals.priceTotal)}
                       </span>
                     </div>
@@ -970,7 +970,7 @@ export function OrderSubOrdersView({
                             : matOrder.expectedPickupDate
                               ? "rgba(255, 255, 255, 0.04)"
                               : "transparent",
-                        color: matOrder.expectedPickupDate ? "#c9d1d9" : "#6e7681",
+                        color: matOrder.expectedPickupDate ? "var(--text-secondary)" : "var(--text-dim)",
                         fontSize: 11.5,
                         cursor: "pointer",
                       }}
@@ -999,7 +999,7 @@ export function OrderSubOrdersView({
                         style={{
                           background: "transparent",
                           border: "none",
-                          color: matOrder.expectedPickupDate ? "#c9d1d9" : "#6e7681",
+                          color: matOrder.expectedPickupDate ? "var(--text-secondary)" : "var(--text-dim)",
                           fontSize: 11.5,
                           fontFamily: "var(--mono)",
                           colorScheme: "dark",
@@ -1053,7 +1053,7 @@ export function OrderSubOrdersView({
                             ? "#6ee7b7"
                             : (matOrder.emailsCount ?? 0) > 0
                               ? "#7dd3fc"
-                              : "#8b949e",
+                              : "var(--text-muted)",
                         fontSize: 11.5,
                         fontWeight: 600,
                         cursor: "pointer",
@@ -1116,7 +1116,7 @@ export function OrderSubOrdersView({
                         borderRadius: 5,
                         border: "none",
                         background: "transparent",
-                        color: "#484f58",
+                        color: "var(--text-faint)",
                         cursor: "pointer",
                       }}
                     >
@@ -1140,8 +1140,8 @@ export function OrderSubOrdersView({
                         <thead>
                           <tr
                             style={{
-                              borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
-                              color: "#6e7681",
+                              borderBottom: "1px solid var(--overlay-border)",
+                              color: "var(--text-dim)",
                               fontSize: 10.5,
                               fontWeight: 600,
                               textTransform: "uppercase",
@@ -1187,7 +1187,7 @@ export function OrderSubOrdersView({
                                 key={`${matOrder._id}-${item.lp}`}
                                 style={{
                                   borderBottom: "1px solid rgba(255, 255, 255, 0.035)",
-                                  color: item.pickedUp ? "#8b949e" : "#c9d1d9",
+                                  color: item.pickedUp ? "var(--text-muted)" : "var(--text-secondary)",
                                 }}
                               >
                                 <td
@@ -1195,7 +1195,7 @@ export function OrderSubOrdersView({
                                     padding: "8px 10px 8px 14px",
                                     textAlign: "center",
                                     fontFamily: "var(--mono)",
-                                    color: "#484f58",
+                                    color: "var(--text-faint)",
                                   }}
                                 >
                                   {item.lp}
@@ -1203,7 +1203,7 @@ export function OrderSubOrdersView({
                                 <td
                                   style={{
                                     padding: "8px 10px",
-                                    color: item.pickedUp ? "#8b949e" : "#e6edf3",
+                                    color: item.pickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                     fontWeight: 500,
                                   }}
                                 >
@@ -1236,7 +1236,7 @@ export function OrderSubOrdersView({
                                     padding: "8px 10px",
                                     textAlign: "right",
                                     fontFamily: "var(--mono)",
-                                    color: item.pickedUp ? "#8b949e" : "#e6edf3",
+                                    color: item.pickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                   }}
                                 >
                                   {item.quantity}
@@ -1245,7 +1245,7 @@ export function OrderSubOrdersView({
                                   style={{
                                     padding: "8px 10px",
                                     fontFamily: "var(--mono)",
-                                    color: "#6e7681",
+                                    color: "var(--text-dim)",
                                   }}
                                 >
                                   {item.unit || "szt."}
@@ -1255,7 +1255,7 @@ export function OrderSubOrdersView({
                                     padding: "8px 10px",
                                     textAlign: "right",
                                     fontFamily: "var(--mono)",
-                                    color: "#8b949e",
+                                    color: "var(--text-muted)",
                                   }}
                                 >
                                   {formatNum(item.pricePerUnit)}
@@ -1265,7 +1265,7 @@ export function OrderSubOrdersView({
                                     padding: "8px 10px",
                                     textAlign: "right",
                                     fontFamily: "var(--mono)",
-                                    color: item.pickedUp ? "#8b949e" : "#e6edf3",
+                                    color: item.pickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                     fontWeight: 500,
                                   }}
                                 >
@@ -1300,7 +1300,7 @@ export function OrderSubOrdersView({
                                       ))}
                                     </div>
                                   ) : (
-                                    <span style={{ color: "#484f58", fontSize: 11 }}>—</span>
+                                    <span style={{ color: "var(--text-faint)", fontSize: 11 }}>—</span>
                                   )}
                                 </td>
                                 <td
@@ -1354,7 +1354,7 @@ export function OrderSubOrdersView({
                                         background: item.pickedUp
                                           ? "rgba(16, 185, 129, 0.12)"
                                           : "rgba(255, 255, 255, 0.03)",
-                                        color: item.pickedUp ? "#6ee7b7" : "#6e7681",
+                                        color: item.pickedUp ? "#6ee7b7" : "var(--text-dim)",
                                         fontSize: 11,
                                         fontWeight: 500,
                                         cursor: "pointer",
@@ -1376,7 +1376,7 @@ export function OrderSubOrdersView({
                                         borderRadius: 4,
                                         border: "none",
                                         background: "transparent",
-                                        color: "#484f58",
+                                        color: "var(--text-faint)",
                                         cursor: "pointer",
                                       }}
                                     >
@@ -1401,7 +1401,7 @@ export function OrderSubOrdersView({
                                 }
                               }}
                               style={{
-                                borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                                borderBottom: "1px solid var(--overlay-border)",
                                 background: "rgba(56, 189, 248, 0.04)",
                               }}
                             >
@@ -1505,7 +1505,7 @@ export function OrderSubOrdersView({
                                     ...INLINE_INPUT_STYLE,
                                     width: 90,
                                     textAlign: "right",
-                                    color: "#f0f6fc",
+                                    color: "var(--text-primary)",
                                     fontWeight: 600,
                                   }}
                                 />
@@ -1521,8 +1521,8 @@ export function OrderSubOrdersView({
                                       padding: "3px 9px",
                                       borderRadius: 5,
                                       border: "none",
-                                      background: "#f0f6fc",
-                                      color: "#0d1117",
+                                      background: "var(--text-primary)",
+                                      color: "var(--bg-base)",
                                       fontSize: 11,
                                       fontWeight: 600,
                                       cursor: savingItem ? "not-allowed" : "pointer",
@@ -1543,7 +1543,7 @@ export function OrderSubOrdersView({
                                       borderRadius: 4,
                                       border: "none",
                                       background: "transparent",
-                                      color: "#8b949e",
+                                      color: "var(--text-muted)",
                                       cursor: "pointer",
                                     }}
                                   >
@@ -1557,10 +1557,10 @@ export function OrderSubOrdersView({
                         <tfoot>
                           <tr
                             style={{
-                              borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                              borderTop: "1px solid var(--overlay-border)",
                               fontFamily: "var(--mono)",
                               fontSize: 11.5,
-                              color: "#8b949e",
+                              color: "var(--text-muted)",
                             }}
                           >
                             <td
@@ -1568,7 +1568,7 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 10px 8px 14px",
                                 fontFamily: "inherit",
-                                color: "#6e7681",
+                                color: "var(--text-dim)",
                               }}
                             >
                               <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
@@ -1584,8 +1584,8 @@ export function OrderSubOrdersView({
                                       padding: "2px 7px",
                                       borderRadius: 5,
                                       border: "none",
-                                      background: "rgba(255, 255, 255, 0.04)",
-                                      color: "#8b949e",
+                                      background: "var(--overlay-subtle)",
+                                      color: "var(--text-muted)",
                                       fontSize: 11,
                                       fontWeight: 500,
                                       cursor: "pointer",
@@ -1601,21 +1601,21 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 10px",
                                 textAlign: "right",
-                                color: "#e6edf3",
+                                color: "var(--text-primary)",
                                 fontWeight: 600,
                               }}
                             >
                               {matOrder.totals.quantity}
                             </td>
                             <td style={{ padding: "8px 10px" }} />
-                            <td style={{ padding: "8px 10px", textAlign: "right", color: "#484f58" }}>
+                            <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--text-faint)" }}>
                               —
                             </td>
                             <td
                               style={{
                                 padding: "8px 10px",
                                 textAlign: "right",
-                                color: "#f0f6fc",
+                                color: "var(--text-primary)",
                                 fontWeight: 600,
                               }}
                             >
@@ -1626,7 +1626,7 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 14px 8px 10px",
                                 textAlign: "right",
-                                color: matOrder.pickedUp ? "#6ee7b7" : "#6e7681",
+                                color: matOrder.pickedUp ? "#6ee7b7" : "var(--text-dim)",
                                 fontWeight: matOrder.pickedUp ? 600 : 500,
                               }}
                             >
@@ -1647,8 +1647,8 @@ export function OrderSubOrdersView({
                         <thead>
                           <tr
                             style={{
-                              borderBottom: "1px solid rgba(255, 255, 255, 0.05)",
-                              color: "#6e7681",
+                              borderBottom: "1px solid var(--overlay-border)",
+                              color: "var(--text-dim)",
                               fontSize: 10.5,
                               fontWeight: 600,
                               textTransform: "uppercase",
@@ -1683,7 +1683,7 @@ export function OrderSubOrdersView({
                               key={`${matOrder._id}-${item.lp}`}
                               style={{
                                 borderBottom: "1px solid rgba(255, 255, 255, 0.035)",
-                                color: item.pickedUp ? "#8b949e" : "#c9d1d9",
+                                color: item.pickedUp ? "var(--text-muted)" : "var(--text-secondary)",
                               }}
                             >
                               <td
@@ -1691,7 +1691,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px 8px 14px",
                                   textAlign: "center",
                                   fontFamily: "var(--mono)",
-                                  color: "#484f58",
+                                  color: "var(--text-faint)",
                                 }}
                               >
                                 {item.lp}
@@ -1700,14 +1700,14 @@ export function OrderSubOrdersView({
                                 style={{
                                   padding: "8px 10px",
                                   fontFamily: "var(--mono)",
-                                  color: item.pickedUp ? "#8b949e" : "#e6edf3",
+                                  color: item.pickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                   whiteSpace: "nowrap",
                                 }}
                               >
                                 {item.widthMm !== undefined && item.heightMm !== undefined ? (
                                   <>
                                     {item.widthMm} × {item.heightMm}
-                                    <span style={{ color: "#484f58", marginLeft: 4 }}>mm</span>
+                                    <span style={{ color: "var(--text-faint)", marginLeft: 4 }}>mm</span>
                                   </>
                                 ) : (
                                   item.description || "—"
@@ -1719,7 +1719,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: item.pickedUp ? "#8b949e" : "#e6edf3",
+                                  color: item.pickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                 }}
                               >
                                 {item.quantity}
@@ -1729,7 +1729,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: "#6e7681",
+                                  color: "var(--text-dim)",
                                 }}
                               >
                                 {formatNum(item.areaUnitM2)}
@@ -1739,7 +1739,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: item.pickedUp ? "#8b949e" : "#c9d1d9",
+                                  color: item.pickedUp ? "var(--text-muted)" : "var(--text-secondary)",
                                 }}
                               >
                                 {formatNum(item.areaTotalM2)}
@@ -1749,7 +1749,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                 }}
                               >
                                 {formatNum(item.weightTotalKg)}
@@ -1759,7 +1759,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: "#6e7681",
+                                  color: "var(--text-dim)",
                                 }}
                               >
                                 {formatNum(item.pricePerM2)}
@@ -1769,7 +1769,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                 }}
                               >
                                 {formatNum(item.pricePerUnit)}
@@ -1779,7 +1779,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: item.pickedUp ? "#8b949e" : "#e6edf3",
+                                  color: item.pickedUp ? "var(--text-muted)" : "var(--text-primary)",
                                   fontWeight: 500,
                                 }}
                               >
@@ -1790,7 +1790,7 @@ export function OrderSubOrdersView({
                                   padding: "8px 10px",
                                   fontFamily: "var(--mono)",
                                   fontSize: 11.5,
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                   whiteSpace: "nowrap",
                                 }}
                               >
@@ -1825,7 +1825,7 @@ export function OrderSubOrdersView({
                                     ))}
                                   </div>
                                 ) : (
-                                  <span style={{ color: "#484f58", fontSize: 11 }}>—</span>
+                                  <span style={{ color: "var(--text-faint)", fontSize: 11 }}>—</span>
                                 )}
                               </td>
                               <td
@@ -1879,7 +1879,7 @@ export function OrderSubOrdersView({
                                       background: item.pickedUp
                                         ? "rgba(16, 185, 129, 0.12)"
                                         : "rgba(255, 255, 255, 0.03)",
-                                      color: item.pickedUp ? "#6ee7b7" : "#6e7681",
+                                      color: item.pickedUp ? "#6ee7b7" : "var(--text-dim)",
                                       fontSize: 11,
                                       fontWeight: 500,
                                       cursor: "pointer",
@@ -1901,7 +1901,7 @@ export function OrderSubOrdersView({
                                       borderRadius: 4,
                                       border: "none",
                                       background: "transparent",
-                                      color: "#484f58",
+                                      color: "var(--text-faint)",
                                       cursor: "pointer",
                                     }}
                                   >
@@ -1925,7 +1925,7 @@ export function OrderSubOrdersView({
                                 }
                               }}
                               style={{
-                                borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                                borderBottom: "1px solid var(--overlay-border)",
                                 background: "rgba(56, 189, 248, 0.04)",
                               }}
                             >
@@ -1957,7 +1957,7 @@ export function OrderSubOrdersView({
                                     style={{ ...INLINE_INPUT_STYLE, width: 54, textAlign: "right" }}
                                     autoFocus
                                   />
-                                  <span style={{ color: "#484f58" }}>×</span>
+                                  <span style={{ color: "var(--text-faint)" }}>×</span>
                                   <input
                                     type="text"
                                     inputMode="numeric"
@@ -1995,7 +1995,7 @@ export function OrderSubOrdersView({
                                   padding: "6px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: "#6e7681",
+                                  color: "var(--text-dim)",
                                 }}
                               >
                                 {formatNum(computedDraft.areaUnitM2)}
@@ -2005,7 +2005,7 @@ export function OrderSubOrdersView({
                                   padding: "6px 10px",
                                   textAlign: "right",
                                   fontFamily: "var(--mono)",
-                                  color: "#c9d1d9",
+                                  color: "var(--text-secondary)",
                                 }}
                               >
                                 {formatNum(computedDraft.areaTotalM2)}
@@ -2082,7 +2082,7 @@ export function OrderSubOrdersView({
                                     ...INLINE_INPUT_STYLE,
                                     width: 74,
                                     textAlign: "right",
-                                    color: "#f0f6fc",
+                                    color: "var(--text-primary)",
                                     fontWeight: 600,
                                   }}
                                 />
@@ -2109,8 +2109,8 @@ export function OrderSubOrdersView({
                                       padding: "3px 9px",
                                       borderRadius: 5,
                                       border: "none",
-                                      background: "#f0f6fc",
-                                      color: "#0d1117",
+                                      background: "var(--text-primary)",
+                                      color: "var(--bg-base)",
                                       fontSize: 11,
                                       fontWeight: 600,
                                       cursor: savingItem ? "not-allowed" : "pointer",
@@ -2131,7 +2131,7 @@ export function OrderSubOrdersView({
                                       borderRadius: 4,
                                       border: "none",
                                       background: "transparent",
-                                      color: "#8b949e",
+                                      color: "var(--text-muted)",
                                       cursor: "pointer",
                                     }}
                                   >
@@ -2145,10 +2145,10 @@ export function OrderSubOrdersView({
                         <tfoot>
                           <tr
                             style={{
-                              borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                              borderTop: "1px solid var(--overlay-border)",
                               fontFamily: "var(--mono)",
                               fontSize: 11.5,
-                              color: "#8b949e",
+                              color: "var(--text-muted)",
                             }}
                           >
                             <td
@@ -2156,7 +2156,7 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 10px 8px 14px",
                                 fontFamily: "inherit",
-                                color: "#6e7681",
+                                color: "var(--text-dim)",
                               }}
                             >
                               <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
@@ -2172,8 +2172,8 @@ export function OrderSubOrdersView({
                                       padding: "2px 7px",
                                       borderRadius: 5,
                                       border: "none",
-                                      background: "rgba(255, 255, 255, 0.04)",
-                                      color: "#8b949e",
+                                      background: "var(--overlay-subtle)",
+                                      color: "var(--text-muted)",
                                       fontSize: 11,
                                       fontWeight: 500,
                                       cursor: "pointer",
@@ -2189,20 +2189,20 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 10px",
                                 textAlign: "right",
-                                color: "#e6edf3",
+                                color: "var(--text-primary)",
                                 fontWeight: 600,
                               }}
                             >
                               {matOrder.totals.quantity}
                             </td>
-                            <td style={{ padding: "8px 10px", textAlign: "right", color: "#484f58" }}>
+                            <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--text-faint)" }}>
                               —
                             </td>
                             <td
                               style={{
                                 padding: "8px 10px",
                                 textAlign: "right",
-                                color: "#e6edf3",
+                                color: "var(--text-primary)",
                                 fontWeight: 600,
                               }}
                             >
@@ -2212,23 +2212,23 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 10px",
                                 textAlign: "right",
-                                color: "#c9d1d9",
+                                color: "var(--text-secondary)",
                                 fontWeight: 600,
                               }}
                             >
                               {formatNum(matOrder.totals.weightTotalKg)}
                             </td>
-                            <td style={{ padding: "8px 10px", textAlign: "right", color: "#484f58" }}>
+                            <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--text-faint)" }}>
                               —
                             </td>
-                            <td style={{ padding: "8px 10px", textAlign: "right", color: "#484f58" }}>
+                            <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--text-faint)" }}>
                               —
                             </td>
                             <td
                               style={{
                                 padding: "8px 10px",
                                 textAlign: "right",
-                                color: "#f0f6fc",
+                                color: "var(--text-primary)",
                                 fontWeight: 600,
                               }}
                             >
@@ -2240,7 +2240,7 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 14px 8px 10px",
                                 textAlign: "right",
-                                color: matOrder.pickedUp ? "#6ee7b7" : "#6e7681",
+                                color: matOrder.pickedUp ? "#6ee7b7" : "var(--text-dim)",
                                 fontWeight: matOrder.pickedUp ? 600 : 500,
                               }}
                             >

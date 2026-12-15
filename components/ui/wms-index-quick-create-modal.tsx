@@ -27,12 +27,12 @@ export interface WmsIndexQuickCreateModalProps {
 
 const fieldInputStyle: React.CSSProperties = {
   width: "100%",
-  background: "#0d1117",
-  border: "1px solid #30363d",
+  background: "var(--bg-base)",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
   padding: "7px 10px",
   fontSize: 12.5,
-  color: "#f0f6fc",
+  color: "var(--text-primary)",
   outline: "none",
   boxSizing: "border-box",
 };
@@ -41,7 +41,7 @@ const fieldLabelStyle: React.CSSProperties = {
   display: "block",
   fontSize: 11,
   fontWeight: 600,
-  color: "#8b949e",
+  color: "var(--text-muted)",
   marginBottom: 4,
 };
 
@@ -171,8 +171,8 @@ function WmsIndexQuickCreateModalBody({
           width: "100%",
           maxWidth: 640,
           maxHeight: "90vh",
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           display: "flex",
           flexDirection: "column",
@@ -188,8 +188,8 @@ function WmsIndexQuickCreateModalBody({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
-            background: "#0d1117",
+            borderBottom: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -208,10 +208,10 @@ function WmsIndexQuickCreateModalBody({
               <PackagePlus size={15} style={{ color: "#7dd3fc" }} />
             </div>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
                 Nowy indeks magazynowy (WMS)
               </div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 Zapisze się w kartotece /admin/wms/indeksy i od razu doda do pozycji
               </div>
             </div>
@@ -222,7 +222,7 @@ function WmsIndexQuickCreateModalBody({
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
             }}
@@ -369,7 +369,7 @@ function WmsIndexQuickCreateModalBody({
                     padding: 12,
                   }}
                 >
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "#f0f6fc", marginBottom: 8 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>
                     Parametry techniczne: <span style={{ color: "#7dd3fc" }}>{selectedObj.name}</span>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
@@ -429,8 +429,8 @@ function WmsIndexQuickCreateModalBody({
             justifyContent: "flex-end",
             gap: 8,
             padding: "12px 18px",
-            borderTop: "1px solid #30363d",
-            background: "#0d1117",
+            borderTop: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
           }}
         >
           <button
@@ -438,9 +438,9 @@ function WmsIndexQuickCreateModalBody({
             onClick={onClose}
             style={{
               background: "transparent",
-              border: "1px solid #30363d",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#8b949e",
+              color: "var(--text-muted)",
               fontSize: 12,
               fontWeight: 600,
               padding: "7px 14px",
@@ -454,10 +454,10 @@ function WmsIndexQuickCreateModalBody({
             form="wms-quick-create-form"
             disabled={saving || (objects !== undefined && objects.length === 0)}
             style={{
-              background: "#f0f6fc",
+              background: "var(--text-primary)",
               border: "none",
               borderRadius: 6,
-              color: "#0d1117",
+              color: "var(--bg-base)",
               fontSize: 12,
               fontWeight: 700,
               padding: "7px 16px",

@@ -457,7 +457,7 @@ export default function NoweZleceniePage() {
                       type="number"
                       value={valueBrutto.toFixed(2)}
                       readOnly
-                      style={{ background: "rgba(255,255,255,0.05)" }}
+                      style={{ background: "var(--overlay-subtle)" }}
                     />
                   </label>
                 </div>
@@ -601,8 +601,8 @@ export default function NoweZleceniePage() {
             <FormBox title="Komunikator / Notatki zlecenia" icon={<I.mail s={14} />} span={12} tag={<span className="quote-new-v2-hint">opcjonalnie</span>}>
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {initialNotes.map((note, idx) => (
-                  <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 12px", background: "#0d1117", border: "1px solid #30363d", borderRadius: "6px" }}>
-                    <span style={{ fontSize: "13px", color: "#f0f6fc" }}>{note}</span>
+                  <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 12px", background: "var(--bg-base)", border: "1px solid var(--border-subtle)", borderRadius: "6px" }}>
+                    <span style={{ fontSize: "13px", color: "var(--text-primary)" }}>{note}</span>
                     <button
                       type="button"
                       onClick={() => setInitialNotes(initialNotes.filter((_, i) => i !== idx))}

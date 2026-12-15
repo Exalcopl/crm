@@ -202,20 +202,20 @@ function ComposeModalBody({
             display: "grid",
             gridTemplateColumns: "1fr 1fr",
             gap: 10,
-            background: "#0d1117",
-            border: "1px solid #21262d",
+            background: "var(--bg-base)",
+            border: "1px solid var(--border-default)",
             borderRadius: 7,
             padding: "10px 12px",
           }}
         >
           <div>
-            <div style={{ fontSize: 10.5, color: "#8b949e", marginBottom: 2 }}>Nadawca (Od)</div>
-            <div style={{ fontSize: 12.5, color: "#f0f6fc", fontWeight: 600 }}>
+            <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 2 }}>Nadawca (Od)</div>
+            <div style={{ fontSize: 12.5, color: "var(--text-primary)", fontWeight: 600 }}>
               {preview.senderEmail}
             </div>
           </div>
           <div>
-            <div style={{ fontSize: 10.5, color: "#8b949e", marginBottom: 2 }}>
+            <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginBottom: 2 }}>
               Odbiorca (Email na zamówienia)
             </div>
             {preview.supplierOrderEmail ? (
@@ -269,12 +269,12 @@ function ComposeModalBody({
                   }
                   style={{
                     flex: 1,
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 5,
                     padding: "6px 10px",
                     fontSize: 12,
-                    color: "#f0f6fc",
+                    color: "var(--text-primary)",
                     outline: "none",
                   }}
                 />
@@ -287,7 +287,7 @@ function ComposeModalBody({
                     borderRadius: 5,
                     border: "none",
                     background: "#fbbf24",
-                    color: "#0d1117",
+                    color: "var(--bg-base)",
                     fontSize: 11.5,
                     fontWeight: 700,
                     cursor: savingSupplierEmail ? "not-allowed" : "pointer",
@@ -298,7 +298,7 @@ function ComposeModalBody({
                 </button>
               </div>
             ) : (
-              <div style={{ fontSize: 11.5, color: "#c9d1d9" }}>
+              <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
                 Dodaj dostawcę lub uzupełnij adres w{" "}
                 <Link
                   href="/admin/konfiguracje?tab=dostawcy"
@@ -315,7 +315,7 @@ function ComposeModalBody({
 
         {/* Temat */}
         <div>
-          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#8b949e", marginBottom: 4 }}>
+          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-muted)", marginBottom: 4 }}>
             Temat wiadomości
           </label>
           <input
@@ -325,12 +325,12 @@ function ComposeModalBody({
             required
             style={{
               width: "100%",
-              background: "#0d1117",
-              border: "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
               padding: "7px 10px",
               fontSize: 12.5,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               outline: "none",
               boxSizing: "border-box",
             }}
@@ -339,7 +339,7 @@ function ComposeModalBody({
 
         {/* Treść */}
         <div>
-          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#8b949e", marginBottom: 4 }}>
+          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--text-muted)", marginBottom: 4 }}>
             Treść wiadomości
           </label>
           <textarea
@@ -349,12 +349,12 @@ function ComposeModalBody({
             required
             style={{
               width: "100%",
-              background: "#0d1117",
-              border: "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
               padding: "8px 10px",
               fontSize: 12.5,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               outline: "none",
               resize: "vertical",
               lineHeight: 1.5,
@@ -367,8 +367,8 @@ function ComposeModalBody({
         <div
           style={{
             flexShrink: 0,
-            background: "#0d1117",
-            border: "1px solid #21262d",
+            background: "var(--bg-base)",
+            border: "1px solid var(--border-default)",
             borderRadius: 7,
             overflow: "hidden",
           }}
@@ -379,11 +379,11 @@ function ComposeModalBody({
               alignItems: "center",
               justifyContent: "space-between",
               padding: "8px 12px",
-              borderBottom: "1px solid #21262d",
+              borderBottom: "1px solid var(--border-default)",
               gap: 10,
             }}
           >
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: "#c9d1d9" }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-secondary)" }}>
               Tabela pozycji załączona w treści maila ({preview.items.length} poz.)
             </span>
             <label
@@ -392,7 +392,7 @@ function ComposeModalBody({
                 alignItems: "center",
                 gap: 6,
                 fontSize: 11.5,
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 cursor: "pointer",
               }}
             >
@@ -405,14 +405,14 @@ function ComposeModalBody({
             </label>
           </div>
           {preview.items.length === 0 ? (
-            <div style={{ padding: "10px 12px", fontSize: 11.5, color: "#6e7681" }}>
+            <div style={{ padding: "10px 12px", fontSize: 11.5, color: "var(--text-dim)" }}>
               Brak pozycji w zamówieniu — wysłana zostanie sama treść wiadomości.
             </div>
           ) : (
             <div style={{ maxHeight: 170, overflowY: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11.5 }}>
                 <thead>
-                  <tr style={{ color: "#6e7681", borderBottom: "1px solid #21262d" }}>
+                  <tr style={{ color: "var(--text-dim)", borderBottom: "1px solid var(--border-default)" }}>
                     <th style={{ padding: "6px 8px", textAlign: "center", width: 34 }}>Lp</th>
                     <th style={{ padding: "6px 8px", textAlign: "left" }}>Pozycja</th>
                     <th style={{ padding: "6px 8px", textAlign: "right" }}>Ilość</th>
@@ -424,8 +424,8 @@ function ComposeModalBody({
                 </thead>
                 <tbody>
                   {preview.items.map((it) => (
-                    <tr key={it.lp} style={{ borderBottom: "1px solid #161b22", color: "#c9d1d9" }}>
-                      <td style={{ padding: "5px 8px", textAlign: "center", color: "#6e7681" }}>
+                    <tr key={it.lp} style={{ borderBottom: "1px solid var(--bg-surface)", color: "var(--text-secondary)" }}>
+                      <td style={{ padding: "5px 8px", textAlign: "center", color: "var(--text-dim)" }}>
                         {it.lp}
                       </td>
                       <td style={{ padding: "5px 8px" }}>
@@ -437,7 +437,7 @@ function ComposeModalBody({
                       <td style={{ padding: "5px 8px", textAlign: "right", fontWeight: 600 }}>
                         {it.quantity}
                       </td>
-                      <td style={{ padding: "5px 8px", color: "#8b949e" }}>{it.unit}</td>
+                      <td style={{ padding: "5px 8px", color: "var(--text-muted)" }}>{it.unit}</td>
                       {includePrices && (
                         <td style={{ padding: "5px 8px", textAlign: "right" }}>
                           {it.priceTotal.toFixed(2)} zł
@@ -471,9 +471,9 @@ function ComposeModalBody({
                 gap: 6,
                 padding: "5px 10px",
                 borderRadius: 6,
-                border: "1px solid #30363d",
-                background: "#0d1117",
-                color: "#c9d1d9",
+                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-base)",
+                color: "var(--text-secondary)",
                 fontSize: 11.5,
                 fontWeight: 500,
                 cursor: uploading ? "not-allowed" : "pointer",
@@ -486,7 +486,7 @@ function ComposeModalBody({
               )}
               {uploading ? "Przesyłanie…" : "Dodaj załącznik"}
             </button>
-            <span style={{ fontSize: 11, color: "#6e7681" }}>
+            <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
               Ref wątku: <code>[{preview.threadToken}]</code>
             </span>
           </div>
@@ -516,7 +516,7 @@ function ComposeModalBody({
                     style={{
                       background: "transparent",
                       border: "none",
-                      color: "#8b949e",
+                      color: "var(--text-muted)",
                       cursor: "pointer",
                       padding: 0,
                       display: "flex",
@@ -539,8 +539,8 @@ function ComposeModalBody({
           justifyContent: "space-between",
           gap: 10,
           padding: "12px 18px",
-          borderTop: "1px solid #30363d",
-          background: "#0d1117",
+          borderTop: "1px solid var(--border-subtle)",
+          background: "var(--bg-base)",
           flexWrap: "wrap",
         }}
       >
@@ -551,7 +551,7 @@ function ComposeModalBody({
           style={{
             background: "transparent",
             border: "none",
-            color: "#8b949e",
+            color: "var(--text-muted)",
             fontSize: 11.5,
             cursor: "pointer",
             textDecoration: "underline",
@@ -566,9 +566,9 @@ function ComposeModalBody({
             onClick={onClose}
             style={{
               background: "transparent",
-              border: "1px solid #30363d",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#8b949e",
+              color: "var(--text-muted)",
               fontSize: 12,
               fontWeight: 600,
               padding: "7px 14px",
@@ -584,7 +584,7 @@ function ComposeModalBody({
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
-              background: preview.supplierOrderEmail ? "#2563eb" : "#30363d",
+              background: preview.supplierOrderEmail ? "#2563eb" : "var(--border-subtle)",
               border: "none",
               borderRadius: 6,
               color: "#fff",
@@ -646,8 +646,8 @@ export function OrderEmailComposeModal({
           width: "100%",
           maxWidth: 740,
           maxHeight: "92vh",
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           display: "flex",
           flexDirection: "column",
@@ -662,8 +662,8 @@ export function OrderEmailComposeModal({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
-            background: "#0d1117",
+            borderBottom: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -682,10 +682,10 @@ export function OrderEmailComposeModal({
               <Mail size={15} style={{ color: "#60a5fa" }} />
             </div>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
                 Wyślij zamówienie e-mail do dostawcy
               </div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 {preview
                   ? `${preview.supplierName} · ${preview.materialName}`
                   : "Ładowanie podglądu zamówienia…"}
@@ -698,7 +698,7 @@ export function OrderEmailComposeModal({
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
             }}
@@ -708,7 +708,7 @@ export function OrderEmailComposeModal({
         </div>
 
         {!preview ? (
-          <div style={{ padding: 28, textAlign: "center", color: "#8b949e", fontSize: 13 }}>
+          <div style={{ padding: 28, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
             Wczytywanie danych zamówienia…
           </div>
         ) : (

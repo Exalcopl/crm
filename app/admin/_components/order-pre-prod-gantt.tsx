@@ -560,58 +560,58 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
       style={{ position: "fixed", inset: 0, zIndex: 1100, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(3px)", display: "flex", alignItems: "center", justifyContent: "center" }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div style={{ width: "calc(100vw - 48px)", height: "calc(100vh - 48px)", background: "#0d1117", border: "1px solid #21262d", borderRadius: 12, overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" }}>
+      <div style={{ width: "calc(100vw - 48px)", height: "calc(100vh - 48px)", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderRadius: 12, overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 24px 80px rgba(0,0,0,0.7)" }}>
 
         {/* ── Header ── */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", background: "#161b22", borderBottom: "1px solid #21262d", flexShrink: 0, zIndex: 50, position: "relative" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 18px", background: "var(--bg-surface)", borderBottom: "1px solid var(--bg-elevated)", flexShrink: 0, zIndex: 50, position: "relative" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Calendar size={16} style={{ color: PRIMARY }} />
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc" }}>Zadania</span>
-            <span style={{ fontSize: 11, color: "#30363d" }}>·</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Zadania</span>
+            <span style={{ fontSize: 11, color: "var(--border-subtle)" }}>·</span>
             <span style={{ fontSize: 13, color: PRIMARY, fontWeight: 700 }}>#{orderNumber}</span>
-            <span style={{ fontSize: 13, color: "#8b949e" }}>{clientName}</span>
-            <span style={{ fontSize: 10, color: "#8b949e", background: "#21262d", border: "1px solid #30363d", borderRadius: 10, padding: "1px 7px", fontWeight: 600 }}>
+            <span style={{ fontSize: 13, color: "var(--text-muted)" }}>{clientName}</span>
+            <span style={{ fontSize: 10, color: "var(--text-muted)", background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 10, padding: "1px 7px", fontWeight: 600 }}>
               {flatRows.length} {flatRows.length === 1 ? "zadanie" : "zadań"}
             </span>
           </div>
 
           <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
             {/* Timeline nav */}
-            <button type="button" onClick={() => { if (timelineRef.current) timelineRef.current.scrollLeft -= 14 * dayWidth; }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "5px 8px", cursor: "pointer", color: "#c9d1d9" }}><ChevronLeft size={14} /></button>
-            <button type="button" onClick={scrollToToday} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "5px 10px", cursor: "pointer", color: "#c9d1d9", fontSize: 11, fontWeight: 600 }}>Dziś</button>
-            <button type="button" onClick={() => { if (timelineRef.current) timelineRef.current.scrollLeft += 14 * dayWidth; }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "5px 8px", cursor: "pointer", color: "#c9d1d9" }}><ChevronRight size={14} /></button>
+            <button type="button" onClick={() => { if (timelineRef.current) timelineRef.current.scrollLeft -= 14 * dayWidth; }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 8px", cursor: "pointer", color: "var(--text-secondary)" }}><ChevronLeft size={14} /></button>
+            <button type="button" onClick={scrollToToday} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", color: "var(--text-secondary)", fontSize: 11, fontWeight: 600 }}>Dziś</button>
+            <button type="button" onClick={() => { if (timelineRef.current) timelineRef.current.scrollLeft += 14 * dayWidth; }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 8px", cursor: "pointer", color: "var(--text-secondary)" }}><ChevronRight size={14} /></button>
 
-            <div style={{ width: 1, height: 20, background: "#30363d" }} />
+            <div style={{ width: 1, height: 20, background: "var(--border-subtle)" }} />
 
             {/* Zoom controls */}
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <button type="button" onClick={() => zoomTo(dayWidth - ZOOM_STEP)}
                 disabled={dayWidth <= ZOOM_MIN}
-                style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "5px 9px", cursor: dayWidth <= ZOOM_MIN ? "not-allowed" : "pointer", color: dayWidth <= ZOOM_MIN ? "#374151" : "#c9d1d9", fontSize: 15, lineHeight: 1, fontWeight: 700 }}
+                style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 9px", cursor: dayWidth <= ZOOM_MIN ? "not-allowed" : "pointer", color: dayWidth <= ZOOM_MIN ? "#374151" : "var(--text-secondary)", fontSize: 15, lineHeight: 1, fontWeight: 700 }}
                 title="Oddal (Ctrl+Scroll)">−</button>
               <button type="button" onClick={() => zoomTo(DAY_WIDTH_DEFAULT)}
-                style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "5px 8px", cursor: "pointer", color: dayWidth === DAY_WIDTH_DEFAULT ? PRIMARY : "#8b949e", fontSize: 10, fontWeight: 700, minWidth: 38, textAlign: "center" }}
+                style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 8px", cursor: "pointer", color: dayWidth === DAY_WIDTH_DEFAULT ? PRIMARY : "var(--text-muted)", fontSize: 10, fontWeight: 700, minWidth: 38, textAlign: "center" }}
                 title="Resetuj zoom">{Math.round((dayWidth / DAY_WIDTH_DEFAULT) * 100)}%</button>
               <button type="button" onClick={() => zoomTo(dayWidth + ZOOM_STEP)}
                 disabled={dayWidth >= ZOOM_MAX}
-                style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "5px 9px", cursor: dayWidth >= ZOOM_MAX ? "not-allowed" : "pointer", color: dayWidth >= ZOOM_MAX ? "#374151" : "#c9d1d9", fontSize: 15, lineHeight: 1, fontWeight: 700 }}
+                style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 9px", cursor: dayWidth >= ZOOM_MAX ? "not-allowed" : "pointer", color: dayWidth >= ZOOM_MAX ? "#374151" : "var(--text-secondary)", fontSize: 15, lineHeight: 1, fontWeight: 700 }}
                 title="Przybliż (Ctrl+Scroll)">+</button>
             </div>
 
-            <div style={{ width: 1, height: 20, background: "#30363d" }} />
+            <div style={{ width: 1, height: 20, background: "var(--border-subtle)" }} />
 
             {/* User filter */}
             <div style={{ position: "relative" }}>
               <button type="button" onClick={() => setShowUserFilter(p => !p)}
-                style={{ display: "flex", alignItems: "center", gap: 6, background: filterUserId ? `${PRIMARY}22` : "#21262d", color: filterUserId ? PRIMARY : "#8b949e", border: `1px solid ${filterUserId ? PRIMARY + "55" : "#30363d"}`, borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontSize: 11, fontWeight: 600 }}>
+                style={{ display: "flex", alignItems: "center", gap: 6, background: filterUserId ? `${PRIMARY}22` : "var(--bg-elevated)", color: filterUserId ? PRIMARY : "var(--text-muted)", border: `1px solid ${filterUserId ? PRIMARY + "55" : "var(--border-subtle)"}`, borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontSize: 11, fontWeight: 600 }}>
                 <Filter size={12} />
                 {filterUser ? filterUser.name : "Filtruj osobę"}
               </button>
               {showUserFilter && (
-                <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 9999, background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: "6px 0", minWidth: 200, boxShadow: "0 8px 24px rgba(0,0,0,0.6)" }} onClick={e => e.stopPropagation()}>
-                  <div style={{ padding: "4px 10px 6px", fontSize: 10, color: "#8b949e", fontWeight: 600, borderBottom: "1px solid #21262d" }}>Filtruj po osobie</div>
+                <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 9999, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "6px 0", minWidth: 200, boxShadow: "0 8px 24px rgba(0,0,0,0.6)" }} onClick={e => e.stopPropagation()}>
+                  <div style={{ padding: "4px 10px 6px", fontSize: 10, color: "var(--text-muted)", fontWeight: 600, borderBottom: "1px solid var(--border-default)" }}>Filtruj po osobie</div>
                   <button type="button" onClick={() => { setFilterUserId(null); setShowUserFilter(false); }}
-                    style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", background: !filterUserId ? `${PRIMARY}11` : "none", border: "none", cursor: "pointer", color: !filterUserId ? PRIMARY : "#8b949e", fontSize: 11, fontWeight: !filterUserId ? 700 : 400, textAlign: "left" }}>
+                    style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", background: !filterUserId ? `${PRIMARY}11` : "none", border: "none", cursor: "pointer", color: !filterUserId ? PRIMARY : "var(--text-muted)", fontSize: 11, fontWeight: !filterUserId ? 700 : 400, textAlign: "left" }}>
                     Wszystkie osoby
                   </button>
                   {allUsers.map((u: any) => {
@@ -619,7 +619,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                     const isActive = filterUserId === u._id;
                     return (
                       <button key={u._id} type="button" onClick={() => { setFilterUserId(u._id); setShowUserFilter(false); }}
-                        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", background: isActive ? `${PRIMARY}11` : "none", border: "none", cursor: "pointer", color: isActive ? PRIMARY : "#c9d1d9", fontSize: 11, fontWeight: isActive ? 700 : 400, textAlign: "left" }}>
+                        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", background: isActive ? `${PRIMARY}11` : "none", border: "none", cursor: "pointer", color: isActive ? PRIMARY : "var(--text-secondary)", fontSize: 11, fontWeight: isActive ? 700 : 400, textAlign: "left" }}>
                         <span style={{ width: 22, height: 22, borderRadius: "50%", background: `${color}22`, color, fontSize: 8, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                           {u.name?.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()}
                         </span>
@@ -631,7 +631,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
               )}
             </div>
 
-            <div style={{ width: 1, height: 20, background: "#30363d" }} />
+            <div style={{ width: 1, height: 20, background: "var(--border-subtle)" }} />
 
             <button type="button" onClick={() => activateAddRow()}
               style={{ display: "flex", alignItems: "center", gap: 6, background: `rgba(212,29,60,0.1)`, color: PRIMARY, border: `1px solid rgba(212,29,60,0.3)`, borderRadius: 6, padding: "5px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}
@@ -641,16 +641,16 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
             </button>
 
             <button type="button" onClick={() => { onClose(); router.push(`/admin/zlecenia/${orderId}`); }}
-              style={{ display: "flex", alignItems: "center", gap: 6, background: "#21262d", color: "#8b949e", border: "1px solid #30363d", borderRadius: 6, padding: "5px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}
-              onMouseEnter={e => { e.currentTarget.style.color = "#c9d1d9"; }}
-              onMouseLeave={e => { e.currentTarget.style.color = "#8b949e"; }}>
+              style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-elevated)", color: "var(--text-muted)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "5px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}
+              onMouseEnter={e => { e.currentTarget.style.color = "var(--text-secondary)"; }}
+              onMouseLeave={e => { e.currentTarget.style.color = "var(--text-muted)"; }}>
               <ExternalLink size={13} /> Otwórz zlecenie
             </button>
 
             <button type="button" onClick={onClose}
-              style={{ background: "transparent", border: "none", cursor: "pointer", color: "#8b949e", padding: 4 }}
+              style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)", padding: 4 }}
               onMouseEnter={e => { e.currentTarget.style.color = "#f85149"; }}
-              onMouseLeave={e => { e.currentTarget.style.color = "#8b949e"; }}>
+              onMouseLeave={e => { e.currentTarget.style.color = "var(--text-muted)"; }}>
               <X size={18} />
             </button>
           </div>
@@ -660,9 +660,9 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
         <div style={{ flex: 1, overflow: "hidden", display: "flex" }} onClick={() => { setAssigneeDropId(null); setShowUserFilter(false); setDatePickerStepId(null); }}>
 
           {/* ── Left column ── */}
-          <div style={{ width: LEFT_COL, flexShrink: 0, borderRight: "1px solid #21262d", display: "flex", flexDirection: "column", overflow: "hidden", background: "#0d1117" }}>
-            <div style={{ height: HEADER_H * 2, borderBottom: "1px solid #21262d", background: "#0d1117", display: "flex", alignItems: "flex-end", padding: "0 16px 8px" }}>
-              <span style={{ fontSize: 10, color: "#8b949e", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>Zadanie</span>
+          <div style={{ width: LEFT_COL, flexShrink: 0, borderRight: "1px solid var(--bg-elevated)", display: "flex", flexDirection: "column", overflow: "hidden", background: "var(--bg-base)" }}>
+            <div style={{ height: HEADER_H * 2, borderBottom: "1px solid var(--bg-elevated)", background: "var(--bg-base)", display: "flex", alignItems: "flex-end", padding: "0 16px 8px" }}>
+              <span style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>Zadanie</span>
             </div>
 
             <div style={{ flex: 1, overflowY: "auto" }}>
@@ -681,14 +681,14 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                     style={{
                       height: ROW_HEIGHT, display: "flex", alignItems: "center", gap: 8,
                       padding: `0 12px 0 ${14 + depth * 18}px`,
-                      borderBottom: "1px solid #161b22",
+                      borderBottom: "1px solid var(--bg-surface)",
                       borderLeft: isSubtask ? "2px solid rgba(255,255,255,0.2)" : "2px solid transparent",
-                      background: step.done ? "rgba(63,185,80,0.03)" : index % 2 === 0 ? "#0d1117" : "#0f1318",
+                      background: step.done ? "rgba(63,185,80,0.03)" : index % 2 === 0 ? "var(--bg-base)" : "#0f1318",
                       transition: "background 0.15s",
                       position: "relative",
                     }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "#1c2128"; (e.currentTarget as HTMLElement).querySelector(".row-actions")?.setAttribute("style", "display:flex"); }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = step.done ? "rgba(63,185,80,0.03)" : index % 2 === 0 ? "#0d1117" : "#0f1318"; }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--bg-elevated)"; (e.currentTarget as HTMLElement).querySelector(".row-actions")?.setAttribute("style", "display:flex"); }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = step.done ? "rgba(63,185,80,0.03)" : index % 2 === 0 ? "var(--bg-base)" : "#0f1318"; }}
                   >
                     {/* Done stripe */}
                     {step.done && <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: isSubtask ? 0 : 3, background: "#3fb950" }} />}
@@ -710,10 +710,10 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                         <input autoFocus value={editTitle} onChange={e => setEditTitle(e.target.value)}
                           onBlur={() => commitTitle(step)}
                           onKeyDown={e => { if (e.key === "Enter") commitTitle(step); if (e.key === "Escape") setEditingId(null); }}
-                          style={{ width: "100%", background: "#161b22", border: `1px solid ${PRIMARY}`, borderRadius: 4, padding: "4px 7px", color: "#f0f6fc", fontSize: isSubtask ? 12 : 13, outline: "none" }} />
+                          style={{ width: "100%", background: "var(--bg-surface)", border: `1px solid ${PRIMARY}`, borderRadius: 4, padding: "4px 7px", color: "var(--text-primary)", fontSize: isSubtask ? 12 : 13, outline: "none" }} />
                       ) : (
                         <span onClick={() => { setEditingId(step._id); setEditTitle(step.title); }}
-                          style={{ display: "block", fontSize: isSubtask ? 12 : 13, fontWeight: isSubtask ? 400 : 600, color: step.done ? "#6e7681" : isSubtask ? "#c9d1d9" : "#e6edf3", textDecoration: step.done ? "line-through" : "none", cursor: "text", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                          style={{ display: "block", fontSize: isSubtask ? 12 : 13, fontWeight: isSubtask ? 400 : 600, color: step.done ? "var(--text-dim)" : isSubtask ? "var(--text-secondary)" : "var(--text-primary)", textDecoration: step.done ? "line-through" : "none", cursor: "text", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                           title={step.title}>
                           {step.title}
                         </span>
@@ -761,7 +761,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                             style={{ background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}
                           >
                             {assignees.length === 0 ? (
-                              <span style={{ width: 24, height: 24, borderRadius: "50%", border: "2px dashed #30363d", background: "#161b22", color: "#475569", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              <span style={{ width: 24, height: 24, borderRadius: "50%", border: "2px dashed var(--border-subtle)", background: "var(--bg-surface)", color: "#475569", display: "flex", alignItems: "center", justifyContent: "center" }}>
                                 <User size={10} />
                               </span>
                             ) : (
@@ -784,7 +784,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                                         alignItems: "center",
                                         justifyContent: "center",
                                         marginLeft: i > 0 ? -8 : 0,
-                                        boxShadow: "0 0 0 2px #0d1117",
+                                        boxShadow: "0 0 0 2px var(--bg-base)",
                                       }}
                                     >
                                       {u!.name?.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()}
@@ -792,7 +792,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                                   );
                                 })}
                                 {assignees.length > 3 && (
-                                  <span style={{ fontSize: 9, color: "#8b949e", fontWeight: 700, marginLeft: 4 }}>
+                                  <span style={{ fontSize: 9, color: "var(--text-muted)", fontWeight: 700, marginLeft: 4 }}>
                                     +{assignees.length - 3}
                                   </span>
                                 )}
@@ -801,8 +801,8 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                           </button>
 
                           {isOpen && (
-                            <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 9999, background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: "6px 0", minWidth: 210, boxShadow: "0 12px 32px rgba(0,0,0,0.7)" }} onClick={e => e.stopPropagation()}>
-                              <div style={{ padding: "4px 10px 6px", fontSize: 10, color: "#8b949e", fontWeight: 600, borderBottom: "1px solid #21262d", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, zIndex: 9999, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "6px 0", minWidth: 210, boxShadow: "0 12px 32px rgba(0,0,0,0.7)" }} onClick={e => e.stopPropagation()}>
+                              <div style={{ padding: "4px 10px 6px", fontSize: 10, color: "var(--text-muted)", fontWeight: 600, borderBottom: "1px solid var(--border-default)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                                 <span>Przypisz osoby</span>
                                 <span style={{ fontSize: 9, color: PRIMARY, fontWeight: 700 }}>{assigneeIds.length} wybrano</span>
                               </div>
@@ -814,7 +814,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                                     key={u._id}
                                     type="button"
                                     onClick={() => handleToggleAssignee(step, u._id)}
-                                    style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", background: isAssigned ? `${PRIMARY}15` : "none", border: "none", cursor: "pointer", color: isAssigned ? PRIMARY : "#c9d1d9", fontSize: 11, textAlign: "left" }}
+                                    style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "7px 10px", background: isAssigned ? `${PRIMARY}15` : "none", border: "none", cursor: "pointer", color: isAssigned ? PRIMARY : "var(--text-secondary)", fontSize: 11, textAlign: "left" }}
                                   >
                                     <span style={{ width: 14, height: 14, borderRadius: 3, border: `1px solid ${isAssigned ? PRIMARY : "#475569"}`, background: isAssigned ? PRIMARY : "transparent", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 10, fontWeight: 800 }}>
                                       {isAssigned ? "✓" : ""}
@@ -855,7 +855,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
               {/* Always-visible add row */}
               <div
-                style={{ height: ROW_HEIGHT, display: "flex", alignItems: "center", gap: 10, padding: "0 14px", borderBottom: "1px solid #161b22", background: isAddRowActive ? `rgba(212,29,60,0.04)` : "transparent", cursor: isAddRowActive ? "default" : "pointer", transition: "background 0.15s" }}
+                style={{ height: ROW_HEIGHT, display: "flex", alignItems: "center", gap: 10, padding: "0 14px", borderBottom: "1px solid var(--bg-surface)", background: isAddRowActive ? `rgba(212,29,60,0.04)` : "transparent", cursor: isAddRowActive ? "default" : "pointer", transition: "background 0.15s" }}
                 onClick={() => { if (!isAddRowActive) activateAddRow(); }}
                 onMouseEnter={e => { if (!isAddRowActive) (e.currentTarget as HTMLElement).style.background = "rgba(212,29,60,0.02)"; }}
                 onMouseLeave={e => { if (!isAddRowActive) (e.currentTarget as HTMLElement).style.background = "transparent"; }}
@@ -873,7 +873,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                         placeholder={addingParentId ? "Nazwa podzadania…" : "Nazwa zadania… (Enter)"}
                         onBlur={() => { if (!newTitle.trim()) { setIsAddRowActive(false); setAddingParentId(null); } }}
                         onKeyDown={e => { if (e.key === "Enter") void handleAddTask(); if (e.key === "Escape") { setIsAddRowActive(false); setNewTitle(""); setAddingParentId(null); } }}
-                        style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${PRIMARY}`, color: "#f0f6fc", fontSize: 13, padding: "2px 0", outline: "none" }} />
+                        style={{ flex: 1, background: "transparent", border: "none", borderBottom: `1px solid ${PRIMARY}`, color: "var(--text-primary)", fontSize: 13, padding: "2px 0", outline: "none" }} />
                       <button type="button" onMouseDown={e => { e.preventDefault(); void handleAddTask(); }}
                         style={{ background: PRIMARY, border: "none", borderRadius: 4, color: "#fff", fontSize: 10, fontWeight: 700, padding: "3px 9px", cursor: "pointer", flexShrink: 0 }}>Dodaj</button>
                       <button type="button" onMouseDown={e => { e.preventDefault(); setIsAddRowActive(false); setNewTitle(""); setAddingParentId(null); }}
@@ -902,20 +902,20 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
             <div style={{ minWidth: days.length * dayWidth, position: "relative" }}>
 
               {/* Month row */}
-              <div style={{ display: "flex", height: HEADER_H, background: "#0d1117", borderBottom: "1px solid #21262d", position: "sticky", top: 0, zIndex: 20 }}>
+              <div style={{ display: "flex", height: HEADER_H, background: "var(--bg-base)", borderBottom: "1px solid var(--bg-elevated)", position: "sticky", top: 0, zIndex: 20 }}>
                 {monthGroups.map((g, i) => (
-                  <div key={i} style={{ width: g.count * dayWidth, flexShrink: 0, display: "flex", alignItems: "center", padding: "0 10px", borderRight: "1px solid #21262d" }}>
-                    <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 700, textTransform: "capitalize" }}>{g.label}</span>
+                  <div key={i} style={{ width: g.count * dayWidth, flexShrink: 0, display: "flex", alignItems: "center", padding: "0 10px", borderRight: "1px solid var(--border-default)" }}>
+                    <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 700, textTransform: "capitalize" }}>{g.label}</span>
                   </div>
                 ))}
               </div>
 
               {/* Day row */}
-              <div style={{ display: "flex", height: HEADER_H, background: "#0d1117", borderBottom: "1px solid #21262d", position: "sticky", top: HEADER_H, zIndex: 20 }}>
+              <div style={{ display: "flex", height: HEADER_H, background: "var(--bg-base)", borderBottom: "1px solid var(--bg-elevated)", position: "sticky", top: HEADER_H, zIndex: 20 }}>
                 {days.map(day => (
-                  <div key={day.dateStr} style={{ width: dayWidth, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRight: "1px solid #21262d", background: day.isToday ? `${PRIMARY}12` : day.isWeekend ? "rgba(255,255,255,0.01)" : "transparent" }}>
-                    <span style={{ fontSize: 9, color: day.isToday ? PRIMARY : day.isWeekend ? "#374151" : "#8b949e", fontWeight: 700 }}>{day.label}</span>
-                    <span style={{ fontSize: 12, color: day.isToday ? PRIMARY : day.isWeekend ? "#475569" : "#c9d1d9", fontWeight: day.isToday ? 800 : 400 }}>{day.dayNum}</span>
+                  <div key={day.dateStr} style={{ width: dayWidth, flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRight: "1px solid var(--bg-elevated)", background: day.isToday ? `${PRIMARY}12` : day.isWeekend ? "rgba(255,255,255,0.01)" : "transparent" }}>
+                    <span style={{ fontSize: 9, color: day.isToday ? PRIMARY : day.isWeekend ? "#374151" : "var(--text-muted)", fontWeight: 700 }}>{day.label}</span>
+                    <span style={{ fontSize: 12, color: day.isToday ? PRIMARY : day.isWeekend ? "#475569" : "var(--text-secondary)", fontWeight: day.isToday ? 800 : 400 }}>{day.dayNum}</span>
                   </div>
                 ))}
               </div>
@@ -960,9 +960,9 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                   const isMutating = mutatingId === step._id;
 
                   return (
-                    <div key={step._id} style={{ display: "flex", position: "relative", height: ROW_HEIGHT, borderBottom: "1px solid #161b22", background: step.done ? "rgba(63,185,80,0.02)" : index % 2 === 0 ? "#0d1117" : "#0f1318" }}>
+                    <div key={step._id} style={{ display: "flex", position: "relative", height: ROW_HEIGHT, borderBottom: "1px solid var(--bg-surface)", background: step.done ? "rgba(63,185,80,0.02)" : index % 2 === 0 ? "var(--bg-base)" : "#0f1318" }}>
                       {days.map(day => (
-                        <div key={day.dateStr} style={{ width: dayWidth, flexShrink: 0, height: ROW_HEIGHT, borderRight: day.isWeekend ? "1px solid #21262d" : "1px solid #161b22", background: day.isToday ? `${PRIMARY}05` : day.isWeekend ? "rgba(255,255,255,0.015)" : "transparent" }} />
+                        <div key={day.dateStr} style={{ width: dayWidth, flexShrink: 0, height: ROW_HEIGHT, borderRight: day.isWeekend ? "1px solid var(--bg-elevated)" : "1px solid var(--bg-surface)", background: day.isToday ? `${PRIMARY}05` : day.isWeekend ? "rgba(255,255,255,0.015)" : "transparent" }} />
                       ))}
 
                       {/* Bar */}
@@ -982,7 +982,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                           {/* Bar content */}
                           <div style={{ padding: "0 10px 0 12px", display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
                             {/* Title row */}
-                            <span style={{ fontSize: isSubtask ? 11 : 13, color: step.done ? "#3fb950" : "#f0f6fc", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <span style={{ fontSize: isSubtask ? 11 : 13, color: step.done ? "#3fb950" : "var(--text-primary)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {step.done ? "✓ " : ""}{step.title}
                             </span>
                             {/* Date + duration row */}
@@ -1016,9 +1016,9 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                             <button
                               type="button"
                               onClick={e => { e.stopPropagation(); openDatePicker(step); }}
-                              style={{ background: "#161b22", border: `1px dashed ${PRIMARY}`, borderRadius: 6, color: PRIMARY, fontSize: 11, fontWeight: 600, padding: "5px 12px", cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,0.6)", display: "flex", alignItems: "center", gap: 6, transition: "all 0.15s" }}
+                              style={{ background: "var(--bg-surface)", border: `1px dashed ${PRIMARY}`, borderRadius: 6, color: PRIMARY, fontSize: 11, fontWeight: 600, padding: "5px 12px", cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,0.6)", display: "flex", alignItems: "center", gap: 6, transition: "all 0.15s" }}
                               onMouseEnter={e => { e.currentTarget.style.background = PRIMARY; e.currentTarget.style.color = "#fff"; }}
-                              onMouseLeave={e => { e.currentTarget.style.background = "#161b22"; e.currentTarget.style.color = PRIMARY; }}
+                              onMouseLeave={e => { e.currentTarget.style.background = "var(--bg-surface)"; e.currentTarget.style.color = PRIMARY; }}
                               title="Kliknij, aby przypisać datę realizacji"
                             >
                               <Calendar size={12} /> + Ustaw datę
@@ -1033,8 +1033,8 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
                 {/* Add row placeholder */}
                 {isAddRowActive && (
-                  <div style={{ height: ROW_HEIGHT, display: "flex", alignItems: "center", borderBottom: "1px solid #161b22", background: `rgba(212,29,60,0.02)` }}>
-                    {days.map(day => <div key={day.dateStr} style={{ width: dayWidth, flexShrink: 0, height: ROW_HEIGHT, borderRight: day.isWeekend ? "1px solid #21262d" : "1px solid #161b22", background: day.isWeekend ? "rgba(255,255,255,0.015)" : "transparent" }} />)}
+                  <div style={{ height: ROW_HEIGHT, display: "flex", alignItems: "center", borderBottom: "1px solid var(--bg-surface)", background: `rgba(212,29,60,0.02)` }}>
+                    {days.map(day => <div key={day.dateStr} style={{ width: dayWidth, flexShrink: 0, height: ROW_HEIGHT, borderRight: day.isWeekend ? "1px solid var(--bg-elevated)" : "1px solid var(--bg-surface)", background: day.isWeekend ? "rgba(255,255,255,0.015)" : "transparent" }} />)}
                   </div>
                 )}
 
@@ -1114,7 +1114,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
           >
             <div
               style={{
-                background: "#161b22",
+                background: "var(--bg-surface)",
                 border: `1px solid ${PRIMARY}bb`,
                 borderRadius: 12,
                 padding: 20,
@@ -1136,15 +1136,15 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                     {stepToEdit.title}
                   </div>
                   {parentStep && (
-                    <div style={{ fontSize: 11, color: "#8b949e", marginTop: 2 }}>
-                      W ramach: <strong style={{ color: "#c9d1d9" }}>{parentStep.title}</strong>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+                      W ramach: <strong style={{ color: "var(--text-secondary)" }}>{parentStep.title}</strong>
                     </div>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setDatePickerStepId(null)}
-                  style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 4, borderRadius: 4 }}
+                  style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4, borderRadius: 4 }}
                 >
                   <X size={18} />
                 </button>
@@ -1152,7 +1152,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
               {/* Form inputs */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 11, fontWeight: 600, color: "#8b949e" }}>
+                <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>
                   Początek:
                   <input
                     type="date"
@@ -1160,11 +1160,11 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                     onChange={(e) => setTempStartDate(e.target.value)}
                     onClick={(e) => { try { (e.currentTarget as any).showPicker?.(); } catch {} }}
                     style={{
-                      background: "#0d1117",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-base)",
+                      border: "1px solid var(--border-subtle)",
                       borderRadius: 6,
                       padding: "8px 10px",
-                      color: "#f0f6fc",
+                      color: "var(--text-primary)",
                       colorScheme: "dark",
                       fontSize: 12,
                       fontWeight: 600,
@@ -1174,7 +1174,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                   />
                 </label>
 
-                <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 11, fontWeight: 600, color: "#8b949e" }}>
+                <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 11, fontWeight: 600, color: "var(--text-muted)" }}>
                   Koniec:
                   <input
                     type="date"
@@ -1182,11 +1182,11 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                     onChange={(e) => setTempEndDate(e.target.value)}
                     onClick={(e) => { try { (e.currentTarget as any).showPicker?.(); } catch {} }}
                     style={{
-                      background: "#0d1117",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-base)",
+                      border: "1px solid var(--border-subtle)",
                       borderRadius: 6,
                       padding: "8px 10px",
-                      color: "#f0f6fc",
+                      color: "var(--text-primary)",
                       colorScheme: "dark",
                       fontSize: 12,
                       fontWeight: 600,
@@ -1199,7 +1199,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
               {/* Duration badge */}
               {daysDiff > 0 && (
-                <div style={{ fontSize: 11, color: "#8b949e", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 6, padding: "6px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 6, padding: "6px 10px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <span>Czas trwania:</span>
                   <strong style={{ color: PRIMARY, fontWeight: 700 }}>{daysDiff} {daysDiff === 1 ? "dzień" : "dni"}</strong>
                 </div>
@@ -1207,21 +1207,21 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
               {/* Quick Presets */}
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "#8b949e", marginBottom: 6 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 6 }}>
                   Szybki wybór okresu:
                 </div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(today); }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "#c9d1d9", cursor: "pointer" }}>1 dzień</button>
-                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(addDays(today, 2)); }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "#c9d1d9", cursor: "pointer" }}>3 dni</button>
-                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(addDays(today, 6)); }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "#c9d1d9", cursor: "pointer" }}>7 dni</button>
-                  <button type="button" onClick={() => { setTempStartDate(addDays(today, 1)); setTempEndDate(addDays(today, 14)); }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "#c9d1d9", cursor: "pointer" }}>2 tyg.</button>
-                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(addDays(today, 29)); }} style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "#c9d1d9", cursor: "pointer" }}>30 dni</button>
+                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(today); }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "var(--text-secondary)", cursor: "pointer" }}>1 dzień</button>
+                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(addDays(today, 2)); }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "var(--text-secondary)", cursor: "pointer" }}>3 dni</button>
+                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(addDays(today, 6)); }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "var(--text-secondary)", cursor: "pointer" }}>7 dni</button>
+                  <button type="button" onClick={() => { setTempStartDate(addDays(today, 1)); setTempEndDate(addDays(today, 14)); }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "var(--text-secondary)", cursor: "pointer" }}>2 tyg.</button>
+                  <button type="button" onClick={() => { setTempStartDate(today); setTempEndDate(addDays(today, 29)); }} style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, padding: "4px 8px", fontSize: 11, color: "var(--text-secondary)", cursor: "pointer" }}>30 dni</button>
                 </div>
               </div>
 
               {/* ── Sekcja: Dodaj do Kalendarza ── */}
               <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, fontWeight: 700, color: "#f0f6fc", userSelect: "none" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, fontWeight: 700, color: "var(--text-primary)", userSelect: "none" }}>
                   <input
                     type="checkbox"
                     checked={addToCalendar}
@@ -1238,17 +1238,17 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                   <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4, paddingLeft: 4 }}>
                     {/* Typ kalendarza: Firmowy vs Prywatny */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      <span style={{ fontSize: 10, fontWeight: 700, color: "#8b949e", textTransform: "uppercase" }}>Typ kalendarza:</span>
+                      <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Typ kalendarza:</span>
                       <div style={{ display: "flex", gap: 6 }}>
                         <button
                           type="button"
                           onClick={() => setCalType("company")}
                           style={{
                             flex: 1,
-                            background: calType === "company" ? "rgba(59, 130, 246, 0.2)" : "#0d1117",
-                            border: `1px solid ${calType === "company" ? "#3b82f6" : "#30363d"}`,
+                            background: calType === "company" ? "rgba(59, 130, 246, 0.2)" : "var(--bg-base)",
+                            border: `1px solid ${calType === "company" ? "#3b82f6" : "var(--border-subtle)"}`,
                             borderRadius: 6,
-                            color: calType === "company" ? "#60a5fa" : "#8b949e",
+                            color: calType === "company" ? "#60a5fa" : "var(--text-muted)",
                             fontSize: 11,
                             fontWeight: 700,
                             padding: "6px 8px",
@@ -1263,10 +1263,10 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                           onClick={() => setCalType("private")}
                           style={{
                             flex: 1,
-                            background: calType === "private" ? "rgba(139, 92, 246, 0.2)" : "#0d1117",
-                            border: `1px solid ${calType === "private" ? "#8b5cf6" : "#30363d"}`,
+                            background: calType === "private" ? "rgba(139, 92, 246, 0.2)" : "var(--bg-base)",
+                            border: `1px solid ${calType === "private" ? "#8b5cf6" : "var(--border-subtle)"}`,
                             borderRadius: 6,
-                            color: calType === "private" ? "#c084fc" : "#8b949e",
+                            color: calType === "private" ? "#c084fc" : "var(--text-muted)",
                             fontSize: 11,
                             fontWeight: 700,
                             padding: "6px 8px",
@@ -1282,16 +1282,16 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                     {/* Kategoria dla kalendarza firmowego */}
                     {calType === "company" && (
                       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: "#8b949e", textTransform: "uppercase" }}>Kategoria:</span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Kategoria:</span>
                         <select
                           value={calCategory}
                           onChange={(e) => setCalCategory(e.target.value)}
                           style={{
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
+                            background: "var(--bg-base)",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 6,
                             padding: "6px 10px",
-                            color: "#f0f6fc",
+                            color: "var(--text-primary)",
                             fontSize: 12,
                             fontWeight: 600,
                             outline: "none",
@@ -1317,18 +1317,18 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
                     {/* Godziny od - do */}
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                      <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 10, color: "#8b949e", fontWeight: 600 }}>
+                      <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 10, color: "var(--text-muted)", fontWeight: 600 }}>
                         Godzina od:
                         <input
                           type="time"
                           value={calStartTime}
                           onChange={(e) => setCalStartTime(e.target.value)}
                           style={{
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
+                            background: "var(--bg-base)",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 6,
                             padding: "5px 8px",
-                            color: "#f0f6fc",
+                            color: "var(--text-primary)",
                             fontSize: 11,
                             fontWeight: 600,
                             colorScheme: "dark",
@@ -1337,18 +1337,18 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                         />
                       </label>
 
-                      <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 10, color: "#8b949e", fontWeight: 600 }}>
+                      <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 10, color: "var(--text-muted)", fontWeight: 600 }}>
                         Godzina do:
                         <input
                           type="time"
                           value={calEndTime}
                           onChange={(e) => setCalEndTime(e.target.value)}
                           style={{
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
+                            background: "var(--bg-base)",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 6,
                             padding: "5px 8px",
-                            color: "#f0f6fc",
+                            color: "var(--text-primary)",
                             fontSize: 11,
                             fontWeight: 600,
                             colorScheme: "dark",
@@ -1362,7 +1362,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
               </div>
 
               {/* Modal Actions */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid #21262d", paddingTop: 14, marginTop: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: "1px solid var(--border-default)", paddingTop: 14, marginTop: 4 }}>
                 {currentDates ? (
                   <button
                     type="button"
@@ -1377,7 +1377,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                   <button
                     type="button"
                     onClick={() => setDatePickerStepId(null)}
-                    style={{ background: "#21262d", border: "1px solid #30363d", borderRadius: 6, color: "#8b949e", fontSize: 12, fontWeight: 600, padding: "6px 12px", cursor: "pointer" }}
+                    style={{ background: "var(--bg-elevated)", border: "1px solid var(--border-subtle)", borderRadius: 6, color: "var(--text-muted)", fontSize: 12, fontWeight: 600, padding: "6px 12px", cursor: "pointer" }}
                   >
                     Anuluj
                   </button>

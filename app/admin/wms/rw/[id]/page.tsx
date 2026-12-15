@@ -281,7 +281,7 @@ export default function RwDetailPage({
               width: 32,
               height: 32,
               borderRadius: 6,
-              background: "rgba(255,255,255,0.05)",
+              background: "var(--overlay-subtle)",
               border: `1px solid ${C.border}`,
               transition: "color 0.15s",
             }}
@@ -350,8 +350,8 @@ export default function RwDetailPage({
       {/* ─── KARTA POWIĄZANEGO ZLECENIA Z CRM ────────────────────────────── */}
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 8,
           padding: "16px 20px",
           marginBottom: 16,
@@ -604,7 +604,7 @@ export default function RwDetailPage({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -660,7 +660,7 @@ export default function RwDetailPage({
                     overflowY: "auto",
                     border: `1px solid ${C.border}`,
                     borderRadius: 6,
-                    background: "#12161c",
+                    background: "var(--bg-surface)",
                   }}
                 >
                   {availableLots.length === 0 ? (
@@ -681,7 +681,7 @@ export default function RwDetailPage({
                           }}
                           style={{
                             padding: "9px 12px",
-                            borderBottom: "1px solid rgba(255,255,255,0.04)",
+                            borderBottom: "1px solid var(--overlay-border)",
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center",
@@ -767,7 +767,7 @@ export default function RwDetailPage({
             </div>
 
             {/* Footer */}
-            <div style={{ padding: "14px 20px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end", background: "#161b22" }}>
+            <div style={{ padding: "14px 20px", borderTop: `1px solid ${C.border}`, display: "flex", gap: 10, justifyContent: "flex-end", background: "var(--bg-surface)" }}>
               <Btn onClick={() => setShowAddLine(false)} disabled={busy}>Anuluj</Btn>
               <Btn primary onClick={handleAddLineSubmit} disabled={busy || !selectedLotId}>
                 {busy ? "Dodawanie…" : "+ Dodaj pozycję do RW"}
@@ -794,7 +794,7 @@ export default function RwDetailPage({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -842,7 +842,7 @@ export default function RwDetailPage({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -926,7 +926,7 @@ export default function RwDetailPage({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -984,7 +984,7 @@ export default function RwDetailPage({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",

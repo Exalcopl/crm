@@ -77,7 +77,7 @@ export default function ProductDetailPage() {
 
   if (product === undefined) {
     return (
-      <div style={{ minHeight: "100vh", background: "#0d1117", padding: 40, color: "#8b949e", textAlign: "center", fontSize: 13 }}>
+      <div style={{ minHeight: "100vh", background: "var(--bg-base)", padding: 40, color: "var(--text-muted)", textAlign: "center", fontSize: 13 }}>
         Ładowanie szczegółów pozycji...
       </div>
     );
@@ -85,8 +85,8 @@ export default function ProductDetailPage() {
 
   if (product === null) {
     return (
-      <div style={{ minHeight: "100vh", background: "#0d1117", padding: 40, color: "#8b949e", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-        <div style={{ fontSize: 14, color: "#f0f6fc", fontWeight: 700 }}>Nie znaleziono pozycji w katalogu.</div>
+      <div style={{ minHeight: "100vh", background: "var(--bg-base)", padding: 40, color: "var(--text-muted)", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+        <div style={{ fontSize: 14, color: "var(--text-primary)", fontWeight: 700 }}>Nie znaleziono pozycji w katalogu.</div>
         <Link
           href="/admin/konfiguracje?tab=produkty"
           style={{ background: "#3b82f6", color: "#fff", padding: "8px 16px", borderRadius: 6, textDecoration: "none", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}
@@ -141,20 +141,20 @@ export default function ProductDetailPage() {
   };
 
   const cardStyle: React.CSSProperties = {
-    background: "#161b22",
-    border: "1px solid #30363d",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border-subtle)",
     borderRadius: 8,
     padding: 18,
-    color: "#f0f6fc",
+    color: "var(--text-primary)",
   };
 
   const sectionTitleStyle: React.CSSProperties = {
     fontSize: 13,
     fontWeight: 700,
-    color: "#8b949e",
+    color: "var(--text-muted)",
     textTransform: "uppercase",
     letterSpacing: "0.05em",
-    borderBottom: "1px solid #21262d",
+    borderBottom: "1px solid var(--border-default)",
     paddingBottom: 8,
     marginBottom: 12,
     display: "flex",
@@ -192,14 +192,14 @@ export default function ProductDetailPage() {
           <div style={{ ...cardStyle, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <h1 style={{ fontSize: 20, fontWeight: 800, color: "#f0f6fc", margin: 0 }}>{product.name}</h1>
+                <h1 style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>{product.name}</h1>
                 {getTypeBadge(product.type)}
                 {product.isActive ? (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(34, 197, 94, 0.1)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "#4ade80" }}>
                     <CheckCircle2 size={11} /> Aktywny
                   </span>
                 ) : (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(139, 148, 158, 0.1)", border: "1px solid rgba(139, 148, 158, 0.3)", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "#8b949e" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(139, 148, 158, 0.1)", border: "1px solid rgba(139, 148, 158, 0.3)", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "var(--text-muted)" }}>
                     <XCircle size={11} /> Nieaktywny
                   </span>
                 )}
@@ -218,19 +218,19 @@ export default function ProductDetailPage() {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 16 }}>
-              <div style={{ background: "#0d1117", border: "1px solid #21262d", borderRadius: 6, padding: 10 }}>
-                <div style={{ fontSize: 10, color: "#8b949e" }}>Kod / SKU Wewnętrzny</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc", marginTop: 2 }}>{product.code ?? "—"}</div>
+              <div style={{ background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderRadius: 6, padding: 10 }}>
+                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Kod / SKU Wewnętrzny</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>{product.code ?? "—"}</div>
               </div>
 
-              <div style={{ background: "#0d1117", border: "1px solid #21262d", borderRadius: 6, padding: 10 }}>
-                <div style={{ fontSize: 10, color: "#8b949e" }}>Jednostka Miary</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc", marginTop: 2 }}>{product.unit}</div>
+              <div style={{ background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderRadius: 6, padding: 10 }}>
+                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Jednostka Miary</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>{product.unit}</div>
               </div>
 
-              <div style={{ background: "#0d1117", border: "1px solid #21262d", borderRadius: 6, padding: 10 }}>
-                <div style={{ fontSize: 10, color: "#8b949e" }}>Kategoria</div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc", marginTop: 2 }}>{product.category ?? "Główna"}</div>
+              <div style={{ background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderRadius: 6, padding: 10 }}>
+                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Kategoria</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>{product.category ?? "Główna"}</div>
               </div>
             </div>
 
@@ -241,19 +241,19 @@ export default function ProductDetailPage() {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
                 <div>
-                  <div style={{ fontSize: 10, color: "#8b949e" }}>Cena Netto</div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: "#f0f6fc" }}>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Cena Netto</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: "var(--text-primary)" }}>
                     {product.priceNetto !== undefined ? `${product.priceNetto.toFixed(2)} ${product.currency ?? "PLN"}` : "—"}
                   </div>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: 10, color: "#8b949e" }}>Stawka VAT</div>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: "#c9d1d9" }}>{product.vatRate ?? 23}%</div>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Stawka VAT</div>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)" }}>{product.vatRate ?? 23}%</div>
                 </div>
 
                 <div>
-                  <div style={{ fontSize: 10, color: "#8b949e" }}>Wyliczona Cena Brutto</div>
+                  <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Wyliczona Cena Brutto</div>
                   <div style={{ fontSize: 18, fontWeight: 800, color: "#4ade80" }}>
                     {product.priceBrutto !== undefined ? `${product.priceBrutto.toFixed(2)} ${product.currency ?? "PLN"}` : "—"}
                   </div>
@@ -269,13 +269,13 @@ export default function ProductDetailPage() {
             </div>
 
             {!product.parameters || product.parameters.length === 0 ? (
-              <div style={{ fontSize: 11, color: "#8b949e", fontStyle: "italic", background: "#0d1117", padding: 12, borderRadius: 6, textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", fontStyle: "italic", background: "var(--bg-base)", padding: 12, borderRadius: 6, textAlign: "center" }}>
                 Brak zdefiniowanych parametrów technicznych (np. Kolor RAL, Grubość, Typ powłoki).
               </div>
             ) : (
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                 <thead>
-                  <tr style={{ background: "#0d1117", borderBottom: "1px solid #21262d", color: "#8b949e", fontSize: 10, textTransform: "uppercase" }}>
+                  <tr style={{ background: "var(--bg-base)", borderBottom: "1px solid var(--bg-elevated)", color: "var(--text-muted)", fontSize: 10, textTransform: "uppercase" }}>
                     <th style={{ padding: "8px 10px", textAlign: "left" }}>Parametr</th>
                     <th style={{ padding: "8px 10px", textAlign: "left" }}>Wartość</th>
                     <th style={{ padding: "8px 10px", textAlign: "left" }}>Jednostka</th>
@@ -283,10 +283,10 @@ export default function ProductDetailPage() {
                 </thead>
                 <tbody>
                   {product.parameters.map((param, i) => (
-                    <tr key={i} style={{ borderBottom: "1px solid #21262d" }}>
-                      <td style={{ padding: "8px 10px", fontWeight: 700, color: "#f0f6fc" }}>{param.key}</td>
-                      <td style={{ padding: "8px 10px", color: "#c9d1d9" }}>{param.value}</td>
-                      <td style={{ padding: "8px 10px", color: "#8b949e" }}>{param.unit ?? "—"}</td>
+                    <tr key={i} style={{ borderBottom: "1px solid var(--border-default)" }}>
+                      <td style={{ padding: "8px 10px", fontWeight: 700, color: "var(--text-primary)" }}>{param.key}</td>
+                      <td style={{ padding: "8px 10px", color: "var(--text-secondary)" }}>{param.value}</td>
+                      <td style={{ padding: "8px 10px", color: "var(--text-muted)" }}>{param.unit ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -297,15 +297,15 @@ export default function ProductDetailPage() {
           {/* Description & Notes */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
             <div style={cardStyle}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#f0f6fc", marginBottom: 6 }}>Opis Techniczny / Zakres Obróbki</div>
-              <div style={{ fontSize: 11, color: "#8b949e", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Opis Techniczny / Zakres Obróbki</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
                 {product.description || "Brak opisu."}
               </div>
             </div>
 
             <div style={cardStyle}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#f0f6fc", marginBottom: 6 }}>Notatki Wewnętrzne</div>
-              <div style={{ fontSize: 11, color: "#8b949e", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>Notatki Wewnętrzne</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.5, whiteSpace: "pre-wrap" }}>
                 {product.notes || "Brak notatek."}
               </div>
             </div>
@@ -329,14 +329,14 @@ export default function ProductDetailPage() {
                   height: 220,
                   borderRadius: 6,
                   overflow: "hidden",
-                  border: "1px solid #30363d",
-                  background: "#0d1117",
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--bg-base)",
                   cursor: "pointer",
                   position: "relative",
                   transition: "border-color 0.15s ease",
                 }}
                 onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#58a6ff")}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = "#30363d")}
+                onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border-subtle)")}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -346,9 +346,9 @@ export default function ProductDetailPage() {
                 />
               </div>
             ) : (
-              <div style={{ padding: 30, textAlign: "center", background: "#0d1117", borderRadius: 6, border: "1px dashed #30363d", color: "#484f58" }}>
+              <div style={{ padding: 30, textAlign: "center", background: "var(--bg-base)", borderRadius: 6, border: "1px dashed var(--border-subtle)", color: "var(--text-faint)" }}>
                 <ImageIcon size={32} style={{ margin: "0 auto 8px auto" }} />
-                <div style={{ fontSize: 11, color: "#8b949e" }}>Brak wgranego zdjęcia.</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Brak wgranego zdjęcia.</div>
                 <Link
                   href={`/admin/produkty/${productId}/edytuj`}
                   style={{ fontSize: 11, color: "#60a5fa", fontWeight: 700, textDecoration: "none", marginTop: 4, display: "inline-block" }}
@@ -390,8 +390,8 @@ export default function ProductDetailPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>{product.supplier.name}</div>
-                    <div style={{ fontSize: 11, color: "#8b949e", fontFamily: "monospace", marginTop: 2 }}>NIP: {product.supplier.nip}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{product.supplier.name}</div>
+                    <div style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "monospace", marginTop: 2 }}>NIP: {product.supplier.nip}</div>
                   </div>
                   <Link
                     href="/admin/konfiguracje"
@@ -402,28 +402,28 @@ export default function ProductDetailPage() {
                   </Link>
                 </div>
 
-                <div style={{ borderTop: "1px solid #21262d", paddingTop: 8, display: "flex", flexDirection: "column", gap: 6, fontSize: 11, color: "#c9d1d9" }}>
+                <div style={{ borderTop: "1px solid var(--border-default)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 6, fontSize: 11, color: "var(--text-secondary)" }}>
                   {product.supplier.phone && (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <Phone size={12} style={{ color: "#8b949e" }} /> {product.supplier.phone}
+                      <Phone size={12} style={{ color: "var(--text-muted)" }} /> {product.supplier.phone}
                     </div>
                   )}
                   {product.supplier.email && (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <Mail size={12} style={{ color: "#8b949e" }} /> {product.supplier.email}
+                      <Mail size={12} style={{ color: "var(--text-muted)" }} /> {product.supplier.email}
                     </div>
                   )}
                   {product.supplier.city && (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <MapPin size={12} style={{ color: "#8b949e" }} /> {product.supplier.city}
+                      <MapPin size={12} style={{ color: "var(--text-muted)" }} /> {product.supplier.city}
                     </div>
                   )}
                 </div>
               </div>
             ) : (
-              <div style={{ padding: 20, textAlign: "center", background: "#0d1117", borderRadius: 6, border: "1px dashed #30363d", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                <Building2 size={24} style={{ color: "#484f58" }} />
-                <div style={{ fontSize: 11, color: "#8b949e" }}>Brak przypisanego dostawcy.</div>
+              <div style={{ padding: 20, textAlign: "center", background: "var(--bg-base)", borderRadius: 6, border: "1px dashed var(--border-subtle)", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                <Building2 size={24} style={{ color: "var(--text-faint)" }} />
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Brak przypisanego dostawcy.</div>
                 <button
                   type="button"
                   onClick={openSupplierModal}
@@ -457,23 +457,23 @@ export default function ProductDetailPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: 20, fontWeight: 900, color: "#fbbf24" }}>{product.leadTimeDays}</div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#c9d1d9" }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-secondary)" }}>
                     {product.leadTimeDays === 1 ? "Dzień roboczy" : "Dni robocze"}
                   </div>
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: 11, color: "#8b949e", fontStyle: "italic" }}>Nie określono czasu realizacji.</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" }}>Nie określono czasu realizacji.</div>
             )}
           </div>
 
           {/* Dates Card */}
-          <div style={{ ...cardStyle, fontSize: 11, color: "#8b949e", display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ ...cardStyle, fontSize: 11, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Calendar size={12} /> Utworzono: <strong style={{ color: "#c9d1d9" }}>{new Date(product.createdAt).toLocaleDateString("pl-PL")}</strong>
+              <Calendar size={12} /> Utworzono: <strong style={{ color: "var(--text-secondary)" }}>{new Date(product.createdAt).toLocaleDateString("pl-PL")}</strong>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Calendar size={12} /> Modyfikacja: <strong style={{ color: "#c9d1d9" }}>{new Date(product.updatedAt).toLocaleDateString("pl-PL")}</strong>
+              <Calendar size={12} /> Modyfikacja: <strong style={{ color: "var(--text-secondary)" }}>{new Date(product.updatedAt).toLocaleDateString("pl-PL")}</strong>
             </div>
           </div>
         </div>
@@ -498,25 +498,25 @@ export default function ProductDetailPage() {
         >
           <div
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               width: "100%",
               maxWidth: 460,
               padding: 20,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, borderBottom: "1px solid #21262d", paddingBottom: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, borderBottom: "1px solid var(--border-default)", paddingBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700 }}>
                 <Truck size={16} style={{ color: "#60a5fa" }} /> Przypisz Dostawcę / Wykonawcę
               </div>
               <button
                 type="button"
                 onClick={() => setShowSupplierModal(false)}
-                style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer" }}
+                style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
               >
                 <X size={16} />
               </button>
@@ -524,7 +524,7 @@ export default function ProductDetailPage() {
 
             <form onSubmit={handleSaveSupplier} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
-                <label style={{ fontSize: 11, fontWeight: 600, color: "#8b949e", display: "block", marginBottom: 6 }}>
+                <label style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>
                   Wybierz Wykonawcę / Dostawcę
                 </label>
                 <select
@@ -532,11 +532,11 @@ export default function ProductDetailPage() {
                   onChange={(e) => setSupplierIdState(e.target.value)}
                   style={{
                     width: "100%",
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 6,
                     padding: "8px 12px",
-                    color: "#f0f6fc",
+                    color: "var(--text-primary)",
                     fontSize: 13,
                     outline: "none",
                   }}
@@ -550,14 +550,14 @@ export default function ProductDetailPage() {
                 </select>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 10, borderTop: "1px solid #21262d", paddingTop: 14 }}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 10, borderTop: "1px solid var(--border-default)", paddingTop: 14 }}>
                 <button
                   type="button"
                   onClick={() => setShowSupplierModal(false)}
                   style={{
-                    background: "#21262d",
-                    border: "1px solid #30363d",
-                    color: "#c9d1d9",
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--text-secondary)",
                     padding: "8px 14px",
                     borderRadius: 6,
                     fontSize: 12,
@@ -613,8 +613,8 @@ export default function ProductDetailPage() {
               position: "relative",
               maxWidth: "90vw",
               maxHeight: "90vh",
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 12,
               padding: 20,
               boxShadow: "0 20px 50px rgba(0,0,0,0.7)",
@@ -625,17 +625,17 @@ export default function ProductDetailPage() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 16, borderBottom: "1px solid #21262d", paddingBottom: 12 }}>
-              <span style={{ fontWeight: 700, color: "#f0f6fc", fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 16, borderBottom: "1px solid var(--border-default)", paddingBottom: 12 }}>
+              <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
                 <ImageIcon size={18} color="#58a6ff" /> {product.name}
               </span>
               <button
                 type="button"
                 onClick={() => setShowImageModal(false)}
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
-                  color: "#c9d1d9",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
+                  color: "var(--text-secondary)",
                   borderRadius: 6,
                   padding: "6px 12px",
                   cursor: "pointer",
@@ -645,13 +645,13 @@ export default function ProductDetailPage() {
                   fontSize: 12,
                   fontWeight: 600,
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = "#f0f6fc")}
-                onMouseLeave={(e) => (e.currentTarget.style.color = "#c9d1d9")}
+                onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text-primary)")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-secondary)")}
               >
                 <X size={16} /> Zamknij
               </button>
             </div>
-            <div style={{ background: "#0d1117", borderRadius: 8, padding: 8, border: "1px solid #21262d", display: "grid", placeItems: "center" }}>
+            <div style={{ background: "var(--bg-base)", borderRadius: 8, padding: 8, border: "1px solid var(--bg-elevated)", display: "grid", placeItems: "center" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={product.imageUrl}

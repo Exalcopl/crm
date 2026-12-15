@@ -144,7 +144,7 @@ export function QuoteListView({
         ) : groupByStatus ? (
           allStatuses.map((status) => {
             const groupQuotes = sortedQuotes.filter((q) => q.status === status);
-            const statusColor = (QUOTE_STATUS_COLORS as Record<string, string>)[status] ?? "#8b949e";
+            const statusColor = (QUOTE_STATUS_COLORS as Record<string, string>)[status] ?? "var(--text-muted)";
             const isCollapsed = collapsedGroups[status] ?? (groupQuotes.length === 0);
             const totalValue = groupQuotes.reduce((sum, q) => sum + (q.value ?? 0), 0);
             const hasAnyValue = groupQuotes.some((q) => q.value !== null && q.value !== undefined);

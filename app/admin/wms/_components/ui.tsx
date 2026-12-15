@@ -4,13 +4,13 @@ import type { CSSProperties, ReactNode } from "react";
 
 // ─── Paleta (spójna z istniejącymi widokami, np. Materiały) ────────────────
 export const C = {
-  bg: "#0d1117",
-  card: "#161b22",
-  head: "#21262d",
-  border: "#30363d",
+  bg: "var(--bg-base)",
+  card: "var(--bg-surface)",
+  head: "var(--bg-elevated)",
+  border: "var(--border-subtle)",
   borderFocus: "#388bfd",
-  text: "#f0f6fc",
-  muted: "#8b949e",
+  text: "var(--text-primary)",
+  muted: "var(--text-muted)",
   accent: "#58a6ff",
   green: "#3fb950",
   red: "#f85149",
@@ -375,7 +375,7 @@ export function Tr({ children, onClick }: { children: ReactNode; onClick?: () =>
     <tr
       onClick={onClick}
       style={{ borderBottom: `1px solid ${C.head}`, cursor: onClick ? "pointer" : "default" }}
-      onMouseEnter={(e) => (e.currentTarget.style.background = "#1c2128")}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-elevated)")}
       onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
     >
       {children}
@@ -457,7 +457,7 @@ export function ConfirmModal({
     >
       <div
         style={{
-          background: "#161b22",
+          background: "var(--bg-surface)",
           border: `1px solid ${danger ? "rgba(248, 81, 73, 0.4)" : C.borderFocus}`,
           borderRadius: 10,
           width: "100%",

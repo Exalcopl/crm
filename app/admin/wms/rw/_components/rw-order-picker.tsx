@@ -94,7 +94,7 @@ export function RwOrderPicker({
   if (selectedOrder && !isEditing) {
     const st = ORDER_STATUS_COLORS[selectedOrder.status] ?? {
       bg: "rgba(255,255,255,0.08)",
-      text: "#c9d1d9",
+      text: "var(--text-secondary)",
       label: selectedOrder.status,
     };
 
@@ -176,7 +176,7 @@ export function RwOrderPicker({
             setQuery("");
           }}
           style={{
-            background: "rgba(255, 255, 255, 0.06)",
+            background: "var(--overlay-subtle)",
             border: `1px solid ${C.border}`,
             color: C.text,
             borderRadius: 6,
@@ -260,7 +260,7 @@ export function RwOrderPicker({
         style={{
           border: `1px solid ${C.border}`,
           borderRadius: 8,
-          background: "#12161c",
+          background: "var(--bg-surface)",
           maxHeight: 240,
           overflowY: "auto",
         }}
@@ -276,7 +276,7 @@ export function RwOrderPicker({
             const isCurrent = selectedOrder?._id === ord._id;
             const st = ORDER_STATUS_COLORS[ord.status] ?? {
               bg: "rgba(255,255,255,0.08)",
-              text: "#c9d1d9",
+              text: "var(--text-secondary)",
               label: ord.status,
             };
 
@@ -299,12 +299,12 @@ export function RwOrderPicker({
                   alignItems: "center",
                   justifyContent: "space-between",
                   cursor: "pointer",
-                  borderBottom: "1px solid rgba(255,255,255,0.05)",
+                  borderBottom: "1px solid var(--overlay-border)",
                   background: isCurrent ? "rgba(59, 130, 246, 0.12)" : "transparent",
                   transition: "background 0.12s",
                 }}
                 onMouseEnter={(e) => {
-                  if (!isCurrent) e.currentTarget.style.background = "rgba(255, 255, 255, 0.04)";
+                  if (!isCurrent) e.currentTarget.style.background = "var(--overlay-subtle)";
                 }}
                 onMouseLeave={(e) => {
                   if (!isCurrent) e.currentTarget.style.background = "transparent";

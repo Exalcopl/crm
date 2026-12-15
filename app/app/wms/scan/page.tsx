@@ -947,7 +947,7 @@ function WmsScanStyles() {
     <style jsx global>{`
         .wms-scan-shell {
           min-height: 100vh;
-          background: #0b0f19;
+          background: var(--bg-base);
           color: #f8fafc;
           display: flex;
           flex-direction: column;
@@ -959,8 +959,8 @@ function WmsScanStyles() {
           align-items: center;
           justify-content: space-between;
           padding: 12px 16px;
-          background: #111726;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          background: var(--bg-surface);
+          border-bottom: 1px solid var(--overlay-border);
           position: sticky;
           top: 0;
           z-index: 50;
@@ -983,7 +983,7 @@ function WmsScanStyles() {
         }
         .wms-topbar-btn:active {
           color: #ffffff;
-          background: rgba(255, 255, 255, 0.08);
+          background: var(--overlay-hover);
         }
         .wms-viewfinder-wrap {
           flex: 1;
@@ -1020,7 +1020,7 @@ function WmsScanStyles() {
           position: relative;
           width: 220px;
           height: 220px;
-          border: 1px solid rgba(255, 255, 255, 0.15);
+          border: 1px solid var(--overlay-border);
           border-radius: 12px;
         }
         .wms-reticle-corner {
@@ -1087,7 +1087,7 @@ function WmsScanStyles() {
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          background: #141b2d;
+          background: var(--bg-surface);
           border: 1px solid rgba(255, 255, 255, 0.1);
           color: #94a3b8;
           padding: 10px 18px;
@@ -1098,7 +1098,7 @@ function WmsScanStyles() {
         }
         .wms-manual-toggle:active {
           color: #ffffff;
-          background: #1e293b;
+          background: var(--bg-elevated);
         }
         .wms-manual-form {
           display: flex;
@@ -1107,7 +1107,7 @@ function WmsScanStyles() {
         }
         .wms-manual-input {
           flex: 1;
-          background: #141b2d;
+          background: var(--bg-surface);
           border: 1px solid #3b82f6;
           color: #ffffff;
           padding: 12px 14px;
@@ -1134,8 +1134,8 @@ function WmsScanStyles() {
           flex: 1;
         }
         .wms-card {
-          background: #141b2d;
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: var(--bg-surface);
+          border: 1px solid var(--overlay-border);
           border-radius: 14px;
           padding: 16px;
           display: flex;
@@ -1172,7 +1172,7 @@ function WmsScanStyles() {
           display: flex;
           align-items: baseline;
           justify-content: space-between;
-          border-top: 1px solid rgba(255, 255, 255, 0.06);
+          border-top: 1px solid var(--overlay-border);
           padding-top: 12px;
           margin-top: 4px;
         }
@@ -1214,7 +1214,7 @@ function WmsScanStyles() {
           align-items: center;
           justify-content: space-between;
           background: rgba(0, 0, 0, 0.2);
-          border: 1px solid rgba(255, 255, 255, 0.04);
+          border: 1px solid var(--overlay-border);
           padding: 8px 10px;
           border-radius: 8px;
           font-size: 12px;
@@ -1267,7 +1267,7 @@ function WmsScanStyles() {
           background: #059669;
         }
         .wms-btn-secondary {
-          background: #1e293b;
+          background: var(--bg-elevated);
           color: #f8fafc;
           border: 1px solid rgba(255, 255, 255, 0.1);
           padding: 12px 18px;
@@ -1288,8 +1288,8 @@ function WmsScanStyles() {
           color: #ffffff;
         }
         .wms-compact-item-banner {
-          background: #141b2d;
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: var(--bg-surface);
+          border: 1px solid var(--overlay-border);
           border-radius: 12px;
           padding: 12px 14px;
           display: flex;
@@ -1314,7 +1314,7 @@ function WmsScanStyles() {
         .wms-search-input-wrap {
           display: flex;
           align-items: center;
-          background: #141b2d;
+          background: var(--bg-surface);
           border: 1px solid rgba(255, 255, 255, 0.1);
           border-radius: 12px;
           padding: 0 12px;
@@ -1344,8 +1344,8 @@ function WmsScanStyles() {
           max-height: calc(100vh - 220px);
         }
         .wms-order-card-btn {
-          background: #141b2d;
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          background: var(--bg-surface);
+          border: 1px solid var(--overlay-border);
           border-radius: 12px;
           padding: 12px 14px;
           display: flex;
@@ -1355,7 +1355,7 @@ function WmsScanStyles() {
           cursor: pointer;
         }
         .wms-order-card-btn:active {
-          background: #1e293b;
+          background: var(--bg-elevated);
           border-color: #3b82f6;
         }
         .wms-order-number {
@@ -1378,7 +1378,7 @@ function WmsScanStyles() {
           justify-content: space-between;
           font-size: 13px;
           padding: 4px 0;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+          border-bottom: 1px solid var(--overlay-border);
         }
         .wms-row-label {
           color: #94a3b8;
@@ -1408,8 +1408,8 @@ function WmsScanStyles() {
           width: 52px;
           height: 52px;
           border-radius: 26px;
-          background: #1e293b;
-          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: var(--bg-elevated);
+          border: 1px solid var(--overlay-border);
           color: #ffffff;
           display: flex;
           align-items: center;
@@ -1451,7 +1451,7 @@ function WmsScanStyles() {
           margin-bottom: 6px;
         }
         .wms-quick-pill {
-          background: rgba(255, 255, 255, 0.05);
+          background: var(--overlay-subtle);
           border: 1px solid rgba(255, 255, 255, 0.1);
           color: #cbd5e1;
           font-size: 12px;
@@ -1471,7 +1471,7 @@ function WmsScanStyles() {
           margin-top: 4px;
         }
         .wms-success-card {
-          background: #141b2d;
+          background: var(--bg-surface);
           border: 1px solid rgba(34, 197, 94, 0.3);
           border-radius: 16px;
           padding: 28px 20px;
@@ -1499,8 +1499,8 @@ function WmsScanStyles() {
         }
         .wms-success-details {
           width: 100%;
-          border-top: 1px solid rgba(255, 255, 255, 0.06);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+          border-top: 1px solid var(--overlay-border);
+          border-bottom: 1px solid var(--overlay-border);
           padding: 12px 0;
           display: flex;
           flex-direction: column;
@@ -1558,7 +1558,7 @@ function WmsScanStyles() {
         /* PIN Pad Styles */
         .wms-scan-container {
           min-height: 100vh;
-          background: #0b0f19;
+          background: var(--bg-base);
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -1630,8 +1630,8 @@ function WmsScanStyles() {
           width: 72px;
           height: 72px;
           border-radius: 36px;
-          background: #141b2d;
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: var(--bg-surface);
+          border: 1px solid var(--overlay-border);
           color: #f8fafc;
           font-size: 24px;
           font-weight: 600;
@@ -1656,8 +1656,8 @@ function WmsScanStyles() {
           gap: 6px;
           padding: 4px;
           border-radius: 12px;
-          background: #141b2d;
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: var(--bg-surface);
+          border: 1px solid var(--overlay-border);
           margin-bottom: 12px;
         }
         .wms-mode-btn {
@@ -1680,7 +1680,7 @@ function WmsScanStyles() {
           color: #ffffff;
         }
         .wms-zebra-card {
-          background: #111726;
+          background: var(--bg-surface);
           border: 1px solid rgba(56, 189, 248, 0.25);
           border-radius: 16px;
           padding: 28px 18px 20px;

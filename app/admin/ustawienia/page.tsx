@@ -171,8 +171,8 @@ export default function UstawieniaPage() {
                 justifyContent: "space-between",
                 padding: "14px",
                 borderRadius: "8px",
-                background: "rgba(255, 255, 255, 0.02)",
-                border: "1px solid rgba(255, 255, 255, 0.06)",
+                background: "var(--overlay-subtle)",
+                border: "1px solid var(--overlay-border)",
                 cursor: "pointer",
               }}
             >
@@ -203,8 +203,8 @@ export default function UstawieniaPage() {
                 justifyContent: "space-between",
                 padding: "14px",
                 borderRadius: "8px",
-                background: "rgba(255, 255, 255, 0.02)",
-                border: "1px solid rgba(255, 255, 255, 0.06)",
+                background: "var(--overlay-subtle)",
+                border: "1px solid var(--overlay-border)",
                 cursor: "pointer",
               }}
             >
@@ -235,8 +235,8 @@ export default function UstawieniaPage() {
                 justifyContent: "space-between",
                 padding: "14px",
                 borderRadius: "8px",
-                background: "rgba(255, 255, 255, 0.02)",
-                border: "1px solid rgba(255, 255, 255, 0.06)",
+                background: "var(--overlay-subtle)",
+                border: "1px solid var(--overlay-border)",
                 cursor: "pointer",
               }}
             >
@@ -267,8 +267,8 @@ export default function UstawieniaPage() {
                 justifyContent: "space-between",
                 padding: "14px",
                 borderRadius: "8px",
-                background: "rgba(255, 255, 255, 0.02)",
-                border: "1px solid rgba(255, 255, 255, 0.06)",
+                background: "var(--overlay-subtle)",
+                border: "1px solid var(--overlay-border)",
                 cursor: "pointer",
               }}
             >
@@ -379,8 +379,8 @@ export default function UstawieniaPage() {
                 gap: "12px",
                 padding: "14px",
                 borderRadius: "8px",
-                background: selectedProvider === "anthropic" ? "rgba(212, 29, 60, 0.08)" : "rgba(255, 255, 255, 0.02)",
-                border: selectedProvider === "anthropic" ? "1.5px solid #d41d3c" : "1px solid rgba(255, 255, 255, 0.05)",
+                background: selectedProvider === "anthropic" ? "rgba(212, 29, 60, 0.08)" : "var(--overlay-subtle)",
+                border: selectedProvider === "anthropic" ? "1.5px solid #d41d3c" : "1px solid var(--overlay-border)",
                 cursor: "pointer",
                 transition: "all 150ms ease",
               }}
@@ -414,8 +414,8 @@ export default function UstawieniaPage() {
                 gap: "12px",
                 padding: "14px",
                 borderRadius: "8px",
-                background: selectedProvider === "gemini" ? "rgba(59, 130, 246, 0.08)" : "rgba(255, 255, 255, 0.02)",
-                border: selectedProvider === "gemini" ? "1.5px solid #3b82f6" : "1px solid rgba(255, 255, 255, 0.05)",
+                background: selectedProvider === "gemini" ? "rgba(59, 130, 246, 0.08)" : "var(--overlay-subtle)",
+                border: selectedProvider === "gemini" ? "1.5px solid #3b82f6" : "1px solid var(--overlay-border)",
                 cursor: "pointer",
                 transition: "all 150ms ease",
               }}

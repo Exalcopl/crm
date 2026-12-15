@@ -1911,7 +1911,7 @@ export function StagesGanttPanelContent({
 
   return (
     <>
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "#0d1117", color: "#c9d1d9" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--bg-base)", color: "var(--text-secondary)" }}>
       {/* Active Axis-Planning Banner */}
       {axisPlan && (
         <div
@@ -1921,7 +1921,7 @@ export function StagesGanttPanelContent({
             justifyContent: "space-between",
             gap: 12,
             padding: "8px 16px",
-            background: "#161b22",
+            background: "var(--bg-surface)",
             borderBottom: `2px solid ${STAGE_META[axisPlan.stage].border}`,
             zIndex: 30,
             flexShrink: 0,
@@ -1938,11 +1938,11 @@ export function StagesGanttPanelContent({
                 flexShrink: 0,
               }}
             />
-            <span style={{ fontWeight: 700, color: "#f0f6fc", whiteSpace: "nowrap" }}>
+            <span style={{ fontWeight: 700, color: "var(--text-primary)", whiteSpace: "nowrap" }}>
               Planowanie: {STAGE_META[axisPlan.stage].label}
             </span>
-            <span style={{ color: "#8b949e", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              dla <strong style={{ color: "#c9d1d9" }}>{axisPlan.orderLabel}</strong> —{" "}
+            <span style={{ color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              dla <strong style={{ color: "var(--text-secondary)" }}>{axisPlan.orderLabel}</strong> —{" "}
               {axisPlan.stage === "delivery"
                 ? "kliknij dzień odbioru na podświetlonym wierszu osi czasu."
                 : !axisPlan.anchorDate
@@ -1954,10 +1954,10 @@ export function StagesGanttPanelContent({
             type="button"
             onClick={() => setAxisPlan(null)}
             style={{
-              background: "#21262d",
-              border: "1px solid #30363d",
+              background: "var(--bg-elevated)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               padding: "4px 10px",
               fontSize: 11.5,
               fontWeight: 600,
@@ -1988,7 +1988,7 @@ export function StagesGanttPanelContent({
               justifyContent: "space-between",
               gap: 12,
               padding: "8px 16px",
-              background: "#161b22",
+              background: "var(--bg-surface)",
               borderBottom: "2px solid #38bdf8",
               zIndex: 30,
               flexShrink: 0,
@@ -2006,11 +2006,11 @@ export function StagesGanttPanelContent({
                   flexShrink: 0,
                 }}
               />
-              <span style={{ fontWeight: 700, color: "#f0f6fc", whiteSpace: "nowrap" }}>
+              <span style={{ fontWeight: 700, color: "var(--text-primary)", whiteSpace: "nowrap" }}>
                 Zaznaczone etapy ({activeStageSelection.stages.length}/{allVisibleStages.length})
               </span>
-              <span style={{ color: "#8b949e", whiteSpace: "nowrap" }}>
-                dla <strong style={{ color: "#c9d1d9" }}>{orderLabel}</strong>:
+              <span style={{ color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                dla <strong style={{ color: "var(--text-secondary)" }}>{orderLabel}</strong>:
               </span>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
                 {activeStageSelection.stages.map((s) => {
@@ -2024,9 +2024,9 @@ export function StagesGanttPanelContent({
                         gap: 5,
                         padding: "2px 7px",
                         borderRadius: 999,
-                        background: "#21262d",
+                        background: "var(--bg-elevated)",
                         border: `1px solid ${meta.border}`,
-                        color: "#f0f6fc",
+                        color: "var(--text-primary)",
                         fontSize: 11,
                         fontWeight: 600,
                       }}
@@ -2053,7 +2053,7 @@ export function StagesGanttPanelContent({
                         style={{
                           background: "transparent",
                           border: "none",
-                          color: "#8b949e",
+                          color: "var(--text-muted)",
                           cursor: "pointer",
                           padding: 0,
                           display: "inline-flex",
@@ -2081,7 +2081,7 @@ export function StagesGanttPanelContent({
                   Przesunięcie: {formatShiftDeltaPl(stageDragDeltaDays)}
                 </span>
               ) : (
-                <span style={{ color: "#8b949e", fontSize: 11.5 }}>
+                <span style={{ color: "var(--text-muted)", fontSize: 11.5 }}>
                   — zaznacz ramką na osi lub klikaj etapy i przeciągnij dowolny zaznaczony pasek po osi.
                 </span>
               )}
@@ -2117,10 +2117,10 @@ export function StagesGanttPanelContent({
                 type="button"
                 onClick={() => setStageSelection(null)}
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   padding: "4px 10px",
                   fontSize: 11.5,
                   fontWeight: 600,
@@ -2167,27 +2167,27 @@ export function StagesGanttPanelContent({
             )}
           
           {/* Left Columns (Fixed Side) */}
-          <div style={{ width: leftColWidth, flexShrink: 0, minHeight: "100%", height: "max-content", borderRight: "1px solid #30363d", background: "#161b22", zIndex: 20, position: "sticky", left: 0 }}>
+          <div style={{ width: leftColWidth, flexShrink: 0, minHeight: "100%", height: "max-content", borderRight: "1px solid var(--border-subtle)", background: "var(--bg-surface)", zIndex: 20, position: "sticky", left: 0 }}>
             {/* Header Row */}
             <div
               ref={filterPopoverRef}
               style={{
                 height: 54,
-                borderBottom: "2px solid #30363d",
+                borderBottom: "2px solid var(--border-subtle)",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "center",
                 padding: "5px 12px 5px 14px",
                 fontWeight: 600,
                 fontSize: 11,
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 textTransform: "uppercase",
                 letterSpacing: "0.5px",
                 gap: 5,
                 position: "sticky",
                 top: 0,
                 zIndex: 15,
-                background: "#161b22",
+                background: "var(--bg-surface)",
               }}
             >
               <div
@@ -2221,9 +2221,9 @@ export function StagesGanttPanelContent({
                         letterSpacing: 0,
                         whiteSpace: "nowrap",
                         cursor: "pointer",
-                        background: allOrdersCollapsed ? "rgba(56, 189, 248, 0.16)" : "#21262d",
-                        color: allOrdersCollapsed ? "#7dd3fc" : "#e6edf3",
-                        border: `1px solid ${allOrdersCollapsed ? "rgba(56, 189, 248, 0.45)" : "#30363d"}`,
+                        background: allOrdersCollapsed ? "rgba(56, 189, 248, 0.16)" : "var(--bg-elevated)",
+                        color: allOrdersCollapsed ? "#7dd3fc" : "var(--text-primary)",
+                        border: `1px solid ${allOrdersCollapsed ? "rgba(56, 189, 248, 0.45)" : "var(--border-subtle)"}`,
                         transition: "all 0.15s ease",
                       }}
                     >
@@ -2247,8 +2247,8 @@ export function StagesGanttPanelContent({
                       whiteSpace: "nowrap",
                       cursor: "pointer",
                       background: isFilterOpen || activeFilterCount > 0 ? "var(--accent-primary, #d41d3c)" : "#21262d",
-                      color: isFilterOpen || activeFilterCount > 0 ? "#ffffff" : "#e6edf3",
-                      border: `1px solid ${isFilterOpen || activeFilterCount > 0 ? "transparent" : "#30363d"}`,
+                      color: isFilterOpen || activeFilterCount > 0 ? "#ffffff" : "var(--text-primary)",
+                      border: `1px solid ${isFilterOpen || activeFilterCount > 0 ? "transparent" : "var(--border-subtle)"}`,
                       boxShadow: isFilterOpen || activeFilterCount > 0 ? "0 2px 10px rgba(212, 29, 60, 0.35)" : "none",
                       transition: "all 0.15s ease",
                     }}
@@ -2279,7 +2279,7 @@ export function StagesGanttPanelContent({
                   <button
                     type="button"
                     onClick={onClose}
-                    style={{ background: "transparent", border: "none", color: "#8b949e", cursor: "pointer", fontSize: 16, padding: "2px 4px" }}
+                    style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16, padding: "2px 4px" }}
                     title="Zamknij"
                   >
                     ✕
@@ -2323,8 +2323,8 @@ export function StagesGanttPanelContent({
                     top: "calc(100% + 6px)",
                     left: 12,
                     width: 320,
-                    background: "#161b22",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 10,
                     padding: 14,
                     boxShadow: "0 16px 40px rgba(0, 0, 0, 0.65)",
@@ -2335,11 +2335,11 @@ export function StagesGanttPanelContent({
                     textTransform: "none",
                     letterSpacing: 0,
                     fontWeight: 400,
-                    color: "#c9d1d9",
+                    color: "var(--text-secondary)",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: "#f0f6fc" }}>Filtry harmonogramu</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-primary)" }}>Filtry harmonogramu</span>
                     {activeFilterCount > 0 && (
                       <button
                         type="button"
@@ -2361,9 +2361,9 @@ export function StagesGanttPanelContent({
 
                   {/* Search */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Wyszukaj</span>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#0d1117", borderRadius: 6, padding: "6px 10px", border: "1px solid #30363d" }}>
-                      <Search size={13} style={{ color: "#8b949e", flexShrink: 0 }} />
+                    <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Wyszukaj</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--bg-base)", borderRadius: 6, padding: "6px 10px", border: "1px solid var(--border-subtle)" }}>
+                      <Search size={13} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
                       <input
                         type="text"
                         placeholder="Nazwa, numer zlecenia, klient..."
@@ -2376,7 +2376,7 @@ export function StagesGanttPanelContent({
                         <button
                           type="button"
                           onClick={() => setSearch("")}
-                          style={{ background: "transparent", border: "none", color: "#8b949e", cursor: "pointer", display: "flex", padding: 0 }}
+                          style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", display: "flex", padding: 0 }}
                           aria-label="Wyczyść wyszukiwanie"
                         >
                           <X size={13} />
@@ -2481,7 +2481,7 @@ export function StagesGanttPanelContent({
                   {/* Project Type */}
                   {projectTypes.length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Typ projektu</span>
+                      <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Typ projektu</span>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {projectTypes.map((type) => {
                           const isActive = selectedTypes.includes(type.name);
@@ -2497,9 +2497,9 @@ export function StagesGanttPanelContent({
                                 );
                               }}
                               style={{
-                                background: isActive ? type.color || "#2563eb" : "#21262d",
-                                color: isActive ? "#ffffff" : "#c9d1d9",
-                                border: `1px solid ${isActive ? "transparent" : "#30363d"}`,
+                                background: isActive ? type.color || "#2563eb" : "var(--bg-elevated)",
+                                color: isActive ? "#ffffff" : "var(--text-secondary)",
+                                border: `1px solid ${isActive ? "transparent" : "var(--border-subtle)"}`,
                                 borderRadius: 12,
                                 padding: "3px 10px",
                                 fontSize: 11,
@@ -2518,7 +2518,7 @@ export function StagesGanttPanelContent({
 
                   {/* Status zlecenia */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Status zlecenia</span>
+                    <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Status zlecenia</span>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {ALL_ORDER_STATUSES.map((st) => {
                         const isActive = selectedStatuses.includes(st.id);
@@ -2528,9 +2528,9 @@ export function StagesGanttPanelContent({
                             type="button"
                             onClick={() => toggleStatus(st.id)}
                             style={{
-                              background: isActive ? st.color : "#21262d",
-                              color: isActive ? "#ffffff" : "#c9d1d9",
-                              border: `1px solid ${isActive ? "transparent" : "#30363d"}`,
+                              background: isActive ? st.color : "var(--bg-elevated)",
+                              color: isActive ? "#ffffff" : "var(--text-secondary)",
+                              border: `1px solid ${isActive ? "transparent" : "var(--border-subtle)"}`,
                               borderRadius: 12,
                               padding: "3px 10px",
                               fontSize: 11,
@@ -2552,7 +2552,7 @@ export function StagesGanttPanelContent({
 
                   {/* Obszar realizacji */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>Obszar realizacji</span>
+                    <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>Obszar realizacji</span>
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {[
                         { id: "all", label: "Wszystkie" },
@@ -2569,9 +2569,9 @@ export function StagesGanttPanelContent({
                             type="button"
                             onClick={() => setBarMode(chip.id as any)}
                             style={{
-                              background: isActive ? chip.color || "#2563eb" : "#21262d",
-                              color: isActive ? "#ffffff" : "#c9d1d9",
-                              border: `1px solid ${isActive ? "transparent" : "#30363d"}`,
+                              background: isActive ? chip.color || "#2563eb" : "var(--bg-elevated)",
+                              color: isActive ? "#ffffff" : "var(--text-secondary)",
+                              border: `1px solid ${isActive ? "transparent" : "var(--border-subtle)"}`,
                               borderRadius: 12,
                               padding: "3px 10px",
                               fontSize: 11,
@@ -2604,9 +2604,9 @@ export function StagesGanttPanelContent({
                     key={`client-${row.clientName}-${idx}`}
                     style={{
                       height: 28,
-                      background: "#161b22",
-                      borderTop: idx === 0 ? "none" : "2px solid #30363d",
-                      borderBottom: "1px solid #21262d",
+                      background: "var(--bg-surface)",
+                      borderTop: idx === 0 ? "none" : "2px solid var(--border-subtle)",
+                      borderBottom: "1px solid var(--border-default)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
@@ -2622,7 +2622,7 @@ export function StagesGanttPanelContent({
                         {row.clientName}
                       </span>
                     </div>
-                    <span style={{ fontSize: 10, color: "#8b949e", fontWeight: 500 }}>
+                    <span style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 500 }}>
                       {row.orderCount} {row.orderCount === 1 ? "zlecenie" : "zlecenia"}
                     </span>
                   </div>
@@ -2648,7 +2648,7 @@ export function StagesGanttPanelContent({
                     style={{
                       height: ITEM_STAGE_ROW_HEIGHT,
                       background: isPlanning ? "#0b1f2c" : "#0b1017",
-                      borderBottom: "1px solid #21262d",
+                      borderBottom: "1px solid var(--border-default)",
                       borderLeft: isPlanning
                         ? `3px solid ${STAGE_META[itemStageAxisPlan!.phase].border}`
                         : `3px solid ${color}66`,
@@ -2661,7 +2661,7 @@ export function StagesGanttPanelContent({
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}>
-                        <span style={{ color: "#6e7681", fontSize: 11, flexShrink: 0 }}>↳</span>
+                        <span style={{ color: "var(--text-dim)", fontSize: 11, flexShrink: 0 }}>↳</span>
                         <span
                           style={{
                             width: 7,
@@ -2676,7 +2676,7 @@ export function StagesGanttPanelContent({
                           style={{
                             fontSize: 11.5,
                             fontWeight: 600,
-                            color: "#e6edf3",
+                            color: "var(--text-primary)",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
@@ -2687,9 +2687,9 @@ export function StagesGanttPanelContent({
                         <span
                           style={{
                             fontSize: 10,
-                            color: "#8b949e",
-                            background: "#161b22",
-                            border: "1px solid #30363d",
+                            color: "var(--text-muted)",
+                            background: "var(--bg-surface)",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 999,
                             padding: "0 5px",
                             flexShrink: 0,
@@ -2782,7 +2782,7 @@ export function StagesGanttPanelContent({
                   key={`left-${order._id}`}
                   style={{
                     height: rowHeight,
-                    borderBottom: "1px solid #21262d",
+                    borderBottom: "1px solid var(--border-default)",
                     borderLeft: isAxisTarget
                       ? `3px solid ${STAGE_META[axisPlan!.stage].border}`
                       : isSelectionTarget
@@ -2800,7 +2800,7 @@ export function StagesGanttPanelContent({
                         ? "#101d27"
                         : isGroupHighlighted
                           ? "#132237"
-                          : "#0d1117",
+                          : "var(--bg-base)",
                     opacity: isAxisOther ? 0.4 : isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
                     transition: "background 0.15s, opacity 0.15s, border-color 0.15s",
@@ -2809,11 +2809,11 @@ export function StagesGanttPanelContent({
                   onClick={() => onOpenOrder(order._id)}
                   onMouseEnter={(e) => {
                     if (order.groupId) setHoveredRowGroupId(order.groupId);
-                    if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "#161b22";
+                    if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "var(--bg-surface)";
                   }}
                   onMouseLeave={(e) => {
                     if (order.groupId) setHoveredRowGroupId((prev) => (prev === order.groupId ? null : prev));
-                    if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "#0d1117";
+                    if (!isGroupHighlighted && !isAxisTarget && !isSelectionTarget) e.currentTarget.style.background = "var(--bg-base)";
                   }}
                 >
                   {/* Top line: custom label (primary) or order number + group badge + CTA */}
@@ -2825,7 +2825,7 @@ export function StagesGanttPanelContent({
                         style={{
                           fontSize: 12.5,
                           fontWeight: 700,
-                          color: "#f0f6fc",
+                          color: "var(--text-primary)",
                           borderLeft: "2.5px solid #d41d3c",
                           paddingLeft: 6,
                           lineHeight: 1.25,
@@ -2841,7 +2841,7 @@ export function StagesGanttPanelContent({
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
-                          color: "#c9d1d9",
+                          color: "var(--text-secondary)",
                           whiteSpace: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
@@ -2918,7 +2918,7 @@ export function StagesGanttPanelContent({
                           fontFamily: "var(--mono)",
                           fontSize: 9.5,
                           fontWeight: 500,
-                          color: "#6e7681",
+                          color: "var(--text-dim)",
                           whiteSpace: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
@@ -2945,12 +2945,12 @@ export function StagesGanttPanelContent({
                               display: "inline-flex",
                               alignItems: "center",
                               gap: 2,
-                              background: isCollapsed ? "rgba(56, 189, 248, 0.14)" : "#161b22",
-                              border: `1px solid ${isCollapsed ? "rgba(56, 189, 248, 0.45)" : "#30363d"}`,
+                              background: isCollapsed ? "rgba(56, 189, 248, 0.14)" : "var(--bg-surface)",
+                              border: `1px solid ${isCollapsed ? "rgba(56, 189, 248, 0.45)" : "var(--border-subtle)"}`,
                               borderRadius: 4,
                               padding: "1px 5px",
                               cursor: "pointer",
-                              color: isCollapsed ? "#7dd3fc" : "#8b949e",
+                              color: isCollapsed ? "#7dd3fc" : "var(--text-muted)",
                               fontSize: 9.5,
                               fontWeight: 600,
                               whiteSpace: "nowrap",
@@ -3025,7 +3025,7 @@ export function StagesGanttPanelContent({
 
             {/* Empty state */}
             {filteredOrders.length === 0 && (
-              <div style={{ padding: 24, textAlign: "center", color: "#8b949e", fontSize: 12 }}>
+              <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>
                 Brak zleceń w produkcji.
               </div>
             )}
@@ -3052,16 +3052,16 @@ export function StagesGanttPanelContent({
           >
             
             {/* Timeline Headers */}
-            <div style={{ display: "flex", flexDirection: "column", height: 54, borderBottom: "2px solid #30363d", background: "#161b22", position: "sticky", top: 0, zIndex: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", height: 54, borderBottom: "2px solid var(--border-subtle)", background: "var(--bg-surface)", position: "sticky", top: 0, zIndex: 10 }}>
               {/* Row 1: Month Headers */}
-              <div style={{ display: "flex", height: 22, borderBottom: "1px solid #30363d", background: "#0d1117" }}>
+              <div style={{ display: "flex", height: 22, borderBottom: "1px solid var(--border-subtle)", background: "var(--bg-base)" }}>
                 {monthHeaderGroups.map((m, idx) => (
                   <div
                     key={`month-hdr-${idx}`}
                     style={{
                       width: m.count * dayWidth,
                       flexShrink: 0,
-                      borderRight: "1px solid #30363d",
+                      borderRight: "1px solid var(--border-subtle)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -3089,7 +3089,7 @@ export function StagesGanttPanelContent({
                       style={{
                         width: dayWidth,
                         flexShrink: 0,
-                        borderRight: "1px solid #21262d",
+                        borderRight: "1px solid var(--border-default)",
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
@@ -3142,10 +3142,10 @@ export function StagesGanttPanelContent({
                       style={{
                         height: 28,
                         width: totalTimelineDays * dayWidth,
-                        backgroundColor: "#161b22",
-                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
-                        borderTop: idx === 0 ? "none" : "2px solid #30363d",
-                        borderBottom: "1px solid #21262d",
+                        backgroundColor: "var(--bg-surface)",
+                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth}px)`,
+                        borderTop: idx === 0 ? "none" : "2px solid var(--border-subtle)",
+                        borderBottom: "1px solid var(--border-default)",
                         position: "relative",
                       }}
                     />
@@ -3275,9 +3275,9 @@ export function StagesGanttPanelContent({
                       style={{
                         height: ITEM_STAGE_ROW_HEIGHT,
                         width: totalTimelineDays * dayWidth,
-                        borderBottom: "1px solid #21262d",
+                        borderBottom: "1px solid var(--border-default)",
                         backgroundColor: isPlanning ? "rgba(14, 165, 233, 0.06)" : "rgba(11, 16, 23, 0.7)",
-                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
+                        backgroundImage: `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth}px)`,
                         display: "flex",
                         position: "relative",
                         cursor: isPlanning ? "crosshair" : "default",
@@ -3751,7 +3751,7 @@ export function StagesGanttPanelContent({
                     onMouseDown={(e) => handleOrderRowMarqueeStart(e, order._id)}
                     style={{
                       height: rowHeight,
-                      borderBottom: "1px solid #21262d",
+                      borderBottom: "1px solid var(--border-default)",
                       boxShadow: isAxisTarget
                         ? `inset 0 0 0 1px ${STAGE_META[axisPlan!.stage].border}`
                         : isSelectionTarget
@@ -3764,10 +3764,10 @@ export function StagesGanttPanelContent({
                         ? "rgba(56, 189, 248, 0.05)"
                         : isSelectionTarget
                           ? "rgba(56, 189, 248, 0.035)"
-                          : "#0d1117",
+                          : "var(--bg-base)",
                       backgroundImage: isAxisTarget
                         ? undefined
-                        : `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, #21262d ${dayWidth - 1}px, #21262d ${dayWidth}px)`,
+                        : `repeating-linear-gradient(to right, transparent 0px, transparent ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth - 1}px, var(--bg-elevated) ${dayWidth}px)`,
                       opacity: isAxisOther ? 0.35 : 1,
                       overflow: "hidden",
                       transition: "opacity 0.15s, background 0.15s",
@@ -3821,7 +3821,7 @@ export function StagesGanttPanelContent({
                           width: dayWidth,
                           height: "100%",
                           flexShrink: 0,
-                          borderRight: day.isWeekend ? "1px solid #21262d" : "1px solid #161b22",
+                          borderRight: day.isWeekend ? "1px solid var(--border-default)" : "1px solid var(--bg-surface)",
                           background: day.isWeekend ? "rgba(255,255,255,0.015)" : "transparent",
                           cursor: isAxisTarget ? "crosshair" : undefined,
                           pointerEvents: isAxisTarget ? "auto" : "none",
@@ -4225,20 +4225,20 @@ export function StagesGanttPanelContent({
               left: itemStagePlanMenu.x,
               top: itemStagePlanMenu.y,
               width: 300,
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
               padding: 6,
               zIndex: 1300,
-              color: "#e6edf3",
+              color: "var(--text-primary)",
               fontSize: 12,
               display: "flex",
               flexDirection: "column",
               gap: 2,
             }}
           >
-            <div style={{ padding: "4px 8px 6px", fontSize: 10.5, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid #21262d", marginBottom: 2 }}>
+            <div style={{ padding: "4px 8px 6px", fontSize: 10.5, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em", borderBottom: "1px solid var(--border-default)", marginBottom: 2 }}>
               Zaplanuj fazę: {itemStagePlanMenu.name}
             </div>
             {menuPhases.map((pk) => {
@@ -4252,7 +4252,7 @@ export function StagesGanttPanelContent({
                     display: "flex",
                     flexDirection: "column",
                     borderRadius: 6,
-                    background: isEditingThis ? "rgba(255, 255, 255, 0.03)" : "transparent",
+                    background: isEditingThis ? "var(--overlay-subtle)" : "transparent",
                   }}
                 >
                   <div
@@ -4275,7 +4275,7 @@ export function StagesGanttPanelContent({
                           flexShrink: 0,
                         }}
                       />
-                      <span style={{ fontSize: 12, fontWeight: 600, color: "#f0f6fc", whiteSpace: "nowrap" }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)", whiteSpace: "nowrap" }}>
                         {meta.label}
                       </span>
                     </span>
@@ -4319,9 +4319,9 @@ export function StagesGanttPanelContent({
                           width: 24,
                           height: 24,
                           borderRadius: 5,
-                          border: "1px solid rgba(255, 255, 255, 0.08)",
-                          background: "rgba(255, 255, 255, 0.03)",
-                          color: "#8b949e",
+                          border: "1px solid var(--overlay-border)",
+                          background: "var(--overlay-subtle)",
+                          color: "var(--text-muted)",
                           cursor: "pointer",
                         }}
                         onMouseEnter={(e) => {
@@ -4330,9 +4330,9 @@ export function StagesGanttPanelContent({
                           e.currentTarget.style.color = "#79c0ff";
                         }}
                         onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
-                          e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
-                          e.currentTarget.style.color = "#8b949e";
+                          e.currentTarget.style.background = "var(--overlay-subtle)";
+                          e.currentTarget.style.borderColor = "var(--overlay-border)";
+                          e.currentTarget.style.color = "var(--text-muted)";
                         }}
                       >
                         <Crosshair size={13} />
@@ -4365,7 +4365,7 @@ export function StagesGanttPanelContent({
                           background: isEditingThis
                             ? "rgba(56, 139, 253, 0.18)"
                             : "rgba(255, 255, 255, 0.03)",
-                          color: isEditingThis ? "#79c0ff" : "#8b949e",
+                          color: isEditingThis ? "#79c0ff" : "var(--text-muted)",
                           cursor: "pointer",
                         }}
                         onMouseEnter={(e) => {
@@ -4377,9 +4377,9 @@ export function StagesGanttPanelContent({
                         }}
                         onMouseLeave={(e) => {
                           if (!isEditingThis) {
-                            e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
-                            e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
-                            e.currentTarget.style.color = "#8b949e";
+                            e.currentTarget.style.background = "var(--overlay-subtle)";
+                            e.currentTarget.style.borderColor = "var(--overlay-border)";
+                            e.currentTarget.style.color = "var(--text-muted)";
                           }
                         }}
                       >
@@ -4403,7 +4403,7 @@ export function StagesGanttPanelContent({
                             borderRadius: 5,
                             border: "none",
                             background: "transparent",
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             fontSize: 12,
                             cursor: "pointer",
                           }}
@@ -4413,7 +4413,7 @@ export function StagesGanttPanelContent({
                           }}
                           onMouseLeave={(e) => {
                             e.currentTarget.style.background = "transparent";
-                            e.currentTarget.style.color = "#8b949e";
+                            e.currentTarget.style.color = "var(--text-muted)";
                           }}
                         >
                           ✕
@@ -4426,7 +4426,7 @@ export function StagesGanttPanelContent({
                       onClick={(e) => e.stopPropagation()}
                       style={{
                         padding: "6px 8px 8px",
-                        borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                        borderTop: "1px solid var(--overlay-border)",
                         display: "flex",
                         flexDirection: "column",
                         gap: 6,
@@ -4440,7 +4440,7 @@ export function StagesGanttPanelContent({
                             flexDirection: "column",
                             gap: 2,
                             fontSize: 10,
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                           }}
                         >
                           <span>{meta.isSingleDay ? "Data" : "Od"}</span>
@@ -4469,9 +4469,9 @@ export function StagesGanttPanelContent({
                             }}
                             style={{
                               width: "100%",
-                              background: "#0d1117",
-                              border: "1px solid #30363d",
-                              color: "#e6edf3",
+                              background: "var(--bg-base)",
+                              border: "1px solid var(--border-subtle)",
+                              color: "var(--text-primary)",
                               borderRadius: 5,
                               padding: "3px 6px",
                               fontSize: 11.5,
@@ -4488,7 +4488,7 @@ export function StagesGanttPanelContent({
                               flexDirection: "column",
                               gap: 2,
                               fontSize: 10,
-                              color: "#8b949e",
+                              color: "var(--text-muted)",
                             }}
                           >
                             <span>Do</span>
@@ -4508,9 +4508,9 @@ export function StagesGanttPanelContent({
                               }}
                               style={{
                                 width: "100%",
-                                background: "#0d1117",
-                                border: "1px solid #30363d",
-                                color: "#e6edf3",
+                                background: "var(--bg-base)",
+                                border: "1px solid var(--border-subtle)",
+                                color: "var(--text-primary)",
                                 borderRadius: 5,
                                 padding: "3px 6px",
                                 fontSize: 11.5,
@@ -4528,9 +4528,9 @@ export function StagesGanttPanelContent({
                           style={{
                             padding: "3px 8px",
                             borderRadius: 5,
-                            border: "1px solid #30363d",
+                            border: "1px solid var(--border-subtle)",
                             background: "transparent",
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             fontSize: 11,
                             fontWeight: 500,
                             cursor: "pointer",
@@ -4558,9 +4558,9 @@ export function StagesGanttPanelContent({
                           style={{
                             padding: "3px 10px",
                             borderRadius: 5,
-                            border: "1px solid rgba(255, 255, 255, 0.14)",
-                            background: "#f0f6fc",
-                            color: "#0d1117",
+                            border: "1px solid var(--overlay-border)",
+                            background: "var(--text-primary)",
+                            color: "var(--bg-base)",
                             fontSize: 11,
                             fontWeight: 600,
                             cursor: "pointer",
@@ -4630,8 +4630,8 @@ export function StagesGanttPanelContent({
               left: planMenu.x,
               top: planMenu.y,
               width: 300,
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               padding: 6,
               boxShadow: "0 12px 32px rgba(0, 0, 0, 0.65)",
@@ -4646,10 +4646,10 @@ export function StagesGanttPanelContent({
                 padding: "4px 8px 6px",
                 fontSize: 10.5,
                 fontWeight: 700,
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 textTransform: "uppercase",
                 letterSpacing: "0.04em",
-                borderBottom: "1px solid #21262d",
+                borderBottom: "1px solid var(--border-default)",
                 marginBottom: 2,
               }}
             >
@@ -4665,7 +4665,7 @@ export function StagesGanttPanelContent({
                     display: "flex",
                     flexDirection: "column",
                     borderRadius: 6,
-                    background: isEditingThis ? "rgba(255, 255, 255, 0.03)" : "transparent",
+                    background: isEditingThis ? "var(--overlay-subtle)" : "transparent",
                   }}
                 >
                   <div
@@ -4700,7 +4700,7 @@ export function StagesGanttPanelContent({
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
-                          color: "#f0f6fc",
+                          color: "var(--text-primary)",
                           whiteSpace: "nowrap",
                         }}
                       >
@@ -4742,9 +4742,9 @@ export function StagesGanttPanelContent({
                           width: 24,
                           height: 24,
                           borderRadius: 5,
-                          border: "1px solid rgba(255, 255, 255, 0.08)",
-                          background: "rgba(255, 255, 255, 0.03)",
-                          color: "#8b949e",
+                          border: "1px solid var(--overlay-border)",
+                          background: "var(--overlay-subtle)",
+                          color: "var(--text-muted)",
                           cursor: "pointer",
                         }}
                         onMouseEnter={(e) => {
@@ -4753,9 +4753,9 @@ export function StagesGanttPanelContent({
                           e.currentTarget.style.color = "#79c0ff";
                         }}
                         onMouseLeave={(e) => {
-                          e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
-                          e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
-                          e.currentTarget.style.color = "#8b949e";
+                          e.currentTarget.style.background = "var(--overlay-subtle)";
+                          e.currentTarget.style.borderColor = "var(--overlay-border)";
+                          e.currentTarget.style.color = "var(--text-muted)";
                         }}
                       >
                         <Crosshair size={13} />
@@ -4789,7 +4789,7 @@ export function StagesGanttPanelContent({
                           background: isEditingThis
                             ? "rgba(56, 139, 253, 0.18)"
                             : "rgba(255, 255, 255, 0.03)",
-                          color: isEditingThis ? "#79c0ff" : "#8b949e",
+                          color: isEditingThis ? "#79c0ff" : "var(--text-muted)",
                           cursor: "pointer",
                         }}
                         onMouseEnter={(e) => {
@@ -4801,9 +4801,9 @@ export function StagesGanttPanelContent({
                         }}
                         onMouseLeave={(e) => {
                           if (!isEditingThis) {
-                            e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
-                            e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.08)";
-                            e.currentTarget.style.color = "#8b949e";
+                            e.currentTarget.style.background = "var(--overlay-subtle)";
+                            e.currentTarget.style.borderColor = "var(--overlay-border)";
+                            e.currentTarget.style.color = "var(--text-muted)";
                           }
                         }}
                       >
@@ -4827,7 +4827,7 @@ export function StagesGanttPanelContent({
                             borderRadius: 5,
                             border: "none",
                             background: "transparent",
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             fontSize: 12,
                             cursor: "pointer",
                           }}
@@ -4837,7 +4837,7 @@ export function StagesGanttPanelContent({
                           }}
                           onMouseLeave={(e) => {
                             e.currentTarget.style.background = "transparent";
-                            e.currentTarget.style.color = "#8b949e";
+                            e.currentTarget.style.color = "var(--text-muted)";
                           }}
                         >
                           ✕
@@ -4851,7 +4851,7 @@ export function StagesGanttPanelContent({
                       onClick={(e) => e.stopPropagation()}
                       style={{
                         padding: "6px 8px 8px",
-                        borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+                        borderTop: "1px solid var(--overlay-border)",
                         display: "flex",
                         flexDirection: "column",
                         gap: 6,
@@ -4865,7 +4865,7 @@ export function StagesGanttPanelContent({
                             flexDirection: "column",
                             gap: 2,
                             fontSize: 10,
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                           }}
                         >
                           <span>{meta.isSingleDay ? "Data" : "Od"}</span>
@@ -4894,9 +4894,9 @@ export function StagesGanttPanelContent({
                             }}
                             style={{
                               width: "100%",
-                              background: "#0d1117",
-                              border: "1px solid #30363d",
-                              color: "#e6edf3",
+                              background: "var(--bg-base)",
+                              border: "1px solid var(--border-subtle)",
+                              color: "var(--text-primary)",
                               borderRadius: 5,
                               padding: "3px 6px",
                               fontSize: 11.5,
@@ -4913,7 +4913,7 @@ export function StagesGanttPanelContent({
                               flexDirection: "column",
                               gap: 2,
                               fontSize: 10,
-                              color: "#8b949e",
+                              color: "var(--text-muted)",
                             }}
                           >
                             <span>Do</span>
@@ -4933,9 +4933,9 @@ export function StagesGanttPanelContent({
                               }}
                               style={{
                                 width: "100%",
-                                background: "#0d1117",
-                                border: "1px solid #30363d",
-                                color: "#e6edf3",
+                                background: "var(--bg-base)",
+                                border: "1px solid var(--border-subtle)",
+                                color: "var(--text-primary)",
                                 borderRadius: 5,
                                 padding: "3px 6px",
                                 fontSize: 11.5,
@@ -4953,9 +4953,9 @@ export function StagesGanttPanelContent({
                           style={{
                             padding: "3px 8px",
                             borderRadius: 5,
-                            border: "1px solid #30363d",
+                            border: "1px solid var(--border-subtle)",
                             background: "transparent",
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             fontSize: 11,
                             fontWeight: 500,
                             cursor: "pointer",
@@ -4983,9 +4983,9 @@ export function StagesGanttPanelContent({
                           style={{
                             padding: "3px 10px",
                             borderRadius: 5,
-                            border: "1px solid rgba(255, 255, 255, 0.14)",
-                            background: "#f0f6fc",
-                            color: "#0d1117",
+                            border: "1px solid var(--overlay-border)",
+                            background: "var(--text-primary)",
+                            color: "var(--bg-base)",
                             fontSize: 11,
                             fontWeight: 600,
                             cursor: "pointer",

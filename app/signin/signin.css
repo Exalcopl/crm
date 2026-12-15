@@ -3,8 +3,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0d1117;
-  color: #ffffff;
+  background: var(--bg-base);
+  color: var(--text-primary);
   font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 32px;
 }
@@ -12,8 +12,8 @@
 .signin-card {
   width: 100%;
   max-width: 380px;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 32px 28px 28px;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.32);
@@ -47,7 +47,7 @@
 
 .signin-brand-sub {
   font-size: 12px;
-  color: #8b949e;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
@@ -65,16 +65,16 @@
 
 .signin-label {
   font-size: 12px;
-  color: #c9d1d9;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
 .signin-input {
   appearance: none;
-  background: #0d1117;
-  border: 1px solid #30363d;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  color: #fff;
+  color: var(--text-primary);
   padding: 10px 12px;
   font-size: 14px;
   outline: none;
@@ -82,11 +82,11 @@
 }
 
 .signin-input::placeholder {
-  color: #6e7681;
+  color: var(--text-dim);
 }
 
 .signin-input:hover {
-  border-color: #484f58;
+  border-color: var(--border-hover);
 }
 
 .signin-input:focus {

@@ -16,7 +16,7 @@ type LabelFormat = "qr" | "1d" | "both";
  */
 export default function EtykietyPage() {
   return (
-    <Suspense fallback={<div style={{ padding: 24, color: "#8b949e" }}>Wczytywanie…</div>}>
+    <Suspense fallback={<div style={{ padding: 24, color: "var(--text-muted)" }}>Wczytywanie…</div>}>
       <EtykietyContent />
     </Suspense>
   );
@@ -118,14 +118,14 @@ function EtykietyContent() {
           justifyContent: "space-between",
           gap: 12,
           padding: "16px 24px",
-          borderBottom: "1px solid #21262d",
+          borderBottom: "1px solid var(--border-default)",
         }}
       >
         <div>
-          <div style={{ fontSize: 16, fontWeight: 600, color: "#f0f6fc" }}>
+          <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)" }}>
             Etykiety {format === "qr" ? "QR" : format === "1d" ? "1D (Code 128)" : "QR + 1D"} ({labels.length})
           </div>
-          <div style={{ fontSize: 12, color: "#8b949e", marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
             Arkusz A4, 24 etykiety (3 × 8).{" "}
             {format === "qr"
               ? "Kod QR otwiera skaner w aplikacji mobilnej."
@@ -138,8 +138,8 @@ function EtykietyContent() {
           <div
             style={{
               display: "inline-flex",
-              background: "#0d1117",
-              border: "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
               padding: 2,
               gap: 2,
@@ -158,7 +158,7 @@ function EtykietyContent() {
                 onClick={() => setFormat(opt.id)}
                 style={{
                   background: format === opt.id ? "var(--accent-primary)" : "transparent",
-                  color: format === opt.id ? "#ffffff" : "#8b949e",
+                  color: format === opt.id ? "#ffffff" : "var(--text-muted)",
                   border: "none",
                   borderRadius: 4,
                   padding: "5px 10px",
@@ -176,8 +176,8 @@ function EtykietyContent() {
             onClick={() => history.back()}
             style={{
               background: "transparent",
-              border: "1px solid #30363d",
-              color: "#c9d1d9",
+              border: "1px solid var(--border-subtle)",
+              color: "var(--text-secondary)",
               borderRadius: 6,
               padding: "7px 14px",
               fontSize: 13,
@@ -209,9 +209,9 @@ function EtykietyContent() {
 
       <div className="qr-print-area" style={{ padding: 24 }}>
         {!indexes ? (
-          <div style={{ color: "#8b949e", fontSize: 13 }}>Wczytywanie indeksów…</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 13 }}>Wczytywanie indeksów…</div>
         ) : labels.length === 0 ? (
-          <div style={{ color: "#8b949e", fontSize: 13 }}>Nie wybrano indeksów z kodem SKU.</div>
+          <div style={{ color: "var(--text-muted)", fontSize: 13 }}>Nie wybrano indeksów z kodem SKU.</div>
         ) : (
           <div className="qr-sheet">
             {labels.map((l) => (

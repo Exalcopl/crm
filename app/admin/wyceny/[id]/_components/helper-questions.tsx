@@ -754,7 +754,7 @@ export function HelperQuestionsView({
                           gap: 20,
                           padding: "12px 16px",
                           borderRadius: 8,
-                          background: empty ? "rgba(255,255,255,0.02)" : "rgba(16,185,129,0.05)",
+                          background: empty ? "var(--overlay-subtle)" : "rgba(16,185,129,0.05)",
                           border: `1px solid ${
                             q.isRequired && empty ? "rgba(251,191,36,0.3)" : "rgba(255,255,255,0.06)"
                           }`,

@@ -89,7 +89,7 @@ export function UserFilterBar({
                   boxShadow: "0 0 12px rgba(59, 130, 246, 0.2)",
                 }
               : {
-                  borderColor: "#30363d",
+                  borderColor: "var(--border-subtle)",
                 }
           }
           onClick={() => {
@@ -124,7 +124,7 @@ export function UserFilterBar({
                       boxShadow: `0 0 12px ${color}20`,
                     }
                   : {
-                      borderColor: "#30363d",
+                      borderColor: "var(--border-subtle)",
                     }
               }
               onClick={() => {

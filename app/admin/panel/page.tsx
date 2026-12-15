@@ -43,7 +43,7 @@ type PreProdStep = {
 };
 
 const COLUMNS: { id: TaskStatus; label: string; accent: string }[] = [
-  { id: "todo", label: "TODO", accent: "#8b949e" },
+  { id: "todo", label: "TODO", accent: "var(--text-muted)" },
   { id: "in_progress", label: "IN PROGRESS", accent: "#79c0ff" },
   { id: "done", label: "DONE", accent: "#3fb950" },
 ];
@@ -655,7 +655,7 @@ function AssigneePicker({
             );
           })}
           {currentIds.length > 0 && (
-            <div style={{ borderTop: "1px solid #21262d", marginTop: "4px", paddingTop: "4px" }}>
+            <div style={{ borderTop: "1px solid var(--border-default)", marginTop: "4px", paddingTop: "4px" }}>
               <button
                 type="button"
                 className="quote-detail-task-assignee-option"
@@ -764,7 +764,7 @@ function PreProdTaskCard({ step, assignees, isOverlay }: { step: PreProdStep; as
       ? "#f85149"
       : tone === "soon"
       ? "#d29922"
-      : "#8b949e";
+      : "var(--text-muted)";
 
   return (
     <div

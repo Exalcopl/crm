@@ -145,8 +145,8 @@ function ListFormModal({
         onSubmit={(e) => void handleSubmit(e)}
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           width: "100%",
           maxWidth: 460,
@@ -157,13 +157,13 @@ function ListFormModal({
         <div
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
+            borderBottom: "1px solid var(--border-subtle)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
           }}
         >
-          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>
+          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
             {initial ? "Edytuj listę pytań" : "Nowa lista pytań"}
           </h3>
           <button
@@ -173,7 +173,7 @@ function ListFormModal({
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
             }}
@@ -184,7 +184,7 @@ function ListFormModal({
 
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#c9d1d9" }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
               Nazwa listy <span style={{ color: "#f85149" }}>*</span>
             </span>
             <input
@@ -195,19 +195,19 @@ function ListFormModal({
               autoFocus
               disabled={saving}
               style={{
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
                 padding: "8px 10px",
                 fontSize: 13,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
               }}
             />
           </label>
 
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#c9d1d9" }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
               Opis (opcjonalnie)
             </span>
             <textarea
@@ -217,12 +217,12 @@ function ListFormModal({
               rows={2}
               disabled={saving}
               style={{
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
                 padding: "8px 10px",
                 fontSize: 12,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
                 resize: "vertical",
                 fontFamily: "inherit",
@@ -231,7 +231,7 @@ function ListFormModal({
           </label>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#c9d1d9" }}>Kolor wyróżnienia</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>Kolor wyróżnienia</span>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               {PRESET_COLORS.map((c) => (
                 <button
@@ -262,7 +262,7 @@ function ListFormModal({
                   width: 28,
                   height: 24,
                   background: "transparent",
-                  border: "1px solid #30363d",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 4,
                   cursor: "pointer",
                 }}
@@ -270,7 +270,7 @@ function ListFormModal({
             </div>
           </div>
 
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, color: "#c9d1d9" }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, color: "var(--text-secondary)" }}>
             <input
               type="checkbox"
               checked={isActive}
@@ -284,8 +284,8 @@ function ListFormModal({
         <div
           style={{
             padding: "12px 18px",
-            borderTop: "1px solid #30363d",
-            background: "#0d1117",
+            borderTop: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
             display: "flex",
             justifyContent: "flex-end",
             gap: 8,
@@ -296,10 +296,10 @@ function ListFormModal({
             onClick={onClose}
             disabled={saving}
             style={{
-              background: "#21262d",
-              border: "1px solid #30363d",
+              background: "var(--bg-elevated)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#c9d1d9",
+              color: "var(--text-secondary)",
               fontSize: 12,
               fontWeight: 600,
               padding: "7px 14px",
@@ -453,8 +453,8 @@ function QuestionItemsModal({
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           width: "100%",
           maxWidth: 780,
@@ -469,7 +469,7 @@ function QuestionItemsModal({
         <div
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
+            borderBottom: "1px solid var(--border-subtle)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -487,10 +487,10 @@ function QuestionItemsModal({
               }}
             />
             <div>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
                 Pytania w liście: {listDoc?.name ?? "…"}
               </h3>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 {items.length} {items.length === 1 ? "pytanie" : "pytań"} · kolejnść ustalasz strzałkami
               </div>
             </div>
@@ -501,7 +501,7 @@ function QuestionItemsModal({
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
             }}
@@ -516,8 +516,8 @@ function QuestionItemsModal({
           <form
             onSubmit={(e) => void handleSaveQuestion(e)}
             style={{
-              background: "#0d1117",
-              border: editingItem ? "1px solid #3b82f6" : "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: editingItem ? "1px solid #3b82f6" : "1px solid var(--border-subtle)",
               borderRadius: 8,
               padding: 14,
               display: "flex",
@@ -526,7 +526,7 @@ function QuestionItemsModal({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: editingItem ? "#60a5fa" : "#f0f6fc" }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: editingItem ? "#60a5fa" : "var(--text-primary)" }}>
                 {editingItem ? "Edycja pytania" : "Dodaj nowe pytanie"}
               </span>
               {editingItem && (
@@ -536,7 +536,7 @@ function QuestionItemsModal({
                   style={{
                     background: "transparent",
                     border: "none",
-                    color: "#8b949e",
+                    color: "var(--text-muted)",
                     fontSize: 11,
                     cursor: "pointer",
                     textDecoration: "underline",
@@ -555,12 +555,12 @@ function QuestionItemsModal({
                 placeholder="Treść pytania (np. Jaka jest szerokość tarasu?)"
                 disabled={saving}
                 style={{
-                  background: "#161b22",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "7px 10px",
                   fontSize: 13,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   outline: "none",
                 }}
               />
@@ -569,12 +569,12 @@ function QuestionItemsModal({
                 onChange={(e) => setAnswerType(e.target.value as AnswerType)}
                 disabled={saving}
                 style={{
-                  background: "#161b22",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "7px 10px",
                   fontSize: 12,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   outline: "none",
                 }}
               >
@@ -592,12 +592,12 @@ function QuestionItemsModal({
                 placeholder="Jednostki oddzielone przecinkiem (opcjonalnie), np. cm, mm, m, szt."
                 disabled={saving}
                 style={{
-                  background: "#161b22",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-surface)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "6px 10px",
                   fontSize: 12,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   outline: "none",
                 }}
               />
@@ -605,7 +605,7 @@ function QuestionItemsModal({
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#c9d1d9", cursor: "pointer" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={isRequired}
@@ -614,7 +614,7 @@ function QuestionItemsModal({
                   />
                   <span>Wymagane</span>
                 </label>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#c9d1d9", cursor: "pointer" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
                   <input
                     type="checkbox"
                     checked={isActive}
@@ -651,7 +651,7 @@ function QuestionItemsModal({
 
           {/* Lista pytań */}
           {items.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "28px 16px", color: "#8b949e", fontSize: 13 }}>
+            <div style={{ textAlign: "center", padding: "28px 16px", color: "var(--text-muted)", fontSize: 13 }}>
               Ta lista nie ma jeszcze pytań. Dodaj pierwsze powyżej.
             </div>
           ) : (
@@ -665,17 +665,17 @@ function QuestionItemsModal({
                     gap: 10,
                     padding: "9px 12px",
                     borderRadius: 8,
-                    background: "#0d1117",
-                    border: editingItem?._id === item._id ? "1px solid #3b82f6" : "1px solid #21262d",
+                    background: "var(--bg-base)",
+                    border: editingItem?._id === item._id ? "1px solid #3b82f6" : "1px solid var(--border-default)",
                     opacity: item.isActive ? 1 : 0.55,
                   }}
                 >
-                  <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 700, minWidth: 20 }}>
+                  <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 700, minWidth: 20 }}>
                     {idx + 1}.
                   </span>
 
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500 }}>
+                    <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500 }}>
                       {item.text}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
@@ -692,7 +692,7 @@ function QuestionItemsModal({
                         {ANSWER_TYPE_LABEL[item.answerType]}
                       </span>
                       {item.answerType === "number" && item.units && item.units.length > 0 && (
-                        <span style={{ fontSize: 10, color: "#8b949e" }}>
+                        <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
                           Jednostki: {item.units.join(", ")}
                         </span>
                       )}
@@ -721,9 +721,9 @@ function QuestionItemsModal({
                       fontWeight: 600,
                       padding: "3px 8px",
                       borderRadius: 999,
-                      border: `1px solid ${item.isActive ? "rgba(63,185,80,0.4)" : "#30363d"}`,
+                      border: `1px solid ${item.isActive ? "rgba(63,185,80,0.4)" : "var(--border-subtle)"}`,
                       background: item.isActive ? "rgba(63,185,80,0.12)" : "transparent",
-                      color: item.isActive ? "#56d364" : "#8b949e",
+                      color: item.isActive ? "#56d364" : "var(--text-muted)",
                       cursor: "pointer",
                     }}
                   >
@@ -738,9 +738,9 @@ function QuestionItemsModal({
                       title="W górę"
                       style={{
                         background: "transparent",
-                        border: "1px solid #30363d",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 4,
-                        color: "#c9d1d9",
+                        color: "var(--text-secondary)",
                         padding: 4,
                         cursor: idx === 0 ? "not-allowed" : "pointer",
                         opacity: idx === 0 ? 0.35 : 1,
@@ -755,9 +755,9 @@ function QuestionItemsModal({
                       title="W dół"
                       style={{
                         background: "transparent",
-                        border: "1px solid #30363d",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 4,
-                        color: "#c9d1d9",
+                        color: "var(--text-secondary)",
                         padding: 4,
                         cursor: idx === items.length - 1 ? "not-allowed" : "pointer",
                         opacity: idx === items.length - 1 ? 0.35 : 1,
@@ -771,9 +771,9 @@ function QuestionItemsModal({
                       title="Edytuj"
                       style={{
                         background: "transparent",
-                        border: "1px solid #30363d",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 4,
-                        color: "#c9d1d9",
+                        color: "var(--text-secondary)",
                         padding: 4,
                         cursor: "pointer",
                       }}
@@ -862,20 +862,20 @@ export function QuestionListsTab({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          background: "#161b22",
+          background: "var(--bg-surface)",
           padding: "6px 12px",
           borderRadius: 8,
-          border: "1px solid #30363d",
+          border: "1px solid var(--border-subtle)",
           gap: 12,
           flexWrap: "wrap",
         }}
       >
         <div
           style={{
-            background: "#21262d",
-            border: "1px solid #30363d",
+            background: "var(--bg-elevated)",
+            border: "1px solid var(--border-subtle)",
             borderRadius: 6,
-            color: "#f0f6fc",
+            color: "var(--text-primary)",
             fontSize: 12,
             fontWeight: 700,
             padding: "6px 12px",
@@ -896,7 +896,7 @@ export function QuestionListsTab({
               left: 10,
               top: "50%",
               transform: "translateY(-50%)",
-              color: "#8b949e",
+              color: "var(--text-muted)",
             }}
           />
           <input
@@ -906,12 +906,12 @@ export function QuestionListsTab({
             placeholder="Szukaj listy pytań..."
             style={{
               width: "100%",
-              background: "#0d1117",
-              border: "1px solid #30363d",
+              background: "var(--bg-base)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
               padding: "5px 10px 5px 30px",
               fontSize: 12,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               outline: "none",
             }}
           />
@@ -922,12 +922,12 @@ export function QuestionListsTab({
       {filtered.length === 0 ? (
         <div
           style={{
-            background: "#161b22",
-            border: "1px dashed #30363d",
+            background: "var(--bg-surface)",
+            border: "1px dashed var(--border-subtle)",
             borderRadius: 10,
             padding: "40px 24px",
             textAlign: "center",
-            color: "#8b949e",
+            color: "var(--text-muted)",
             fontSize: 13,
           }}
         >
@@ -941,8 +941,8 @@ export function QuestionListsTab({
             <div
               key={l._id}
               style={{
-                background: "#161b22",
-                border: "1px solid #30363d",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
                 borderTop: `3px solid ${l.color}`,
                 borderRadius: 8,
                 padding: 14,
@@ -957,12 +957,12 @@ export function QuestionListsTab({
               <div>
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
                   <div style={{ minWidth: 0 }}>
-                    <h2 style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", margin: 0, display: "flex", alignItems: "center", gap: 6 }}>
+                    <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", margin: 0, display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ width: 9, height: 9, borderRadius: "50%", background: l.color, flexShrink: 0 }} />
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
                     </h2>
                     {l.description && (
-                      <p style={{ fontSize: 11, color: "#8b949e", margin: "4px 0 0 0", lineHeight: 1.4 }}>
+                      <p style={{ fontSize: 11, color: "var(--text-muted)", margin: "4px 0 0 0", lineHeight: 1.4 }}>
                         {l.description}
                       </p>
                     )}
@@ -976,9 +976,9 @@ export function QuestionListsTab({
                       fontWeight: 600,
                       padding: "2px 8px",
                       borderRadius: 999,
-                      border: `1px solid ${l.isActive ? "rgba(63,185,80,0.4)" : "#30363d"}`,
+                      border: `1px solid ${l.isActive ? "rgba(63,185,80,0.4)" : "var(--border-subtle)"}`,
                       background: l.isActive ? "rgba(63,185,80,0.12)" : "transparent",
-                      color: l.isActive ? "#56d364" : "#8b949e",
+                      color: l.isActive ? "#56d364" : "var(--text-muted)",
                       cursor: "pointer",
                       flexShrink: 0,
                     }}
@@ -990,8 +990,8 @@ export function QuestionListsTab({
                 {/* Podgląd pytań */}
                 <div
                   style={{
-                    background: "#0d1117",
-                    border: "1px solid #21262d",
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-default)",
                     borderRadius: 6,
                     padding: "8px 10px",
                     marginTop: 8,
@@ -1001,7 +1001,7 @@ export function QuestionListsTab({
                   }}
                 >
                   {l.previewItems.length === 0 ? (
-                    <span style={{ fontSize: 11, color: "#6e7681", fontStyle: "italic" }}>
+                    <span style={{ fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" }}>
                       Brak pytań na tej liście
                     </span>
                   ) : (
@@ -1011,13 +1011,13 @@ export function QuestionListsTab({
                           key={item._id}
                           style={{
                             fontSize: 11.5,
-                            color: item.isActive ? "#c9d1d9" : "#6e7681",
+                            color: item.isActive ? "var(--text-secondary)" : "var(--text-dim)",
                             display: "flex",
                             alignItems: "center",
                             gap: 6,
                           }}
                         >
-                          <span style={{ color: "#6e7681", fontSize: 10 }}>{idx + 1}.</span>
+                          <span style={{ color: "var(--text-dim)", fontSize: 10 }}>{idx + 1}.</span>
                           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
                             {item.text}
                           </span>
@@ -1025,7 +1025,7 @@ export function QuestionListsTab({
                         </div>
                       ))}
                       {l.questionsCount > l.previewItems.length && (
-                        <div style={{ fontSize: 10.5, color: "#8b949e", marginTop: 2 }}>
+                        <div style={{ fontSize: 10.5, color: "var(--text-muted)", marginTop: 2 }}>
                           + {l.questionsCount - l.previewItems.length} więcej…
                         </div>
                       )}
@@ -1035,9 +1035,9 @@ export function QuestionListsTab({
               </div>
 
               {/* Stopka z akcjami */}
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 4, borderTop: "1px solid #21262d" }}>
-                <span style={{ fontSize: 11, color: "#8b949e" }}>
-                  Pytań: <strong style={{ color: "#c9d1d9" }}>{l.activeQuestionsCount}</strong>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingTop: 4, borderTop: "1px solid var(--border-default)" }}>
+                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                  Pytań: <strong style={{ color: "var(--text-secondary)" }}>{l.activeQuestionsCount}</strong>
                   {l.questionsCount !== l.activeQuestionsCount && ` / ${l.questionsCount}`}
                 </span>
 
@@ -1071,10 +1071,10 @@ export function QuestionListsTab({
                     }}
                     title="Edytuj ustawienia listy"
                     style={{
-                      background: "#21262d",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-elevated)",
+                      border: "1px solid var(--border-subtle)",
                       borderRadius: 6,
-                      color: "#c9d1d9",
+                      color: "var(--text-secondary)",
                       padding: "5px 7px",
                       cursor: "pointer",
                     }}
@@ -1140,8 +1140,8 @@ export function QuestionListsTab({
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 10,
               maxWidth: 420,
               width: "100%",
@@ -1153,11 +1153,11 @@ export function QuestionListsTab({
           >
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#f85149" }}>
               <AlertTriangle size={20} />
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
                 Usuń listę pytań
               </h3>
             </div>
-            <p style={{ margin: 0, fontSize: 13, color: "#c9d1d9", lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5 }}>
               Czy na pewno chcesz usunąć listę <strong>{deletingList.name}</strong> wraz ze wszystkimi pytaniami i zapisanymi na wycenach odpowiedziami? Tej operacji nie można cofnąć.
             </p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
@@ -1165,10 +1165,10 @@ export function QuestionListsTab({
                 type="button"
                 onClick={() => setDeletingList(null)}
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
-                  color: "#c9d1d9",
+                  color: "var(--text-secondary)",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "7px 14px",

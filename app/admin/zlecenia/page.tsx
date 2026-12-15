@@ -272,7 +272,7 @@ export default function ZleceniaPage() {
               label="Filtruj przypisane zlecenia"
               variant="chip"
             />
-            <div className="qvm-items-wrap" style={{ border: "1px solid #30363d", borderRadius: 8, overflow: "hidden", marginTop: 14 }}>
+            <div className="qvm-items-wrap" style={{ border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden", marginTop: 14 }}>
               <table className="qvm-items-table">
                 <thead>
                   <tr>
@@ -287,7 +287,7 @@ export default function ZleceniaPage() {
                 <tbody>
                   {filteredOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={6} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                      <td colSpan={6} style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
                         Brak zleceń do wyświetlenia
                       </td>
                     </tr>
@@ -348,7 +348,7 @@ export default function ZleceniaPage() {
                         </td>
                         <td className="qvm-td">
                           <div>{order.clientName}</div>
-                          <div style={{ fontSize: 11, color: "#8b949e" }}>{order.clientPhone || order.clientEmail}</div>
+                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{order.clientPhone || order.clientEmail}</div>
                         </td>
                         <td className="qvm-td">{formatCurrency(order.valueNetto)}</td>
 
@@ -363,7 +363,7 @@ export default function ZleceniaPage() {
                           {(() => {
                             const cfg = STATUS_CONFIG[order.status as OrderStatus] ?? {
                               label: order.status,
-                              color: "#8b949e",
+                              color: "var(--text-muted)",
                               bg: "rgba(139, 148, 158, 0.15)",
                             };
                             return (
@@ -389,8 +389,8 @@ export default function ZleceniaPage() {
                               onChange={(e) => void handleStatusChange(order._id, e.target.value as OrderStatus)}
                               style={{
                                 padding: "4px 8px",
-                                background: "#0d1117",
-                                border: "1px solid #30363d",
+                                background: "var(--bg-base)",
+                                border: "1px solid var(--border-subtle)",
                                 borderRadius: 4,
                                 color: "white",
                                 outline: "none",

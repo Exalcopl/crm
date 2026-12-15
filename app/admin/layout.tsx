@@ -9,6 +9,8 @@ import { Toaster } from "sonner";
 import { AdministracjaRibbon } from "./_components/administracja-ribbon";
 import { NotificationCenter } from "./_components/NotificationCenter";
 import { ModuleSwitcher } from "./_components/module-switcher";
+import { ThemeToggle } from "../_components/theme-toggle";
+import { useTheme } from "../_components/theme-provider";
 import { I } from "./_lib/icons";
 
 const CalendarPanel = dynamic(
@@ -168,7 +170,7 @@ function AdminShell({ children }: { children: ReactNode }) {
   const inWms = isWmsPath(pathname);
 
   return (
-    <div className="fluent-shell" data-theme="carbon" data-density="compact">
+    <div className="fluent-shell" data-density="compact">
       <div className="fluent-titlebar">
         <Link
           href={inWms ? "/admin/wms/stany" : "/admin/panel"}
@@ -204,6 +206,7 @@ function AdminShell({ children }: { children: ReactNode }) {
         )}
 
         <div className="global-actions">
+          <ThemeToggle variant="pill" />
           <NotificationCenter />
           <div className="divider" />
 
@@ -261,12 +264,17 @@ function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster position="bottom-right" richColors theme={theme} duration={4500} closeButton />;
+}
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <PermissionsProvider>
       <AdminShell>{children}</AdminShell>
       <CalendarPanel />
-      <Toaster position="bottom-right" richColors theme="dark" duration={4500} closeButton />
+      <ThemedToaster />
     </PermissionsProvider>
   );
 }

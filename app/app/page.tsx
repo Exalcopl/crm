@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { I } from "../admin/_lib/icons";
+import { ThemeToggle } from "../_components/theme-toggle";
 import { ownerInitials } from "../admin/_lib/quotes";
 import type { Id } from "@/convex/_generated/dataModel";
 import { TaskSwipeableCard } from "./TaskSwipeableCard";
@@ -517,6 +518,7 @@ export default function MobileAppPage() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <ThemeToggle variant="icon" />
           <button
             type="button"
             className="mobile-header-btn mobile-header-btn--ghost"

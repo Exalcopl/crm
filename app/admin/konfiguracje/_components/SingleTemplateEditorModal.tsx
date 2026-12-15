@@ -143,8 +143,8 @@ export function SingleTemplateEditorModal({
     >
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           width: 520,
           maxWidth: "95vw",
@@ -160,21 +160,21 @@ export function SingleTemplateEditorModal({
         <div
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
+            borderBottom: "1px solid var(--border-subtle)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            background: "#0d1117",
+            background: "var(--bg-base)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
             <CheckSquare size={16} style={{ color: "#3b82f6" }} />
             <span>{initialData ? `Edycja szablonu listy: ${initialData.name}` : "Nowy szablon pojedynczej listy"}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 4 }}
+            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
           >
             <X size={16} />
           </button>
@@ -184,7 +184,7 @@ export function SingleTemplateEditorModal({
         <div style={{ padding: 18, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Template Name Input */}
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8b949e", display: "block", marginBottom: 6 }}>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>
               NAZWA SZABLONU (WIDOCZNA W KONFIGURACJI I DROP-DOWNIE)
             </label>
             <input
@@ -194,12 +194,12 @@ export function SingleTemplateEditorModal({
               placeholder="np. Kontrola Jakości Profilu, Odbiór Montażu"
               style={{
                 width: "100%",
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
                 padding: "8px 12px",
                 fontSize: 13,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
               }}
             />
@@ -207,7 +207,7 @@ export function SingleTemplateEditorModal({
 
           {/* List Title & Color Picker */}
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8b949e", display: "block", marginBottom: 6 }}>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>
               TYTUŁ I KOLOR LISTY (NAGŁÓWEK KOLUMNY)
             </label>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -218,12 +218,12 @@ export function SingleTemplateEditorModal({
                 placeholder="np. Wymagania Techniczne"
                 style={{
                   flex: 1,
-                  background: "#0d1117",
+                  background: "var(--bg-base)",
                   border: `1px solid ${listColor}`,
                   borderRadius: 6,
                   padding: "8px 12px",
                   fontSize: 13,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   outline: "none",
                 }}
               />
@@ -233,7 +233,7 @@ export function SingleTemplateEditorModal({
                   onClick={() => setOpenColorPicker(!openColorPicker)}
                   style={{
                     background: listColor,
-                    border: "1px solid #30363d",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 6,
                     width: 36,
                     height: 36,
@@ -252,8 +252,8 @@ export function SingleTemplateEditorModal({
                       position: "absolute",
                       right: 0,
                       top: 42,
-                      background: "#161b22",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-subtle)",
                       borderRadius: 6,
                       padding: 8,
                       display: "flex",
@@ -289,7 +289,7 @@ export function SingleTemplateEditorModal({
           {/* List Items Editor */}
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <label style={{ fontSize: 11, fontWeight: 700, color: "#8b949e" }}>
+              <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)" }}>
                 PUNKTY CHECKLISTY ({items.length})
               </label>
             </div>
@@ -309,12 +309,12 @@ export function SingleTemplateEditorModal({
                 placeholder="Wpisz treść punktu i naciśnij Enter..."
                 style={{
                   flex: 1,
-                  background: "#0d1117",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "7px 10px",
                   fontSize: 12,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   outline: "none",
                 }}
               />
@@ -348,14 +348,14 @@ export function SingleTemplateEditorModal({
                 gap: 6,
                 maxHeight: 280,
                 overflowY: "auto",
-                background: "#0d1117",
+                background: "var(--bg-base)",
                 padding: 8,
                 borderRadius: 6,
-                border: "1px solid #21262d",
+                border: "1px solid var(--border-default)",
               }}
             >
               {items.length === 0 ? (
-                <div style={{ fontSize: 11, color: "#8b949e", textAlign: "center", padding: "16px 0" }}>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "center", padding: "16px 0" }}>
                   Brak punktów w tej liście. Wpisz treść wyżej i kliknij Dodaj.
                 </div>
               ) : (
@@ -369,9 +369,9 @@ export function SingleTemplateEditorModal({
                         alignItems: "center",
                         gap: 8,
                         marginLeft: level * 18,
-                        background: level > 0 ? "rgba(255,255,255,0.03)" : "#161b22",
-                        border: "1px solid #30363d",
-                        borderLeft: level > 0 ? `3px solid ${listColor}cc` : "1px solid #30363d",
+                        background: level > 0 ? "var(--overlay-subtle)" : "var(--bg-surface)",
+                        border: "1px solid var(--border-subtle)",
+                        borderLeft: level > 0 ? `3px solid ${listColor}cc` : "1px solid var(--border-subtle)",
                         borderRadius: 4,
                         padding: "6px 8px",
                         transition: "margin-left 0.15s ease",
@@ -407,7 +407,7 @@ export function SingleTemplateEditorModal({
                           border: "none",
                           fontSize: 12,
                           fontWeight: level > 0 ? 500 : 600,
-                          color: "#f0f6fc",
+                          color: "var(--text-primary)",
                           outline: "none",
                         }}
                       />
@@ -419,7 +419,7 @@ export function SingleTemplateEditorModal({
                           style={{
                             background: "none",
                             border: "none",
-                            color: level === 0 ? "#30363d" : "#8b949e",
+                            color: level === 0 ? "var(--border-subtle)" : "var(--text-muted)",
                             cursor: level === 0 ? "default" : "pointer",
                             padding: 3,
                             display: "flex",
@@ -435,7 +435,7 @@ export function SingleTemplateEditorModal({
                           style={{
                             background: "none",
                             border: "none",
-                            color: level >= 3 ? "#30363d" : "#8b949e",
+                            color: level >= 3 ? "var(--border-subtle)" : "var(--text-muted)",
                             cursor: level >= 3 ? "default" : "pointer",
                             padding: 3,
                             display: "flex",
@@ -450,7 +450,7 @@ export function SingleTemplateEditorModal({
                           style={{
                             background: "none",
                             border: "none",
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             cursor: "pointer",
                             padding: 3,
                             display: "flex",
@@ -472,8 +472,8 @@ export function SingleTemplateEditorModal({
         <div
           style={{
             padding: "12px 18px",
-            borderTop: "1px solid #30363d",
-            background: "#0d1117",
+            borderTop: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
             display: "flex",
             alignItems: "center",
             justifyContent: "flex-end",
@@ -485,9 +485,9 @@ export function SingleTemplateEditorModal({
             onClick={onClose}
             style={{
               background: "transparent",
-              border: "1px solid #30363d",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#8b949e",
+              color: "var(--text-muted)",
               fontSize: 12,
               fontWeight: 600,
               padding: "7px 14px",

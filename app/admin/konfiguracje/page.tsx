@@ -148,7 +148,7 @@ export default function KonfiguracjePage() {
         <div style={{ padding: "16px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Section Title */}
           <div>
-            <h1 style={{ fontSize: 18, fontWeight: 700, color: "#f0f6fc", display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
+            <h1 style={{ fontSize: 18, fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
               <Sliders size={20} style={{ color: "#3b82f6" }} />
               <span>
                 {activeTab === "szablony-checklist" && "Konfiguracje — Szablony checklist"}
@@ -163,14 +163,14 @@ export default function KonfiguracjePage() {
       {activeTab === "szablony-checklist" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Header Bar: Single List Templates + Search */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "#161b22", padding: "6px 12px", borderRadius: 8, border: "1px solid #30363d" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bg-surface)", padding: "6px 12px", borderRadius: 8, border: "1px solid var(--border-subtle)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div
                 style={{
-                  background: "#21262d",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-elevated)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   fontSize: 12,
                   fontWeight: 700,
                   padding: "6px 12px",
@@ -186,7 +186,7 @@ export default function KonfiguracjePage() {
 
             {/* Search Input */}
             <div style={{ position: "relative", width: 260 }}>
-              <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "#8b949e" }} />
+              <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
               <input
                 type="text"
                 value={searchQuery}
@@ -194,12 +194,12 @@ export default function KonfiguracjePage() {
                 placeholder="Szukaj..."
                 style={{
                   width: "100%",
-                  background: "#0d1117",
-                  border: "1px solid #30363d",
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
                   padding: "5px 10px 5px 30px",
                   fontSize: 12,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   outline: "none",
                 }}
               />
@@ -216,8 +216,8 @@ export default function KonfiguracjePage() {
                   <div
                     key={t._id}
                     style={{
-                      background: "#161b22",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-subtle)",
                       borderRadius: 8,
                       padding: 14,
                       display: "flex",
@@ -231,7 +231,7 @@ export default function KonfiguracjePage() {
                       {/* Top Header */}
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
                         <div>
-                          <h2 style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc", margin: 0 }}>
+                          <h2 style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>
                             {t.name}
                           </h2>
                           <div style={{ fontSize: 11, color: listData.color, fontWeight: 600, display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
@@ -252,7 +252,7 @@ export default function KonfiguracjePage() {
                               });
                               setIsSingleEditorOpen(true);
                             }}
-                            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid #30363d", borderRadius: 4, color: "#c9d1d9", cursor: "pointer", padding: "3px 6px" }}
+                            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid var(--border-subtle)", borderRadius: 4, color: "var(--text-secondary)", cursor: "pointer", padding: "3px 6px" }}
                             title="Edytuj szablon pojedynczej listy"
                           >
                             <Edit3 size={12} />
@@ -269,7 +269,7 @@ export default function KonfiguracjePage() {
                       </div>
 
                       {/* Items Preview */}
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4, background: "#0d1117", padding: 8, borderRadius: 6, border: "1px solid #21262d", maxHeight: 120, overflowY: "auto" }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, background: "var(--bg-base)", padding: 8, borderRadius: 6, border: "1px solid var(--bg-elevated)", maxHeight: 120, overflowY: "auto" }}>
                         {listData.items && listData.items.length > 0 ? (
                           listData.items.map((item: any, idx: number) => {
                             const level = item.level ?? 0;
@@ -278,7 +278,7 @@ export default function KonfiguracjePage() {
                                 key={item.id || idx}
                                 style={{
                                   fontSize: 11,
-                                  color: "#c9d1d9",
+                                  color: "var(--text-secondary)",
                                   display: "flex",
                                   alignItems: "center",
                                   gap: 6,
@@ -291,14 +291,14 @@ export default function KonfiguracjePage() {
                             );
                           })
                         ) : (
-                          <div style={{ fontSize: 10, color: "#8b949e", fontStyle: "italic" }}>Brak punktów w szablonie</div>
+                          <div style={{ fontSize: 10, color: "var(--text-muted)", fontStyle: "italic" }}>Brak punktów w szablonie</div>
                         )}
                       </div>
                     </div>
 
                     {/* Footer count */}
-                    <div style={{ fontSize: 10, color: "#8b949e", borderTop: "1px solid #21262d", paddingTop: 8 }}>
-                      Punktów w liście: <strong style={{ color: "#f0f6fc" }}>{itemsCount}</strong>
+                    <div style={{ fontSize: 10, color: "var(--text-muted)", borderTop: "1px solid var(--border-default)", paddingTop: 8 }}>
+                      Punktów w liście: <strong style={{ color: "var(--text-primary)" }}>{itemsCount}</strong>
                     </div>
                   </div>
                 );
@@ -306,12 +306,12 @@ export default function KonfiguracjePage() {
             </div>
 
           {filteredTemplates.length === 0 && (
-            <div style={{ textAlign: "center", padding: "40px 20px", background: "#161b22", borderRadius: 8, border: "1px solid #30363d" }}>
-              <CheckSquare size={32} style={{ color: "#484f58", marginBottom: 8 }} />
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+            <div style={{ textAlign: "center", padding: "40px 20px", background: "var(--bg-surface)", borderRadius: 8, border: "1px solid var(--border-subtle)" }}>
+              <CheckSquare size={32} style={{ color: "var(--text-faint)", marginBottom: 8 }} />
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
                 Brak szablonów pojedynczych list
               </div>
-              <p style={{ fontSize: 12, color: "#8b949e", margin: "4px 0 12px 0" }}>Stwórz nowy szablon przyciskiem poniżej.</p>
+              <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 0 12px 0" }}>Stwórz nowy szablon przyciskiem poniżej.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -375,7 +375,7 @@ export default function KonfiguracjePage() {
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: "1px solid rgba(248, 81, 73, 0.4)",
               borderRadius: 8,
               padding: 20,
@@ -391,8 +391,8 @@ export default function KonfiguracjePage() {
               <AlertTriangle size={18} />
               <span>Usunięcie szablonu</span>
             </div>
-            <div style={{ fontSize: 12, color: "#c9d1d9", lineHeight: 1.5 }}>
-              Czy na pewno chcesz usunąć szablon <strong style={{ color: "#f0f6fc" }}>„{deletingTemplate.name}”</strong>? Operacji tej nie można cofnąć.
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              Czy na pewno chcesz usunąć szablon <strong style={{ color: "var(--text-primary)" }}>„{deletingTemplate.name}”</strong>? Operacji tej nie można cofnąć.
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
               <button
@@ -400,9 +400,9 @@ export default function KonfiguracjePage() {
                 onClick={() => setDeletingTemplate(null)}
                 style={{
                   background: "transparent",
-                  border: "1px solid #30363d",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 5,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 11,
                   fontWeight: 600,
                   padding: "6px 12px",

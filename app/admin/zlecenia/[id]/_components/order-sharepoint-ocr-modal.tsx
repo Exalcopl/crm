@@ -297,7 +297,7 @@ export function OrderSharePointOcrModal({
           width: "100%",
           maxWidth: 760,
           maxHeight: "85vh",
-          background: "#11161d",
+          background: "var(--bg-surface)",
           border: "1px solid rgba(255, 255, 255, 0.1)",
           borderRadius: 12,
           display: "flex",
@@ -310,7 +310,7 @@ export function OrderSharePointOcrModal({
         <div
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid rgba(255, 255, 255, 0.07)",
+            borderBottom: "1px solid var(--overlay-border)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -318,10 +318,10 @@ export function OrderSharePointOcrModal({
           }}
         >
           <div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#f0f6fc" }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>
               Odczytaj zamówienia z SharePoint (OCR)
             </div>
-            <div style={{ fontSize: 12, color: "#8b949e", marginTop: 2 }}>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
               {step === "select"
                 ? "Wybierz jeden lub więcej plików PDF z zestawieniami zamówień."
                 : "Trwa odczyt wybranych plików PDF i zapis do zlecenia."}
@@ -337,7 +337,7 @@ export function OrderSharePointOcrModal({
               borderRadius: 6,
               border: "none",
               background: "transparent",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: processing ? "not-allowed" : "pointer",
               display: "inline-flex",
               alignItems: "center",
@@ -360,7 +360,7 @@ export function OrderSharePointOcrModal({
             }}
           >
             {!sourceType ? (
-              <div style={{ padding: "36px 20px", textAlign: "center", color: "#8b949e", fontSize: 13 }}>
+              <div style={{ padding: "36px 20px", textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
                 To zlecenie nie ma jeszcze skonfigurowanego folderu SharePoint.
               </div>
             ) : (
@@ -369,7 +369,7 @@ export function OrderSharePointOcrModal({
                 <div
                   style={{
                     padding: "10px 18px",
-                    borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                    borderBottom: "1px solid var(--overlay-border)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
@@ -390,7 +390,7 @@ export function OrderSharePointOcrModal({
                       const isLast = idx === breadcrumbs.length - 1;
                       return (
                         <React.Fragment key={`${bc.id ?? "root"}-${idx}`}>
-                          {idx > 0 && <ChevronRight size={13} style={{ color: "#484f58" }} />}
+                          {idx > 0 && <ChevronRight size={13} style={{ color: "var(--text-faint)" }} />}
                           <button
                             type="button"
                             onClick={() => navigateBreadcrumb(idx)}
@@ -399,7 +399,7 @@ export function OrderSharePointOcrModal({
                               borderRadius: 4,
                               border: "none",
                               background: "transparent",
-                              color: isLast ? "#f0f6fc" : "#8b949e",
+                              color: isLast ? "var(--text-primary)" : "var(--text-muted)",
                               fontWeight: isLast ? 600 : 500,
                               cursor: "pointer",
                               fontSize: 12,
@@ -421,9 +421,9 @@ export function OrderSharePointOcrModal({
                       gap: 5,
                       padding: "3px 8px",
                       borderRadius: 5,
-                      border: "1px solid rgba(255, 255, 255, 0.08)",
+                      border: "1px solid var(--overlay-border)",
                       background: "transparent",
-                      color: "#8b949e",
+                      color: "var(--text-muted)",
                       fontSize: 11.5,
                       cursor: "pointer",
                     }}
@@ -443,7 +443,7 @@ export function OrderSharePointOcrModal({
                         alignItems: "center",
                         justifyContent: "center",
                         gap: 8,
-                        color: "#8b949e",
+                        color: "var(--text-muted)",
                         fontSize: 12.5,
                       }}
                     >
@@ -455,7 +455,7 @@ export function OrderSharePointOcrModal({
                       {folderError}
                     </div>
                   ) : entries.length === 0 ? (
-                    <div style={{ padding: "32px 16px", textAlign: "center", color: "#6e7681", fontSize: 12.5 }}>
+                    <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-dim)", fontSize: 12.5 }}>
                       Folder jest pusty.
                     </div>
                   ) : (
@@ -491,16 +491,16 @@ export function OrderSharePointOcrModal({
                                 selected ? (
                                   <CheckSquare size={15} style={{ color: "#38bdf8", flexShrink: 0 }} />
                                 ) : (
-                                  <Square size={15} style={{ color: "#6e7681", flexShrink: 0 }} />
+                                  <Square size={15} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
                                 )
                               ) : (
-                                <FileText size={15} style={{ color: "#6e7681", flexShrink: 0 }} />
+                                <FileText size={15} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
                               )}
 
                               <span
                                 style={{
                                   fontSize: 13,
-                                  color: entry.isFolder || pdf ? "#e6edf3" : "#8b949e",
+                                  color: entry.isFolder || pdf ? "var(--text-primary)" : "var(--text-muted)",
                                   whiteSpace: "nowrap",
                                   overflow: "hidden",
                                   textOverflow: "ellipsis",
@@ -532,7 +532,7 @@ export function OrderSharePointOcrModal({
                             <div
                               style={{
                                 fontSize: 11.5,
-                                color: "#6e7681",
+                                color: "var(--text-dim)",
                                 fontFamily: "var(--mono)",
                                 flexShrink: 0,
                               }}
@@ -551,8 +551,8 @@ export function OrderSharePointOcrModal({
                   <div
                     style={{
                       padding: "10px 18px",
-                      borderTop: "1px solid rgba(255, 255, 255, 0.06)",
-                      background: "rgba(255, 255, 255, 0.02)",
+                      borderTop: "1px solid var(--overlay-border)",
+                      background: "var(--overlay-subtle)",
                       display: "flex",
                       flexWrap: "wrap",
                       gap: 6,
@@ -604,8 +604,8 @@ export function OrderSharePointOcrModal({
                 style={{
                   padding: "10px 12px",
                   borderRadius: 8,
-                  border: "1px solid rgba(255, 255, 255, 0.07)",
-                  background: "rgba(255, 255, 255, 0.02)",
+                  border: "1px solid var(--overlay-border)",
+                  background: "var(--overlay-subtle)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -613,11 +613,11 @@ export function OrderSharePointOcrModal({
                 }}
               >
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: "#f0f6fc" }}>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
                     {st.file.name}
                   </div>
                   {st.state === "done" && (
-                    <div style={{ fontSize: 11.5, color: "#8b949e", marginTop: 2 }}>
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>
                       {st.supplierName} · {st.orderNumber} · {st.positionsCount} poz. ·{" "}
                       <span style={{ color: "#6ee7b7", fontFamily: "var(--mono)" }}>
                         {formatPln(st.priceTotal ?? 0)}
@@ -632,7 +632,7 @@ export function OrderSharePointOcrModal({
                 </div>
 
                 <div style={{ flexShrink: 0, fontSize: 11.5 }}>
-                  {st.state === "pending" && <span style={{ color: "#6e7681" }}>Oczekuje</span>}
+                  {st.state === "pending" && <span style={{ color: "var(--text-dim)" }}>Oczekuje</span>}
                   {st.state === "running" && (
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#38bdf8" }}>
                       <Loader2 size={13} className="animate-spin" />
@@ -656,7 +656,7 @@ export function OrderSharePointOcrModal({
         <div
           style={{
             padding: "12px 18px",
-            borderTop: "1px solid rgba(255, 255, 255, 0.07)",
+            borderTop: "1px solid var(--overlay-border)",
             display: "flex",
             alignItems: "center",
             justifyContent: "flex-end",
@@ -673,7 +673,7 @@ export function OrderSharePointOcrModal({
                   borderRadius: 6,
                   border: "1px solid rgba(255, 255, 255, 0.1)",
                   background: "transparent",
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 12.5,
                   cursor: "pointer",
                 }}
@@ -688,8 +688,8 @@ export function OrderSharePointOcrModal({
                   padding: "6px 14px",
                   borderRadius: 6,
                   border: "none",
-                  background: selectedFiles.length > 0 ? "#f0f6fc" : "rgba(255, 255, 255, 0.08)",
-                  color: selectedFiles.length > 0 ? "#0d1117" : "#6e7681",
+                  background: selectedFiles.length > 0 ? "var(--text-primary)" : "var(--overlay-hover)",
+                  color: selectedFiles.length > 0 ? "var(--bg-base)" : "var(--text-dim)",
                   fontSize: 12.5,
                   fontWeight: 600,
                   cursor: selectedFiles.length > 0 ? "pointer" : "not-allowed",
@@ -707,8 +707,8 @@ export function OrderSharePointOcrModal({
                 padding: "6px 14px",
                 borderRadius: 6,
                 border: "none",
-                background: processing ? "rgba(255, 255, 255, 0.08)" : "#f0f6fc",
-                color: processing ? "#6e7681" : "#0d1117",
+                background: processing ? "var(--overlay-hover)" : "var(--text-primary)",
+                color: processing ? "var(--text-dim)" : "var(--bg-base)",
                 fontSize: 12.5,
                 fontWeight: 600,
                 cursor: processing ? "not-allowed" : "pointer",

@@ -41,7 +41,7 @@
   height: 28px;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.6);
-  color: #c9d1d9;
+  color: var(--text-secondary);
   cursor: grab;
   opacity: 0;
   transition: opacity 0.15s ease;
@@ -62,7 +62,7 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
   display: block;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--overlay-subtle);
 }
 
 .gallery-card-placeholder {
@@ -102,7 +102,7 @@
   border-radius: 6px;
   border: none;
   background: transparent;
-  color: #8b949e;
+  color: var(--text-muted);
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
   padding: 0;
@@ -110,7 +110,7 @@
 
 .gallery-card-delete:hover {
   background: rgba(248, 81, 73, 0.15);
-  color: #f85149;
+  color: var(--tone-danger);
 }
 
 /* ---- Empty state ---- */

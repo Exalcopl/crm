@@ -15,7 +15,7 @@ const COLOR_PALETTE = [
   "#ffa657",
   "#d2a8ff",
   "#56d4c1",
-  "#c9d1d9",
+  "var(--text-secondary)",
   "#f78166",
   "#e3b341",
   "#db61a2",
@@ -529,7 +529,7 @@ export default function ProjectTypesPage() {
                           background: t.isActive
                             ? "rgba(63,185,80,0.15)"
                             : "rgba(139,148,158,0.1)",
-                          color: t.isActive ? "#56d364" : "#8b949e",
+                          color: t.isActive ? "#56d364" : "var(--text-muted)",
                           cursor: "pointer",
                           fontWeight: 500,
                         }}

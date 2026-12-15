@@ -29,29 +29,29 @@ function ApiKeyModal({ apiKey, onClose }: { apiKey: string; onClose: () => void 
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ background: "#161b22", border: "1px solid #f85149", borderRadius: 10, width: 520, padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc" }}>🔑 Twój klucz API</div>
+      <div style={{ background: "var(--bg-surface)", border: "1px solid #f85149", borderRadius: 10, width: 520, padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>🔑 Twój klucz API</div>
 
         <div style={{ background: "rgba(248, 81, 73, 0.08)", border: "1px solid #f85149", borderRadius: 6, padding: "10px 14px", fontSize: 12, color: "#f85149" }}>
           ⚠️ <strong>Skopiuj klucz teraz.</strong> Ze względów bezpieczeństwa nie będzie on widoczny po zamknięciu tego okna.
         </div>
 
-        <div style={{ background: "#0d1117", borderRadius: 6, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ background: "var(--bg-base)", borderRadius: 6, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
           <code style={{ flex: 1, fontSize: 13, color: "#3fb950", wordBreak: "break-all" as const, fontFamily: "monospace" }}>
             {apiKey}
           </code>
           <button
             type="button"
             onClick={copyKey}
-            style={{ background: copied ? "#3fb950" : "#21262d", border: "1px solid #30363d", color: copied ? "#0d1117" : "#f0f6fc", borderRadius: 5, padding: "6px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600, flexShrink: 0, transition: "all 0.2s" }}
+            style={{ background: copied ? "#3fb950" : "var(--bg-elevated)", border: "1px solid var(--border-subtle)", color: copied ? "var(--bg-base)" : "var(--text-primary)", borderRadius: 5, padding: "6px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600, flexShrink: 0, transition: "all 0.2s" }}
           >
             {copied ? "✓ Skopiowano" : "Kopiuj"}
           </button>
         </div>
 
-        <div style={{ fontSize: 12, color: "#8b949e" }}>
-          <strong style={{ color: "#f0f6fc" }}>Użycie:</strong>
-          <pre style={{ background: "#0d1117", borderRadius: 6, padding: "10px 12px", marginTop: 8, fontSize: 11, color: "#f0f6fc", overflow: "auto" }}>
+        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+          <strong style={{ color: "var(--text-primary)" }}>Użycie:</strong>
+          <pre style={{ background: "var(--bg-base)", borderRadius: 6, padding: "10px 12px", marginTop: 8, fontSize: 11, color: "var(--text-primary)", overflow: "auto" }}>
 {`curl -X POST https://[convex-url]/api/partner/orders \\
   -H "X-Api-Key: ${apiKey}" \\
   -H "Content-Type: application/json" \\
@@ -126,18 +126,18 @@ function PartnerForm({
   }
 
   const inputStyle: React.CSSProperties = {
-    background: "#0d1117", border: "1px solid #30363d", color: "#f0f6fc",
+    background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)",
     borderRadius: 6, padding: "7px 10px", fontSize: 13, width: "100%", fontFamily: "inherit",
   };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+      <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
         Nazwa Partnera *
         <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={inputStyle} disabled={busy} placeholder="np. Firma ABC Sp. z o.o." />
       </label>
 
-      <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+      <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
         Powiązany Klient CRM *
         <select value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value as any })} style={inputStyle} disabled={busy}>
           <option value="">— Wybierz klienta —</option>
@@ -146,7 +146,7 @@ function PartnerForm({
           ))}
         </select>
         {selectedClient && (
-          <span style={{ fontSize: 11, color: "#8b949e", marginTop: 2 }}>
+          <span style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
             {selectedClient.email && `✉ ${selectedClient.email}`}
             {selectedClient.phoneRaw && ` · 📞 ${selectedClient.phoneRaw}`}
           </span>
@@ -154,7 +154,7 @@ function PartnerForm({
       </label>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 120px", gap: 12 }}>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Typ projektu *
           <select
             value={form.projectType}
@@ -173,7 +173,7 @@ function PartnerForm({
             </span>
           )}
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Marża (%) *
           <input
             type="number"
@@ -189,7 +189,7 @@ function PartnerForm({
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Adres URL Webhooka (opcjonalnie)
           <input
             type="text"
@@ -200,7 +200,7 @@ function PartnerForm({
             placeholder="https://api.partner.com/webhook"
           />
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Klucz HMAC Webhooka (opcjonalnie)
           <input
             type="text"
@@ -350,57 +350,57 @@ export default function PartnerzyPage() {
       <main className="fluent-content" style={{ padding: "20px 24px" }}>
         {/* Nagłówek */}
         <div style={{ marginBottom: 20 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#f0f6fc", margin: 0 }}>Partnerzy API</h1>
-          <p style={{ fontSize: 13, color: "#8b949e", margin: "4px 0 0" }}>
+          <h1 style={{ fontSize: 20, fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>Partnerzy API</h1>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "4px 0 0" }}>
             Zewnętrzni partnerzy tworzący zlecenia przez API. {partners.length} partnerów.
           </p>
         </div>
 
         {/* Endpoint info */}
-        <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: "14px 18px", marginBottom: 20, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#f0f6fc", marginBottom: 4 }}>Adresy URL Partner API</div>
+        <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: "14px 18px", marginBottom: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>Adresy URL Partner API</div>
           
           <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 11, color: "#8b949e", marginBottom: 3 }}>Tworzenie zlecenia (POST)</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 3 }}>Tworzenie zlecenia (POST)</div>
               <code style={{ fontSize: 12, color: "#58a6ff", fontFamily: "monospace" }}>
                 {convexSiteUrl}/api/partner/orders
               </code>
             </div>
-            <div style={{ fontSize: 11, color: "#8b949e", textAlign: "right" }}>
-              Nagłówek: <code style={{ color: "#f0f6fc" }}>X-Api-Key</code>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "right" }}>
+              Nagłówek: <code style={{ color: "var(--text-primary)" }}>X-Api-Key</code>
             </div>
           </div>
 
-          <div style={{ borderTop: "1px solid #21262d", paddingTop: 8, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
+          <div style={{ borderTop: "1px solid var(--bg-elevated)", paddingTop: 8, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 11, color: "#8b949e", marginBottom: 3 }}>Przesyłanie plików (POST)</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 3 }}>Przesyłanie plików (POST)</div>
               <code style={{ fontSize: 12, color: "#58a6ff", fontFamily: "monospace" }}>
                 {convexSiteUrl}/api/partner/orders/upload-file
               </code>
             </div>
-            <div style={{ fontSize: 11, color: "#8b949e", textAlign: "right" }}>
-              Nagłówek: <code style={{ color: "#f0f6fc" }}>X-Api-Key</code>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "right" }}>
+              Nagłówek: <code style={{ color: "var(--text-primary)" }}>X-Api-Key</code>
             </div>
           </div>
 
-          <div style={{ borderTop: "1px solid #21262d", paddingTop: 8, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
+          <div style={{ borderTop: "1px solid var(--bg-elevated)", paddingTop: 8, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 11, color: "#8b949e", marginBottom: 3 }}>Dodawanie notatek (POST)</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 3 }}>Dodawanie notatek (POST)</div>
               <code style={{ fontSize: 12, color: "#58a6ff", fontFamily: "monospace" }}>
                 {convexSiteUrl}/api/partner/orders/add-note
               </code>
             </div>
-            <div style={{ fontSize: 11, color: "#8b949e", textAlign: "right" }}>
-              Nagłówek: <code style={{ color: "#f0f6fc" }}>X-Api-Key</code>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", textAlign: "right" }}>
+              Nagłówek: <code style={{ color: "var(--text-primary)" }}>X-Api-Key</code>
             </div>
           </div>
         </div>
 
         {/* Formularz */}
         {(showForm || editId) && (
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 18, marginBottom: 20 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: "#f0f6fc", marginBottom: 14 }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 18, marginBottom: 20 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginBottom: 14 }}>
               {editId ? "Edytuj Partnera" : "Nowy Partner"}
             </div>
             <PartnerForm
@@ -422,10 +422,10 @@ export default function PartnerzyPage() {
 
         {/* Brak partnerów */}
         {partners.length === 0 && !showForm && (
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 40, textAlign: "center" }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 40, textAlign: "center" }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>🤝</div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#f0f6fc", marginBottom: 6 }}>Brak Partnerów</div>
-            <div style={{ fontSize: 13, color: "#8b949e", marginBottom: 16 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>Brak Partnerów</div>
+            <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 16 }}>
               Dodaj pierwszego Partnera, aby wygenerować klucz API i umożliwić tworzenie zleceń z zewnątrz.
             </div>
             <button type="button" className="fluent-btn fluent-btn-primary" onClick={() => setShowForm(true)}>
@@ -441,8 +441,8 @@ export default function PartnerzyPage() {
               <div
                 key={partner._id}
                 style={{
-                  background: "#161b22",
-                  border: `1px solid ${partner.isActive ? "#30363d" : "#21262d"}`,
+                  background: "var(--bg-surface)",
+                  border: `1px solid ${partner.isActive ? "var(--border-subtle)" : "var(--bg-elevated)"}`,
                   borderRadius: 8,
                   padding: "14px 18px",
                   display: "flex",
@@ -454,30 +454,30 @@ export default function PartnerzyPage() {
                 {/* Status dot */}
                 <div style={{
                   width: 10, height: 10, borderRadius: "50%", flexShrink: 0,
-                  background: partner.isActive ? "#3fb950" : "#6e7681",
+                  background: partner.isActive ? "#3fb950" : "var(--text-dim)",
                   boxShadow: partner.isActive ? "0 0 6px #3fb950" : "none",
                 }} />
 
                 {/* Dane partnera */}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" as const }}>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: "#f0f6fc" }}>{partner.name}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>{partner.name}</span>
                     {!partner.isActive && (
-                      <span style={{ fontSize: 10, color: "#6e7681", border: "1px solid #30363d", borderRadius: 3, padding: "1px 5px" }}>NIEAKTYWNY</span>
+                      <span style={{ fontSize: 10, color: "var(--text-dim)", border: "1px solid var(--border-subtle)", borderRadius: 3, padding: "1px 5px" }}>NIEAKTYWNY</span>
                     )}
                   </div>
                   <div style={{ display: "flex", gap: 16, marginTop: 4, flexWrap: "wrap" as const }}>
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>
-                      👤 <strong style={{ color: "#f0f6fc" }}>{partner.clientName}</strong>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                      👤 <strong style={{ color: "var(--text-primary)" }}>{partner.clientName}</strong>
                     </span>
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       📁 {partner.projectType.join(", ")}
                     </span>
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                       📈 Marża: {partner.margin}%
                     </span>
                     {partner.ordersCount !== undefined && partner.ordersCount > 0 && (
-                      <span style={{ fontSize: 12, color: "#8b949e" }}>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                         📋 {partner.ordersCount} zleceń
                       </span>
                     )}
@@ -487,16 +487,16 @@ export default function PartnerzyPage() {
                       </span>
                     )}
                     {partner.lastUsedAt && (
-                      <span style={{ fontSize: 12, color: "#8b949e" }}>
+                      <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
                         Ostatnie użycie: {formatDate(partner.lastUsedAt)}
                       </span>
                     )}
                   </div>
                   <div style={{ marginTop: 5 }}>
-                    <code style={{ fontSize: 11, color: "#58a6ff", fontFamily: "monospace", background: "#0d1117", padding: "2px 6px", borderRadius: 3 }}>
+                    <code style={{ fontSize: 11, color: "#58a6ff", fontFamily: "monospace", background: "var(--bg-base)", padding: "2px 6px", borderRadius: 3 }}>
                       {partner.apiKeyPrefix}…
                     </code>
-                    <span style={{ fontSize: 11, color: "#6e7681", marginLeft: 6 }}>
+                    <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 6 }}>
                       od {formatDate(partner.createdAt)}
                     </span>
                   </div>
@@ -508,9 +508,9 @@ export default function PartnerzyPage() {
                     type="button"
                     title="Edytuj"
                     onClick={() => { setEditId(partner._id); setShowForm(false); }}
-                    style={{ background: "transparent", border: "1px solid #30363d", color: "#8b949e", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
+                    style={{ background: "transparent", border: "1px solid var(--border-subtle)", color: "var(--text-muted)", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#58a6ff"; e.currentTarget.style.color = "#58a6ff"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#30363d"; e.currentTarget.style.color = "#8b949e"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-subtle)"; e.currentTarget.style.color = "var(--text-muted)"; }}
                   >
                     Edytuj
                   </button>
@@ -518,27 +518,27 @@ export default function PartnerzyPage() {
                     type="button"
                     title="Regeneruj klucz API"
                     onClick={() => handleRegenerate(partner._id)}
-                    style={{ background: "transparent", border: "1px solid #30363d", color: "#8b949e", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
+                    style={{ background: "transparent", border: "1px solid var(--border-subtle)", color: "var(--text-muted)", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#d29922"; e.currentTarget.style.color = "#d29922"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#30363d"; e.currentTarget.style.color = "#8b949e"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-subtle)"; e.currentTarget.style.color = "var(--text-muted)"; }}
                   >
                     🔄 Regeneruj klucz
                   </button>
                   <button
                     type="button"
                     onClick={() => handleToggleActive(partner._id, partner.isActive)}
-                    style={{ background: "transparent", border: "1px solid #30363d", color: "#8b949e", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
+                    style={{ background: "transparent", border: "1px solid var(--border-subtle)", color: "var(--text-muted)", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = partner.isActive ? "#f85149" : "#3fb950"; e.currentTarget.style.color = partner.isActive ? "#f85149" : "#3fb950"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#30363d"; e.currentTarget.style.color = "#8b949e"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-subtle)"; e.currentTarget.style.color = "var(--text-muted)"; }}
                   >
                     {partner.isActive ? "Dezaktywuj" : "Aktywuj"}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(partner._id)}
-                    style={{ background: "transparent", border: "1px solid #30363d", color: "#8b949e", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
+                    style={{ background: "transparent", border: "1px solid var(--border-subtle)", color: "var(--text-muted)", borderRadius: 5, padding: "4px 10px", cursor: "pointer", fontSize: 12 }}
                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#f85149"; e.currentTarget.style.color = "#f85149"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#30363d"; e.currentTarget.style.color = "#8b949e"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-subtle)"; e.currentTarget.style.color = "var(--text-muted)"; }}
                   >
                     Usuń
                   </button>

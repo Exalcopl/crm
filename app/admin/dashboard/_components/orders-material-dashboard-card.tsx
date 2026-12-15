@@ -118,18 +118,18 @@ function getPickupDateTone(
   if (!isoDate) {
     return {
       shortRelative: null,
-      color: "#6e7681",
+      color: "var(--text-dim)",
       bg: "transparent",
-      border: "rgba(255, 255, 255, 0.08)",
+      border: "var(--overlay-border)",
     };
   }
 
   if (isDone) {
     return {
       shortRelative: null,
-      color: "#8b949e",
+      color: "var(--text-muted)",
       bg: "rgba(255, 255, 255, 0.03)",
-      border: "rgba(255, 255, 255, 0.08)",
+      border: "var(--overlay-border)",
     };
   }
 
@@ -137,7 +137,7 @@ function getPickupDateTone(
   if (days === null) {
     return {
       shortRelative: null,
-      color: "#c9d1d9",
+      color: "var(--text-secondary)",
       bg: "rgba(255, 255, 255, 0.04)",
       border: "rgba(255, 255, 255, 0.1)",
     };
@@ -178,7 +178,7 @@ function getPickupDateTone(
   }
   return {
     shortRelative: `za ${days} dni`,
-    color: "#c9d1d9",
+    color: "var(--text-secondary)",
     bg: "rgba(255, 255, 255, 0.04)",
     border: "rgba(255, 255, 255, 0.1)",
   };
@@ -212,9 +212,9 @@ function getProductionBadgeMeta(
   title: string;
 } | null {
   const daysUntilTarget = earliestTargetDate ? getDaysUntilDate(earliestTargetDate) : null;
-  let color = "#8b949e";
+  let color = "var(--text-muted)";
   let bg = "rgba(255, 255, 255, 0.04)";
-  let border = "rgba(255, 255, 255, 0.08)";
+  let border = "var(--overlay-border)";
 
   const extraStagesCount =
     linkedStages && stage
@@ -316,16 +316,16 @@ function ProductionTimingBadge({
     ? {
         label: "Odbiór",
         Icon: Truck,
-        color: meta.isDone ? "#8b949e" : "#38bdf8",
+        color: meta.isDone ? "var(--text-muted)" : "#38bdf8",
         bg: meta.isDone ? "rgba(255, 255, 255, 0.04)" : "rgba(14, 165, 233, 0.15)",
-        border: meta.isDone ? "rgba(255, 255, 255, 0.09)" : "rgba(56, 189, 248, 0.35)",
+        border: meta.isDone ? "var(--overlay-border)" : "rgba(56, 189, 248, 0.35)",
       }
     : {
         label: "Produkcja",
         Icon: Factory,
-        color: meta.isDone ? "#8b949e" : "#fb923c",
+        color: meta.isDone ? "var(--text-muted)" : "#fb923c",
         bg: meta.isDone ? "rgba(255, 255, 255, 0.04)" : "rgba(249, 115, 22, 0.15)",
-        border: meta.isDone ? "rgba(255, 255, 255, 0.09)" : "rgba(251, 146, 60, 0.35)",
+        border: meta.isDone ? "var(--overlay-border)" : "rgba(251, 146, 60, 0.35)",
       };
   const PhaseIcon = phaseMeta.Icon;
 
@@ -340,9 +340,9 @@ function ProductionTimingBadge({
         borderRadius: 6,
         fontSize: 11,
         fontWeight: 600,
-        color: meta.hasDate ? "#c9d1d9" : meta.color,
-        background: meta.hasDate ? "rgba(255, 255, 255, 0.03)" : meta.bg,
-        border: meta.hasDate ? "1px solid rgba(255, 255, 255, 0.09)" : `1px solid ${meta.border}`,
+        color: meta.hasDate ? "var(--text-secondary)" : meta.color,
+        background: meta.hasDate ? "var(--overlay-subtle)" : meta.bg,
+        border: meta.hasDate ? "1px solid var(--overlay-border)" : `1px solid ${meta.border}`,
         whiteSpace: "nowrap",
       }}
     >
@@ -352,7 +352,7 @@ function ProductionTimingBadge({
             display: "inline-flex",
             alignItems: "center",
             gap: 5,
-            color: meta.isDone ? "#8b949e" : "#e6edf3",
+            color: meta.isDone ? "var(--text-muted)" : "var(--text-primary)",
             paddingRight: 2,
           }}
         >
@@ -595,8 +595,8 @@ export function OrdersMaterialDashboardCard() {
     <section
       style={{
         width: "100%",
-        background: "#11161d",
-        border: "1px solid rgba(255, 255, 255, 0.07)",
+        background: "var(--bg-surface)",
+        border: "1px solid var(--overlay-border)",
         borderRadius: 10,
         overflow: "hidden",
       }}
@@ -605,7 +605,7 @@ export function OrdersMaterialDashboardCard() {
       <div
         style={{
           padding: "12px 16px",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+          borderBottom: "1px solid var(--overlay-border)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -627,13 +627,13 @@ export function OrdersMaterialDashboardCard() {
               style={{
                 fontSize: 13.5,
                 fontWeight: 600,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 letterSpacing: "-0.01em",
               }}
             >
               Zamówienia ze zleceń
             </span>
-            <span style={{ fontSize: 12, color: "#6e7681" }}>{visibleOrdersCount}</span>
+            <span style={{ fontSize: 12, color: "var(--text-dim)" }}>{visibleOrdersCount}</span>
           </div>
 
           {/* Segmented Pickup Status Filter */}
@@ -644,7 +644,7 @@ export function OrdersMaterialDashboardCard() {
               gap: 2,
               padding: 2,
               borderRadius: 7,
-              background: "rgba(255, 255, 255, 0.03)",
+              background: "var(--overlay-subtle)",
             }}
           >
             {(
@@ -667,8 +667,8 @@ export function OrdersMaterialDashboardCard() {
                     fontSize: 11.5,
                     fontWeight: active ? 600 : 500,
                     cursor: "pointer",
-                    background: active ? "rgba(255, 255, 255, 0.09)" : "transparent",
-                    color: active ? "#f0f6fc" : "#8b949e",
+                    background: active ? "var(--overlay-hover)" : "transparent",
+                    color: active ? "var(--text-primary)" : "var(--text-muted)",
                     transition: "background 0.12s, color 0.12s",
                   }}
                 >
@@ -693,9 +693,9 @@ export function OrdersMaterialDashboardCard() {
               gap: 5,
               padding: "3px 8px",
               borderRadius: 6,
-              border: "1px solid rgba(255, 255, 255, 0.07)",
-              background: "rgba(255, 255, 255, 0.02)",
-              color: "#8b949e",
+              border: "1px solid var(--overlay-border)",
+              background: "var(--overlay-subtle)",
+              color: "var(--text-muted)",
               fontSize: 11,
               fontWeight: 500,
               cursor: "pointer",
@@ -722,7 +722,7 @@ export function OrdersMaterialDashboardCard() {
           style={{
             padding: "28px 16px",
             textAlign: "center",
-            color: "#6e7681",
+            color: "var(--text-dim)",
             fontSize: 12.5,
           }}
         >
@@ -733,7 +733,7 @@ export function OrdersMaterialDashboardCard() {
           style={{
             padding: "28px 16px",
             textAlign: "center",
-            color: "#6e7681",
+            color: "var(--text-dim)",
             fontSize: 12.5,
           }}
         >
@@ -891,7 +891,7 @@ export function OrdersMaterialDashboardCard() {
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
-                        color: "#6e7681",
+                        color: "var(--text-dim)",
                         flexShrink: 0,
                       }}
                     >
@@ -904,7 +904,7 @@ export function OrdersMaterialDashboardCard() {
                         fontFamily: "var(--mono)",
                         fontSize: 12,
                         fontWeight: 600,
-                        color: "#8b949e",
+                        color: "var(--text-muted)",
                         textDecoration: "none",
                         flexShrink: 0,
                       }}
@@ -918,7 +918,7 @@ export function OrdersMaterialDashboardCard() {
                       style={{
                         fontSize: 12.5,
                         fontWeight: 600,
-                        color: allGroupPicked ? "#8b949e" : "#e6edf3",
+                        color: allGroupPicked ? "var(--text-muted)" : "var(--text-primary)",
                         textDecoration: "none",
                         whiteSpace: "nowrap",
                         overflow: "hidden",
@@ -933,9 +933,9 @@ export function OrdersMaterialDashboardCard() {
                           padding: "1px 6px",
                           borderRadius: 4,
                           fontSize: 10.5,
-                          color: "#8b949e",
-                          background: "rgba(255, 255, 255, 0.04)",
-                          border: "1px solid rgba(255, 255, 255, 0.07)",
+                          color: "var(--text-muted)",
+                          background: "var(--overlay-subtle)",
+                          border: "1px solid var(--overlay-border)",
                           whiteSpace: "nowrap",
                           flexShrink: 0,
                         }}
@@ -1003,7 +1003,7 @@ export function OrdersMaterialDashboardCard() {
                           width: 56,
                           height: 5,
                           borderRadius: 999,
-                          background: "rgba(255, 255, 255, 0.08)",
+                          background: "var(--overlay-hover)",
                           overflow: "hidden",
                         }}
                       >
@@ -1022,7 +1022,7 @@ export function OrdersMaterialDashboardCard() {
                           fontFamily: "var(--mono)",
                           fontSize: 11,
                           fontWeight: 600,
-                          color: allGroupPicked ? "#34d399" : "#8b949e",
+                          color: allGroupPicked ? "#34d399" : "var(--text-muted)",
                           minWidth: 28,
                           textAlign: "right",
                         }}
@@ -1071,7 +1071,7 @@ export function OrdersMaterialDashboardCard() {
                             setHoveredRowId((prev) => (prev === mo._id ? null : prev))
                           }
                           style={{
-                            borderTop: "1px solid rgba(255, 255, 255, 0.04)",
+                            borderTop: "1px solid var(--overlay-border)",
                             background: isHovered
                               ? "rgba(255, 255, 255, 0.02)"
                               : "transparent",
@@ -1132,7 +1132,7 @@ export function OrdersMaterialDashboardCard() {
                                       gap: 4,
                                       fontSize: 12.5,
                                       fontWeight: 600,
-                                      color: isDone ? "#8b949e" : "#f0f6fc",
+                                      color: isDone ? "var(--text-muted)" : "var(--text-primary)",
                                       textDecoration: isDone ? "line-through" : "none",
                                     }}
                                     title="Przejdź do zamówienia w zleceniu"
@@ -1149,7 +1149,7 @@ export function OrdersMaterialDashboardCard() {
                                       style={{
                                         fontFamily: "var(--mono)",
                                         fontSize: 11,
-                                        color: "#8b949e",
+                                        color: "var(--text-muted)",
                                       }}
                                     >
                                       {mo.thicknessLabel}
@@ -1163,7 +1163,7 @@ export function OrdersMaterialDashboardCard() {
                                     gap: 6,
                                     flexWrap: "wrap",
                                     fontSize: 11.5,
-                                    color: "#8b949e",
+                                    color: "var(--text-muted)",
                                   }}
                                 >
                                   <span>{mo.supplierName}</span>
@@ -1172,7 +1172,7 @@ export function OrdersMaterialDashboardCard() {
                                     style={{
                                       fontFamily: "var(--mono)",
                                       fontSize: 11,
-                                      color: "#6e7681",
+                                      color: "var(--text-dim)",
                                     }}
                                   >
                                     {mo.orderNumber}
@@ -1226,7 +1226,7 @@ export function OrdersMaterialDashboardCard() {
                                   background: isEditingDate
                                     ? "rgba(255, 255, 255, 0.07)"
                                     : dateTone.bg,
-                                  color: mo.expectedPickupDate ? dateTone.color : "#6e7681",
+                                  color: mo.expectedPickupDate ? dateTone.color : "var(--text-dim)",
                                   fontSize: 11.5,
                                   fontWeight: mo.expectedPickupDate ? 600 : 500,
                                   cursor: isBusy ? "not-allowed" : "pointer",
@@ -1310,9 +1310,9 @@ export function OrdersMaterialDashboardCard() {
                                     width: 26,
                                     height: 26,
                                     borderRadius: 6,
-                                    border: "1px solid rgba(255, 255, 255, 0.06)",
+                                    border: "1px solid var(--overlay-border)",
                                     background: "transparent",
-                                    color: "#6e7681",
+                                    color: "var(--text-dim)",
                                     cursor: isBusy ? "not-allowed" : "pointer",
                                   }}
                                 >
@@ -1352,7 +1352,7 @@ export function OrdersMaterialDashboardCard() {
                           {mo.items && mo.items.length > 0 && (
                             <div
                               style={{
-                                borderTop: "1px solid rgba(255, 255, 255, 0.04)",
+                                borderTop: "1px solid var(--overlay-border)",
                                 background: "rgba(0, 0, 0, 0.14)",
                                 padding: "4px 16px 6px 38px",
                                 display: "flex",
@@ -1413,7 +1413,7 @@ export function OrdersMaterialDashboardCard() {
                                         style={{
                                           fontFamily: "var(--mono)",
                                           fontSize: 10.5,
-                                          color: "#6e7681",
+                                          color: "var(--text-dim)",
                                           minWidth: 34,
                                           flexShrink: 0,
                                         }}
@@ -1423,7 +1423,7 @@ export function OrdersMaterialDashboardCard() {
                                       <span
                                         style={{
                                           fontSize: 11.5,
-                                          color: isItemDone ? "#8b949e" : "#e6edf3",
+                                          color: isItemDone ? "var(--text-muted)" : "var(--text-primary)",
                                           textDecoration: isItemDone
                                             ? "line-through"
                                             : "none",
@@ -1436,7 +1436,7 @@ export function OrdersMaterialDashboardCard() {
                                           style={{
                                             fontFamily: "var(--mono)",
                                             fontSize: 11,
-                                            color: "#8b949e",
+                                            color: "var(--text-muted)",
                                           }}
                                         >
                                           {secondaryDims}
@@ -1448,7 +1448,7 @@ export function OrdersMaterialDashboardCard() {
                                             style={{
                                               fontFamily: "var(--mono)",
                                               fontSize: 10.5,
-                                              color: "#6e7681",
+                                              color: "var(--text-dim)",
                                             }}
                                           >
                                             {it.glassPosition}
@@ -1469,7 +1469,7 @@ export function OrdersMaterialDashboardCard() {
                                         style={{
                                           fontFamily: "var(--mono)",
                                           fontSize: 11,
-                                          color: "#8b949e",
+                                          color: "var(--text-muted)",
                                           minWidth: 46,
                                           textAlign: "right",
                                         }}
@@ -1489,9 +1489,9 @@ export function OrdersMaterialDashboardCard() {
                                             padding: "2px 8px",
                                             borderRadius: 6,
                                             fontSize: 10.5,
-                                            color: "#6e7681",
+                                            color: "var(--text-dim)",
                                             background: "rgba(255, 255, 255, 0.025)",
-                                            border: "1px solid rgba(255, 255, 255, 0.07)",
+                                            border: "1px solid var(--overlay-border)",
                                             whiteSpace: "nowrap",
                                           }}
                                         >
@@ -1534,7 +1534,7 @@ export function OrdersMaterialDashboardCard() {
                                             ? "#34d399"
                                             : it.pickupStatus === "czesciowo"
                                               ? "#fbbf24"
-                                              : "#c9d1d9",
+                                              : "var(--text-secondary)",
                                           fontSize: 10.5,
                                           fontWeight: 600,
                                           cursor:
@@ -1582,7 +1582,7 @@ export function OrdersMaterialDashboardCard() {
                                   alignItems: "center",
                                   gap: 6,
                                   fontSize: 11.5,
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                 }}
                               >
                                 <span>Przewidywany odbiór:</span>
@@ -1596,9 +1596,9 @@ export function OrdersMaterialDashboardCard() {
                                   }}
                                   onChange={(e) => setDraftDate(e.target.value)}
                                   style={{
-                                    background: "#0d1117",
-                                    border: "1px solid rgba(255, 255, 255, 0.12)",
-                                    color: "#e6edf3",
+                                    background: "var(--bg-base)",
+                                    border: "1px solid var(--overlay-border)",
+                                    color: "var(--text-primary)",
                                     borderRadius: 5,
                                     padding: "3px 8px",
                                     fontSize: 12,
@@ -1617,9 +1617,9 @@ export function OrdersMaterialDashboardCard() {
                                 style={{
                                   padding: "4px 10px",
                                   borderRadius: 5,
-                                  border: "1px solid rgba(255, 255, 255, 0.14)",
-                                  background: "#f0f6fc",
-                                  color: "#0d1117",
+                                  border: "1px solid var(--overlay-border)",
+                                  background: "var(--text-primary)",
+                                  color: "var(--bg-base)",
                                   fontSize: 11.5,
                                   fontWeight: 600,
                                   cursor: isBusy ? "not-allowed" : "pointer",
@@ -1662,7 +1662,7 @@ export function OrdersMaterialDashboardCard() {
                                   borderRadius: 5,
                                   border: "none",
                                   background: "transparent",
-                                  color: "#8b949e",
+                                  color: "var(--text-muted)",
                                   cursor: "pointer",
                                 }}
                               >

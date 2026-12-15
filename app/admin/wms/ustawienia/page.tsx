@@ -558,7 +558,7 @@ function WmsSettingsContent() {
               {/* Konfiguracja parametrów i cech systemu */}
               <div
                 style={{
-                  background: "rgba(255,255,255,0.02)",
+                  background: "var(--overlay-subtle)",
                   border: `1px solid ${C.borderFocus}`,
                   borderRadius: 8,
                   padding: 16,
@@ -621,7 +621,7 @@ function WmsSettingsContent() {
                   <div
                     style={{
                       padding: "16px",
-                      background: "rgba(255,255,255,0.02)",
+                      background: "var(--overlay-subtle)",
                       border: `1px dashed ${C.border}`,
                       borderRadius: 6,
                       textAlign: "center",
@@ -642,7 +642,7 @@ function WmsSettingsContent() {
                           display: "flex",
                           gap: 10,
                           alignItems: "center",
-                          background: "rgba(255,255,255,0.03)",
+                          background: "var(--overlay-subtle)",
                           border: `1px solid ${C.border}`,
                           padding: 10,
                           borderRadius: 6,
@@ -862,7 +862,7 @@ function WmsSettingsContent() {
                         fontWeight: 700,
                         padding: "2px 7px",
                         borderRadius: 4,
-                        background: "rgba(255,255,255,0.06)",
+                        background: "var(--overlay-subtle)",
                         border: `1px solid ${C.border}`,
                         color: C.text,
                       }}

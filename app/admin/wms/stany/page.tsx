@@ -48,7 +48,7 @@ function AvailabilityProgressBar({
       <div
         style={{
           height: 6,
-          background: "rgba(255, 255, 255, 0.08)",
+          background: "var(--overlay-hover)",
           borderRadius: 3,
           overflow: "hidden",
           display: "flex",

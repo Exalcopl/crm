@@ -80,8 +80,8 @@ export function OrderFinanceCard({
   return (
     <section
       style={{
-        background: "#11161d",
-        border: "1px solid rgba(255, 255, 255, 0.09)",
+        background: "var(--bg-surface)",
+        border: "1px solid var(--overlay-border)",
         borderRadius: 10,
         overflow: "hidden",
       }}
@@ -132,7 +132,7 @@ export function OrderFinanceCard({
                 borderRadius: 5,
                 border: "none",
                 background: "transparent",
-                color: "#6e7681",
+                color: "var(--text-dim)",
                 fontSize: 11,
                 cursor: "pointer",
               }}
@@ -175,7 +175,7 @@ export function OrderFinanceCard({
               }}
               autoFocus
             />
-            <span style={{ fontSize: 13, color: "#8b949e", fontWeight: 600 }}>zł</span>
+            <span style={{ fontSize: 13, color: "var(--text-muted)", fontWeight: 600 }}>zł</span>
           </div>
         ) : (
           <div
@@ -189,7 +189,7 @@ export function OrderFinanceCard({
               fontFamily: "var(--mono)",
               fontSize: 24,
               fontWeight: 700,
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               letterSpacing: "-0.02em",
               lineHeight: 1.15,
               cursor: "pointer",
@@ -203,7 +203,7 @@ export function OrderFinanceCard({
           style={{
             marginTop: 6,
             fontSize: 11.5,
-            color: "#6e7681",
+            color: "var(--text-dim)",
             fontFamily: "var(--mono)",
           }}
         >
@@ -214,7 +214,7 @@ export function OrderFinanceCard({
       {/* Section Underneath: Koszty z zamówień */}
       <div
         style={{
-          borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+          borderTop: "1px solid var(--overlay-border)",
           padding: "13px 16px",
           display: "flex",
           flexDirection: "column",
@@ -235,7 +235,7 @@ export function OrderFinanceCard({
               fontWeight: 600,
               textTransform: "uppercase",
               letterSpacing: "0.04em",
-              color: "#8b949e",
+              color: "var(--text-muted)",
             }}
           >
             Koszty z zamówień
@@ -262,7 +262,7 @@ export function OrderFinanceCard({
         </div>
 
         {costRows.length === 0 ? (
-          <div style={{ fontSize: 12, color: "#6e7681" }}>
+          <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
             Brak wczytanych zamówień.
           </div>
         ) : (
@@ -284,19 +284,19 @@ export function OrderFinanceCard({
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
-                    color: "#c9d1d9",
+                    color: "var(--text-secondary)",
                   }}
                   title={`${row.supplier} · ${row.material}`}
                 >
                   <span>{row.supplier}</span>
-                  <span style={{ color: "#6e7681", marginLeft: 5, fontSize: 11 }}>
+                  <span style={{ color: "var(--text-dim)", marginLeft: 5, fontSize: 11 }}>
                     · {row.material}
                   </span>
                 </div>
                 <span
                   style={{
                     fontFamily: "var(--mono)",
-                    color: "#8b949e",
+                    color: "var(--text-muted)",
                     flexShrink: 0,
                   }}
                 >
@@ -309,7 +309,7 @@ export function OrderFinanceCard({
 
         <div
           style={{
-            borderTop: "1px solid rgba(255, 255, 255, 0.05)",
+            borderTop: "1px solid var(--overlay-border)",
             paddingTop: 8,
             display: "flex",
             alignItems: "center",
@@ -317,7 +317,7 @@ export function OrderFinanceCard({
             fontSize: 12.5,
           }}
         >
-          <span style={{ color: "#8b949e", fontWeight: 500 }}>Suma kosztów</span>
+          <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>Suma kosztów</span>
           <span
             style={{
               fontFamily: "var(--mono)",
@@ -334,7 +334,7 @@ export function OrderFinanceCard({
       {valueNetto > 0 && (
         <div
           style={{
-            borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+            borderTop: "1px solid var(--overlay-border)",
             padding: "11px 16px 13px",
             background: "rgba(255, 255, 255, 0.015)",
             display: "flex",
@@ -346,7 +346,7 @@ export function OrderFinanceCard({
             style={{
               height: 4,
               borderRadius: 999,
-              background: "rgba(255, 255, 255, 0.07)",
+              background: "var(--overlay-hover)",
               overflow: "hidden",
             }}
             title={`Koszty: ${costRatioPct.toLocaleString("pl-PL")}% · Marża: ${marginPct.toLocaleString("pl-PL")}%`}
@@ -371,7 +371,7 @@ export function OrderFinanceCard({
             }}
             title="Wartość netto minus suma kosztów z zamówień"
           >
-            <span style={{ fontSize: 12, color: "#8b949e", fontWeight: 500 }}>
+            <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 500 }}>
               Marża{" "}
               <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681" }}>
                 ({marginPct.toLocaleString("pl-PL")}%)

@@ -152,7 +152,7 @@ function SupplierCombobox({
             right: 0,
             maxHeight: 240,
             overflowY: "auto",
-            background: "#161b22",
+            background: "var(--bg-surface)",
             border: `1px solid ${C.borderFocus}`,
             borderRadius: 6,
             zIndex: 1100,
@@ -195,7 +195,7 @@ function SupplierCombobox({
                     transition: "background 0.12s",
                   }}
                   onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                    if (!isSelected) e.currentTarget.style.background = "var(--overlay-subtle)";
                   }}
                   onMouseLeave={(e) => {
                     if (!isSelected) e.currentTarget.style.background = "transparent";
@@ -354,8 +354,8 @@ function OrderCombobox({
                 top: "calc(100% + 4px)",
                 left: 0,
                 right: 0,
-                background: "#161b22",
-                border: "1px solid #30363d",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
                 maxHeight: 220,
                 overflowY: "auto",
@@ -380,13 +380,13 @@ function OrderCombobox({
                     style={{
                       padding: "8px 12px",
                       cursor: "pointer",
-                      borderBottom: "1px solid #21262d",
+                      borderBottom: "1px solid var(--border-default)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
                       borderRadius: 4,
                     }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-elevated)")}
                     onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                   >
                     <span style={{ fontWeight: 700, color: "#60a5fa", fontFamily: "monospace" }}>
@@ -1298,7 +1298,7 @@ export function DocumentDetailView({
                         }}
                         style={{
                           maxWidth: 220,
-                          background: "#0d1117",
+                          background: "var(--bg-base)",
                           border: `1px solid ${C.border}`,
                           borderRadius: 5,
                           padding: "3px 6px",
@@ -1408,7 +1408,7 @@ export function DocumentDetailView({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.borderFocus}`,
               borderRadius: 10,
               width: "100%",
@@ -1481,7 +1481,7 @@ export function DocumentDetailView({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -1532,7 +1532,7 @@ export function DocumentDetailView({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -1611,7 +1611,7 @@ export function DocumentDetailView({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -1725,7 +1725,7 @@ export function DocumentDetailView({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -1971,7 +1971,7 @@ export function DocumentListPage({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",

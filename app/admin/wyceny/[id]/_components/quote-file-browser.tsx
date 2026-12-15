@@ -996,7 +996,7 @@ export function QuoteFileBrowser({
                     width: 44,
                     height: 44,
                     borderRadius: 10,
-                    background: "rgba(255,255,255,0.04)",
+                    background: "var(--overlay-subtle)",
                     border: "1px solid var(--border-subtle)",
                     display: "inline-flex",
                     alignItems: "center",

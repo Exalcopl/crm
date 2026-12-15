@@ -182,7 +182,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
               padding: "2px 8px",
               borderRadius: 999,
               background: settings.enabled ? "rgba(16, 185, 129, 0.14)" : "rgba(139, 148, 158, 0.14)",
-              color: settings.enabled ? "#34d399" : "#8b949e",
+              color: settings.enabled ? "#34d399" : "var(--text-muted)",
               border: `1px solid ${settings.enabled ? "rgba(16, 185, 129, 0.35)" : "rgba(139, 148, 158, 0.3)"}`,
             }}
           >
@@ -430,11 +430,11 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
                 border: "none",
                 background:
                   savingPassword || passwordInput.trim().length < 4
-                    ? "#21262d"
+                    ? "var(--bg-elevated)"
                     : "var(--accent-primary, #d41d3c)",
                 color:
                   savingPassword || passwordInput.trim().length < 4
-                    ? "#6e7681"
+                    ? "var(--text-dim)"
                     : "#ffffff",
                 fontSize: 12,
                 fontWeight: 600,
@@ -506,7 +506,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
                       width: 14,
                       height: 14,
                       borderRadius: 4,
-                      border: `1px solid ${checked ? opt.color : "#484f58"}`,
+                      border: `1px solid ${checked ? opt.color : "var(--text-faint)"}`,
                       background: checked ? opt.color : "transparent",
                       display: "inline-flex",
                       alignItems: "center",

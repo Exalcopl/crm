@@ -72,8 +72,8 @@ export function OrderMaterialsProgressBar({
     return (
       <section
         style={{
-          background: "#11161d",
-          border: "1px solid rgba(255, 255, 255, 0.08)",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--overlay-border)",
           borderRadius: 10,
           padding: "10px 16px",
           display: "flex",
@@ -84,19 +84,19 @@ export function OrderMaterialsProgressBar({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Package size={14} style={{ color: "#6e7681" }} />
+          <Package size={14} style={{ color: "var(--text-dim)" }} />
           <span
             style={{
               fontSize: 11,
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.05em",
-              color: "#8b949e",
+              color: "var(--text-muted)",
             }}
           >
             Zamówienia i odbiór materiałów
           </span>
-          <span style={{ fontSize: 12, color: "#6e7681" }}>
+          <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
             · Brak dodanych zamówień w tym zleceniu
           </span>
         </div>
@@ -129,7 +129,7 @@ export function OrderMaterialsProgressBar({
   return (
     <section
       style={{
-        background: "#11161d",
+        background: "var(--bg-surface)",
         border: `1px solid ${
           allDone ? "rgba(52, 211, 153, 0.22)" : "rgba(255, 255, 255, 0.08)"
         }`,
@@ -158,7 +158,7 @@ export function OrderMaterialsProgressBar({
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.05em",
-              color: "#c9d1d9",
+              color: "var(--text-secondary)",
             }}
           >
             Zamówienia i odbiór materiałów
@@ -171,7 +171,7 @@ export function OrderMaterialsProgressBar({
               fontFamily: "var(--mono)",
               fontSize: 13,
               fontWeight: 700,
-              color: allDone ? "#34d399" : stats.progressPct > 0 ? "#7dd3fc" : "#8b949e",
+              color: allDone ? "#34d399" : stats.progressPct > 0 ? "#7dd3fc" : "var(--text-muted)",
             }}
           >
             {stats.progressPct}%
@@ -203,7 +203,7 @@ export function OrderMaterialsProgressBar({
         style={{
           height: 6,
           borderRadius: 999,
-          background: "rgba(255, 255, 255, 0.07)",
+          background: "var(--overlay-hover)",
           overflow: "hidden",
         }}
         title={`Odebrano ${stats.pickedPieces} z ${stats.totalPieces} szt. (${stats.progressPct}%)`}

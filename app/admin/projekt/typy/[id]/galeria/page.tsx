@@ -467,7 +467,7 @@ export default function ProjectTypeGalleryPage({
               background: "rgba(0, 0, 0, 0.2)",
               padding: "4px 8px",
               borderRadius: 4,
-              color: "#c9d1d9",
+              color: "var(--text-secondary)",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",

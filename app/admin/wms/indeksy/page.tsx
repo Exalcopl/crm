@@ -232,7 +232,7 @@ export default function WmsIndeksyPage() {
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
-              background: "rgba(255,255,255,0.06)",
+              background: "var(--overlay-subtle)",
               border: `1px solid ${C.border}`,
               color: C.text,
               padding: "6px 12px",
@@ -548,7 +548,7 @@ export default function WmsIndeksyPage() {
                   <Td>
                     <span
                       style={{
-                        background: "rgba(255,255,255,0.06)",
+                        background: "var(--overlay-subtle)",
                         color: C.text,
                         padding: "2px 8px",
                         borderRadius: 4,
@@ -683,7 +683,7 @@ export default function WmsIndeksyPage() {
               <div
                 style={{
                   display: "inline-flex",
-                  background: "#0d1117",
+                  background: "var(--bg-base)",
                   border: `1px solid ${C.border}`,
                   borderRadius: 6,
                   padding: 2,

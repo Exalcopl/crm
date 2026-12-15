@@ -632,7 +632,7 @@ function EventDrawer({
                 onChange={(e) => setForm({ ...form, isPrivate: e.target.checked })}
                 disabled={isReadOnly}
               />
-              <span className="cal-checkbox-text" style={{ fontSize: "13px", color: "#c9d1d9" }}>
+              <span className="cal-checkbox-text" style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
                 Wydarzenie prywatne (tylko ja widzę szczegóły, inni widzą „🔒 Zajęty”)
               </span>
             </label>
@@ -797,7 +797,7 @@ function TaskDrawer({
               <button
                 type="button"
                 className="cal-select"
-                style={{ display: "flex", alignItems: "center", gap: "8px", textAlign: "left", width: "100%", background: "#0d1117", marginTop: "6px" }}
+                style={{ display: "flex", alignItems: "center", gap: "8px", textAlign: "left", width: "100%", background: "var(--bg-base)", marginTop: "6px" }}
                 onClick={() => setDropdownOpen((v) => !v)}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} style={{ opacity: 0.7 }}>
@@ -823,8 +823,8 @@ function TaskDrawer({
                     right: 0,
                     zIndex: 100,
                     padding: "4px",
-                    background: "#161b22",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: "8px",
                     boxShadow: "0 8px 24px rgba(0, 0, 0, 0.5)"
                   }}
@@ -834,7 +834,7 @@ function TaskDrawer({
                       <button
                         type="button"
                         className="quote-detail-task-assignee-option quote-detail-task-assignee-option-me"
-                        style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", padding: "6px 8px", color: "#ffffff" }}
+                        style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%", padding: "6px 8px", color: "var(--text-primary)" }}
                         onClick={() => {
                           setForm({ ...form, assigneeIds: [...form.assigneeIds, currentUserId] });
                         }}
@@ -858,7 +858,7 @@ function TaskDrawer({
                         role="option"
                         aria-selected={active}
                         className={`quote-detail-task-assignee-option${active ? " is-active" : ""}`}
-                        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "6px 8px", color: "#ffffff" }}
+                        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", padding: "6px 8px", color: "var(--text-primary)" }}
                         onClick={() => {
                           const nextIds = active
                             ? form.assigneeIds.filter((id) => id !== u._id)
@@ -878,17 +878,17 @@ function TaskDrawer({
                           </span>
                         </div>
                         {active && (
-                          <span style={{ color: "#3fb950", fontSize: "12px", marginLeft: "8px" }}>✓</span>
+                          <span style={{ color: "var(--tone-success)", fontSize: "12px", marginLeft: "8px" }}>✓</span>
                         )}
                       </button>
                     );
                   })}
                   {form.assigneeIds.length > 0 && (
-                    <div style={{ borderTop: "1px solid #21262d", marginTop: "4px", paddingTop: "4px" }}>
+                    <div style={{ borderTop: "1px solid var(--border-default)", marginTop: "4px", paddingTop: "4px" }}>
                       <button
                         type="button"
                         className="quote-detail-task-assignee-option"
-                        style={{ width: "100%", color: "#f85149", justifyContent: "center", padding: "6px" }}
+                        style={{ width: "100%", color: "var(--tone-danger)", justifyContent: "center", padding: "6px" }}
                         onClick={() => {
                           setForm({ ...form, assigneeIds: [] });
                           setDropdownOpen(false);
@@ -1385,7 +1385,7 @@ class CalErrorBoundary extends React.Component<
       return (
         <div style={{ padding: "20px", color: "#f85149", fontSize: "13px" }}>
           <strong>Błąd wyświetlania kalendarza:</strong>
-          <pre style={{ whiteSpace: "pre-wrap", marginTop: "8px", color: "#c9d1d9" }}>
+          <pre style={{ whiteSpace: "pre-wrap", marginTop: "8px", color: "var(--text-secondary)" }}>
             {this.state.error?.message || "Nieznany błąd"}
           </pre>
         </div>
@@ -2318,17 +2318,17 @@ export function CalendarPanel() {
                   selectedCategory === "all"
                     ? {
                         borderColor: "#3b82f6",
-                        color: "#ffffff",
+                        color: "var(--text-primary)",
                         background: "rgba(59, 130, 246, 0.15)",
                         boxShadow: "0 0 12px rgba(59, 130, 246, 0.2)",
                       }
                     : {
-                        borderColor: "#30363d",
+                        borderColor: "var(--border-subtle)",
                       }
                 }
                 onClick={() => setSelectedCategory("all")}
               >
-                <span className="cal-category-chip-dot" style={{ backgroundColor: "#ffffff" }} />
+                <span className="cal-category-chip-dot" style={{ backgroundColor: "var(--text-primary)" }} />
                 Wszystkie
               </button>
               {companyCategories.map((cat) => (
@@ -2340,12 +2340,12 @@ export function CalendarPanel() {
                     selectedCategory === cat.id
                       ? {
                           borderColor: cat.color,
-                          color: "#ffffff",
+                          color: "var(--text-primary)",
                           background: `${cat.color}25`,
                           boxShadow: `0 0 12px ${cat.color}20`,
                         }
                       : {
-                          borderColor: "#30363d",
+                          borderColor: "var(--border-subtle)",
                         }
                   }
                   onClick={() => setSelectedCategory(cat.id)}
@@ -3014,8 +3014,8 @@ export function CalendarPanel() {
           width: 400px;
           max-width: 100vw;
           z-index: 50;
-          background: #111419;
-          border-left: 1px solid #282e37;
+          background: var(--bg-surface);
+          border-left: 1px solid var(--bg-elevated);
           box-shadow: -10px 0 36px rgba(0, 0, 0, 0.6);
           display: flex;
           flex-direction: column;
@@ -3033,23 +3033,23 @@ export function CalendarPanel() {
           align-items: center;
           justify-content: space-between;
           padding: 16px 20px;
-          border-bottom: 1px solid #21262d;
+          border-bottom: 1px solid var(--border-default);
           flex-shrink: 0;
-          background: #13171d;
+          background: var(--bg-surface);
         }
 
         .cal-panel-title {
           font-size: 15px;
           font-weight: 600;
-          color: #f0f6fc;
+          color: var(--text-primary);
           letter-spacing: -0.01em;
         }
 
         .cal-panel-close {
-          background: #1d2229;
-          border: 1px solid #30363d;
+          background: var(--bg-elevated);
+          border: 1px solid var(--border-subtle);
           cursor: pointer;
-          color: #8b949e;
+          color: var(--text-muted);
           font-size: 14px;
           line-height: 1;
           width: 28px;
@@ -3063,7 +3063,7 @@ export function CalendarPanel() {
 
         .cal-panel-close:hover {
           color: #ffffff;
-          background: #2d3748;
+          background: var(--bg-hover);
           border-color: #444c56;
         }
 
@@ -3090,7 +3090,7 @@ export function CalendarPanel() {
         .cal-month-heading {
           font-size: 15px;
           font-weight: 600;
-          color: #f0f6fc;
+          color: var(--text-primary);
           text-align: center;
           letter-spacing: -0.01em;
         }
@@ -3120,9 +3120,9 @@ export function CalendarPanel() {
         }
 
         .cal-month-nav {
-          background: #181d24;
-          border: 1px solid #30363d;
-          color: #c9d1d9;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-subtle);
+          color: var(--text-secondary);
           cursor: pointer;
           width: 32px;
           height: 30px;
@@ -3193,7 +3193,7 @@ export function CalendarPanel() {
           border-radius: 9px;
           font-size: 13.5px;
           font-weight: 500;
-          color: #c9d1d9;
+          color: var(--text-secondary);
           cursor: pointer;
           transition: background 0.15s, color 0.15s, transform 0.1s;
           border: none;
@@ -3256,18 +3256,18 @@ export function CalendarPanel() {
         }
 
         .cal-month-cell[data-outside-month] {
-          color: #484f58;
+          color: var(--text-faint);
           font-weight: 400;
         }
 
         .cal-month-cell[data-disabled] {
-          color: #30363d;
+          color: var(--border-subtle);
           cursor: default;
         }
 
         /* ─── Day View ────────────────────────────────────────────── */
         .cal-day-view {
-          border-top: 1px solid #21262d;
+          border-top: 1px solid var(--border-default);
         }
 
         .cal-day-header {
@@ -3275,14 +3275,14 @@ export function CalendarPanel() {
           align-items: center;
           justify-content: space-between;
           padding: 14px 20px;
-          border-bottom: 1px solid #21262d;
-          background: #14181f;
+          border-bottom: 1px solid var(--border-default);
+          background: var(--bg-surface);
         }
 
         .cal-day-header-title {
           font-size: 13.5px;
           font-weight: 600;
-          color: #e6edf3;
+          color: var(--text-primary);
           letter-spacing: -0.01em;
         }
 
@@ -3313,7 +3313,7 @@ export function CalendarPanel() {
           position: absolute;
           left: 0;
           right: 0;
-          border-bottom: 1px solid #1f242c;
+          border-bottom: 1px solid var(--bg-elevated);
           cursor: pointer;
           transition: background 0.12s;
           display: flex;
@@ -3342,7 +3342,7 @@ export function CalendarPanel() {
           left: 54px;
           width: calc(100% - 58px);
           border-radius: 7px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          border: 1px solid var(--overlay-border);
           border-left: 4px solid #d41d3c;
           padding: 5px 10px 10px;
           cursor: grab;
@@ -3396,7 +3396,7 @@ export function CalendarPanel() {
 
         .cal-event-time {
           font-size: 11px;
-          color: #c9d1d9;
+          color: var(--text-secondary);
           font-weight: 600;
         }
 
@@ -3417,8 +3417,8 @@ export function CalendarPanel() {
           width: 400px;
           max-width: 100vw;
           z-index: 51;
-          background: #111419;
-          border-left: 1px solid #282e37;
+          background: var(--bg-surface);
+          border-left: 1px solid var(--bg-elevated);
           box-shadow: -10px 0 36px rgba(0, 0, 0, 0.4);
           display: flex;
           flex-direction: column;
@@ -3435,8 +3435,8 @@ export function CalendarPanel() {
 
         .cal-drawer-header {
           padding: 16px 20px 14px;
-          border-bottom: 1px solid #21262d;
-          background: #14181f;
+          border-bottom: 1px solid var(--border-default);
+          background: var(--bg-surface);
           display: flex;
           flex-direction: column;
           gap: 8px;
@@ -3451,7 +3451,7 @@ export function CalendarPanel() {
         .cal-drawer-back {
           background: none;
           border: none;
-          color: #8b949e;
+          color: var(--text-muted);
           font-size: 13px;
           font-weight: 500;
           cursor: pointer;
@@ -3478,7 +3478,7 @@ export function CalendarPanel() {
         .cal-drawer-date-pill {
           font-size: 14px;
           font-weight: 600;
-          color: #f0f6fc;
+          color: var(--text-primary);
         }
 
         .cal-drawer-body {
@@ -3491,8 +3491,8 @@ export function CalendarPanel() {
         }
 
         .cal-card {
-          background: #161b22;
-          border: 1px solid #282e37;
+          background: var(--bg-surface);
+          border: 1px solid var(--bg-elevated);
           border-radius: 10px;
           padding: 16px;
         }
@@ -3500,7 +3500,7 @@ export function CalendarPanel() {
         .cal-card-title {
           font-size: 12px;
           font-weight: 600;
-          color: #8b949e;
+          color: var(--text-muted);
           text-transform: uppercase;
           letter-spacing: 0.05em;
           margin-bottom: 12px;
@@ -3535,7 +3535,7 @@ export function CalendarPanel() {
         .cal-label {
           font-size: 12px;
           font-weight: 500;
-          color: #c9d1d9;
+          color: var(--text-secondary);
         }
 
         .cal-input,
@@ -3545,8 +3545,8 @@ export function CalendarPanel() {
           padding: 9px 12px;
           font-size: 13.5px;
           color: #ffffff;
-          background: #0d1117;
-          border: 1px solid #30363d;
+          background: var(--bg-base);
+          border: 1px solid var(--border-subtle);
           border-radius: 7px;
           outline: none;
           color-scheme: dark;
@@ -3604,8 +3604,8 @@ export function CalendarPanel() {
         /* ─── Drawer Footer ───────────────────────────────────────── */
         .cal-drawer-footer {
           padding: 14px 20px;
-          border-top: 1px solid #21262d;
-          background: #14181f;
+          border-top: 1px solid var(--border-default);
+          background: var(--bg-surface);
           display: flex;
           align-items: center;
           justify-content: space-between;
@@ -3646,8 +3646,8 @@ export function CalendarPanel() {
 
         .cal-btn--ghost {
           background: transparent;
-          color: #8b949e;
-          border: 1px solid #30363d;
+          color: var(--text-muted);
+          border: 1px solid var(--border-subtle);
         }
 
         .cal-btn--ghost:hover:not(:disabled) {
@@ -3674,8 +3674,8 @@ export function CalendarPanel() {
           width: 75vw;
           max-width: 100vw;
           z-index: 50;
-          background: #111419;
-          border-left: 1px solid #282e37;
+          background: var(--bg-surface);
+          border-left: 1px solid var(--bg-elevated);
           box-shadow: -10px 0 36px rgba(0, 0, 0, 0.6);
           display: flex;
           flex-direction: column;
@@ -3693,22 +3693,22 @@ export function CalendarPanel() {
           align-items: center;
           justify-content: space-between;
           padding: 12px 20px;
-          border-bottom: 1px solid #21262d;
-          background: #14181f;
+          border-bottom: 1px solid var(--border-default);
+          background: var(--bg-surface);
           flex-shrink: 0;
         }
 
         .cal-company-week-label {
           font-size: 15px;
           font-weight: 600;
-          color: #f0f6fc;
+          color: var(--text-primary);
           letter-spacing: -0.01em;
         }
 
         .cal-company-filters {
           padding: 12px 20px;
-          border-bottom: 1px solid #21262d;
-          background: #0d1117;
+          border-bottom: 1px solid var(--border-default);
+          background: var(--bg-base);
           display: flex;
           align-items: center;
           gap: 16px;
@@ -3730,21 +3730,21 @@ export function CalendarPanel() {
           display: inline-flex;
           align-items: center;
           gap: 8px;
-          background: #161b22;
-          border: 1px solid #30363d;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-subtle);
           border-radius: 8px;
           padding: 6px 14px;
           font-size: 13px;
           font-weight: 600;
           cursor: pointer;
-          color: #c9d1d9;
+          color: var(--text-secondary);
           transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
         .cal-category-chip:hover {
-          background: #21262d;
+          background: var(--bg-elevated);
           color: #ffffff;
-          border-color: #8b949e;
+          border-color: var(--text-muted);
         }
 
         .cal-category-chip-dot {
@@ -3756,7 +3756,7 @@ export function CalendarPanel() {
 
         .cal-company-body {
           flex: 1;
-          background: #0d1117;
+          background: var(--bg-base);
           display: flex;
           overflow: hidden;
         }
@@ -3768,7 +3768,7 @@ export function CalendarPanel() {
           flex: 1;
           overflow-y: auto;
           overflow-x: auto;
-          background: #0d1117;
+          background: var(--bg-base);
           min-width: 900px;
         }
 
@@ -3777,15 +3777,15 @@ export function CalendarPanel() {
           position: sticky;
           top: 0;
           z-index: 10;
-          background: #14181f;
-          border-bottom: 1px solid #21262d;
+          background: var(--bg-surface);
+          border-bottom: 1px solid var(--border-default);
           flex-shrink: 0;
         }
 
         .cal-weekly-hour-label-spacer {
           width: 54px;
           flex-shrink: 0;
-          border-right: 1px solid #21262d;
+          border-right: 1px solid var(--border-default);
         }
 
         .cal-weekly-day-header {
@@ -3794,8 +3794,8 @@ export function CalendarPanel() {
           flex-direction: column;
           align-items: center;
           padding: 10px 4px;
-          border-right: 1px solid #282e37;
-          background: #161b22;
+          border-right: 1px solid var(--bg-elevated);
+          background: var(--bg-surface);
           min-width: 120px;
         }
 
@@ -3841,7 +3841,7 @@ export function CalendarPanel() {
         .cal-week-day-name {
           font-size: 11px;
           font-weight: 700;
-          color: #8b949e;
+          color: var(--text-muted);
           text-transform: uppercase;
           letter-spacing: 0.08em;
           margin-bottom: 6px;
@@ -3879,7 +3879,7 @@ export function CalendarPanel() {
         .cal-week-date-month {
           font-size: 13px;
           font-weight: 500;
-          color: #8b949e;
+          color: var(--text-muted);
         }
 
         .cal-weekly-grid-content {
@@ -3891,8 +3891,8 @@ export function CalendarPanel() {
         .cal-weekly-hour-column {
           width: 54px;
           flex-shrink: 0;
-          border-right: 1px solid #21262d;
-          background: #14181f;
+          border-right: 1px solid var(--border-default);
+          background: var(--bg-surface);
           display: flex;
           flex-direction: column;
         }
@@ -3906,7 +3906,7 @@ export function CalendarPanel() {
           color: #7d8590;
           padding-top: 6px;
           user-select: none;
-          border-bottom: 1px solid #1f242c;
+          border-bottom: 1px solid var(--bg-elevated);
         }
 
         .cal-weekly-columns-container {
@@ -3918,8 +3918,8 @@ export function CalendarPanel() {
         .cal-weekly-day-column {
           flex: 1;
           position: relative;
-          border-right: 1px solid #21262d;
-          background: #111419;
+          border-right: 1px solid var(--border-default);
+          background: var(--bg-surface);
           min-width: 120px;
         }
 
@@ -3937,7 +3937,7 @@ export function CalendarPanel() {
         }
 
         .cal-weekly-day-hour-slot {
-          border-bottom: 1px solid #1f242c;
+          border-bottom: 1px solid var(--bg-elevated);
           cursor: pointer;
           transition: background 0.12s;
         }
@@ -3982,7 +3982,7 @@ export function CalendarPanel() {
 
         .cal-weekly-event-desc {
           font-size: 10.5px;
-          color: #8b949e;
+          color: var(--text-muted);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -4171,7 +4171,7 @@ export function CalendarPanel() {
         .cal-day-columns-header {
           display: flex;
           margin-bottom: 6px;
-          border-bottom: 1px solid #21262d;
+          border-bottom: 1px solid var(--border-default);
           padding-bottom: 8px;
         }
 
@@ -4190,7 +4190,7 @@ export function CalendarPanel() {
           top: 0;
           bottom: 0;
           width: 1px;
-          background: #21262d;
+          background: var(--bg-elevated);
           pointer-events: none;
         }
 
@@ -4205,13 +4205,13 @@ export function CalendarPanel() {
           flex: 1;
           height: 100%;
           min-width: 900px;
-          background: #0d1117;
+          background: var(--bg-base);
         }
 
         .cal-monthly-headers {
           display: flex;
-          background: #14181f;
-          border-bottom: 1px solid #21262d;
+          background: var(--bg-surface);
+          border-bottom: 1px solid var(--border-default);
           flex-shrink: 0;
         }
 
@@ -4221,10 +4221,10 @@ export function CalendarPanel() {
           padding: 10px 4px;
           font-size: 11px;
           font-weight: 700;
-          color: #8b949e;
+          color: var(--text-muted);
           text-transform: uppercase;
           letter-spacing: 0.08em;
-          border-right: 1px solid #282e37;
+          border-right: 1px solid var(--bg-elevated);
         }
 
         .cal-monthly-header-cell:last-child {
@@ -4236,12 +4236,12 @@ export function CalendarPanel() {
           grid-template-columns: repeat(7, 1fr);
           grid-template-rows: repeat(6, 1fr);
           flex: 1;
-          background: #21262d;
+          background: var(--bg-elevated);
           gap: 1px;
         }
 
         .cal-monthly-day-cell {
-          background: #111419;
+          background: var(--bg-surface);
           padding: 6px;
           display: flex;
           flex-direction: column;
@@ -4279,7 +4279,7 @@ export function CalendarPanel() {
         .cal-monthly-day-number {
           font-size: 12px;
           font-weight: 700;
-          color: #c9d1d9;
+          color: var(--text-secondary);
           width: 22px;
           height: 22px;
           display: flex;
@@ -4355,7 +4355,7 @@ export function CalendarPanel() {
         .cal-monthly-more-events {
           font-size: 9.5px;
           font-weight: 700;
-          color: #8b949e;
+          color: var(--text-muted);
           padding-left: 4px;
           margin-top: 1px;
         }
@@ -4363,8 +4363,8 @@ export function CalendarPanel() {
         /* ─── Toggle Button Styling ─── */
         .cal-view-toggle {
           display: flex;
-          background: #161b22;
-          border: 1px solid #30363d;
+          background: var(--bg-surface);
+          border: 1px solid var(--border-subtle);
           border-radius: 6px;
           padding: 2px;
         }
@@ -4372,7 +4372,7 @@ export function CalendarPanel() {
         .cal-toggle-btn {
           background: transparent;
           border: none;
-          color: #8b949e;
+          color: var(--text-muted);
           font-size: 11.5px;
           font-weight: 600;
           padding: 4px 10px;

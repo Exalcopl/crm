@@ -219,8 +219,8 @@
 }
 
 .quote-detail-task-card-remove:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ff8478;
+  background: var(--overlay-subtle);
+  color: var(--tone-danger);
 }
 
 .quote-detail-task-card-foot {
@@ -351,7 +351,7 @@
 
 .archive-list-table td {
   padding: 12px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--overlay-border);
   color: var(--text-primary);
   vertical-align: middle;
 }

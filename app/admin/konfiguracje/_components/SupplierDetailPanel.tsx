@@ -47,7 +47,7 @@ function Row({
         display: "flex",
         gap: 12,
         padding: "8px 0",
-        borderBottom: "1px solid #21262d",
+        borderBottom: "1px solid var(--border-default)",
         alignItems: "flex-start",
       }}
     >
@@ -57,20 +57,20 @@ function Row({
           display: "flex",
           justifyContent: "center",
           paddingTop: 1,
-          color: "#8b949e",
+          color: "var(--text-muted)",
           flexShrink: 0,
         }}
       >
         {icon}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 10, color: "#8b949e", marginBottom: 1 }}>
+        <div style={{ fontSize: 10, color: "var(--text-muted)", marginBottom: 1 }}>
           {label}
         </div>
         <div
           style={{
             fontSize: 13,
-            color: "#f0f6fc",
+            color: "var(--text-primary)",
             fontWeight: 500,
             wordBreak: "break-word",
             fontFamily: mono ? "monospace" : undefined,
@@ -100,12 +100,12 @@ export function SupplierDetailPanel({
     return (
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           padding: 24,
           textAlign: "center",
-          color: "#8b949e",
+          color: "var(--text-muted)",
         }}
       >
         Ładowanie…
@@ -131,8 +131,8 @@ export function SupplierDetailPanel({
   return (
     <div
       style={{
-        background: "#161b22",
-        border: "1px solid #30363d",
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
         borderRadius: 10,
         overflow: "hidden",
         boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
@@ -145,8 +145,8 @@ export function SupplierDetailPanel({
           alignItems: "center",
           justifyContent: "space-between",
           padding: "14px 18px",
-          background: "#0d1117",
-          borderBottom: "1px solid #30363d",
+          background: "var(--bg-base)",
+          borderBottom: "1px solid var(--border-subtle)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -166,7 +166,7 @@ export function SupplierDetailPanel({
           </div>
           <div>
             <div
-              style={{ fontSize: 15, fontWeight: 700, color: "#f0f6fc", lineHeight: 1.2 }}
+              style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", lineHeight: 1.2 }}
             >
               {supplier.name}
             </div>
@@ -174,7 +174,7 @@ export function SupplierDetailPanel({
               <span
                 style={{
                   fontSize: 11,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontFamily: "monospace",
                 }}
               >
@@ -259,7 +259,7 @@ export function SupplierDetailPanel({
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
             }}
@@ -276,7 +276,7 @@ export function SupplierDetailPanel({
           style={{
             fontSize: 10,
             fontWeight: 700,
-            color: "#484f58",
+            color: "var(--text-faint)",
             textTransform: "uppercase",
             letterSpacing: "0.08em",
             marginBottom: 4,
@@ -303,7 +303,7 @@ export function SupplierDetailPanel({
           style={{
             fontSize: 10,
             fontWeight: 700,
-            color: "#484f58",
+            color: "var(--text-faint)",
             textTransform: "uppercase",
             letterSpacing: "0.08em",
             marginTop: 12,
@@ -334,7 +334,7 @@ export function SupplierDetailPanel({
           style={{
             fontSize: 10,
             fontWeight: 700,
-            color: "#484f58",
+            color: "var(--text-faint)",
             textTransform: "uppercase",
             letterSpacing: "0.08em",
             marginTop: 12,
@@ -350,15 +350,15 @@ export function SupplierDetailPanel({
               display: "flex",
               gap: 12,
               padding: "8px 0",
-              borderBottom: "1px solid #21262d",
+              borderBottom: "1px solid var(--border-default)",
               alignItems: "flex-start",
             }}
           >
-            <div style={{ color: "#8b949e", paddingTop: 2, flexShrink: 0 }}>
+            <div style={{ color: "var(--text-muted)", paddingTop: 2, flexShrink: 0 }}>
               <Tag size={13} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 10, color: "#8b949e", fontWeight: 600, marginBottom: 4 }}>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 600, marginBottom: 4 }}>
                 Kategorie zamówienia
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
@@ -407,7 +407,7 @@ export function SupplierDetailPanel({
               display: "flex",
               gap: 12,
               padding: "8px 0",
-              borderBottom: "1px solid #21262d",
+              borderBottom: "1px solid var(--border-default)",
               alignItems: "center",
             }}
           >
@@ -416,14 +416,14 @@ export function SupplierDetailPanel({
                 width: 28,
                 display: "flex",
                 justifyContent: "center",
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 flexShrink: 0,
               }}
             >
               <Link2 size={13} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 10, color: "#8b949e", marginBottom: 1 }}>
+              <div style={{ fontSize: 10, color: "var(--text-muted)", marginBottom: 1 }}>
                 Powiązany klient CRM
               </div>
               <a
@@ -454,14 +454,14 @@ export function SupplierDetailPanel({
             gap: 20,
             marginTop: 12,
             paddingTop: 10,
-            borderTop: "1px solid #21262d",
+            borderTop: "1px solid var(--border-default)",
           }}
         >
           <div>
             <div
               style={{
                 fontSize: 10,
-                color: "#484f58",
+                color: "var(--text-faint)",
                 display: "flex",
                 alignItems: "center",
                 gap: 4,
@@ -470,7 +470,7 @@ export function SupplierDetailPanel({
               <Calendar size={10} />
               Dodano
             </div>
-            <div style={{ fontSize: 11, color: "#8b949e", marginTop: 2 }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
               {createdDate}
             </div>
           </div>
@@ -479,7 +479,7 @@ export function SupplierDetailPanel({
               <div
                 style={{
                   fontSize: 10,
-                  color: "#484f58",
+                  color: "var(--text-faint)",
                   display: "flex",
                   alignItems: "center",
                   gap: 4,
@@ -488,7 +488,7 @@ export function SupplierDetailPanel({
                 <Calendar size={10} />
                 Zaktualizowano
               </div>
-              <div style={{ fontSize: 11, color: "#8b949e", marginTop: 2 }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
                 {updatedDate}
               </div>
             </div>
@@ -508,7 +508,7 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
         style={{
           fontSize: 10,
           fontWeight: 700,
-          color: "#484f58",
+          color: "var(--text-faint)",
           textTransform: "uppercase",
           letterSpacing: "0.08em",
           marginBottom: 6,
@@ -527,9 +527,9 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
       </div>
 
       {!products ? (
-        <div style={{ fontSize: 11, color: "#8b949e" }}>Ładowanie produktów...</div>
+        <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Ładowanie produktów...</div>
       ) : products.length === 0 ? (
-        <div style={{ fontSize: 11, color: "#6e7681", fontStyle: "italic", padding: "6px 0" }}>
+        <div style={{ fontSize: 11, color: "var(--text-dim)", fontStyle: "italic", padding: "6px 0" }}>
           Brak przypisanych produktów/usług.
         </div>
       ) : (
@@ -542,18 +542,18 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                background: "#0d1117",
-                border: "1px solid #21262d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-default)",
                 borderRadius: 6,
                 padding: "8px 10px",
                 textDecoration: "none",
               }}
             >
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "#f0f6fc" }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>
                   {p.name}
                 </div>
-                <div style={{ fontSize: 10, color: "#8b949e" }}>
+                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>
                   {p.code ? `SKU: ${p.code} • ` : ""}{p.category ?? p.type}
                 </div>
               </div>
@@ -561,7 +561,7 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#60a5fa" }}>
                   {p.priceNetto !== undefined ? `${p.priceNetto.toFixed(2)} ${p.currency ?? "PLN"}` : "—"}
                 </div>
-                <div style={{ fontSize: 10, color: "#8b949e" }}>
+                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>
                   {p.leadTimeDays !== undefined ? `${p.leadTimeDays} dni` : ""}
                 </div>
               </div>

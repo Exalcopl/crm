@@ -168,8 +168,8 @@ export function OrderEmailThreadModal({
           width: "100%",
           maxWidth: 780,
           maxHeight: "90vh",
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           display: "flex",
           flexDirection: "column",
@@ -185,8 +185,8 @@ export function OrderEmailThreadModal({
             alignItems: "center",
             justifyContent: "space-between",
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
-            background: "#0d1117",
+            borderBottom: "1px solid var(--border-subtle)",
+            background: "var(--bg-base)",
             gap: 12,
             flexShrink: 0,
           }}
@@ -212,7 +212,7 @@ export function OrderEmailThreadModal({
                 style={{
                   fontSize: 14,
                   fontWeight: 700,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
@@ -220,7 +220,7 @@ export function OrderEmailThreadModal({
               >
                 Wątek e-mail · {orderTitle || thread?.supplierName || "Zamówienie"}
               </div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 {thread
                   ? `Do: ${thread.supplierOrderEmail || "brak adresu na zamówienia"} · Ref: [${thread.threadToken}]`
                   : "Wczytywanie…"}
@@ -239,9 +239,9 @@ export function OrderEmailThreadModal({
                 gap: 5,
                 padding: "5px 10px",
                 borderRadius: 6,
-                border: "1px solid #30363d",
-                background: "#161b22",
-                color: "#c9d1d9",
+                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-surface)",
+                color: "var(--text-secondary)",
                 fontSize: 11.5,
                 fontWeight: 600,
                 cursor: refreshing ? "not-allowed" : "pointer",
@@ -282,7 +282,7 @@ export function OrderEmailThreadModal({
               style={{
                 background: "transparent",
                 border: "none",
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 cursor: "pointer",
                 padding: 4,
               }}
@@ -305,7 +305,7 @@ export function OrderEmailThreadModal({
           }}
         >
           {!thread ? (
-            <div style={{ textAlign: "center", color: "#8b949e", padding: 24, fontSize: 13 }}>
+            <div style={{ textAlign: "center", color: "var(--text-muted)", padding: 24, fontSize: 13 }}>
               Wczytywanie wątku wiadomości…
             </div>
           ) : thread.emails.length === 0 ? (
@@ -313,10 +313,10 @@ export function OrderEmailThreadModal({
               style={{
                 textAlign: "center",
                 padding: "32px 16px",
-                background: "#0d1117",
-                border: "1px dashed #30363d",
+                background: "var(--bg-base)",
+                border: "1px dashed var(--border-subtle)",
                 borderRadius: 8,
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 fontSize: 13,
               }}
             >
@@ -357,7 +357,7 @@ export function OrderEmailThreadModal({
                   key={em._id}
                   style={{
                     flexShrink: 0,
-                    background: "#0d1117",
+                    background: "var(--bg-base)",
                     border: `1px solid ${
                       isFailed
                         ? "rgba(248, 81, 73, 0.4)"
@@ -381,7 +381,7 @@ export function OrderEmailThreadModal({
                         : isOut
                           ? "rgba(59, 130, 246, 0.08)"
                           : "rgba(16, 185, 129, 0.08)",
-                      borderBottom: "1px solid #21262d",
+                      borderBottom: "1px solid var(--border-default)",
                       flexWrap: "wrap",
                     }}
                   >
@@ -391,11 +391,11 @@ export function OrderEmailThreadModal({
                       ) : (
                         <ArrowDownLeft size={14} style={{ color: "#34d399" }} />
                       )}
-                      <span style={{ fontWeight: 700, color: "#f0f6fc" }}>
+                      <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>
                         {isOut ? `Wysłano (${em.from})` : `Odpowiedź od ${em.from}`}
                       </span>
                       {em.sentByName && isOut && (
-                        <span style={{ color: "#8b949e", fontSize: 11 }}>
+                        <span style={{ color: "var(--text-muted)", fontSize: 11 }}>
                           · {em.sentByName}
                         </span>
                       )}
@@ -427,9 +427,9 @@ export function OrderEmailThreadModal({
                           }
                           style={{
                             background: "transparent",
-                            border: "1px solid #30363d",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 4,
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             fontSize: 10.5,
                             padding: "2px 7px",
                             cursor: "pointer",
@@ -438,17 +438,17 @@ export function OrderEmailThreadModal({
                           {showHtml ? "Widok tekstowy" : "Podgląd HTML"}
                         </button>
                       )}
-                      <span style={{ fontSize: 11, color: "#8b949e" }}>
+                      <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                         {fmtDateTime(em.sentAt)}
                       </span>
                     </div>
                   </div>
 
                   <div style={{ padding: "10px 12px" }}>
-                    <div style={{ fontSize: 11.5, color: "#8b949e", marginBottom: 6 }}>
-                      <strong style={{ color: "#c9d1d9" }}>Temat:</strong> {em.subject}
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 6 }}>
+                      <strong style={{ color: "var(--text-secondary)" }}>Temat:</strong> {em.subject}
                       <span style={{ marginLeft: 10 }}>
-                        <strong style={{ color: "#c9d1d9" }}>Do:</strong> {em.to.join(", ")}
+                        <strong style={{ color: "var(--text-secondary)" }}>Do:</strong> {em.to.join(", ")}
                       </span>
                     </div>
 
@@ -475,7 +475,7 @@ export function OrderEmailThreadModal({
                             background: em.aiExtraction.confirmed
                               ? "rgba(16, 185, 129, 0.2)"
                               : "rgba(255, 255, 255, 0.08)",
-                            color: em.aiExtraction.confirmed ? "#6ee7b7" : "#c9d1d9",
+                            color: em.aiExtraction.confirmed ? "#6ee7b7" : "var(--text-secondary)",
                             fontWeight: 700,
                             fontSize: 10.5,
                           }}
@@ -528,7 +528,7 @@ export function OrderEmailThreadModal({
                         style={{
                           width: "100%",
                           minHeight: 260,
-                          border: "1px solid #30363d",
+                          border: "1px solid var(--border-subtle)",
                           borderRadius: 6,
                           background: "#ffffff",
                         }}
@@ -537,7 +537,7 @@ export function OrderEmailThreadModal({
                       <div
                         style={{
                           fontSize: 12.5,
-                          color: "#e6edf3",
+                          color: "var(--text-primary)",
                           lineHeight: 1.55,
                           whiteSpace: "pre-wrap",
                           wordBreak: "break-word",
@@ -552,7 +552,7 @@ export function OrderEmailThreadModal({
                         style={{
                           marginTop: 10,
                           paddingTop: 8,
-                          borderTop: "1px solid #21262d",
+                          borderTop: "1px solid var(--border-default)",
                           display: "flex",
                           flexWrap: "wrap",
                           gap: 6,
@@ -584,7 +584,7 @@ export function OrderEmailThreadModal({
                           ) : (
                             <span
                               key={`${att.fileName}-${idx}`}
-                              style={{ fontSize: 11.5, color: "#8b949e" }}
+                              style={{ fontSize: 11.5, color: "var(--text-muted)" }}
                             >
                               <Paperclip size={11} style={{ display: "inline", marginRight: 4 }} />
                               {att.fileName}
@@ -607,8 +607,8 @@ export function OrderEmailThreadModal({
             style={{
               flexShrink: 0,
               padding: "12px 18px",
-              borderTop: "1px solid #30363d",
-              background: "#0d1117",
+              borderTop: "1px solid var(--border-subtle)",
+              background: "var(--bg-base)",
               display: "flex",
               flexDirection: "column",
               gap: 8,
@@ -635,12 +635,12 @@ export function OrderEmailThreadModal({
                   placeholder={`Odpowiedz w wątku do ${thread.supplierOrderEmail}…`}
                   style={{
                     width: "100%",
-                    background: "#161b22",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 6,
                     padding: "8px 10px",
                     fontSize: 12.5,
-                    color: "#f0f6fc",
+                    color: "var(--text-primary)",
                     outline: "none",
                     resize: "vertical",
                     boxSizing: "border-box",
@@ -673,9 +673,9 @@ export function OrderEmailThreadModal({
                         gap: 5,
                         padding: "5px 10px",
                         borderRadius: 5,
-                        border: "1px solid #30363d",
-                        background: "#161b22",
-                        color: "#c9d1d9",
+                        border: "1px solid var(--border-subtle)",
+                        background: "var(--bg-surface)",
+                        color: "var(--text-secondary)",
                         fontSize: 11.5,
                         cursor: uploading ? "not-allowed" : "pointer",
                       }}
@@ -706,7 +706,7 @@ export function OrderEmailThreadModal({
                           style={{
                             background: "transparent",
                             border: "none",
-                            color: "#8b949e",
+                            color: "var(--text-muted)",
                             cursor: "pointer",
                             padding: 0,
                           }}

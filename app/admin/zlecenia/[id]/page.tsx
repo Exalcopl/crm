@@ -83,18 +83,18 @@ function CollapsibleSection({
           justifyContent: "space-between",
           alignItems: "center",
           padding: "12px 16px",
-          background: "#1f242c",
-          borderBottom: isOpen ? "1px solid #30363d" : "none",
+          background: "var(--bg-elevated)",
+          borderBottom: isOpen ? "1px solid var(--border-subtle)" : "none",
         }}
         onClick={() => setIsOpen(!isOpen)}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "#f0f6fc" }}>
-          {icon && <span style={{ display: "flex", alignItems: "center", color: "#8b949e" }}>{icon}</span>}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
+          {icon && <span style={{ display: "flex", alignItems: "center", color: "var(--text-muted)" }}>{icon}</span>}
           <span>{title}</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {action && <div onClick={(e) => e.stopPropagation()}>{action}</div>}
-          <div style={{ color: "#8b949e", display: "flex", alignItems: "center" }}>
+          <div style={{ color: "var(--text-muted)", display: "flex", alignItems: "center" }}>
             {isOpen ? <I.up s={14} /> : <span style={{ display: "inline-block", transform: "rotate(180deg)" }}><I.up s={14} /></span>}
           </div>
         </div>
@@ -1147,8 +1147,8 @@ function OrderItemsManager({
           alignItems: "center",
           gap: 10,
           padding: "8px 12px",
-          borderBottom: "1px solid #21262d",
-          background: isDragging ? "rgba(56, 139, 253, 0.06)" : "#0d1117",
+          borderBottom: "1px solid var(--bg-elevated)",
+          background: isDragging ? "rgba(56, 139, 253, 0.06)" : "var(--bg-base)",
           opacity: isDragging ? 0.55 : 1,
           transition: "background 0.12s",
           fontSize: 12.5,
@@ -1157,7 +1157,7 @@ function OrderItemsManager({
         <span
           title="Przeciągnij do etapu lub backlogu"
           style={{
-            color: "#6e7681",
+            color: "var(--text-dim)",
             cursor: "grab",
             display: "inline-flex",
             alignItems: "center",
@@ -1171,9 +1171,9 @@ function OrderItemsManager({
           style={{
             fontSize: 11,
             fontWeight: 600,
-            color: "#8b949e",
-            background: "#161b22",
-            border: "1px solid #30363d",
+            color: "var(--text-muted)",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border-subtle)",
             borderRadius: 4,
             padding: "1px 6px",
             minWidth: 38,
@@ -1188,7 +1188,7 @@ function OrderItemsManager({
           style={{
             flex: 1,
             minWidth: 0,
-            color: "#e6edf3",
+            color: "var(--text-primary)",
             lineHeight: 1.35,
             wordBreak: "break-word",
           }}
@@ -1202,17 +1202,17 @@ function OrderItemsManager({
             alignItems: "center",
             gap: 14,
             flexShrink: 0,
-            color: "#8b949e",
+            color: "var(--text-muted)",
             fontSize: 12,
           }}
         >
-          <span style={{ minWidth: 64, textAlign: "right", color: "#c9d1d9" }}>
+          <span style={{ minWidth: 64, textAlign: "right", color: "var(--text-secondary)" }}>
             {row.quantity ?? "—"} {row.unit ?? ""}
           </span>
           <span style={{ minWidth: 86, textAlign: "right" }}>
             {row.priceNetto != null ? formatCurrency(row.priceNetto) : "—"}
           </span>
-          <span style={{ minWidth: 96, textAlign: "right", fontWeight: 600, color: "#e6edf3" }}>
+          <span style={{ minWidth: 96, textAlign: "right", fontWeight: 600, color: "var(--text-primary)" }}>
             {formatCurrency(row.valueNetto || 0)}
           </span>
 
@@ -1224,9 +1224,9 @@ function OrderItemsManager({
               style={{
                 padding: "2px 7px",
                 borderRadius: 4,
-                border: "1px solid #30363d",
-                background: "#161b22",
-                color: "#8b949e",
+                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-surface)",
+                color: "var(--text-muted)",
                 fontSize: 11,
                 cursor: "pointer",
                 whiteSpace: "nowrap",
@@ -1246,9 +1246,9 @@ function OrderItemsManager({
                 }
               }}
               style={{
-                background: "#161b22",
-                border: "1px solid #30363d",
-                color: "#c9d1d9",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
+                color: "var(--text-secondary)",
                 borderRadius: 4,
                 padding: "2px 6px",
                 fontSize: 11,
@@ -1291,9 +1291,9 @@ function OrderItemsManager({
                   style={{
                     padding: "2px 6px",
                     borderRadius: 4,
-                    border: "1px solid #30363d",
-                    background: "#21262d",
-                    color: "#c9d1d9",
+                    border: "1px solid var(--border-subtle)",
+                    background: "var(--bg-elevated)",
+                    color: "var(--text-secondary)",
                     fontSize: 11,
                     cursor: "pointer",
                   }}
@@ -1338,13 +1338,13 @@ function OrderItemsManager({
           onApplyItems={handleApplyOcrItems}
         />
       )}
-      <div style={{ padding: "12px 16px", borderBottom: "1px solid #30363d", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ padding: "12px 16px", borderBottom: "1px solid var(--border-subtle)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "#8b949e", textTransform: "uppercase" }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase" }}>
             {isEditing ? "Edycja pozycji zlecenia" : "Planowanie etapów i backlog"}
           </div>
           {!isEditing && items.length > 0 && (
-            <span style={{ fontSize: 11, color: "#6e7681" }}>
+            <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
               ({items.length} poz. · {stages.length} {stages.length === 1 ? "etap" : "etapów"})
             </span>
           )}
@@ -1366,7 +1366,7 @@ function OrderItemsManager({
               className="fluent-btn fluent-btn-sm"
               disabled={creatingStage}
               onClick={() => void handleCreateEmptyStage()}
-              style={{ display: "flex", alignItems: "center", gap: 5, background: "#21262d", color: "#e6edf3" }}
+              style={{ display: "flex", alignItems: "center", gap: 5, background: "var(--bg-elevated)", color: "var(--text-primary)" }}
             >
               <Plus size={13} /> {creatingStage ? "Tworzenie..." : "Utwórz etap"}
             </button>
@@ -1385,7 +1385,7 @@ function OrderItemsManager({
               type="button"
               className="fluent-btn fluent-btn-sm"
               onClick={handleAddItem}
-              style={{ display: "flex", alignItems: "center", gap: 6, background: "#21262d", color: "#c9d1d9" }}
+              style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--bg-elevated)", color: "var(--text-secondary)" }}
             >
               <I.plus s={13} /> Dodaj pozycję
             </button>
@@ -1463,8 +1463,8 @@ function OrderItemsManager({
                   borderRadius: 8,
                   border: isDropTarget
                     ? `2px solid ${color}`
-                    : "1px solid #30363d",
-                  background: isDropTarget ? `${color}12` : "#161b22",
+                    : "1px solid var(--border-subtle)",
+                  background: isDropTarget ? `${color}12` : "var(--bg-surface)",
                   overflow: "hidden",
                   transition: "border-color 0.12s, background 0.12s",
                 }}
@@ -1477,8 +1477,8 @@ function OrderItemsManager({
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 10,
-                    background: "#161b22",
-                    borderBottom: isCollapsed ? "none" : "1px solid #21262d",
+                    background: "var(--bg-surface)",
+                    borderBottom: isCollapsed ? "none" : "1px solid var(--bg-elevated)",
                     flexWrap: "wrap",
                   }}
                 >
@@ -1489,7 +1489,7 @@ function OrderItemsManager({
                       style={{
                         background: "none",
                         border: "none",
-                        color: "#8b949e",
+                        color: "var(--text-muted)",
                         cursor: "pointer",
                         padding: 2,
                         display: "inline-flex",
@@ -1524,8 +1524,8 @@ function OrderItemsManager({
                           autoFocus
                           style={{
                             width: 180,
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
+                            background: "var(--bg-base)",
+                            border: "1px solid var(--border-subtle)",
                             color: "white",
                             borderRadius: 4,
                             padding: "2px 6px",
@@ -1538,7 +1538,7 @@ function OrderItemsManager({
                           style={{
                             padding: "2px 7px",
                             borderRadius: 4,
-                            border: "1px solid #30363d",
+                            border: "1px solid var(--border-subtle)",
                             background: "#238636",
                             color: "white",
                             fontSize: 11,
@@ -1556,9 +1556,9 @@ function OrderItemsManager({
                           style={{
                             padding: "2px 7px",
                             borderRadius: 4,
-                            border: "1px solid #30363d",
-                            background: "#21262d",
-                            color: "#c9d1d9",
+                            border: "1px solid var(--border-subtle)",
+                            background: "var(--bg-elevated)",
+                            color: "var(--text-secondary)",
                             fontSize: 11,
                             cursor: "pointer",
                           }}
@@ -1568,22 +1568,22 @@ function OrderItemsManager({
                       </div>
                     ) : (
                       <>
-                        <span style={{ fontWeight: 700, fontSize: 13.5, color: "#f0f6fc" }}>
+                        <span style={{ fontWeight: 700, fontSize: 13.5, color: "var(--text-primary)" }}>
                           {stage.name}
                         </span>
                         <span
                           style={{
                             fontSize: 11,
-                            color: "#8b949e",
-                            background: "#0d1117",
-                            border: "1px solid #30363d",
+                            color: "var(--text-muted)",
+                            background: "var(--bg-base)",
+                            border: "1px solid var(--border-subtle)",
                             borderRadius: 999,
                             padding: "1px 8px",
                           }}
                         >
                           {stageItems.length} poz.
                         </span>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: "#c9d1d9" }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
                           {formatCurrency(stageNetto)}
                         </span>
                       </>
@@ -1601,7 +1601,7 @@ function OrderItemsManager({
                             alignItems: "center",
                             gap: 3,
                             fontSize: 10,
-                            color: p.active ? "#c9d1d9" : "#484f58",
+                            color: p.active ? "var(--text-secondary)" : "#484f58",
                           }}
                         >
                           <span
@@ -1609,7 +1609,7 @@ function OrderItemsManager({
                               width: 6,
                               height: 6,
                               borderRadius: "50%",
-                              background: p.active ? p.color : "#30363d",
+                              background: p.active ? p.color : "var(--border-subtle)",
                             }}
                           />
                           {p.short}
@@ -1624,7 +1624,7 @@ function OrderItemsManager({
                         onClick={() => void handleMoveStageOrder(stage._id, -1)}
                         title="Przesuń etap wyżej"
                         className="icon-btn"
-                        style={{ padding: 3, color: stageIdx === 0 ? "#30363d" : "#8b949e" }}
+                        style={{ padding: 3, color: stageIdx === 0 ? "var(--border-subtle)" : "var(--text-muted)" }}
                       >
                         <ArrowUp size={13} />
                       </button>
@@ -1634,7 +1634,7 @@ function OrderItemsManager({
                         onClick={() => void handleMoveStageOrder(stage._id, 1)}
                         title="Przesuń etap niżej"
                         className="icon-btn"
-                        style={{ padding: 3, color: stageIdx === stages.length - 1 ? "#30363d" : "#8b949e" }}
+                        style={{ padding: 3, color: stageIdx === stages.length - 1 ? "var(--border-subtle)" : "var(--text-muted)" }}
                       >
                         <ArrowDown size={13} />
                       </button>
@@ -1645,7 +1645,7 @@ function OrderItemsManager({
                         title="Powiąż pozycje z zamówień"
                         style={{
                           padding: "2px 5px",
-                          color: stageMatItems.length > 0 ? "#58a6ff" : "#8b949e",
+                          color: stageMatItems.length > 0 ? "#58a6ff" : "var(--text-muted)",
                           display: "inline-flex",
                           alignItems: "center",
                           gap: 3,
@@ -1663,7 +1663,7 @@ function OrderItemsManager({
                           setEditingStageName(stage.name);
                         }}
                         title="Zmień nazwę etapu"
-                        style={{ padding: 3, color: "#8b949e" }}
+                        style={{ padding: 3, color: "var(--text-muted)" }}
                       >
                         <I.edit s={13} />
                       </button>
@@ -1691,9 +1691,9 @@ function OrderItemsManager({
                             style={{
                               padding: "2px 6px",
                               borderRadius: 4,
-                              border: "1px solid #30363d",
-                              background: "#21262d",
-                              color: "#c9d1d9",
+                              border: "1px solid var(--border-subtle)",
+                              background: "var(--bg-elevated)",
+                              color: "var(--text-secondary)",
                               fontSize: 11,
                               cursor: "pointer",
                             }}
@@ -1724,9 +1724,9 @@ function OrderItemsManager({
                         style={{
                           padding: "16px 12px",
                           textAlign: "center",
-                          color: "#6e7681",
+                          color: "var(--text-dim)",
                           fontSize: 12,
-                          background: "#0d1117",
+                          background: "var(--bg-base)",
                         }}
                       >
                         Przeciągnij tutaj pozycje z Backlogu lub innego etapu
@@ -1735,7 +1735,7 @@ function OrderItemsManager({
                       stageItems.map((row) => renderJiraItemRow(row, stage._id))
                     )}
                     {stageMatItems.length > 0 && (
-                      <div style={{ borderTop: "1px solid #21262d", background: "#0d1117" }}>
+                      <div style={{ borderTop: "1px solid var(--bg-elevated)", background: "var(--bg-base)" }}>
                         <div
                           style={{
                             padding: "6px 12px",
@@ -1746,7 +1746,7 @@ function OrderItemsManager({
                             fontWeight: 600,
                             textTransform: "uppercase",
                             letterSpacing: "0.04em",
-                            color: "#6e7681",
+                            color: "var(--text-dim)",
                           }}
                         >
                           <Package size={12} />
@@ -1762,7 +1762,7 @@ function OrderItemsManager({
                               ? { label: "Odebrano", color: "#3fb950" }
                               : mi.pickupStatus === "czesciowo"
                                 ? { label: `Częściowo ${mi.pickedQuantity}/${mi.quantity}`, color: "#d29922" }
-                                : { label: "Oczekuje", color: "#8b949e" };
+                                : { label: "Oczekuje", color: "var(--text-muted)" };
                           return (
                             <div
                               key={`${mi.materialOrderId}:${mi.lp}`}
@@ -1771,23 +1771,23 @@ function OrderItemsManager({
                                 alignItems: "center",
                                 gap: 10,
                                 padding: "5px 12px 5px 30px",
-                                borderTop: "1px solid #161b22",
+                                borderTop: "1px solid var(--bg-surface)",
                                 fontSize: 12,
                               }}
                             >
-                              <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681", whiteSpace: "nowrap" }}>
+                              <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-dim)", whiteSpace: "nowrap" }}>
                                 {mi.orderNumber}
                               </span>
-                              <span style={{ fontSize: 11.5, color: "#8b949e", whiteSpace: "nowrap" }}>
+                              <span style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                                 {mi.materialName} · {mi.supplierName}
                               </span>
-                              <span style={{ color: "#e6edf3", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "#6e7681", marginRight: 6 }}>
+                              <span style={{ color: "var(--text-primary)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--text-dim)", marginRight: 6 }}>
                                   Lp. {mi.lp}
                                 </span>
                                 {desc}
                               </span>
-                              <span style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "#c9d1d9", whiteSpace: "nowrap" }}>
+                              <span style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
                                 {mi.quantity} {mi.unit || "szt."}
                               </span>
                               <span style={{ fontSize: 11, fontWeight: 600, color: statusMeta.color, whiteSpace: "nowrap", minWidth: 70, textAlign: "right" }}>
@@ -1806,7 +1806,7 @@ function OrderItemsManager({
                                     toast.error(err instanceof Error ? err.message : "Błąd odpinania")
                                   )
                                 }
-                                style={{ padding: 3, color: "#6e7681" }}
+                                style={{ padding: 3, color: "var(--text-dim)" }}
                               >
                                 <I.x s={12} />
                               </button>
@@ -1857,8 +1857,8 @@ function OrderItemsManager({
                   borderRadius: 8,
                   border: isDropTarget
                     ? "2px dashed #58a6ff"
-                    : "1px dashed #30363d",
-                  background: isDropTarget ? "rgba(56, 139, 253, 0.08)" : "#11161d",
+                    : "1px dashed var(--border-subtle)",
+                  background: isDropTarget ? "rgba(56, 139, 253, 0.08)" : "var(--bg-surface)",
                   overflow: "hidden",
                   transition: "border-color 0.12s, background 0.12s",
                 }}
@@ -1870,8 +1870,8 @@ function OrderItemsManager({
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 10,
-                    background: "#161b22",
-                    borderBottom: isCollapsed ? "none" : "1px solid #21262d",
+                    background: "var(--bg-surface)",
+                    borderBottom: isCollapsed ? "none" : "1px solid var(--bg-elevated)",
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1881,7 +1881,7 @@ function OrderItemsManager({
                       style={{
                         background: "none",
                         border: "none",
-                        color: "#8b949e",
+                        color: "var(--text-muted)",
                         cursor: "pointer",
                         padding: 2,
                         display: "inline-flex",
@@ -1890,22 +1890,22 @@ function OrderItemsManager({
                     >
                       {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                     </button>
-                    <span style={{ fontWeight: 700, fontSize: 13.5, color: "#c9d1d9" }}>
+                    <span style={{ fontWeight: 700, fontSize: 13.5, color: "var(--text-secondary)" }}>
                       Backlog (Nieprzypisane)
                     </span>
                     <span
                       style={{
                         fontSize: 11,
-                        color: "#8b949e",
-                        background: "#0d1117",
-                        border: "1px solid #30363d",
+                        color: "var(--text-muted)",
+                        background: "var(--bg-base)",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 999,
                         padding: "1px 8px",
                       }}
                     >
                       {backlogItems.length} poz.
                     </span>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: "#8b949e" }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-muted)" }}>
                       {formatCurrency(backlogNetto)}
                     </span>
                   </div>
@@ -1915,7 +1915,7 @@ function OrderItemsManager({
                     className="fluent-btn fluent-btn-sm"
                     disabled={creatingStage}
                     onClick={() => void handleCreateEmptyStage()}
-                    style={{ display: "flex", alignItems: "center", gap: 4, background: "#21262d", color: "#e6edf3" }}
+                    style={{ display: "flex", alignItems: "center", gap: 4, background: "var(--bg-elevated)", color: "var(--text-primary)" }}
                   >
                     <Plus size={12} /> {creatingStage ? "Tworzenie..." : "Utwórz etap"}
                   </button>
@@ -1924,11 +1924,11 @@ function OrderItemsManager({
                 {!isCollapsed && (
                   <div>
                     {items.length === 0 ? (
-                      <div style={{ padding: 24, textAlign: "center", color: "#8b949e", fontSize: 12.5 }}>
+                      <div style={{ padding: 24, textAlign: "center", color: "var(--text-muted)", fontSize: 12.5 }}>
                         Brak pozycji zlecenia
                       </div>
                     ) : backlogItems.length === 0 ? (
-                      <div style={{ padding: "14px 12px", textAlign: "center", color: "#6e7681", fontSize: 12, background: "#0d1117" }}>
+                      <div style={{ padding: "14px 12px", textAlign: "center", color: "var(--text-dim)", fontSize: 12, background: "var(--bg-base)" }}>
                         Wszystkie pozycje zostały przypisane do etapów (przeciągnij tutaj, aby odpiąć)
                       </div>
                     ) : (
@@ -1959,7 +1959,7 @@ function OrderItemsManager({
           <tbody>
             {items.length === 0 ? (
               <tr>
-                <td colSpan={isSuperAdmin ? 7 : 6} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                <td colSpan={isSuperAdmin ? 7 : 6} style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
                   Brak pozycji zlecenia
                 </td>
               </tr>
@@ -1970,13 +1970,13 @@ function OrderItemsManager({
                   key={row.lp}
                   className="qvm-tr"
                 >
-                  <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
+                  <td className="qvm-td" style={{ color: "var(--text-muted)" }}>{row.lp}</td>
                   <td className="qvm-td">
                     <input
                       type="text"
                       value={row.description}
                         onChange={(e) => handleFieldChange(row.lp, "description", e.target.value)}
-                        style={{ width: "100%", background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
+                        style={{ width: "100%", background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
                         placeholder="Wpisz opis pozycji..."
                       />
                   </td>
@@ -1986,7 +1986,7 @@ function OrderItemsManager({
                         type="number"
                         value={row.quantity ?? ""}
                         onChange={(e) => handleFieldChange(row.lp, "quantity", e.target.value === "" ? null : Number(e.target.value))}
-                        style={{ width: "100%", background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
+                        style={{ width: "100%", background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
                       />
                     ) : (
                       row.quantity ?? "—"
@@ -1998,7 +1998,7 @@ function OrderItemsManager({
                         type="text"
                         value={row.unit ?? ""}
                         onChange={(e) => handleFieldChange(row.lp, "unit", e.target.value === "" ? undefined : e.target.value)}
-                        style={{ width: "100%", background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
+                        style={{ width: "100%", background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
                         placeholder="szt."
                       />
                     ) : (
@@ -2012,7 +2012,7 @@ function OrderItemsManager({
                         step="0.01"
                         value={row.priceNetto ?? ""}
                         onChange={(e) => handleFieldChange(row.lp, "priceNetto", e.target.value === "" ? null : Number(e.target.value))}
-                        style={{ width: "100%", background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
+                        style={{ width: "100%", background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 4, padding: "4px 8px", fontSize: 13 }}
                       />
                     ) : (
                       row.priceNetto != null ? formatCurrency(row.priceNetto) : "—"
@@ -2059,9 +2059,9 @@ function OrderItemsManager({
                             style={{
                               padding: "2px 6px",
                               borderRadius: 4,
-                              border: "1px solid #30363d",
-                              background: "#21262d",
-                              color: "#c9d1d9",
+                              border: "1px solid var(--border-subtle)",
+                              background: "var(--bg-elevated)",
+                              color: "var(--text-secondary)",
                               fontSize: 11,
                               cursor: "pointer",
                             }}
@@ -2091,7 +2091,7 @@ function OrderItemsManager({
       </div>
       )}
 
-      <div style={{ padding: 16, background: "#161b22", borderTop: "1px solid #30363d", display: "flex", justifyContent: "flex-end", gap: 24, fontSize: 13 }}>
+      <div style={{ padding: 16, background: "var(--bg-surface)", borderTop: "1px solid var(--border-subtle)", display: "flex", justifyContent: "flex-end", gap: 24, fontSize: 13 }}>
         <div>Netto: <strong>{formatCurrency(totalNetto)}</strong></div>
         <div>VAT ({order.vatRate || 23}%): <strong>{formatCurrency(totalVat)}</strong></div>
         <div>Brutto: <strong style={{ color: "#3fb950" }}>{formatCurrency(totalBrutto)}</strong></div>
@@ -2192,27 +2192,27 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {/* 1. Utworzenie zlecenia */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#d41d3c", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Utworzenie zlecenia
             </div>
-            <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDateTime(order.createdAt)}</span>
+            <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDateTime(order.createdAt)}</span>
           </div>
         </div>
 
         {/* 2. Data akceptacji */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#d41d3c", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Data akceptacji
             </div>
             {order.acceptanceDate ? (
-              <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDate(order.acceptanceDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDate(order.acceptanceDate)}</span>
             ) : (
-              <span style={{ color: "#8b949e", fontWeight: 400, fontStyle: "italic" }}>— brak (automatyczna) —</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400, fontStyle: "italic" }}>— brak (automatyczna) —</span>
             )}
           </div>
           {order.acceptanceDate && (
@@ -2221,18 +2221,18 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
         </div>
 
         {/* 3. Produkcja (początek) */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#d41d3c", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Produkcja (początek)
             </div>
             {order.productionStartDate ? (
-              <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDate(order.productionStartDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDate(order.productionStartDate)}</span>
             ) : (
               <input
                 type="date"
-                style={{ background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
                 onChange={(e) => void setOrderDateInline("productionStartDate", e.target.value)}
               />
             )}
@@ -2243,18 +2243,18 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
         </div>
 
         {/* 4. Produkcja (zakończenie) */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#d41d3c", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Produkcja (zakończenie)
             </div>
             {order.productionEndDate ? (
-              <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDate(order.productionEndDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDate(order.productionEndDate)}</span>
             ) : (
               <input
                 type="date"
-                style={{ background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
                 onChange={(e) => void setOrderDateInline("productionEndDate", e.target.value)}
               />
             )}
@@ -2265,18 +2265,18 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
         </div>
 
         {/* 5. Montaż (rozpoczęcie) */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #8b5cf6`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #8b5cf6`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#8b5cf6", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Montaż (rozpoczęcie)
             </div>
             {order.assemblyStartDate ? (
-              <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDate(order.assemblyStartDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDate(order.assemblyStartDate)}</span>
             ) : (
               <input
                 type="date"
-                style={{ background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
                 onChange={(e) => void setOrderDateInline("assemblyStartDate", e.target.value)}
               />
             )}
@@ -2287,18 +2287,18 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
         </div>
 
         {/* 6. Montaż (zakończenie) */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #8b5cf6`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #8b5cf6`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#8b5cf6", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Montaż (zakończenie)
             </div>
             {order.assemblyEndDate ? (
-              <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDate(order.assemblyEndDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDate(order.assemblyEndDate)}</span>
             ) : (
               <input
                 type="date"
-                style={{ background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
                 onChange={(e) => void setOrderDateInline("assemblyEndDate", e.target.value)}
               />
             )}
@@ -2309,18 +2309,18 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
         </div>
 
         {/* 7. Data odbioru */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid #d41d3c`, borderRadius: 6 }}>
           <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#d41d3c", flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500, flexShrink: 0, width: 180 }}>
+            <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, flexShrink: 0, width: 180 }}>
               Data odbioru
             </div>
             {order.deliveryDate ? (
-              <span style={{ color: "#8b949e", fontWeight: 400 }}>{formatEventDate(order.deliveryDate)}</span>
+              <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>{formatEventDate(order.deliveryDate)}</span>
             ) : (
               <input
                 type="date"
-                style={{ background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
+                style={{ background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "4px 8px", fontSize: 12, fontFamily: "inherit", width: 140, colorScheme: "dark" }}
                 onChange={(e) => void setOrderDateInline("deliveryDate", e.target.value)}
               />
             )}
@@ -2336,14 +2336,14 @@ function OrderDeadlines({ orderId, order }: { orderId: Id<"orders">, order: any 
           const color = cat?.color ?? ev.color ?? "#9ca3af";
           if (editId === ev._id) return <EventForm key={ev._id} form={form} setForm={setForm} categories={[]} lockCategory catColor={color} busy={busy} onSave={save} onCancel={() => { setEditId(null); resetForm(); }} />;
           return (
-            <div key={ev._id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "#0d1117", border: "1px solid #21262d", borderLeft: `3px solid ${color}`, borderRadius: 6 }}>
+            <div key={ev._id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "var(--bg-base)", border: "1px solid var(--bg-elevated)", borderLeft: `3px solid ${color}`, borderRadius: 6 }}>
               <span style={{ width: 10, height: 10, borderRadius: "50%", background: color, flexShrink: 0 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: "#f0f6fc", fontWeight: 500 }}>
+                <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500 }}>
                   {cat?.name ?? ev.category ?? "Termin"}
-                  <span style={{ color: "#8b949e", fontWeight: 400, marginLeft: 8 }}>{formatEventDate(ev.date)} · {ev.startTime}–{ev.endTime}</span>
+                  <span style={{ color: "var(--text-muted)", fontWeight: 400, marginLeft: 8 }}>{formatEventDate(ev.date)} · {ev.startTime}–{ev.endTime}</span>
                 </div>
-                {ev.description && <div style={{ fontSize: 12, color: "#8b949e", marginTop: 2 }}>{ev.description}</div>}
+                {ev.description && <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>{ev.description}</div>}
               </div>
               <button type="button" className="icon-btn" title="Edytuj" onClick={() => startEdit(ev)}><I.edit s={13} /></button>
               <button type="button" className="icon-btn" title="Usuń" style={{ color: "#ffb4af" }} onClick={() => void del(ev._id)}><I.trash s={13} /></button>
@@ -2371,13 +2371,13 @@ function EventForm({
   onSave: () => void;
   onCancel: () => void;
 }) {
-  const inputStyle: React.CSSProperties = { background: "#0d1117", border: "1px solid #30363d", color: "white", borderRadius: 6, padding: "6px 8px", fontSize: 13, fontFamily: "inherit" };
+  const inputStyle: React.CSSProperties = { background: "var(--bg-base)", border: "1px solid var(--border-subtle)", color: "white", borderRadius: 6, padding: "6px 8px", fontSize: 13, fontFamily: "inherit" };
   return (
-    <div style={{ padding: 12, background: "#161b22", border: "1px solid #30363d", borderRadius: 8, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ padding: 12, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
         {!lockCategory ? (
           <label style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 160 }}>
-            <span style={{ fontSize: 11, color: "#8b949e" }}>Kategoria</span>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Kategoria</span>
             <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} disabled={busy} style={inputStyle}>
               {categories.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </select>
@@ -2385,19 +2385,19 @@ function EventForm({
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 6, paddingBottom: 6 }}>
             <span style={{ width: 10, height: 10, borderRadius: "50%", background: catColor }} />
-            <span style={{ fontSize: 12, color: "#8b949e" }}>Edycja terminu</span>
+            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Edycja terminu</span>
           </div>
         )}
         <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 11, color: "#8b949e" }}>Data</span>
+          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Data</span>
           <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} disabled={busy} style={inputStyle} />
         </label>
         <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 11, color: "#8b949e" }}>Od</span>
+          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Od</span>
           <input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} disabled={busy} style={inputStyle} />
         </label>
         <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 11, color: "#8b949e" }}>Do</span>
+          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Do</span>
           <input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} disabled={busy} style={inputStyle} />
         </label>
       </div>
@@ -2554,7 +2554,7 @@ export default function OrderDetailPage({
   const currentStatus = order.status as OrderStatus;
   const config = STATUS_CONFIG[currentStatus] ?? {
     label: currentStatus,
-    color: "#8b949e",
+    color: "var(--text-muted)",
     bg: "rgba(139, 148, 158, 0.15)",
   };
   const statuses = Object.keys(STATUS_CONFIG) as OrderStatus[];
@@ -2698,7 +2698,7 @@ export default function OrderDetailPage({
             <CollapsibleSection title="Historia i Aktywność" icon={<I.clock s={14} />} defaultOpen={false}>
               <div className="order-activities-list">
                 {activities.length === 0 ? (
-                  <div style={{ color: "#8b949e", fontSize: 12, textAlign: "center", padding: "12px 0" }}>
+                  <div style={{ color: "var(--text-muted)", fontSize: 12, textAlign: "center", padding: "12px 0" }}>
                     Brak wpisów w historii
                   </div>
                 ) : (
@@ -2738,14 +2738,14 @@ export default function OrderDetailPage({
         }
         .order-field-label {
           font-size: 11px;
-          color: #8b949e;
+          color: var(--text-muted);
           text-transform: uppercase;
           letter-spacing: 0.05em;
           margin-bottom: 4px;
         }
         .order-field-value {
           font-size: 13.5px;
-          color: #f0f6fc;
+          color: var(--text-primary);
         }
         .order-activities-list {
           display: flex;
@@ -2756,8 +2756,8 @@ export default function OrderDetailPage({
           padding-right: 4px;
         }
         .order-activity-item {
-          background: #0d1117;
-          border: 1px solid #21262d;
+          background: var(--bg-base);
+          border: 1px solid var(--bg-elevated);
           border-radius: 6px;
           padding: 10px;
           display: flex;
@@ -2768,7 +2768,7 @@ export default function OrderDetailPage({
           display: flex;
           justify-content: space-between;
           font-size: 10.5px;
-          color: #8b949e;
+          color: var(--text-muted);
         }
         .order-activity-author {
           font-weight: 600;
@@ -2776,11 +2776,11 @@ export default function OrderDetailPage({
         .order-activity-title {
           font-weight: 500;
           font-size: 12.5px;
-          color: #c9d1d9;
+          color: var(--text-secondary);
         }
         .order-activity-detail {
           font-size: 11.5px;
-          color: #8b949e;
+          color: var(--text-muted);
         }
       `}</style>
       {isInvestmentOpen && quote && (

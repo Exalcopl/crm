@@ -9,6 +9,7 @@ import {
   usePermissions,
 } from "../admin/_lib/permissions";
 import { I } from "../admin/_lib/icons";
+import { ThemeToggle } from "../_components/theme-toggle";
 import "../admin/fluent.css";
 import "./account.css";
 
@@ -27,7 +28,7 @@ function AccountShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="fluent-shell" data-theme="carbon" data-density="compact">
+    <div className="fluent-shell" data-density="compact">
       <div className="fluent-titlebar">
         <div className="brand">
           <div className="brand-mark">E</div>
@@ -35,6 +36,7 @@ function AccountShell({ children }: { children: ReactNode }) {
         </div>
         <div style={{ flex: 1 }} />
         <div className="global-actions">
+          <ThemeToggle variant="pill" />
           {!mustChange ? (
             <Link href="/admin" className="icon-btn" title="Wróć do panelu">
               <I.arrowLeft s={15} />

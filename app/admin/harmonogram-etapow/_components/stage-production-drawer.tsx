@@ -444,7 +444,7 @@ export function StageProductionDrawer({
         <div
           style={{
             padding: "20px 24px 16px",
-            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+            borderBottom: "1px solid var(--overlay-border)",
             display: "flex",
             flexDirection: "column",
             gap: 10,
@@ -478,7 +478,7 @@ export function StageProductionDrawer({
                 height: 30,
                 borderRadius: 8,
                 border: "1px solid rgba(255, 255, 255, 0.1)",
-                background: "rgba(255, 255, 255, 0.04)",
+                background: "var(--overlay-subtle)",
                 color: "#94a3b8",
                 cursor: "pointer",
               }}
@@ -525,7 +525,7 @@ export function StageProductionDrawer({
                 fontFamily: "var(--font-mono), monospace",
                 fontWeight: 600,
                 color: "#e2e8f0",
-                background: "rgba(255, 255, 255, 0.06)",
+                background: "var(--overlay-subtle)",
                 padding: "2px 7px",
                 borderRadius: 5,
               }}
@@ -548,8 +548,8 @@ export function StageProductionDrawer({
               marginTop: 4,
               padding: "11px 14px",
               borderRadius: 10,
-              background: "rgba(255, 255, 255, 0.03)",
-              border: "1px solid rgba(255, 255, 255, 0.07)",
+              background: "var(--overlay-subtle)",
+              border: "1px solid var(--overlay-border)",
               display: "flex",
               flexDirection: "column",
               gap: 9,
@@ -577,7 +577,7 @@ export function StageProductionDrawer({
               style={{
                 height: 6,
                 borderRadius: 9999,
-                background: "rgba(255, 255, 255, 0.08)",
+                background: "var(--overlay-hover)",
                 overflow: "hidden",
               }}
             >
@@ -690,8 +690,8 @@ export function StageProductionDrawer({
                 padding: "32px 18px",
                 textAlign: "center",
                 borderRadius: 12,
-                border: "1px dashed rgba(255, 255, 255, 0.12)",
-                background: "rgba(255, 255, 255, 0.02)",
+                border: "1px dashed var(--overlay-border)",
+                background: "var(--overlay-subtle)",
                 color: "#94a3b8",
                 fontSize: 13,
                 lineHeight: 1.5,
@@ -793,7 +793,7 @@ export function StageProductionDrawer({
                               fontWeight: 700,
                               padding: "2px 6px",
                               borderRadius: 5,
-                              background: "rgba(255, 255, 255, 0.08)",
+                              background: "var(--overlay-hover)",
                               color: "#e2e8f0",
                             }}
                           >
@@ -866,7 +866,7 @@ export function StageProductionDrawer({
                         maxHeight: 170,
                         padding: 6,
                         borderRadius: 8,
-                        border: "1px solid rgba(255, 255, 255, 0.16)",
+                        border: "1px solid var(--overlay-border)",
                         background: "#ffffff",
                         display: "flex",
                         alignItems: "center",
@@ -939,7 +939,7 @@ export function StageProductionDrawer({
               width: "min(980px, 94vw)",
               maxHeight: "92vh",
               background: "#0f172a",
-              border: "1px solid rgba(255, 255, 255, 0.14)",
+              border: "1px solid var(--overlay-border)",
               borderRadius: 14,
               overflow: "hidden",
               display: "flex",
@@ -980,8 +980,8 @@ export function StageProductionDrawer({
                   width: 30,
                   height: 30,
                   borderRadius: 8,
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  background: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid var(--overlay-border)",
+                  background: "var(--overlay-subtle)",
                   color: "#cbd5e1",
                   display: "inline-flex",
                   alignItems: "center",

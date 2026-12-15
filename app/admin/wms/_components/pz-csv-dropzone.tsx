@@ -942,7 +942,7 @@ export function PzCsvDropzone({
                               case "MANUAL":
                                 return { label: "Ręczne", color: "#a78bfa", bg: "rgba(167,139,250,0.14)" };
                               default:
-                                return { label: "Brak", color: "#8b949e", bg: "rgba(139,148,158,0.12)" };
+                                return { label: "Brak", color: "var(--text-muted)", bg: "rgba(139,148,158,0.12)" };
                             }
                           })();
 
@@ -1008,7 +1008,7 @@ export function PzCsvDropzone({
                                       style={{
                                         flex: 1,
                                         minWidth: 190,
-                                        background: "#0d1117",
+                                        background: "var(--bg-base)",
                                         border: `1px solid ${C.border}`,
                                         borderRadius: 5,
                                         padding: "3px 6px",

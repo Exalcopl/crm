@@ -180,7 +180,7 @@ export function OrderCategoryCombobox({
             style={{
               position: "absolute",
               left: 9,
-              color: "#6e7681",
+              color: "var(--text-dim)",
               pointerEvents: "none",
             }}
           />
@@ -203,13 +203,13 @@ export function OrderCategoryCombobox({
           onKeyDown={handleKeyDown}
           style={{
             width: "100%",
-            background: "#0d1117",
+            background: "var(--bg-base)",
             border: open
               ? "1px solid rgba(125, 211, 252, 0.45)"
               : "1px solid rgba(255, 255, 255, 0.1)",
             borderRadius: 5,
             padding: "5px 46px 5px 27px",
-            color: "#e6edf3",
+            color: "var(--text-primary)",
             fontSize: 12,
             fontFamily: "inherit",
             outline: "none",
@@ -247,7 +247,7 @@ export function OrderCategoryCombobox({
                 borderRadius: 4,
                 border: "none",
                 background: "transparent",
-                color: "#6e7681",
+                color: "var(--text-dim)",
                 cursor: "pointer",
               }}
             >
@@ -273,7 +273,7 @@ export function OrderCategoryCombobox({
               borderRadius: 4,
               border: "none",
               background: "transparent",
-              color: "#6e7681",
+              color: "var(--text-dim)",
               cursor: disabled ? "not-allowed" : "pointer",
             }}
           >
@@ -298,8 +298,8 @@ export function OrderCategoryCombobox({
             right: 0,
             minWidth: 260,
             zIndex: 60,
-            background: "#161b22",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--overlay-border)",
             borderRadius: 7,
             boxShadow: "0 12px 28px rgba(0, 0, 0, 0.55)",
             overflow: "hidden",
@@ -307,11 +307,11 @@ export function OrderCategoryCombobox({
         >
           <div style={{ maxHeight: 230, overflowY: "auto", padding: 4 }}>
             {categories === undefined ? (
-              <div style={{ padding: "8px 10px", fontSize: 11.5, color: "#6e7681" }}>
+              <div style={{ padding: "8px 10px", fontSize: 11.5, color: "var(--text-dim)" }}>
                 Ładowanie kategorii…
               </div>
             ) : filtered.length === 0 ? (
-              <div style={{ padding: "8px 10px", fontSize: 11.5, color: "#6e7681" }}>
+              <div style={{ padding: "8px 10px", fontSize: 11.5, color: "var(--text-dim)" }}>
                 {query
                   ? "Brak pasujących kategorii w konfiguracji."
                   : "Brak zdefiniowanych kategorii zamówień."}
@@ -344,7 +344,7 @@ export function OrderCategoryCombobox({
                       background: isHighlighted
                         ? "rgba(255, 255, 255, 0.08)"
                         : "transparent",
-                      color: "#e6edf3",
+                      color: "var(--text-primary)",
                       cursor: "pointer",
                     }}
                   >
@@ -370,7 +370,7 @@ export function OrderCategoryCombobox({
                         style={{
                           fontSize: 12,
                           fontWeight: isSelected ? 600 : 500,
-                          color: isSelected ? "#7dd3fc" : "#e6edf3",
+                          color: isSelected ? "#7dd3fc" : "var(--text-primary)",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
@@ -391,7 +391,7 @@ export function OrderCategoryCombobox({
                       <span
                         style={{
                           fontSize: 10.5,
-                          color: "#6e7681",
+                          color: "var(--text-dim)",
                           fontFamily: "var(--mono)",
                         }}
                       >
@@ -438,15 +438,15 @@ export function OrderCategoryCombobox({
 
           <div
             style={{
-              borderTop: "1px solid rgba(255, 255, 255, 0.06)",
+              borderTop: "1px solid var(--overlay-border)",
               padding: "5px 10px",
-              background: "rgba(255, 255, 255, 0.02)",
+              background: "var(--overlay-subtle)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
             }}
           >
-            <span style={{ fontSize: 10.5, color: "#6e7681" }}>
+            <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
               Kategorie zamówień
             </span>
             <a

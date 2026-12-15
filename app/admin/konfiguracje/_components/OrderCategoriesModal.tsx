@@ -214,8 +214,8 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
     >
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 12,
           width: "100%",
           maxWidth: 640,
@@ -230,7 +230,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
         <div
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid #21262d",
+            borderBottom: "1px solid var(--border-default)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -253,10 +253,10 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
               <Tag size={14} />
             </div>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
                 Kategorie zamówień
               </div>
-              <div style={{ fontSize: 11, color: "#8b949e" }}>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
                 Utwórz kategorię i od razu powiąż z nią wybranych dostawców
               </div>
             </div>
@@ -268,7 +268,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               cursor: "pointer",
               padding: 4,
               borderRadius: 6,
@@ -285,8 +285,8 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
           onSubmit={(e) => void handleCreate(e)}
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid #21262d",
-            background: "#0d1117",
+            borderBottom: "1px solid var(--border-default)",
+            background: "var(--bg-base)",
             display: "flex",
             flexDirection: "column",
             gap: 10,
@@ -300,12 +300,12 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
               placeholder="Nowa kategoria (np. Szkło, Profile aluminiowe, Okucia, Transport)"
               style={{
                 flex: 1,
-                background: "#161b22",
-                border: "1px solid #30363d",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
                 padding: "7px 10px",
                 fontSize: 12,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
               }}
               autoFocus
@@ -335,7 +335,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 11, color: "#8b949e" }}>Kolor:</span>
+            <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Kolor:</span>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               {CATEGORY_COLORS.map((color) => (
                 <button
@@ -348,7 +348,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                     height: 18,
                     borderRadius: "50%",
                     background: color,
-                    border: newColor === color ? "2px solid #f0f6fc" : "2px solid transparent",
+                    border: newColor === color ? "2px solid var(--text-primary)" : "2px solid transparent",
                     cursor: "pointer",
                     padding: 0,
                   }}
@@ -366,7 +366,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                 textAlign: "center",
                 padding: "32px 12px",
                 fontSize: 12,
-                color: "#6e7681",
+                color: "var(--text-dim)",
               }}
             >
               Brak zdefiniowanych kategorii zamówień. Utwórz pierwszą powyżej, a potem przypnij do niej dostawców.
@@ -386,8 +386,8 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                     key={cat._id}
                     style={{
                       borderRadius: 8,
-                      background: "#0d1117",
-                      border: `1px solid ${isLinking ? badgeColor : "#21262d"}`,
+                      background: "var(--bg-base)",
+                      border: `1px solid ${isLinking ? badgeColor : "var(--border-default)"}`,
                       overflow: "hidden",
                       transition: "border-color 0.15s ease",
                     }}
@@ -419,12 +419,12 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               }}
                               style={{
                                 flex: 1,
-                                background: "#161b22",
+                                background: "var(--bg-surface)",
                                 border: "1px solid #38bdf8",
                                 borderRadius: 5,
                                 padding: "4px 8px",
                                 fontSize: 12,
-                                color: "#f0f6fc",
+                                color: "var(--text-primary)",
                                 outline: "none",
                               }}
                               autoFocus
@@ -452,11 +452,11 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               onClick={() => setEditingId(null)}
                               title="Anuluj"
                               style={{
-                                background: "#21262d",
+                                background: "var(--bg-elevated)",
                                 border: "none",
                                 borderRadius: 5,
                                 padding: "4px 8px",
-                                color: "#8b949e",
+                                color: "var(--text-muted)",
                                 cursor: "pointer",
                                 display: "inline-flex",
                                 alignItems: "center",
@@ -478,7 +478,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                   background: color,
                                   border:
                                     editColor === color
-                                      ? "2px solid #f0f6fc"
+                                      ? "2px solid var(--text-primary)"
                                       : "2px solid transparent",
                                   cursor: "pointer",
                                   padding: 0,
@@ -504,7 +504,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                 style={{
                                   fontSize: 13,
                                   fontWeight: 600,
-                                  color: "#f0f6fc",
+                                  color: "var(--text-primary)",
                                   overflow: "hidden",
                                   textOverflow: "ellipsis",
                                   whiteSpace: "nowrap",
@@ -515,8 +515,8 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               <span
                                 style={{
                                   fontSize: 10.5,
-                                  color: "#8b949e",
-                                  background: "rgba(255, 255, 255, 0.05)",
+                                  color: "var(--text-muted)",
+                                  background: "var(--overlay-subtle)",
                                   borderRadius: 999,
                                   padding: "1px 7px",
                                   flexShrink: 0,
@@ -532,7 +532,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                   marginTop: 4,
                                   paddingLeft: 18,
                                   fontSize: 11,
-                                  color: "#6e7681",
+                                  color: "var(--text-dim)",
                                   overflow: "hidden",
                                   textOverflow: "ellipsis",
                                   whiteSpace: "nowrap",
@@ -561,9 +561,9 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                 gap: 5,
                                 padding: "4px 9px",
                                 borderRadius: 5,
-                                border: `1px solid ${isLinking ? badgeColor : "#30363d"}`,
-                                background: isLinking ? `${badgeColor}20` : "#161b22",
-                                color: isLinking ? "#f0f6fc" : "#c9d1d9",
+                                border: `1px solid ${isLinking ? badgeColor : "var(--border-subtle)"}`,
+                                background: isLinking ? `${badgeColor}20` : "var(--bg-surface)",
+                                color: isLinking ? "var(--text-primary)" : "var(--text-secondary)",
                                 fontSize: 11,
                                 fontWeight: 600,
                                 cursor: "pointer",
@@ -580,7 +580,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               style={{
                                 background: "transparent",
                                 border: "none",
-                                color: "#8b949e",
+                                color: "var(--text-muted)",
                                 cursor: "pointer",
                                 padding: 5,
                                 borderRadius: 5,
@@ -622,8 +622,8 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                     {isLinking && (
                       <div
                         style={{
-                          borderTop: "1px solid #21262d",
-                          background: "#11161d",
+                          borderTop: "1px solid var(--border-default)",
+                          background: "var(--bg-surface)",
                           padding: "10px 12px",
                           display: "flex",
                           flexDirection: "column",
@@ -638,7 +638,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               left: 9,
                               top: "50%",
                               transform: "translateY(-50%)",
-                              color: "#6e7681",
+                              color: "var(--text-dim)",
                               pointerEvents: "none",
                             }}
                           />
@@ -649,12 +649,12 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                             placeholder="Szukaj dostawcy po nazwie, mieście lub NIP…"
                             style={{
                               width: "100%",
-                              background: "#0d1117",
-                              border: "1px solid #30363d",
+                              background: "var(--bg-base)",
+                              border: "1px solid var(--border-subtle)",
                               borderRadius: 6,
                               padding: "6px 10px 6px 28px",
                               fontSize: 11.5,
-                              color: "#f0f6fc",
+                              color: "var(--text-primary)",
                               outline: "none",
                               boxSizing: "border-box",
                             }}
@@ -677,7 +677,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                 padding: "14px 8px",
                                 textAlign: "center",
                                 fontSize: 11.5,
-                                color: "#6e7681",
+                                color: "var(--text-dim)",
                               }}
                             >
                               {supplierSearch.trim()
@@ -728,9 +728,9 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                         width: 16,
                                         height: 16,
                                         borderRadius: 4,
-                                        border: `1px solid ${checked ? badgeColor : "#484f58"}`,
+                                        border: `1px solid ${checked ? badgeColor : "var(--border-hover)"}`,
                                         background: checked ? badgeColor : "transparent",
-                                        color: "#0d1117",
+                                        color: "var(--bg-base)",
                                         display: "inline-flex",
                                         alignItems: "center",
                                         justifyContent: "center",
@@ -744,7 +744,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                         style={{
                                           fontSize: 12,
                                           fontWeight: checked ? 600 : 500,
-                                          color: checked ? "#f0f6fc" : "#c9d1d9",
+                                          color: checked ? "var(--text-primary)" : "var(--text-secondary)",
                                           overflow: "hidden",
                                           textOverflow: "ellipsis",
                                           whiteSpace: "nowrap",
@@ -756,7 +756,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                             style={{
                                               marginLeft: 6,
                                               fontSize: 10,
-                                              color: "#6e7681",
+                                              color: "var(--text-dim)",
                                               fontWeight: 400,
                                             }}
                                           >
@@ -768,7 +768,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                                         <div
                                           style={{
                                             fontSize: 10.5,
-                                            color: "#6e7681",
+                                            color: "var(--text-dim)",
                                             overflow: "hidden",
                                             textOverflow: "ellipsis",
                                             whiteSpace: "nowrap",
@@ -791,12 +791,12 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                             alignItems: "center",
                             justifyContent: "space-between",
                             paddingTop: 6,
-                            borderTop: "1px solid #21262d",
+                            borderTop: "1px solid var(--border-default)",
                           }}
                         >
-                          <span style={{ fontSize: 11, color: "#8b949e" }}>
+                          <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                             Zaznaczono:{" "}
-                            <strong style={{ color: "#f0f6fc" }}>
+                            <strong style={{ color: "var(--text-primary)" }}>
                               {draftSupplierIds.length}
                             </strong>
                           </span>
@@ -807,10 +807,10 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               disabled={savingLinks}
                               style={{
                                 background: "transparent",
-                                border: "1px solid #30363d",
+                                border: "1px solid var(--border-subtle)",
                                 borderRadius: 5,
                                 padding: "5px 10px",
-                                color: "#8b949e",
+                                color: "var(--text-muted)",
                                 fontSize: 11.5,
                                 fontWeight: 600,
                                 cursor: "pointer",

@@ -419,7 +419,7 @@ function RwListPageContent() {
                       <Link
                         href={`/admin/wms/rw/${d._id}`}
                         style={{
-                          background: "rgba(255, 255, 255, 0.06)",
+                          background: "var(--overlay-subtle)",
                           border: `1px solid ${C.border}`,
                           color: C.text,
                           padding: "4px 8px",
@@ -475,7 +475,7 @@ function RwListPageContent() {
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",
@@ -549,7 +549,7 @@ function RwListPageContent() {
             </div>
 
             {/* Przyciski akcji */}
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8, paddingTop: 14, borderTop: "1px solid var(--overlay-border)" }}>
               <Btn onClick={() => setShowNewModal(false)} disabled={busy}>
                 Anuluj
               </Btn>
@@ -578,7 +578,7 @@ function RwListPageContent() {
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: `1px solid ${C.border}`,
               borderRadius: 10,
               width: "100%",

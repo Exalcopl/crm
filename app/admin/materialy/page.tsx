@@ -73,9 +73,9 @@ function MaterialForm({
   }
 
   const inputStyle: React.CSSProperties = {
-    background: "#0d1117",
-    border: "1px solid #30363d",
-    color: "#f0f6fc",
+    background: "var(--bg-base)",
+    border: "1px solid var(--border-subtle)",
+    color: "var(--text-primary)",
     borderRadius: 6,
     padding: "6px 10px",
     fontSize: 13,
@@ -86,36 +86,36 @@ function MaterialForm({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Nazwa materiału *
           <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={inputStyle} disabled={busy} placeholder="np. Profil PVC 70mm biały" />
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Kategoria *
           <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={inputStyle} disabled={busy}>
             {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Cena jednostkowa netto (zł) *
           <input type="number" value={form.priceUnit} onChange={(e) => setForm({ ...form, priceUnit: parseFloat(e.target.value) || 0 })} style={inputStyle} disabled={busy} step="0.01" min="0" />
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Jednostka miary *
           <select value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} style={inputStyle} disabled={busy}>
             {UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
           </select>
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Symbol / Indeks (SKU)
           <input type="text" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} style={inputStyle} disabled={busy} placeholder="np. PRF-70-BIA" />
         </label>
-        <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+        <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
           Dostawca
           <input type="text" value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })} style={inputStyle} disabled={busy} placeholder="np. Firma Veka" />
         </label>
       </div>
-      <label style={{ fontSize: 12, color: "#8b949e", display: "flex", flexDirection: "column", gap: 4 }}>
+      <label style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 4 }}>
         Opis (opcjonalnie)
         <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} style={inputStyle} disabled={busy} placeholder="Dodatkowe informacje…" />
       </label>
@@ -237,16 +237,16 @@ export default function MaterialyPage() {
       <main className="fluent-content" style={{ padding: "20px 24px" }}>
         {/* Nagłówek */}
         <div style={{ marginBottom: 20 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: "#f0f6fc", margin: 0 }}>Materiały / Cennik</h1>
-          <p style={{ fontSize: 13, color: "#8b949e", margin: "4px 0 0" }}>
+          <h1 style={{ fontSize: 20, fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>Materiały / Cennik</h1>
+          <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "4px 0 0" }}>
             Baza materiałów używana przy tworzeniu produkcyjnych RW. {materials.length} pozycji.
           </p>
         </div>
 
         {/* Formularz dodawania */}
         {(showForm || editId) && (
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 16, marginBottom: 20 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: "#f0f6fc", marginBottom: 14 }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 16, marginBottom: 20 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)", marginBottom: 14 }}>
               {editId ? "Edytuj materiał" : "Nowy materiał"}
             </div>
             <MaterialForm
@@ -264,12 +264,12 @@ export default function MaterialyPage() {
             placeholder="Szukaj po nazwie…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: 1, background: "#161b22", border: "1px solid #30363d", color: "#f0f6fc", borderRadius: 6, padding: "8px 12px", fontSize: 13, fontFamily: "inherit" }}
+            style={{ flex: 1, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "8px 12px", fontSize: 13, fontFamily: "inherit" }}
           />
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            style={{ background: "#161b22", border: "1px solid #30363d", color: "#f0f6fc", borderRadius: 6, padding: "8px 10px", fontSize: 13, fontFamily: "inherit" }}
+            style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", color: "var(--text-primary)", borderRadius: 6, padding: "8px 10px", fontSize: 13, fontFamily: "inherit" }}
           >
             <option value="">Wszystkie kategorie</option>
             {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -278,10 +278,10 @@ export default function MaterialyPage() {
 
         {/* Brak materiałów */}
         {materials.length === 0 && (
-          <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, padding: 40, textAlign: "center" }}>
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 40, textAlign: "center" }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>📦</div>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#f0f6fc", marginBottom: 6 }}>Brak materiałów w bazie</div>
-            <div style={{ fontSize: 13, color: "#8b949e", marginBottom: 16 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)", marginBottom: 6 }}>Brak materiałów w bazie</div>
+            <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 16 }}>
               Dodaj materiały ręcznie lub zaimportuj przykładowy cennik (19 pozycji).
             </div>
             <button type="button" className="fluent-btn fluent-btn-primary" onClick={handleSeed} disabled={seeding}>
@@ -294,19 +294,19 @@ export default function MaterialyPage() {
         {materials.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {grouped.map((grp) => (
-              <div key={grp.id} style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8, overflow: "hidden" }}>
+              <div key={grp.id} style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden" }}>
                 {/* Nagłówek kategorii */}
-                <div style={{ padding: "10px 16px", background: "#21262d", borderBottom: "1px solid #30363d", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#f0f6fc", textTransform: "uppercase", letterSpacing: "0.05em" }}>{grp.label}</span>
-                  <span style={{ fontSize: 12, color: "#8b949e" }}>{grp.items.length} poz.</span>
+                <div style={{ padding: "10px 16px", background: "var(--bg-elevated)", borderBottom: "1px solid var(--border-subtle)", display: "flex", justifyContent: "space-between" }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{grp.label}</span>
+                  <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{grp.items.length} poz.</span>
                 </div>
 
                 {/* Tabela */}
                 <table style={{ width: "100%", borderCollapse: "collapse" }}>
                   <thead>
-                    <tr style={{ background: "#0d1117" }}>
+                    <tr style={{ background: "var(--bg-base)" }}>
                       {["Nazwa", "SKU", "Cena jedn.", "Jm.", "Dostawca", ""].map((h, i) => (
-                        <th key={i} style={{ padding: "6px 12px", fontSize: 11, color: "#8b949e", textAlign: "left", borderBottom: "1px solid #21262d", fontWeight: 600, letterSpacing: "0.03em" }}>{h}</th>
+                        <th key={i} style={{ padding: "6px 12px", fontSize: 11, color: "var(--text-muted)", textAlign: "left", borderBottom: "1px solid var(--border-default)", fontWeight: 600, letterSpacing: "0.03em" }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -314,27 +314,27 @@ export default function MaterialyPage() {
                     {grp.items.map((mat: any) => (
                       <tr
                         key={mat._id}
-                        style={{ borderBottom: "1px solid #21262d", cursor: "pointer" }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = "#1c2128"}
+                        style={{ borderBottom: "1px solid var(--border-default)", cursor: "pointer" }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-elevated)"}
                         onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
                       >
-                        <td style={{ padding: "8px 12px", fontSize: 13, color: "#f0f6fc" }}>
+                        <td style={{ padding: "8px 12px", fontSize: 13, color: "var(--text-primary)" }}>
                           {mat.name}
-                          {mat.description && <div style={{ fontSize: 11, color: "#8b949e", marginTop: 1 }}>{mat.description}</div>}
+                          {mat.description && <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 1 }}>{mat.description}</div>}
                         </td>
-                        <td style={{ padding: "8px 12px", fontSize: 12, color: "#8b949e", fontFamily: "monospace" }}>{mat.sku ?? "—"}</td>
+                        <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)", fontFamily: "monospace" }}>{mat.sku ?? "—"}</td>
                         <td style={{ padding: "8px 12px", fontSize: 13, color: "#3fb950", fontWeight: 600 }}>{formatPLN(mat.priceUnit)}</td>
-                        <td style={{ padding: "8px 12px", fontSize: 12, color: "#8b949e" }}>{mat.unit}</td>
-                        <td style={{ padding: "8px 12px", fontSize: 12, color: "#8b949e" }}>{mat.supplier ?? "—"}</td>
+                        <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)" }}>{mat.unit}</td>
+                        <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)" }}>{mat.supplier ?? "—"}</td>
                         <td style={{ padding: "8px 12px" }}>
                           <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
                             <button
                               type="button"
                               title="Edytuj"
                               onClick={() => { setEditId(mat._id); setShowForm(false); }}
-                              style={{ background: "transparent", border: "1px solid #30363d", color: "#8b949e", borderRadius: 4, padding: "3px 8px", cursor: "pointer", fontSize: 12 }}
+                              style={{ background: "transparent", border: "1px solid var(--border-subtle)", color: "var(--text-muted)", borderRadius: 4, padding: "3px 8px", cursor: "pointer", fontSize: 12 }}
                               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#58a6ff"; e.currentTarget.style.color = "#58a6ff"; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#30363d"; e.currentTarget.style.color = "#8b949e"; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-subtle)"; e.currentTarget.style.color = "var(--text-muted)"; }}
                             >
                               Edytuj
                             </button>
@@ -342,9 +342,9 @@ export default function MaterialyPage() {
                               type="button"
                               title="Usuń"
                               onClick={() => handleRemove(mat._id)}
-                              style={{ background: "transparent", border: "1px solid #30363d", color: "#8b949e", borderRadius: 4, padding: "3px 8px", cursor: "pointer", fontSize: 12 }}
+                              style={{ background: "transparent", border: "1px solid var(--border-subtle)", color: "var(--text-muted)", borderRadius: 4, padding: "3px 8px", cursor: "pointer", fontSize: 12 }}
                               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "#f85149"; e.currentTarget.style.color = "#f85149"; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "#30363d"; e.currentTarget.style.color = "#8b949e"; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border-subtle)"; e.currentTarget.style.color = "var(--text-muted)"; }}
                             >
                               Usuń
                             </button>

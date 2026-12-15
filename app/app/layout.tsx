@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0f19",
+  themeColor: "var(--bg-base)",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -34,7 +34,7 @@ export const viewport: Viewport = {
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mobile-app-shell" data-theme="carbon" data-density="compact">
+    <div className="mobile-app-shell" data-density="compact">
       <ServiceWorkerRegistrar />
       {children}
       <InstallPWAModal />

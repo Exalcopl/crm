@@ -663,7 +663,7 @@ function statusPill(active: boolean): React.CSSProperties {
     borderRadius: 10,
     border: active ? "1px solid rgba(63,185,80,0.5)" : "1px solid rgba(139,148,158,0.4)",
     background: active ? "rgba(63,185,80,0.15)" : "rgba(139,148,158,0.1)",
-    color: active ? "#56d364" : "#8b949e",
+    color: active ? "#56d364" : "var(--text-muted)",
     cursor: "pointer",
     fontWeight: 500,
     whiteSpace: "nowrap",

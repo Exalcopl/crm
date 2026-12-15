@@ -28,7 +28,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }
   produkcja: { label: "W produkcji", color: "#58a6ff", bg: "rgba(88, 166, 255, 0.15)" },
   montaz: { label: "Do montażu", color: "#d29922", bg: "rgba(210, 153, 34, 0.15)" },
   gotowe: { label: "Zrealizowane", color: "#3fb950", bg: "rgba(63, 185, 80, 0.15)" },
-  wstrzymane: { label: "Wstrzymane", color: "#8b949e", bg: "rgba(139, 148, 158, 0.15)" },
+  wstrzymane: { label: "Wstrzymane", color: "var(--text-muted)", bg: "rgba(139, 148, 158, 0.15)" },
 };
 
 function ArchiwumRibbon({ onBack, tab }: { onBack: () => void; tab: "wyceny" | "zlecenia" }) {
@@ -91,15 +91,15 @@ export default function ArchiwumPage() {
       />
       <main className="fluent-content">
         {/* Zakładki */}
-        <div style={{ display: "flex", gap: 1, background: "#30363d", padding: "4px 8px 0", borderBottom: "1px solid #30363d" }}>
+        <div style={{ display: "flex", gap: 1, background: "var(--border-subtle)", padding: "4px 8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
           <button
             onClick={() => handleTabChange("wyceny")}
             style={{
               padding: "8px 16px",
-              background: activeTab === "wyceny" ? "#0d1117" : "transparent",
-              color: activeTab === "wyceny" ? "#f0f6fc" : "#8b949e",
-              border: "1px solid " + (activeTab === "wyceny" ? "#30363d" : "transparent"),
-              borderBottom: "1px solid " + (activeTab === "wyceny" ? "#0d1117" : "transparent"),
+              background: activeTab === "wyceny" ? "var(--bg-base)" : "transparent",
+              color: activeTab === "wyceny" ? "var(--text-primary)" : "var(--text-muted)",
+              border: "1px solid " + (activeTab === "wyceny" ? "var(--border-subtle)" : "transparent"),
+              borderBottom: "1px solid " + (activeTab === "wyceny" ? "var(--bg-base)" : "transparent"),
               borderRadius: "6px 6px 0 0",
               cursor: "pointer",
               fontSize: 13,
@@ -113,10 +113,10 @@ export default function ArchiwumPage() {
             onClick={() => handleTabChange("zlecenia")}
             style={{
               padding: "8px 16px",
-              background: activeTab === "zlecenia" ? "#0d1117" : "transparent",
-              color: activeTab === "zlecenia" ? "#f0f6fc" : "#8b949e",
-              border: "1px solid " + (activeTab === "zlecenia" ? "#30363d" : "transparent"),
-              borderBottom: "1px solid " + (activeTab === "zlecenia" ? "#0d1117" : "transparent"),
+              background: activeTab === "zlecenia" ? "var(--bg-base)" : "transparent",
+              color: activeTab === "zlecenia" ? "var(--text-primary)" : "var(--text-muted)",
+              border: "1px solid " + (activeTab === "zlecenia" ? "var(--border-subtle)" : "transparent"),
+              borderBottom: "1px solid " + (activeTab === "zlecenia" ? "var(--bg-base)" : "transparent"),
               borderRadius: "6px 6px 0 0",
               cursor: "pointer",
               fontSize: 13,
@@ -148,7 +148,7 @@ export default function ArchiwumPage() {
             </OwnerNamesProvider>
           ) : (
             <div style={{ padding: "0 16px" }}>
-              <div className="qvm-items-wrap" style={{ border: "1px solid #30363d", borderRadius: 8, overflow: "hidden" }}>
+              <div className="qvm-items-wrap" style={{ border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden" }}>
                 <table className="qvm-items-table">
                   <thead>
                     <tr>
@@ -162,19 +162,19 @@ export default function ArchiwumPage() {
                   <tbody>
                     {archivedOrdersRaw === undefined ? (
                       <tr>
-                        <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                        <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
                           Wczytywanie…
                         </td>
                       </tr>
                     ) : archivedOrders.length === 0 ? (
                       <tr>
-                        <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "#8b949e" }}>
+                        <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
                           Brak zarchiwizowanych zleceń.
                         </td>
                       </tr>
                     ) : (
                       archivedOrders.map((order: any) => {
-                        const statusObj = STATUS_CONFIG[order.status as keyof typeof STATUS_CONFIG] || { label: order.status, color: "#8b949e", bg: "rgba(139, 148, 158, 0.15)" };
+                        const statusObj = STATUS_CONFIG[order.status as keyof typeof STATUS_CONFIG] || { label: order.status, color: "var(--text-muted)", bg: "rgba(139, 148, 158, 0.15)" };
                         return (
                           <tr key={order._id} className="qvm-tr">
                             <td className="qvm-td" style={{ fontWeight: 600 }}>
@@ -184,7 +184,7 @@ export default function ArchiwumPage() {
                             </td>
                             <td className="qvm-td">
                               <div>{order.clientName}</div>
-                              <div style={{ fontSize: 11, color: "#8b949e" }}>{order.clientPhone || order.clientEmail}</div>
+                              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{order.clientPhone || order.clientEmail}</div>
                             </td>
                             <td className="qvm-td">{formatCurrency(order.valueNetto)}</td>
                             <td className="qvm-td">{order.deadline ? formatDeadline(order.deadline) : "—"}</td>

@@ -669,7 +669,7 @@ export function OfferItemsSharepointOcrModal({
                           </span>
                           <FileText
                             size={15}
-                            color={pdf ? "#ff7b72" : "#8b949e"}
+                            color={pdf ? "#ff7b72" : "var(--text-muted)"}
                             style={{ flexShrink: 0 }}
                           />
                           <span
@@ -945,12 +945,12 @@ export function OfferItemsSharepointOcrModal({
                       <tbody>
                         {extractedRows.map((row) => (
                           <tr key={`${row.sourceFileName}-${row.lp}`} className="qvm-tr">
-                            <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
+                            <td className="qvm-td" style={{ color: "var(--text-muted)" }}>{row.lp}</td>
                             <td className="qvm-td">
                               <div>{row.description || "—"}</div>
                               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
                                 {multipleSources && (
-                                  <span style={{ fontSize: 11, color: "#8b949e" }}>
+                                  <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                                     {row.sourceFileName}
                                   </span>
                                 )}

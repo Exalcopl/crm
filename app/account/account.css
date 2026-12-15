@@ -17,7 +17,7 @@
 .account-info {
   background: rgba(212, 29, 60, 0.08);
   border: 1px solid rgba(212, 29, 60, 0.35);
-  color: #ff9eaf;
+  color: var(--text-accent);
   border-radius: 6px;
   padding: 10px 14px;
   font-size: 13px;

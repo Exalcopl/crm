@@ -161,8 +161,8 @@ export function StageAssemblyChecklistDrawer({
         style={{
           width: "min(440px, 94vw)",
           height: "100%",
-          background: "#0d1117",
-          borderLeft: "1px solid #30363d",
+          background: "var(--bg-base)",
+          borderLeft: "1px solid var(--border-subtle)",
           boxShadow: "-12px 0 40px rgba(0, 0, 0, 0.65)",
           display: "flex",
           flexDirection: "column",
@@ -174,8 +174,8 @@ export function StageAssemblyChecklistDrawer({
         <div
           style={{
             padding: "16px 18px",
-            borderBottom: "1px solid #21262d",
-            background: "#161b22",
+            borderBottom: "1px solid var(--border-default)",
+            background: "var(--bg-surface)",
             display: "flex",
             flexDirection: "column",
             gap: 10,
@@ -201,7 +201,7 @@ export function StageAssemblyChecklistDrawer({
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 14.5, fontWeight: 700, color: "#f0f6fc" }}>
+                  <span style={{ fontSize: 14.5, fontWeight: 700, color: "var(--text-primary)" }}>
                     Montaż
                   </span>
                   <span
@@ -229,7 +229,7 @@ export function StageAssemblyChecklistDrawer({
                     {stage.name}
                   </span>
                 </div>
-                <div style={{ fontSize: 11.5, color: "#8b949e", marginTop: 2 }}>
+                <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>
                   <span style={{ fontFamily: "var(--mono)", color: "#c9d1d9", fontWeight: 600 }}>
                     {order.orderNumber}
                   </span>
@@ -255,9 +255,9 @@ export function StageAssemblyChecklistDrawer({
                 width: 28,
                 height: 28,
                 borderRadius: 6,
-                border: "1px solid #30363d",
+                border: "1px solid var(--border-subtle)",
                 background: "transparent",
-                color: "#8b949e",
+                color: "var(--text-muted)",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -277,7 +277,7 @@ export function StageAssemblyChecklistDrawer({
                   flex: 1,
                   height: 5,
                   borderRadius: 999,
-                  background: "rgba(255, 255, 255, 0.08)",
+                  background: "var(--overlay-hover)",
                   overflow: "hidden",
                 }}
               >
@@ -296,7 +296,7 @@ export function StageAssemblyChecklistDrawer({
                   fontFamily: "var(--mono)",
                   fontSize: 11,
                   fontWeight: 600,
-                  color: checkedCount === totalCount ? "#34d399" : "#8b949e",
+                  color: checkedCount === totalCount ? "#34d399" : "var(--text-muted)",
                 }}
               >
                 {checkedCount}/{totalCount}
@@ -310,7 +310,7 @@ export function StageAssemblyChecklistDrawer({
           onSubmit={(e) => void handleAdd(e)}
           style={{
             padding: "12px 18px",
-            borderBottom: "1px solid #21262d",
+            borderBottom: "1px solid var(--border-default)",
             display: "flex",
             gap: 8,
           }}
@@ -324,9 +324,9 @@ export function StageAssemblyChecklistDrawer({
             style={{
               flex: 1,
               minWidth: 0,
-              background: "#161b22",
-              border: "1px solid #30363d",
-              color: "#f0f6fc",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
+              color: "var(--text-primary)",
               borderRadius: 6,
               padding: "8px 11px",
               fontSize: 13,
@@ -369,7 +369,7 @@ export function StageAssemblyChecklistDrawer({
               style={{
                 padding: "36px 16px",
                 textAlign: "center",
-                color: "#6e7681",
+                color: "var(--text-dim)",
                 fontSize: 12.5,
               }}
             >
@@ -392,7 +392,7 @@ export function StageAssemblyChecklistDrawer({
                       transition: "background 0.12s",
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)";
+                      e.currentTarget.style.background = "var(--overlay-subtle)";
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.background = "transparent";
@@ -406,9 +406,9 @@ export function StageAssemblyChecklistDrawer({
                         width: 18,
                         height: 18,
                         borderRadius: 4,
-                        border: `1.5px solid ${item.checked ? "#34d399" : "#484f58"}`,
+                        border: `1.5px solid ${item.checked ? "#34d399" : "var(--border-hover)"}`,
                         background: item.checked ? "#10b981" : "transparent",
-                        color: "#0d1117",
+                        color: "var(--bg-base)",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -427,7 +427,7 @@ export function StageAssemblyChecklistDrawer({
                         minWidth: 0,
                         fontSize: 13.5,
                         lineHeight: 1.4,
-                        color: item.checked ? "#6e7681" : "#f0f6fc",
+                        color: item.checked ? "var(--text-dim)" : "var(--text-primary)",
                         textDecoration: item.checked ? "line-through" : "none",
                         cursor: "pointer",
                         wordBreak: "break-word",
@@ -447,7 +447,7 @@ export function StageAssemblyChecklistDrawer({
                         borderRadius: 5,
                         border: "none",
                         background: "transparent",
-                        color: "#484f58",
+                        color: "var(--text-faint)",
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -460,7 +460,7 @@ export function StageAssemblyChecklistDrawer({
                       }}
                       onMouseLeave={(e) => {
                         e.currentTarget.style.background = "transparent";
-                        e.currentTarget.style.color = "#484f58";
+                        e.currentTarget.style.color = "var(--text-faint)";
                       }}
                     >
                       <Trash2 size={13} />

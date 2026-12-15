@@ -494,15 +494,15 @@ export function CustomChecklistsHeader({
                     right: 0,
                     marginTop: 6,
                     width: 270,
-                    background: "#161b22",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 8,
                     padding: 8,
                     boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
                     zIndex: 100,
                   }}
                 >
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "#8b949e", padding: "4px 6px", marginBottom: 4 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
                     Dostępne zestawy 3 list
                   </div>
 
@@ -516,7 +516,7 @@ export function CustomChecklistsHeader({
                           borderRadius: 6,
                           padding: "7px 10px",
                           fontSize: 12,
-                          color: "#c9d1d9",
+                          color: "var(--text-secondary)",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
@@ -524,7 +524,7 @@ export function CustomChecklistsHeader({
                           gap: 8,
                           transition: "background 0.15s",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")}
+                        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                       >
                         <span style={{ fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -546,7 +546,7 @@ export function CustomChecklistsHeader({
                       </div>
                     ))
                   ) : (
-                    <div style={{ padding: "10px 8px", fontStyle: "italic", fontSize: 12, color: "#8b949e", textAlign: "center" }}>
+                    <div style={{ padding: "10px 8px", fontStyle: "italic", fontSize: 12, color: "var(--text-muted)", textAlign: "center" }}>
                       Brak zapisanych zestawów
                     </div>
                   )}
@@ -570,7 +570,7 @@ export function CustomChecklistsHeader({
             <div
               key={list.id}
               style={{
-                background: "#161b22",
+                background: "var(--bg-surface)",
                 border: `1px solid ${list.color}45`,
                 borderRadius: 10,
                 padding: "14px 16px",
@@ -607,10 +607,10 @@ export function CustomChecklistsHeader({
                         }}
                         autoFocus
                         style={{
-                          background: "#0d1117",
+                          background: "var(--bg-base)",
                           border: `1px solid ${list.color}`,
                           borderRadius: 6,
-                          color: "#f0f6fc",
+                          color: "var(--text-primary)",
                           fontSize: 13,
                           fontWeight: 700,
                           padding: "3px 8px",
@@ -699,7 +699,7 @@ export function CustomChecklistsHeader({
                       style={{
                         background: editingDatesItemId === list.id ? "rgba(59, 130, 246, 0.2)" : "none",
                         border: "none",
-                        color: list.endDate ? "#60a5fa" : "#8b949e",
+                        color: list.endDate ? "#60a5fa" : "var(--text-muted)",
                         cursor: "pointer",
                         padding: 3,
                         borderRadius: 4,
@@ -753,15 +753,15 @@ export function CustomChecklistsHeader({
                               right: 0,
                               marginTop: 6,
                               width: 240,
-                              background: "#161b22",
-                              border: "1px solid #30363d",
+                              background: "var(--bg-surface)",
+                              border: "1px solid var(--border-subtle)",
                               borderRadius: 8,
                               padding: 8,
                               boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
                               zIndex: 100,
                             }}
                           >
-                            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "#8b949e", padding: "4px 6px", marginBottom: 4 }}>
+                            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
                               Szablony dla kolumny {slotIdx + 1}
                             </div>
                             {singleTemplates.length > 0 ? (
@@ -774,26 +774,26 @@ export function CustomChecklistsHeader({
                                     borderRadius: 6,
                                     padding: "6px 8px",
                                     fontSize: 12,
-                                    color: "#c9d1d9",
+                                    color: "var(--text-secondary)",
                                     cursor: "pointer",
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "space-between",
                                     transition: "background 0.15s",
                                   }}
-                                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")}
+                                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
                                   onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                                 >
                                   <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                     {st.name}
                                   </span>
-                                  <span style={{ fontSize: 10, color: "#8b949e", background: "rgba(255,255,255,0.05)", padding: "1px 5px", borderRadius: 4 }}>
+                                  <span style={{ fontSize: 10, color: "var(--text-muted)", background: "rgba(255,255,255,0.05)", padding: "1px 5px", borderRadius: 4 }}>
                                     {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
                                   </span>
                                 </div>
                               ))
                             ) : (
-                              <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "#8b949e", textAlign: "center" }}>
+                              <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
                                 Brak szablonów 1 kolumny
                               </div>
                             )}
@@ -806,10 +806,10 @@ export function CustomChecklistsHeader({
                       <button
                         type="button"
                         onClick={() => setDeletingList({ id: list.id, title: list.title })}
-                        style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 3, borderRadius: 4, display: "flex" }}
+                        style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 3, borderRadius: 4, display: "flex" }}
                         title="Usuń całą listę"
                         onMouseEnter={(e) => (e.currentTarget.style.color = "#f85149")}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = "#8b949e")}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-muted)")}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -856,11 +856,11 @@ export function CustomChecklistsHeader({
                         transition: "all 0.15s ease",
                       }}
                       onMouseEnter={(e) => {
-                        if (!item.checked) e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                        if (!item.checked) e.currentTarget.style.background = "var(--overlay-subtle)";
                       }}
                       onMouseLeave={(e) => {
                         if (!item.checked)
-                          e.currentTarget.style.background = level > 0 ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.02)";
+                          e.currentTarget.style.background = level > 0 ? "var(--overlay-subtle)" : "var(--overlay-subtle)";
                       }}
                     >
                       <button
@@ -875,7 +875,7 @@ export function CustomChecklistsHeader({
                           display: "flex",
                           alignItems: "center",
                           gap: 8,
-                          color: item.checked ? "#3fb950" : level > 0 ? list.color : "#8b949e",
+                          color: item.checked ? "#3fb950" : level > 0 ? list.color : "var(--text-muted)",
                           textAlign: "left",
                           flex: 1,
                         }}
@@ -900,7 +900,7 @@ export function CustomChecklistsHeader({
                           style={{
                             fontSize: 13,
                             fontWeight: item.checked ? 400 : level > 0 ? 500 : 600,
-                            color: item.checked ? "#8b949e" : "#f0f6fc",
+                            color: item.checked ? "var(--text-muted)" : "var(--text-primary)",
                             textDecoration: item.checked ? "line-through" : "none",
                             lineHeight: 1.4,
                           }}
@@ -952,7 +952,7 @@ export function CustomChecklistsHeader({
                             style={{
                               background: editingDatesItemId === item.id ? "rgba(59, 130, 246, 0.2)" : "none",
                               border: "none",
-                              color: item.endDate ? "#60a5fa" : "#484f58",
+                              color: item.endDate ? "#60a5fa" : "var(--text-faint)",
                               cursor: "pointer",
                               padding: 3,
                               borderRadius: 4,
@@ -976,13 +976,13 @@ export function CustomChecklistsHeader({
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(list.id, item.id)}
-                            style={{ background: "none", border: "none", color: "#484f58", cursor: "pointer", padding: 3, borderRadius: 4, display: "flex" }}
+                            style={{ background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", padding: 3, borderRadius: 4, display: "flex" }}
                             onMouseEnter={(e) => {
                               e.currentTarget.style.color = "#f85149";
                               e.currentTarget.style.background = "rgba(248, 81, 73, 0.15)";
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.color = "#484f58";
+                              e.currentTarget.style.color = "var(--text-faint)";
                               e.currentTarget.style.background = "transparent";
                             }}
                             title="Usuń punkt"
@@ -1010,18 +1010,18 @@ export function CustomChecklistsHeader({
                     }}
                     placeholder="+ Dodaj punkt…"
                     style={{
-                      background: "#0d1117",
-                      border: "1px solid #30363d",
+                      background: "var(--bg-base)",
+                      border: "1px solid var(--border-subtle)",
                       borderRadius: 6,
                       padding: "6px 10px",
                       fontSize: 12,
-                      color: "#f0f6fc",
+                      color: "var(--text-primary)",
                       flex: 1,
                       outline: "none",
                       transition: "border-color 0.15s ease",
                     }}
                     onFocus={(e) => (e.target.style.borderColor = list.color)}
-                    onBlur={(e) => (e.target.style.borderColor = "#30363d")}
+                    onBlur={(e) => (e.target.style.borderColor = "var(--border-subtle)")}
                   />
                   {newItemText[list.id]?.trim() && (
                     <button
@@ -1057,7 +1057,7 @@ export function CustomChecklistsHeader({
               <div
                 key={`adding_slot_${idx}`}
                 style={{
-                  background: "#161b22",
+                  background: "var(--bg-surface)",
                   border: "1px solid #3b82f6",
                   borderRadius: 10,
                   padding: "14px 16px",
@@ -1066,7 +1066,7 @@ export function CustomChecklistsHeader({
                   gap: 12,
                 }}
               >
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc" }}>Nowa lista checkboxów</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Nowa lista checkboxów</div>
                 <input
                   type="text"
                   value={newListTitle}
@@ -1078,18 +1078,18 @@ export function CustomChecklistsHeader({
                   placeholder="Nazwa listy (np. Pomiary, Dokumentacja)…"
                   autoFocus
                   style={{
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-subtle)",
                     borderRadius: 6,
                     padding: "6px 10px",
                     fontSize: 12,
-                    color: "#f0f6fc",
+                    color: "var(--text-primary)",
                     outline: "none",
                   }}
                 />
 
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 11, color: "#8b949e" }}>Kolor:</span>
+                  <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Kolor:</span>
                   <div style={{ display: "flex", gap: 6 }}>
                     {COLOR_PALETTE.map((c) => (
                       <button
@@ -1132,7 +1132,7 @@ export function CustomChecklistsHeader({
                     style={{
                       background: "transparent",
                       border: "none",
-                      color: "#8b949e",
+                      color: "var(--text-muted)",
                       fontSize: 12,
                       cursor: "pointer",
                     }}
@@ -1151,7 +1151,7 @@ export function CustomChecklistsHeader({
               key={`empty_slot_${slotIndex}`}
               style={{
                 background: "rgba(22, 27, 34, 0.4)",
-                border: "2px dashed rgba(255,255,255,0.12)",
+                border: "2px dashed var(--overlay-border)",
                 borderRadius: 10,
                 padding: "24px 16px",
                 display: "flex",
@@ -1162,7 +1162,7 @@ export function CustomChecklistsHeader({
                 position: "relative",
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#8b949e", letterSpacing: "0.5px" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.5px" }}>
                 PUSTY SLOT {slotIndex + 1}/3
               </div>
 
@@ -1225,15 +1225,15 @@ export function CustomChecklistsHeader({
                         right: 0,
                         marginTop: 6,
                         width: 240,
-                        background: "#161b22",
-                        border: "1px solid #30363d",
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 8,
                         padding: 8,
                         boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
                         zIndex: 100,
                       }}
                     >
-                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "#8b949e", padding: "4px 6px", marginBottom: 4 }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
                         Szablony dla slotu {slotIndex + 1}
                       </div>
                       {singleTemplates.length > 0 ? (
@@ -1246,25 +1246,25 @@ export function CustomChecklistsHeader({
                               borderRadius: 6,
                               padding: "6px 8px",
                               fontSize: 12,
-                              color: "#c9d1d9",
+                              color: "var(--text-secondary)",
                               cursor: "pointer",
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "space-between",
                             }}
-                            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")}
+                            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
                             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                           >
                             <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {st.name}
                             </span>
-                            <span style={{ fontSize: 10, color: "#8b949e" }}>
+                            <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
                               {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
                             </span>
                           </div>
                         ))
                       ) : (
-                        <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "#8b949e", textAlign: "center" }}>
+                        <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
                           Brak szablonów 1 kolumny
                         </div>
                       )}
@@ -1296,8 +1296,8 @@ export function CustomChecklistsHeader({
         >
           <div
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               padding: 16,
               width: 340,
@@ -1307,7 +1307,7 @@ export function CustomChecklistsHeader({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc" }}>Zapisz obecne 3 listy jako zestaw szablonów</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Zapisz obecne 3 listy jako zestaw szablonów</div>
             <input
               type="text"
               value={templateName}
@@ -1315,12 +1315,12 @@ export function CustomChecklistsHeader({
               placeholder="Wpisz nazwę szablonu (np. Montaż Rolet Zestaw)..."
               autoFocus
               style={{
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 4,
                 padding: "6px 10px",
                 fontSize: 12,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
               }}
             />
@@ -1328,7 +1328,7 @@ export function CustomChecklistsHeader({
               <button
                 type="button"
                 onClick={() => setIsSaveTemplateModalOpen(false)}
-                style={{ background: "transparent", border: "none", color: "#8b949e", fontSize: 11, cursor: "pointer" }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", fontSize: 11, cursor: "pointer" }}
               >
                 Anuluj
               </button>
@@ -1372,8 +1372,8 @@ export function CustomChecklistsHeader({
         >
           <div
             style={{
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 8,
               padding: 16,
               width: 340,
@@ -1383,7 +1383,7 @@ export function CustomChecklistsHeader({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#f0f6fc" }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>
               Zapisz listę „{savingSingleList.title}” jako szablon
             </div>
             <input
@@ -1393,12 +1393,12 @@ export function CustomChecklistsHeader({
               placeholder="Nazwa szablonu (np. Kontrola Pomiary)..."
               autoFocus
               style={{
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 4,
                 padding: "6px 10px",
                 fontSize: 12,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
               }}
             />
@@ -1406,7 +1406,7 @@ export function CustomChecklistsHeader({
               <button
                 type="button"
                 onClick={() => setSavingSingleList(null)}
-                style={{ background: "transparent", border: "none", color: "#8b949e", fontSize: 11, cursor: "pointer" }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", fontSize: 11, cursor: "pointer" }}
               >
                 Anuluj
               </button>
@@ -1450,7 +1450,7 @@ export function CustomChecklistsHeader({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: "1px solid rgba(245, 158, 11, 0.4)",
               borderRadius: 8,
               padding: 20,
@@ -1466,10 +1466,10 @@ export function CustomChecklistsHeader({
               <AlertTriangle size={18} />
               <span>Wczytanie szablonu do zajętego slotu</span>
             </div>
-            <div style={{ fontSize: 12, color: "#c9d1d9", lineHeight: 1.5 }}>
-              Slot {conflictState.targetSlotIndex + 1} zawiera już listę <strong style={{ color: "#f0f6fc" }}>„{lists[conflictState.targetSlotIndex]?.title}”</strong> z {lists[conflictState.targetSlotIndex]?.items.length} punktami.
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              Slot {conflictState.targetSlotIndex + 1} zawiera już listę <strong style={{ color: "var(--text-primary)" }}>„{lists[conflictState.targetSlotIndex]?.title}”</strong> z {lists[conflictState.targetSlotIndex]?.items.length} punktami.
               <br />
-              Wybierz, w jaki sposób chcesz wczytać szablon <strong style={{ color: "#f0f6fc" }}>„{conflictState.incomingList.title}”</strong>:
+              Wybierz, w jaki sposób chcesz wczytać szablon <strong style={{ color: "var(--text-primary)" }}>„{conflictState.incomingList.title}”</strong>:
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
@@ -1520,9 +1520,9 @@ export function CustomChecklistsHeader({
                 onClick={() => setConflictState(null)}
                 style={{
                   background: "transparent",
-                  border: "1px solid #30363d",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 6,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "6px 12px",
@@ -1557,7 +1557,7 @@ export function CustomChecklistsHeader({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: "1px solid rgba(248, 81, 73, 0.4)",
               borderRadius: 8,
               padding: 18,
@@ -1573,8 +1573,8 @@ export function CustomChecklistsHeader({
               <AlertTriangle size={18} />
               <span>Usunięcie szablonu</span>
             </div>
-            <div style={{ fontSize: 12, color: "#c9d1d9", lineHeight: 1.5 }}>
-              Czy na pewno chcesz usunąć szablon <strong style={{ color: "#f0f6fc" }}>„{deletingTemplate.name}”</strong>? Operacji tej nie można cofnąć.
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              Czy na pewno chcesz usunąć szablon <strong style={{ color: "var(--text-primary)" }}>„{deletingTemplate.name}”</strong>? Operacji tej nie można cofnąć.
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
               <button
@@ -1582,9 +1582,9 @@ export function CustomChecklistsHeader({
                 onClick={() => setDeletingTemplate(null)}
                 style={{
                   background: "transparent",
-                  border: "1px solid #30363d",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 5,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 11,
                   fontWeight: 600,
                   padding: "6px 12px",
@@ -1633,7 +1633,7 @@ export function CustomChecklistsHeader({
         >
           <div
             style={{
-              background: "#161b22",
+              background: "var(--bg-surface)",
               border: "1px solid rgba(248, 81, 73, 0.4)",
               borderRadius: 8,
               padding: 18,
@@ -1649,8 +1649,8 @@ export function CustomChecklistsHeader({
               <AlertTriangle size={18} />
               <span>Usunięcie listy</span>
             </div>
-            <div style={{ fontSize: 12, color: "#c9d1d9", lineHeight: 1.5 }}>
-              Czy na pewno chcesz usunąć całą listę <strong style={{ color: "#f0f6fc" }}>„{deletingList.title}”</strong> wraz ze wszystkimi punktami?
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              Czy na pewno chcesz usunąć całą listę <strong style={{ color: "var(--text-primary)" }}>„{deletingList.title}”</strong> wraz ze wszystkimi punktami?
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
               <button
@@ -1658,9 +1658,9 @@ export function CustomChecklistsHeader({
                 onClick={() => setDeletingList(null)}
                 style={{
                   background: "transparent",
-                  border: "1px solid #30363d",
+                  border: "1px solid var(--border-subtle)",
                   borderRadius: 5,
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   fontSize: 11,
                   fontWeight: 600,
                   padding: "6px 12px",
@@ -1735,8 +1735,8 @@ function ItemDatePickerPopover({
         right: 0,
         marginTop: 4,
         zIndex: 9999,
-        background: "#161b22",
-        border: "1px solid #30363d",
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
         borderRadius: 8,
         padding: "12px 14px",
         boxShadow: "0 12px 32px rgba(0,0,0,0.75)",
@@ -1746,19 +1746,19 @@ function ItemDatePickerPopover({
         gap: 10,
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 700, color: "#c9d1d9", borderBottom: "1px solid rgba(255,255,255,0.08)", paddingBottom: 6, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-secondary)", borderBottom: "1px solid var(--overlay-border)", paddingBottom: 6, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <span>Ustaw daty zadania</span>
         <button
           type="button"
           onClick={onClose}
-          style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 2 }}
+          style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 2 }}
         >
           <X size={14} />
         </button>
       </div>
 
       <div>
-        <label style={{ fontSize: 10, color: "#8b949e", display: "block", marginBottom: 3, fontWeight: 600 }}>Data rozpoczęcia</label>
+        <label style={{ fontSize: 10, color: "var(--text-muted)", display: "block", marginBottom: 3, fontWeight: 600 }}>Data rozpoczęcia</label>
         <input
           type="date"
           value={start}
@@ -1772,10 +1772,10 @@ function ItemDatePickerPopover({
           }}
           style={{
             width: "100%",
-            background: "#0d1117",
-            border: "1px solid #30363d",
+            background: "var(--bg-base)",
+            border: "1px solid var(--border-subtle)",
             borderRadius: 6,
-            color: "#f0f6fc",
+            color: "var(--text-primary)",
             colorScheme: "dark",
             fontSize: 11,
             padding: "5px 8px",
@@ -1786,7 +1786,7 @@ function ItemDatePickerPopover({
       </div>
 
       <div>
-        <label style={{ fontSize: 10, color: "#8b949e", display: "block", marginBottom: 3, fontWeight: 600 }}>Data zakończenia (Termin)</label>
+        <label style={{ fontSize: 10, color: "var(--text-muted)", display: "block", marginBottom: 3, fontWeight: 600 }}>Data zakończenia (Termin)</label>
         <input
           type="date"
           value={end}
@@ -1800,10 +1800,10 @@ function ItemDatePickerPopover({
           }}
           style={{
             width: "100%",
-            background: "#0d1117",
-            border: "1px solid #30363d",
+            background: "var(--bg-base)",
+            border: "1px solid var(--border-subtle)",
             borderRadius: 6,
-            color: "#f0f6fc",
+            color: "var(--text-primary)",
             colorScheme: "dark",
             fontSize: 11,
             padding: "5px 8px",
@@ -1815,40 +1815,40 @@ function ItemDatePickerPopover({
 
       {/* Szybki wybór okresu */}
       <div>
-        <div style={{ fontSize: 9, color: "#8b949e", marginBottom: 4, fontWeight: 600, textTransform: "uppercase" }}>Szybki wybór:</div>
+        <div style={{ fontSize: 9, color: "var(--text-muted)", marginBottom: 4, fontWeight: 600, textTransform: "uppercase" }}>Szybki wybór:</div>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => { setStart(todayStr); setEnd(todayStr); }}
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "#c9d1d9", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "var(--text-secondary)", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
           >
             Dziś
           </button>
           <button
             type="button"
             onClick={() => applyPreset(3)}
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "#c9d1d9", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "var(--text-secondary)", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
           >
             +3 dni
           </button>
           <button
             type="button"
             onClick={() => applyPreset(7)}
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "#c9d1d9", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "var(--text-secondary)", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
           >
             +7 dni
           </button>
           <button
             type="button"
             onClick={() => applyPreset(14)}
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "#c9d1d9", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
+            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 4, color: "var(--text-secondary)", fontSize: 10, padding: "2px 6px", cursor: "pointer" }}
           >
             +14 dni
           </button>
         </div>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 4, paddingTop: 6, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginTop: 4, paddingTop: 6, borderTop: "1px solid var(--overlay-border)" }}>
         <button
           type="button"
           onClick={() => {
@@ -1873,10 +1873,10 @@ function ItemDatePickerPopover({
             type="button"
             onClick={onClose}
             style={{
-              background: "rgba(255,255,255,0.06)",
+              background: "var(--overlay-subtle)",
               border: "1px solid rgba(255,255,255,0.1)",
               borderRadius: 4,
-              color: "#c9d1d9",
+              color: "var(--text-secondary)",
               fontSize: 11,
               padding: "4px 8px",
               cursor: "pointer",

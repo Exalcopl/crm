@@ -82,9 +82,9 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
         style={{
           width: 540,
           maxWidth: "100%",
-          background: "#0d1117",
+          background: "var(--bg-base)",
           height: "100%",
-          borderLeft: "1px solid #21262d",
+          borderLeft: "1px solid var(--border-default)",
           display: "flex",
           flexDirection: "column",
           boxShadow: "-8px 0 24px rgba(0, 0, 0, 0.4)",
@@ -97,8 +97,8 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
         <div
           style={{
             padding: "20px 24px 16px",
-            borderBottom: "1px solid #21262d",
-            background: "#0d1117",
+            borderBottom: "1px solid var(--border-default)",
+            background: "var(--bg-base)",
             display: "flex",
             alignItems: "flex-start",
             justifyContent: "space-between",
@@ -113,7 +113,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                   margin: 0,
                   fontSize: 18,
                   fontWeight: 600,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                   letterSpacing: "-0.01em",
                 }}
               >
@@ -124,7 +124,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                   style={{
                     fontFamily: "monospace",
                     fontSize: 12,
-                    color: "#8b949e",
+                    color: "var(--text-muted)",
                   }}
                 >
                   {lot.materialSku}
@@ -132,7 +132,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
               )}
             </div>
 
-            <div style={{ marginTop: 4, fontSize: 12, color: "#8b949e" }}>
+            <div style={{ marginTop: 4, fontSize: 12, color: "var(--text-muted)" }}>
               {lot?.categoryName && <span>{lot.categoryName}</span>}
               {lot?.objectName && <span> • {lot.objectName}</span>}
             </div>
@@ -144,7 +144,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
             style={{
               background: "transparent",
               border: "none",
-              color: "#8b949e",
+              color: "var(--text-muted)",
               borderRadius: 6,
               padding: 6,
               cursor: "pointer",
@@ -154,11 +154,11 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
               transition: "color 0.15s, background 0.15s",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.color = "#f0f6fc";
-              e.currentTarget.style.background = "#21262d";
+              e.currentTarget.style.color = "var(--text-primary)";
+              e.currentTarget.style.background = "var(--bg-elevated)";
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.color = "#8b949e";
+              e.currentTarget.style.color = "var(--text-muted)";
               e.currentTarget.style.background = "transparent";
             }}
             aria-label="Zamknij"
@@ -171,8 +171,8 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
         <div
           style={{
             padding: "16px 24px",
-            borderBottom: "1px solid #21262d",
-            background: "#161b22",
+            borderBottom: "1px solid var(--border-default)",
+            background: "var(--bg-surface)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -180,11 +180,11 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
           }}
         >
           <div>
-            <div style={{ fontSize: 11, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
               Stan magazynowy
             </div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: "#f0f6fc", marginTop: 2 }}>
-              {fmtNum(totalStock)} <span style={{ fontSize: 14, fontWeight: 400, color: "#8b949e" }}>{unit}</span>
+            <div style={{ fontSize: 22, fontWeight: 700, color: "var(--text-primary)", marginTop: 2 }}>
+              {fmtNum(totalStock)} <span style={{ fontSize: 14, fontWeight: 400, color: "var(--text-muted)" }}>{unit}</span>
             </div>
           </div>
         </div>
@@ -198,11 +198,11 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
           }}
         >
           {!data ? (
-            <div style={{ padding: 32, textAlign: "center", color: "#8b949e", fontSize: 13 }}>
+            <div style={{ padding: 32, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
               Ładowanie historii…
             </div>
           ) : movements.length === 0 ? (
-            <div style={{ padding: 40, textAlign: "center", color: "#8b949e", fontSize: 13 }}>
+            <div style={{ padding: 40, textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
               Brak zarejestrowanych operacji dla tej pozycji.
             </div>
           ) : (
@@ -216,7 +216,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                     key={m._id}
                     style={{
                       padding: "16px 0",
-                      borderBottom: "1px solid #1c2128",
+                      borderBottom: "1px solid var(--bg-elevated)",
                       display: "flex",
                       alignItems: "flex-start",
                       justifyContent: "space-between",
@@ -232,9 +232,9 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                             fontWeight: 600,
                             padding: "1px 6px",
                             borderRadius: 4,
-                            background: m.type === "PZ" ? "#1b2d23" : "#1f242c",
-                            color: m.type === "PZ" ? "#3fb950" : "#c9d1d9",
-                            border: `1px solid ${m.type === "PZ" ? "#23422e" : "#30363d"}`,
+                            background: m.type === "PZ" ? "#1b2d23" : "var(--bg-elevated)",
+                            color: m.type === "PZ" ? "#3fb950" : "var(--text-secondary)",
+                            border: `1px solid ${m.type === "PZ" ? "#23422e" : "var(--border-subtle)"}`,
                           }}
                         >
                           {m.type}
@@ -247,7 +247,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                               style={{
                                 fontSize: 12,
                                 fontFamily: "monospace",
-                                color: "#c9d1d9",
+                                color: "var(--text-secondary)",
                                 fontWeight: 500,
                                 textDecoration: "none",
                                 display: "inline-flex",
@@ -255,13 +255,13 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                                 gap: 3,
                               }}
                               onMouseEnter={(e) => (e.currentTarget.style.color = "#58a6ff")}
-                              onMouseLeave={(e) => (e.currentTarget.style.color = "#c9d1d9")}
+                              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-secondary)")}
                             >
                               <span>{m.documentNumber}</span>
                               <ExternalLink size={10} style={{ opacity: 0.6 }} />
                             </Link>
                           ) : (
-                            <span style={{ fontSize: 12, fontFamily: "monospace", color: "#8b949e" }}>
+                            <span style={{ fontSize: 12, fontFamily: "monospace", color: "var(--text-muted)" }}>
                               {m.documentNumber}
                             </span>
                           )
@@ -294,14 +294,14 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                       )}
 
                       {/* Data i operator */}
-                      <div style={{ fontSize: 11, color: "#8b949e", marginTop: 2 }}>
+                      <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
                         {fmtDate(m.createdAt)}
                         {m.operatorName ? ` • ${m.operatorName}` : ""}
                       </div>
 
                       {/* Opcjonalna uwaga */}
                       {m.note && !((m.orderId || m.orderNumber) && m.note.startsWith("Zlecenie:")) && (
-                        <div style={{ fontSize: 11, color: "#8b949e", fontStyle: "italic", marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: "var(--text-muted)", fontStyle: "italic", marginTop: 2 }}>
                           {m.note}
                         </div>
                       )}
@@ -314,7 +314,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                           fontSize: 14,
                           fontWeight: 600,
                           fontFamily: "monospace",
-                          color: isPositive ? "#3fb950" : isNegative ? "#f85149" : "#c9d1d9",
+                          color: isPositive ? "#3fb950" : isNegative ? "#f85149" : "var(--text-secondary)",
                         }}
                       >
                         {isPositive ? `+${fmtNum(m.quantityDelta)}` : fmtNum(m.quantityDelta)} {unit}

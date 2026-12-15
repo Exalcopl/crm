@@ -46,7 +46,7 @@ export function ModuleSwitcher() {
     letterSpacing: "0.04em",
     borderRadius: 5,
     fontFamily: "inherit",
-    color: active ? "#ffffff" : "#8b949e",
+    color: active ? "#ffffff" : "var(--text-muted)",
     background: active ? accent : "transparent",
     transition: "all 0.15s ease",
   });
@@ -60,8 +60,8 @@ export function ModuleSwitcher() {
         display: "inline-flex",
         gap: 2,
         padding: 2,
-        background: "rgba(255,255,255,0.06)",
-        border: "1px solid rgba(255,255,255,0.12)",
+        background: "var(--overlay-subtle)",
+        border: "1px solid var(--overlay-border)",
         borderRadius: 7,
       }}
     >

@@ -223,8 +223,8 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
           display: "flex",
           alignItems: "center",
           gap: 6,
-          background: "#0d1117",
-          border: "1px solid #30363d",
+          background: "var(--bg-base)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 8,
           padding: 4,
           marginBottom: 12,
@@ -241,8 +241,8 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
             fontWeight: 600,
             border: "none",
             cursor: "pointer",
-            background: activeTab === "all" ? "#21262d" : "transparent",
-            color: activeTab === "all" ? "#f0f6fc" : "#8b949e",
+            background: activeTab === "all" ? "var(--bg-elevated)" : "transparent",
+            color: activeTab === "all" ? "var(--text-primary)" : "var(--text-muted)",
             transition: "all 0.15s ease",
             display: "flex",
             alignItems: "center",
@@ -251,7 +251,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
           }}
         >
           <span>Wszystkie</span>
-          <span style={{ fontSize: 10, background: activeTab === "all" ? "#30363d" : "rgba(255,255,255,0.05)", padding: "1px 6px", borderRadius: 10 }}>
+          <span style={{ fontSize: 10, background: activeTab === "all" ? "var(--border-subtle)" : "rgba(255,255,255,0.05)", padding: "1px 6px", borderRadius: 10 }}>
             {orderedNotes.length}
           </span>
         </button>
@@ -267,8 +267,8 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
             fontWeight: 600,
             border: "none",
             cursor: "pointer",
-            background: activeTab === "internal" ? "#21262d" : "transparent",
-            color: activeTab === "internal" ? "#f0f6fc" : "#8b949e",
+            background: activeTab === "internal" ? "var(--bg-elevated)" : "transparent",
+            color: activeTab === "internal" ? "var(--text-primary)" : "var(--text-muted)",
             transition: "all 0.15s ease",
             display: "flex",
             alignItems: "center",
@@ -277,7 +277,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
           }}
         >
           <span>📝 Wewnętrzne</span>
-          <span style={{ fontSize: 10, background: activeTab === "internal" ? "rgba(35, 134, 54, 0.2)" : "rgba(255,255,255,0.05)", color: activeTab === "internal" ? "#3fb950" : "#8b949e", padding: "1px 6px", borderRadius: 10 }}>
+          <span style={{ fontSize: 10, background: activeTab === "internal" ? "rgba(35, 134, 54, 0.2)" : "rgba(255,255,255,0.05)", color: activeTab === "internal" ? "#3fb950" : "var(--text-muted)", padding: "1px 6px", borderRadius: 10 }}>
             {internalCount}
           </span>
         </button>
@@ -293,7 +293,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
             fontWeight: 600,
             cursor: "pointer",
             background: activeTab === "partner" ? "rgba(37,99,235,0.2)" : "transparent",
-            color: activeTab === "partner" ? "#60a5fa" : "#8b949e",
+            color: activeTab === "partner" ? "#60a5fa" : "var(--text-muted)",
             border: activeTab === "partner" ? "1px solid rgba(37,99,235,0.4)" : "1px solid transparent",
             transition: "all 0.15s ease",
             display: "flex",
@@ -316,8 +316,8 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
         <div
           className="client-detail-notes-composer"
           style={{
-            background: "#0d1117",
-            border: "1px solid #30363d",
+            background: "var(--bg-base)",
+            border: "1px solid var(--border-subtle)",
             borderRadius: 8,
             padding: 14,
             boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
@@ -339,9 +339,9 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
             rows={3}
             disabled={submitting}
             style={{
-              background: "#161b22",
-              color: "#f0f6fc",
-              border: "1px solid #30363d",
+              background: "var(--bg-surface)",
+              color: "var(--text-primary)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
               fontSize: 13,
               width: "100%",
@@ -360,7 +360,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
               flexWrap: "wrap",
             }}
           >
-            <span className="client-detail-notes-hint" style={{ fontSize: 11, color: "#8b949e" }}>
+            <span className="client-detail-notes-hint" style={{ fontSize: 11, color: "var(--text-muted)" }}>
               {activeTab === "partner"
                 ? `💡 Wiadomość zostanie wysłana bezpośrednio do ${partnerName}.`
                 : activeTab === "internal"
@@ -378,9 +378,9 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                   disabled={!draft.trim() || submitting}
                   onClick={() => void handleAdd({ sendToPartner: false })}
                   style={{
-                    background: "#21262d",
-                    border: "1px solid #30363d",
-                    color: "#c9d1d9",
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--text-secondary)",
                     borderRadius: 6,
                     padding: "6px 12px",
                     fontSize: 12,
@@ -425,7 +425,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
       <div className="client-detail-notes-list" style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
         {notes === undefined && <div className="client-detail-notes-empty">Wczytywanie wiadomości…</div>}
         {notes !== undefined && filteredNotes.length === 0 && (
-          <div className="client-detail-notes-empty" style={{ textAlign: "center", color: "#8b949e", padding: 20, background: "#0d1117", borderRadius: 8, border: "1px solid #21262d" }}>
+          <div className="client-detail-notes-empty" style={{ textAlign: "center", color: "var(--text-muted)", padding: 20, background: "var(--bg-base)", borderRadius: 8, border: "1px solid var(--bg-elevated)" }}>
             {activeTab === "partner"
               ? `Brak wiadomości z ${partnerName}. Napisz pierwszą wiadomość powyżej.`
               : activeTab === "internal"
@@ -462,12 +462,12 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                   ? "rgba(56, 189, 248, 0.06)"
                   : isOutgoingPartner
                   ? "rgba(37, 99, 235, 0.06)"
-                  : "#0d1117",
+                  : "var(--bg-base)",
                 border: isOutgoingPartner
                   ? "1px solid rgba(59, 130, 246, 0.35)"
                   : isIncomingPartner
                   ? "1px solid rgba(56, 189, 248, 0.3)"
-                  : "1px solid #21262d",
+                  : "1px solid var(--bg-elevated)",
                 borderLeft: isIncomingPartner
                   ? "4px solid #38bdf8"
                   : isOutgoingPartner
@@ -497,7 +497,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                       className="client-detail-note-author"
                       style={{
                         fontWeight: 700,
-                        color: isIncomingPartner ? "#38bdf8" : "#f0f6fc",
+                        color: isIncomingPartner ? "#38bdf8" : "var(--text-primary)",
                         fontSize: 13,
                       }}
                     >
@@ -516,7 +516,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                       )}
                     </span>
 
-                    <span className="client-detail-note-time" style={{ fontSize: 11, color: "#8b949e", marginLeft: 4 }} title={new Date(n.createdAt).toLocaleString("pl-PL")}>
+                    <span className="client-detail-note-time" style={{ fontSize: 11, color: "var(--text-muted)", marginLeft: 4 }} title={new Date(n.createdAt).toLocaleString("pl-PL")}>
                       {relTime(n.createdAt)}
                     </span>
 
@@ -529,7 +529,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                           gap: 5,
                           fontSize: 11.5,
                           fontWeight: 600,
-                          color: "#e6edf3",
+                          color: "var(--text-primary)",
                           background: "rgba(56, 189, 248, 0.12)",
                           padding: "2px 8px",
                           borderRadius: 5,
@@ -583,10 +583,10 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                           if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
                         }}
                       />
-                      <span className="client-detail-notes-hint" style={{ fontSize: 11, color: "#8b949e" }}>Autozapis · Esc anuluje edycję</span>
+                      <span className="client-detail-notes-hint" style={{ fontSize: 11, color: "var(--text-muted)" }}>Autozapis · Esc anuluje edycję</span>
                     </div>
                   ) : (
-                    <div className="client-detail-note-text" style={{ whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.45, color: "#e6edf3" }}>
+                    <div className="client-detail-note-text" style={{ whiteSpace: "pre-wrap", fontSize: 13, lineHeight: 1.45, color: "var(--text-primary)" }}>
                       {n.text}
                     </div>
                   )}

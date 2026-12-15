@@ -39,7 +39,7 @@
   color: var(--text-muted);
   padding: 10px 14px;
   border-bottom: 1px solid var(--border-default);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--overlay-subtle);
 }
 
 .matrix-table-wrap {
@@ -64,7 +64,7 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--overlay-subtle);
 }
 
 .matrix-resource-col {
@@ -72,7 +72,7 @@
 }
 
 .matrix-resource-cell {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--overlay-subtle);
   font-weight: 500;
   border-right: 1px solid var(--border-default);
   vertical-align: top;

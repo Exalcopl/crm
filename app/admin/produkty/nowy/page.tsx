@@ -176,17 +176,17 @@ export default function NewProductPage() {
   };
 
   const cardStyle: React.CSSProperties = {
-    background: "#161b22",
-    border: "1px solid #30363d",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border-subtle)",
     borderRadius: 8,
     padding: 18,
-    color: "#f0f6fc",
+    color: "var(--text-primary)",
   };
 
   const inputStyle: React.CSSProperties = {
-    background: "#0d1117",
-    border: "1px solid #30363d",
-    color: "#f0f6fc",
+    background: "var(--bg-base)",
+    border: "1px solid var(--border-subtle)",
+    color: "var(--text-primary)",
     borderRadius: 6,
     padding: "8px 12px",
     fontSize: 13,
@@ -197,7 +197,7 @@ export default function NewProductPage() {
   const labelStyle: React.CSSProperties = {
     fontSize: 11,
     fontWeight: 600,
-    color: "#8b949e",
+    color: "var(--text-muted)",
     display: "flex",
     flexDirection: "column",
     gap: 4,
@@ -234,7 +234,7 @@ export default function NewProductPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {/* Wybór typu */}
               <div style={cardStyle}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
                   <Sparkles size={14} style={{ color: "#60a5fa" }} />
                   Wybór Typu Pozycji *
                 </div>
@@ -242,8 +242,8 @@ export default function NewProductPage() {
                   <div
                     onClick={() => setType("outsourcing")}
                     style={{
-                      background: type === "outsourcing" ? "rgba(168, 85, 247, 0.12)" : "#0d1117",
-                      border: type === "outsourcing" ? "1px solid #c084fc" : "1px solid #21262d",
+                      background: type === "outsourcing" ? "rgba(168, 85, 247, 0.12)" : "var(--bg-base)",
+                      border: type === "outsourcing" ? "1px solid #c084fc" : "1px solid var(--border-default)",
                       borderRadius: 8,
                       padding: "14px 10px",
                       cursor: "pointer",
@@ -253,7 +253,7 @@ export default function NewProductPage() {
                       transition: "all 120ms ease",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, color: type === "outsourcing" ? "#c084fc" : "#f0f6fc" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, color: type === "outsourcing" ? "#c084fc" : "var(--text-primary)" }}>
                       <Wrench size={16} /> Obróbka
                     </div>
                     <input type="radio" name="productType" checked={type === "outsourcing"} readOnly style={{ accentColor: "#c084fc" }} />
@@ -262,8 +262,8 @@ export default function NewProductPage() {
                   <div
                     onClick={() => setType("service")}
                     style={{
-                      background: type === "service" ? "rgba(59, 130, 246, 0.12)" : "#0d1117",
-                      border: type === "service" ? "1px solid #60a5fa" : "1px solid #21262d",
+                      background: type === "service" ? "rgba(59, 130, 246, 0.12)" : "var(--bg-base)",
+                      border: type === "service" ? "1px solid #60a5fa" : "1px solid var(--border-default)",
                       borderRadius: 8,
                       padding: "14px 10px",
                       cursor: "pointer",
@@ -273,7 +273,7 @@ export default function NewProductPage() {
                       transition: "all 120ms ease",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, color: type === "service" ? "#60a5fa" : "#f0f6fc" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, color: type === "service" ? "#60a5fa" : "var(--text-primary)" }}>
                       <Layers size={16} /> Usługa
                     </div>
                     <input type="radio" name="productType" checked={type === "service"} readOnly style={{ accentColor: "#60a5fa" }} />
@@ -282,8 +282,8 @@ export default function NewProductPage() {
                   <div
                     onClick={() => setType("product")}
                     style={{
-                      background: type === "product" ? "rgba(34, 197, 94, 0.12)" : "#0d1117",
-                      border: type === "product" ? "1px solid #4ade80" : "1px solid #21262d",
+                      background: type === "product" ? "rgba(34, 197, 94, 0.12)" : "var(--bg-base)",
+                      border: type === "product" ? "1px solid #4ade80" : "1px solid var(--border-default)",
                       borderRadius: 8,
                       padding: "14px 10px",
                       cursor: "pointer",
@@ -293,7 +293,7 @@ export default function NewProductPage() {
                       transition: "all 120ms ease",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, color: type === "product" ? "#4ade80" : "#f0f6fc" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 13, color: type === "product" ? "#4ade80" : "var(--text-primary)" }}>
                       <Package size={16} /> Produkt
                     </div>
                     <input type="radio" name="productType" checked={type === "product"} readOnly style={{ accentColor: "#4ade80" }} />
@@ -303,7 +303,7 @@ export default function NewProductPage() {
 
               {/* Podstawowe dane */}
               <div style={cardStyle}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
                   <FileText size={14} style={{ color: "#60a5fa" }} />
                   Podstawowe Informacje
                 </div>
@@ -389,7 +389,7 @@ export default function NewProductPage() {
 
               {/* Sekcja Dostawcy / Wykonawcy */}
               <div style={cardStyle}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
                   <Truck size={14} style={{ color: "#60a5fa" }} />
                   Dostawca / Wykonawca Obróbki
                 </div>
@@ -413,7 +413,7 @@ export default function NewProductPage() {
 
               {/* Sekcja Cen i Czasu Realizacji */}
               <div style={cardStyle}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
                   <DollarSign size={14} style={{ color: "#4ade80" }} />
                   Cena i Czas Realizacji
                 </div>
@@ -480,7 +480,7 @@ export default function NewProductPage() {
                 </label>
 
                 <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 8 }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, color: "#f0f6fc", fontWeight: 600 }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 12, color: "var(--text-primary)", fontWeight: 600 }}>
                     <input
                       type="checkbox"
                       checked={isActive}
@@ -497,17 +497,17 @@ export default function NewProductPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div style={{ ...cardStyle, flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#8b949e", textTransform: "uppercase", letterSpacing: "0.05em", display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", display: "flex", alignItems: "center", gap: 6 }}>
                     <ImageIcon size={13} style={{ color: "#60a5fa" }} /> Grafika Pozycji
                   </div>
                   
-                  <div style={{ display: "flex", background: "#0d1117", borderRadius: 6, border: "1px solid #30363d", padding: 2 }}>
+                  <div style={{ display: "flex", background: "var(--bg-base)", borderRadius: 6, border: "1px solid var(--border-subtle)", padding: 2 }}>
                     <button
                       type="button"
                       onClick={() => setImageSourceMode("upload")}
                       style={{
-                        background: imageSourceMode === "upload" ? "#21262d" : "transparent",
-                        color: imageSourceMode === "upload" ? "#c9d1d9" : "#8b949e",
+                        background: imageSourceMode === "upload" ? "var(--bg-elevated)" : "transparent",
+                        color: imageSourceMode === "upload" ? "var(--text-secondary)" : "var(--text-muted)",
                         border: "none",
                         borderRadius: 4,
                         padding: "4px 12px",
@@ -525,8 +525,8 @@ export default function NewProductPage() {
                       type="button"
                       onClick={() => setImageSourceMode("draw")}
                       style={{
-                        background: imageSourceMode === "draw" ? "#21262d" : "transparent",
-                        color: imageSourceMode === "draw" ? "#c9d1d9" : "#8b949e",
+                        background: imageSourceMode === "draw" ? "var(--bg-elevated)" : "transparent",
+                        color: imageSourceMode === "draw" ? "var(--text-secondary)" : "var(--text-muted)",
                         border: "none",
                         borderRadius: 4,
                         padding: "4px 12px",
@@ -550,12 +550,12 @@ export default function NewProductPage() {
                 ) : (
                   <>
                     {imagePreview ? (
-                      <div style={{ position: "relative", width: "100%", flex: 1, minHeight: 250, borderRadius: 6, overflow: "hidden", border: "1px solid #30363d" }}>
+                      <div style={{ position: "relative", width: "100%", flex: 1, minHeight: 250, borderRadius: 6, overflow: "hidden", border: "1px solid var(--border-subtle)" }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={imagePreview}
                           alt="Podgląd zdjęcia"
-                          style={{ width: "100%", height: "100%", objectFit: "contain", background: "#0d1117" }}
+                          style={{ width: "100%", height: "100%", objectFit: "contain", background: "var(--bg-base)" }}
                         />
                         <button
                           type="button"
@@ -569,7 +569,7 @@ export default function NewProductPage() {
                     ) : (
                       <label
                         style={{
-                          border: "2px dashed #30363d",
+                          border: "2px dashed var(--border-subtle)",
                           borderRadius: 6,
                           flex: 1,
                           minHeight: 250,
@@ -581,13 +581,13 @@ export default function NewProductPage() {
                           alignItems: "center",
                           justifyContent: "center",
                           gap: 8,
-                          background: "#0d1117",
+                          background: "var(--bg-base)",
                           transition: "border 150ms",
                         }}
                       >
-                        <Upload size={32} style={{ color: "#8b949e" }} />
-                        <span style={{ fontSize: 12, color: "#c9d1d9", fontWeight: 600 }}>Przeciągnij lub kliknij, aby wgrać zdjęcie</span>
-                        <span style={{ fontSize: 10, color: "#8b949e" }}>JPG, PNG, WEBP (max 10MB)</span>
+                        <Upload size={32} style={{ color: "var(--text-muted)" }} />
+                        <span style={{ fontSize: 12, color: "var(--text-secondary)", fontWeight: 600 }}>Przeciągnij lub kliknij, aby wgrać zdjęcie</span>
+                        <span style={{ fontSize: 10, color: "var(--text-muted)" }}>JPG, PNG, WEBP (max 10MB)</span>
                         <input
                           type="file"
                           accept="image/*"

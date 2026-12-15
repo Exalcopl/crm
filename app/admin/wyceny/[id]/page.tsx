@@ -1050,9 +1050,9 @@ function QuoteItemsManager({
                   onChange={(e) => setVatRate(Number(e.target.value))}
                   disabled={saving}
                   style={{
-                    background: "#0d1117",
-                    border: "1px solid #30363d",
-                    color: "#f0f6fc",
+                    background: "var(--bg-base)",
+                    border: "1px solid var(--border-subtle)",
+                    color: "var(--text-primary)",
                     borderRadius: 4,
                     padding: "3px 8px",
                     fontSize: 12,
@@ -1073,8 +1073,8 @@ function QuoteItemsManager({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 6,
-                  background: "#21262d",
-                  color: "#c9d1d9",
+                  background: "var(--bg-elevated)",
+                  color: "var(--text-secondary)",
                 }}
               >
                 <I.plus s={13} /> Dodaj pozycję
@@ -1115,7 +1115,7 @@ function QuoteItemsManager({
           <tbody>
             {activeRows.length === 0 ? (
               <tr>
-                <td colSpan={isEditing ? 7 : 6} style={{ textAlign: "center", padding: 28, color: "#8b949e", fontSize: 13 }}>
+                <td colSpan={isEditing ? 7 : 6} style={{ textAlign: "center", padding: 28, color: "var(--text-muted)", fontSize: 13 }}>
                   {isEditing
                     ? "Kliknij „+ Dodaj pozycję”, aby dodać pierwszy wiersz."
                     : "Brak pozycji wyceny — dodaj pozycje ręcznie lub wczytaj pliki z SharePointa przez OCR."}
@@ -1124,7 +1124,7 @@ function QuoteItemsManager({
             ) : (
               activeRows.map((row) => (
                 <tr key={row.lp} className="qvm-tr">
-                  <td className="qvm-td" style={{ color: "#8b949e" }}>{row.lp}</td>
+                  <td className="qvm-td" style={{ color: "var(--text-muted)" }}>{row.lp}</td>
                   <td className="qvm-td">
                     {isEditing ? (
                       <input
@@ -1133,8 +1133,8 @@ function QuoteItemsManager({
                         onChange={(e) => handleFieldChange(row.lp, "description", e.target.value)}
                         style={{
                           width: "100%",
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
                           color: "white",
                           borderRadius: 4,
                           padding: "4px 8px",
@@ -1161,8 +1161,8 @@ function QuoteItemsManager({
                         }
                         style={{
                           width: "100%",
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
                           color: "white",
                           borderRadius: 4,
                           padding: "4px 8px",
@@ -1187,8 +1187,8 @@ function QuoteItemsManager({
                         }
                         style={{
                           width: "100%",
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
                           color: "white",
                           borderRadius: 4,
                           padding: "4px 8px",
@@ -1215,8 +1215,8 @@ function QuoteItemsManager({
                         }
                         style={{
                           width: "100%",
-                          background: "#0d1117",
-                          border: "1px solid #30363d",
+                          background: "var(--bg-base)",
+                          border: "1px solid var(--border-subtle)",
                           color: "white",
                           borderRadius: 4,
                           padding: "4px 8px",
@@ -1255,7 +1255,7 @@ function QuoteItemsManager({
       <div
         style={{
           padding: "12px 16px",
-          background: "#161b22",
+          background: "var(--bg-surface)",
           borderTop: "1px solid var(--border-subtle)",
           display: "flex",
           justifyContent: "flex-end",
@@ -2412,10 +2412,10 @@ function ConfirmOrderModal({
             Czy na pewno chcesz stworzyć zlecenie z wyceny <strong>{quoteId}</strong> dla klienta <strong>{clientName}</strong>?
           </p>
           <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.05)", borderRadius: 6, fontSize: 13, display: "flex", justifyContent: "space-between" }}>
-            <span style={{ color: "#8b949e" }}>Wartość zlecenia (netto):</span>
+            <span style={{ color: "var(--text-muted)" }}>Wartość zlecenia (netto):</span>
             <strong style={{ color: "#58a6ff" }}>{orderValue.toLocaleString("pl-PL", { minimumFractionDigits: 2 })} zł</strong>
           </div>
-          <p className="fluent-modal-text" style={{ marginTop: 12, fontSize: 11.5, color: "#8b949e" }}>
+          <p className="fluent-modal-text" style={{ marginTop: 12, fontSize: 11.5, color: "var(--text-muted)" }}>
             Uwaga: Powoduje to zmianę statusu wyceny na <strong>Zrobione</strong>.
           </p>
         </div>

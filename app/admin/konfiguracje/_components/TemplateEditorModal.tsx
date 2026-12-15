@@ -179,8 +179,8 @@ export function TemplateEditorModal({
     >
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #30363d",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-subtle)",
           borderRadius: 10,
           width: 820,
           maxWidth: "95vw",
@@ -196,21 +196,21 @@ export function TemplateEditorModal({
         <div
           style={{
             padding: "14px 18px",
-            borderBottom: "1px solid #30363d",
+            borderBottom: "1px solid var(--border-subtle)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            background: "#0d1117",
+            background: "var(--bg-base)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700, color: "#f0f6fc" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
             <CheckSquare size={16} style={{ color: "#3b82f6" }} />
             <span>{initialData ? `Edycja szablonu: ${initialData.name}` : "Nowy szablon checklist"}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 4 }}
+            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
           >
             <X size={16} />
           </button>
@@ -220,7 +220,7 @@ export function TemplateEditorModal({
         <div style={{ padding: 18, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16 }}>
           {/* Template Name Input */}
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8b949e", display: "block", marginBottom: 6 }}>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>
               NAZWA SZABLONU
             </label>
             <input
@@ -230,12 +230,12 @@ export function TemplateEditorModal({
               placeholder="np. Wycena Okien PVC, Standardowy Montaż..."
               style={{
                 width: "100%",
-                background: "#0d1117",
-                border: "1px solid #30363d",
+                background: "var(--bg-base)",
+                border: "1px solid var(--border-subtle)",
                 borderRadius: 6,
                 padding: "8px 12px",
                 fontSize: 13,
-                color: "#f0f6fc",
+                color: "var(--text-primary)",
                 outline: "none",
               }}
             />
@@ -243,7 +243,7 @@ export function TemplateEditorModal({
 
           {/* 3 Columns Editor */}
           <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: "#8b949e", display: "block", marginBottom: 8 }}>
+            <label style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", display: "block", marginBottom: 8 }}>
               STRUKTURA LIST I PUNKTÓW (MAX 3 LISTY)
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
@@ -251,7 +251,7 @@ export function TemplateEditorModal({
                 <div
                   key={list.id}
                   style={{
-                    background: "#0d1117",
+                    background: "var(--bg-base)",
                     border: `1px solid ${list.color}44`,
                     borderRadius: 6,
                     padding: 10,
@@ -286,10 +286,10 @@ export function TemplateEditorModal({
                             }}
                             autoFocus
                             style={{
-                              background: "#161b22",
+                              background: "var(--bg-surface)",
                               border: `1px solid ${list.color}`,
                               borderRadius: 4,
-                              color: "#f0f6fc",
+                              color: "var(--text-primary)",
                               fontSize: 11,
                               fontWeight: 700,
                               padding: "2px 4px",
@@ -313,7 +313,7 @@ export function TemplateEditorModal({
                           style={{
                             fontSize: 11,
                             fontWeight: 700,
-                            color: "#f0f6fc",
+                            color: "var(--text-primary)",
                             cursor: "pointer",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -331,7 +331,7 @@ export function TemplateEditorModal({
                         <button
                           type="button"
                           onClick={() => setOpenColorPickerId(openColorPickerId === list.id ? null : list.id)}
-                          style={{ background: "none", border: "none", color: "#8b949e", cursor: "pointer", padding: 2, display: "flex" }}
+                          style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 2, display: "flex" }}
                           title="Zmień kolor"
                         >
                           <Palette size={12} />
@@ -344,8 +344,8 @@ export function TemplateEditorModal({
                               top: "100%",
                               right: 0,
                               marginTop: 4,
-                              background: "#161b22",
-                              border: "1px solid #30363d",
+                              background: "var(--bg-surface)",
+                              border: "1px solid var(--border-subtle)",
                               borderRadius: 6,
                               padding: 6,
                               display: "flex",
@@ -377,9 +377,9 @@ export function TemplateEditorModal({
                       <button
                         type="button"
                         onClick={() => handleRemoveList(list.id)}
-                        style={{ background: "none", border: "none", color: "#484f58", cursor: "pointer", padding: 2, display: "flex" }}
+                        style={{ background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", padding: 2, display: "flex" }}
                         onMouseEnter={(e) => (e.currentTarget.style.color = "#f85149")}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = "#484f58")}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-faint)")}
                         title="Usuń listę"
                       >
                         <Trash2 size={12} />
@@ -403,12 +403,12 @@ export function TemplateEditorModal({
                             justifyContent: "space-between",
                             gap: 6,
                             marginLeft: level * 14,
-                            background: "#161b22",
+                            background: "var(--bg-surface)",
                             borderLeft: level > 0 ? `2px solid ${list.color}cc` : "none",
                             padding: "3px 6px",
                             borderRadius: 4,
                             fontSize: 11,
-                            color: "#c9d1d9",
+                            color: "var(--text-secondary)",
                           }}
                         >
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0 }}>
@@ -420,7 +420,7 @@ export function TemplateEditorModal({
                               type="button"
                               onClick={() => handleChangeItemLevel(list.id, item.id, -1)}
                               disabled={level === 0}
-                              style={{ background: "none", border: "none", color: level === 0 ? "#30363d" : "#8b949e", cursor: level === 0 ? "default" : "pointer", padding: 1, display: "flex" }}
+                              style={{ background: "none", border: "none", color: level === 0 ? "var(--border-subtle)" : "var(--text-muted)", cursor: level === 0 ? "default" : "pointer", padding: 1, display: "flex" }}
                               title="Zmniejsz wcięcie"
                             >
                               <IndentDecrease size={11} />
@@ -429,7 +429,7 @@ export function TemplateEditorModal({
                               type="button"
                               onClick={() => handleChangeItemLevel(list.id, item.id, 1)}
                               disabled={level >= 3}
-                              style={{ background: "none", border: "none", color: level >= 3 ? "#30363d" : "#8b949e", cursor: level >= 3 ? "default" : "pointer", padding: 1, display: "flex" }}
+                              style={{ background: "none", border: "none", color: level >= 3 ? "var(--border-subtle)" : "var(--text-muted)", cursor: level >= 3 ? "default" : "pointer", padding: 1, display: "flex" }}
                               title="Zagnieźdź jako podzadanie"
                             >
                               <IndentIncrease size={11} />
@@ -437,9 +437,9 @@ export function TemplateEditorModal({
                             <button
                               type="button"
                               onClick={() => handleRemoveItem(list.id, item.id)}
-                              style={{ background: "none", border: "none", color: "#484f58", cursor: "pointer", padding: 1, display: "flex" }}
+                              style={{ background: "none", border: "none", color: "var(--text-faint)", cursor: "pointer", padding: 1, display: "flex" }}
                               onMouseEnter={(e) => (e.currentTarget.style.color = "#f85149")}
-                              onMouseLeave={(e) => (e.currentTarget.style.color = "#484f58")}
+                              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-faint)")}
                             >
                               <X size={11} />
                             </button>
@@ -460,12 +460,12 @@ export function TemplateEditorModal({
                       }}
                       placeholder="+ Dodaj punkt..."
                       style={{
-                        background: "#161b22",
-                        border: "1px solid #30363d",
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 4,
                         padding: "3px 6px",
                         fontSize: 10,
-                        color: "#f0f6fc",
+                        color: "var(--text-primary)",
                         flex: 1,
                         outline: "none",
                       }}
@@ -499,7 +499,7 @@ export function TemplateEditorModal({
                     <div
                       key={`add_slot_${idx}`}
                       style={{
-                        background: "#0d1117",
+                        background: "var(--bg-base)",
                         border: "1px solid #3b82f6",
                         borderRadius: 6,
                         padding: 10,
@@ -508,7 +508,7 @@ export function TemplateEditorModal({
                         gap: 8,
                       }}
                     >
-                      <div style={{ fontSize: 11, fontWeight: 700, color: "#f0f6fc" }}>Nowa lista</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-primary)" }}>Nowa lista</div>
                       <input
                         type="text"
                         value={newListTitle}
@@ -520,12 +520,12 @@ export function TemplateEditorModal({
                         placeholder="Nazwa listy..."
                         autoFocus
                         style={{
-                          background: "#161b22",
-                          border: "1px solid #30363d",
+                          background: "var(--bg-surface)",
+                          border: "1px solid var(--border-subtle)",
                           borderRadius: 4,
                           padding: "4px 6px",
                           fontSize: 11,
-                          color: "#f0f6fc",
+                          color: "var(--text-primary)",
                           outline: "none",
                         }}
                       />
@@ -557,7 +557,7 @@ export function TemplateEditorModal({
                         <button
                           type="button"
                           onClick={() => setIsAddingList(false)}
-                          style={{ background: "transparent", border: "none", color: "#8b949e", fontSize: 10, cursor: "pointer" }}
+                          style={{ background: "transparent", border: "none", color: "var(--text-muted)", fontSize: 10, cursor: "pointer" }}
                         >
                           Anuluj
                         </button>
@@ -575,7 +575,7 @@ export function TemplateEditorModal({
                     }}
                     style={{
                       background: "rgba(13, 17, 23, 0.4)",
-                      border: "1.5px dashed rgba(255,255,255,0.12)",
+                      border: "1.5px dashed var(--overlay-border)",
                       borderRadius: 6,
                       minHeight: 220,
                       display: "flex",
@@ -592,11 +592,11 @@ export function TemplateEditorModal({
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.background = "rgba(13, 17, 23, 0.4)";
-                      e.currentTarget.style.borderColor = "rgba(255,255,255,0.12)";
+                      e.currentTarget.style.borderColor = "var(--overlay-border)";
                     }}
                   >
                     <Plus size={16} style={{ color: "#60a5fa" }} />
-                    <span style={{ fontSize: 11, color: "#8b949e", fontWeight: 600 }}>+ Dodaj listę</span>
+                    <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>+ Dodaj listę</span>
                   </div>
                 );
               })}
@@ -608,12 +608,12 @@ export function TemplateEditorModal({
         <div
           style={{
             padding: "12px 18px",
-            borderTop: "1px solid #30363d",
+            borderTop: "1px solid var(--border-subtle)",
             display: "flex",
             alignItems: "center",
             justifyContent: "flex-end",
             gap: 10,
-            background: "#0d1117",
+            background: "var(--bg-base)",
           }}
         >
           <button
@@ -621,9 +621,9 @@ export function TemplateEditorModal({
             onClick={onClose}
             style={{
               background: "transparent",
-              border: "1px solid #30363d",
+              border: "1px solid var(--border-subtle)",
               borderRadius: 6,
-              color: "#8b949e",
+              color: "var(--text-muted)",
               fontSize: 12,
               fontWeight: 600,
               padding: "6px 14px",

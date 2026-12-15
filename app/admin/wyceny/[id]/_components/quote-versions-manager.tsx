@@ -308,7 +308,7 @@ function AddItemModal({
               </div>
               <div className="side-form-group">
                 <label className="side-label">Wartość netto</label>
-                <div style={{ padding: "9px 12px", background: "#0d1117", border: "1px solid #30363d", borderRadius: 7, color: "#8b949e", fontSize: 13.5 }}>
+                <div style={{ padding: "9px 12px", background: "var(--bg-base)", border: "1px solid var(--border-subtle)", borderRadius: 7, color: "var(--text-muted)", fontSize: 13.5 }}>
                   {valNetto !== null ? formatCurrency(valNetto) : "—"}
                 </div>
               </div>
