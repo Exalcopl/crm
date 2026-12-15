@@ -403,12 +403,12 @@ export function SuppliersTab() {
               }}
             >
               <colgroup>
-                <col style={{ width: "28%" }} />
+                <col style={{ width: "24%" }} />
+                <col style={{ width: "11%" }} />
                 <col style={{ width: "14%" }} />
+                <col style={{ width: "18%" }} />
                 <col style={{ width: "16%" }} />
-                <col style={{ width: "14%" }} />
-                <col style={{ width: "10%" }} />
-                <col style={{ width: "10%" }} />
+                <col style={{ width: "9%" }} />
                 <col style={{ width: "8%" }} />
               </colgroup>
               <thead>
@@ -432,7 +432,7 @@ export function SuppliersTab() {
                     </span>
                   </th>
                   <th style={{ ...thStyle, cursor: "default" }}>Kategoria</th>
-                  <th style={{ ...thStyle, cursor: "default" }}>Płatność</th>
+                  <th style={{ ...thStyle, cursor: "default" }}>Email na zamówienia</th>
                   <th style={{ ...thStyle, cursor: "default" }}>Status</th>
                   <th style={{ ...thStyle, textAlign: "right", cursor: "default" }}>
                     Akcje
@@ -490,40 +490,17 @@ export function SuppliersTab() {
                         >
                           <Building2 size={13} style={{ color: "#60a5fa" }} />
                         </div>
-                        <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                          <span
-                            style={{
-                              color: "#f0f6fc",
-                              fontWeight: 600,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {s.name}
-                          </span>
-                          {s.orderEmail && (
-                            <span
-                              title={`Email na zamówienia: ${s.orderEmail}`}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 4,
-                                fontSize: 10.5,
-                                color: "#8b949e",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                                marginTop: 1,
-                              }}
-                            >
-                              <Send size={9} style={{ flexShrink: 0, color: "#60a5fa" }} />
-                              <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                                {s.orderEmail}
-                              </span>
-                            </span>
-                          )}
-                        </div>
+                        <span
+                          style={{
+                            color: "#f0f6fc",
+                            fontWeight: 600,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {s.name}
+                        </span>
                       </div>
                     </td>
 
@@ -603,11 +580,30 @@ export function SuppliersTab() {
                       )}
                     </td>
 
-                    {/* Płatność */}
+                    {/* Email na zamówienia */}
                     <td style={tdStyle}>
-                      {s.paymentDays !== undefined ? (
-                        <span style={{ color: "#f0f6fc", fontWeight: 600 }}>
-                          {s.paymentDays} dni
+                      {s.orderEmail ? (
+                        <span
+                          title={s.orderEmail}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            maxWidth: "100%",
+                            color: "#c9d1d9",
+                            fontSize: 11.5,
+                          }}
+                        >
+                          <Send size={11} style={{ flexShrink: 0, color: "#60a5fa" }} />
+                          <span
+                            style={{
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {s.orderEmail}
+                          </span>
                         </span>
                       ) : (
                         <span style={{ color: "#484f58" }}>—</span>
