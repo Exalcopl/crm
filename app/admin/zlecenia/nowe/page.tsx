@@ -91,8 +91,9 @@ export default function NoweZleceniePage() {
     }
   }
 
-  // ─── Typ projektu ────────────────────────────────────────────────────────────
+  // ─── Typ projektu i tekst własny ─────────────────────────────────────────────
   const [projectType, setProjectType] = useState<string | null>(null);
+  const [customLabel, setCustomLabel] = useState("");
 
   // ─── Terminy usunięte z formularza zgodnie z prośbą ───────────
 
@@ -209,7 +210,8 @@ export default function NoweZleceniePage() {
 
   const nameValid = name.trim().length > 0;
   const projectTypeValid = projectType !== null;
-  const canSubmit = (selectedClient || nameValid) && projectTypeValid;
+  const customLabelValid = customLabel.trim().length > 0;
+  const canSubmit = (selectedClient || nameValid) && projectTypeValid && customLabelValid;
 
   async function submitForm() {
     if (!canSubmit) {
@@ -234,6 +236,7 @@ export default function NoweZleceniePage() {
           email: email.trim() || undefined,
         },
         projectType: projectType ? [projectType] : [],
+        customLabel: customLabel.trim(),
         investment: (investmentAddress.trim() || investmentNotes.trim())
           ? {
               address: investmentAddress.trim() || undefined,
@@ -371,6 +374,42 @@ export default function NoweZleceniePage() {
               {touched && !projectTypeValid && (
                 <span className="fluent-field-error">Wybierz typ projektu.</span>
               )}
+            </FormBox>
+
+            {/* ─── Tekst własny ───────────────────────────────────────────── */}
+            <FormBox
+              title="Tekst własny"
+              icon={<I.edit s={14} />}
+              required
+              span={12}
+              tag={
+                customLabelValid ? (
+                  <span className="quote-new-v2-tag is-ok"><I.check s={10} sw={2.6} /> uzupełniony</span>
+                ) : null
+              }
+            >
+              <label className="fluent-field fluent-field-full">
+                <span className="fluent-field-label">
+                  Etykieta na Kanbanie, w szczegółach i nazwie folderu SharePoint{" "}
+                  <span className="fluent-field-required">*</span>
+                </span>
+                <input
+                  id="order-custom-label"
+                  className={`fluent-input${touched && !customLabelValid ? " is-error" : ""}`}
+                  type="text"
+                  value={customLabel}
+                  onChange={(e) => setCustomLabel(e.target.value)}
+                  placeholder="np. Budynek B / ul. Polna 12"
+                  required
+                  style={{ borderLeft: "3px solid var(--accent-primary)" }}
+                />
+                <span className="fluent-field-hint">
+                  Zostanie dopisany na końcu nazwy folderu SharePoint: <code>numer_data_klient_tekst_własny</code>.
+                </span>
+                {touched && !customLabelValid && (
+                  <span className="fluent-field-error">Podaj tekst własny.</span>
+                )}
+              </label>
             </FormBox>
 
             {/* ─── Wartość zlecenia ──────────────────────────────────────────── */}

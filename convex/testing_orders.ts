@@ -1,6 +1,7 @@
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { generateCode } from "./quotes";
+import { createStandaloneOrderCore } from "./orders";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
@@ -506,5 +507,111 @@ export const seedSampleQuestionsForType = mutation({
     }
 
     return `Seeded ${samples.length} sample questions`;
+  },
+});
+
+export const testCreateStandaloneCustomLabel = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const testEmail = "test-standalone-custom-label@exalco.local";
+    const existingClientBefore = await ctx.db
+      .query("clients")
+      .filter((q) => q.eq(q.field("email"), testEmail))
+      .first();
+
+    // 1. Puste / same spacje w customLabel powinny zostać odrzucone
+    let rejectedEmpty = false;
+    try {
+      await createStandaloneOrderCore(
+        ctx,
+        {
+          contact: { name: "Test CustomLabel Standalone", email: testEmail },
+          projectType: ["Standard"],
+          customLabel: "   ",
+          items: [
+            {
+              lp: 1,
+              description: "Test",
+              quantity: 1,
+              unit: "kpl",
+              priceNetto: 100,
+              valueNetto: 100,
+            },
+          ],
+          valueNetto: 100,
+          valueVat: 23,
+          valueBrutto: 123,
+          vatRate: 23,
+        },
+        null,
+        { skipSideEffects: true }
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("Podaj tekst własny")) {
+        rejectedEmpty = true;
+      } else {
+        throw err;
+      }
+    }
+
+    if (!rejectedEmpty) {
+      throw new Error("FAIL: Puste pole customLabel powinno zostać odrzucone.");
+    }
+
+    // 2. Poprawny customLabel powinien zostać przycięty i zapisany na zleceniu
+    const orderId = await createStandaloneOrderCore(
+      ctx,
+      {
+        contact: { name: "Test CustomLabel Standalone", email: testEmail },
+        projectType: ["Standard"],
+        customLabel: "  Budynek B / Polna 12  ",
+        items: [
+          {
+            lp: 1,
+            description: "Test",
+            quantity: 1,
+            unit: "kpl",
+            priceNetto: 100,
+            valueNetto: 100,
+          },
+        ],
+        valueNetto: 100,
+        valueVat: 23,
+        valueBrutto: 123,
+        vatRate: 23,
+      },
+      null,
+      { skipSideEffects: true }
+    );
+
+    const createdOrder = await ctx.db.get(orderId);
+    if (!createdOrder) {
+      throw new Error("FAIL: Utworzone zlecenie nie istnieje w bazie.");
+    }
+    if (createdOrder.customLabel !== "Budynek B / Polna 12") {
+      throw new Error(
+        `FAIL: Oczekiwano customLabel='Budynek B / Polna 12', otrzymano '${createdOrder.customLabel}'`
+      );
+    }
+
+    // Sprzątanie rekordów testowych
+    const activities = await ctx.db
+      .query("orderActivity")
+      .withIndex("by_order", (q) => q.eq("orderId", orderId))
+      .collect();
+    for (const act of activities) {
+      await ctx.db.delete(act._id);
+    }
+    await ctx.db.delete(orderId);
+    if (!existingClientBefore && createdOrder.clientId) {
+      await ctx.db.delete(createdOrder.clientId);
+    }
+
+    return {
+      status: "SUCCESS",
+      rejectedEmpty,
+      savedCustomLabel: createdOrder.customLabel,
+    };
   },
 });

@@ -472,10 +472,128 @@ export const updateValueNetto = mutation({
   },
 });
 
+export async function createStandaloneOrderCore(
+  ctx: MutationCtx,
+  args: {
+    contact: {
+      name: string;
+      street?: string;
+      postalCity?: string;
+      phone?: string;
+      email?: string;
+      type?: "individual" | "business";
+      nip?: string;
+      contactPerson?: string;
+    };
+    projectType: string[];
+    customLabel: string;
+    investment?: {
+      address?: string;
+      placeId?: string;
+      lat?: number;
+      lng?: number;
+      notes?: string;
+    };
+    deadline?: string;
+    deliveryDate?: string;
+    acceptanceDate?: string;
+    items: Array<any>;
+    valueNetto: number;
+    valueVat: number;
+    valueBrutto: number;
+    vatRate: number;
+    initialNotes?: string[];
+  },
+  userId: Id<"users"> | null,
+  options?: { skipSideEffects?: boolean },
+): Promise<Id<"orders">> {
+  const trimmedCustomLabel = args.customLabel.trim();
+  if (!trimmedCustomLabel) {
+    throw new Error("Podaj tekst własny.");
+  }
+
+  const createdAt = Date.now();
+  const orderNumber = await generateCode(ctx as any, args.projectType, createdAt);
+  const clientId: Id<"clients"> = await ctx.runMutation(internal.clients.getOrCreate, {
+    contact: args.contact,
+  });
+
+  const orderId: Id<"orders"> = await ctx.db.insert("orders", {
+    orderNumber,
+    status: "nowe",
+    clientId,
+    projectType: args.projectType,
+    customLabel: trimmedCustomLabel,
+    investment: args.investment,
+    valueNetto: args.valueNetto,
+    valueVat: args.valueVat,
+    valueBrutto: args.valueBrutto,
+    vatRate: args.vatRate,
+    items: args.items,
+    clientName: args.contact.name,
+    clientEmail: args.contact.email,
+    clientPhone: args.contact.phone,
+    deadline: args.deadline,
+    deliveryDate: args.deliveryDate,
+    acceptanceDate: args.acceptanceDate,
+    ownerId: userId ?? undefined,
+    createdAt,
+    sharepoint: {
+      status: "pending",
+      attempts: 0,
+      lastTriedAt: 0,
+    },
+  });
+
+  if (!options?.skipSideEffects) {
+    // Uruchomienie schedulera do tworzenia folderu SharePoint dla zlecenia
+    await ctx.scheduler.runAfter(0, internal.sharepoint.createFolderForOrder, { orderId });
+
+    await triggerNotification(ctx, {
+      type: "new_order",
+      title: `Nowe zlecenie ${orderNumber}`,
+      message: `Utworzono nowe zlecenie dla klienta: ${args.contact.name}`,
+      link: `/admin/zlecenia/${orderId}`,
+      entityId: orderId,
+    });
+  }
+
+  const user = userId ? await ctx.db.get(userId) : null;
+
+  if (args.initialNotes && args.initialNotes.length > 0) {
+    const authorName = user?.name || user?.email || "Konsultant";
+    for (let i = 0; i < args.initialNotes.length; i++) {
+      const text = args.initialNotes[i].trim();
+      if (!text) continue;
+      await ctx.db.insert("orderNotes", {
+        orderId,
+        text,
+        authorId: userId,
+        authorName,
+        createdAt: createdAt + i * 10,
+        isPartner: false,
+      });
+    }
+  }
+
+  await ctx.db.insert("orderActivity", {
+    orderId,
+    type: "order_created",
+    title: "Zlecenie utworzone pomyślnie",
+    detail: `Wartość zlecenia: ${args.valueNetto.toLocaleString("pl-PL")} PLN (netto)`,
+    authorId: userId,
+    authorName: user?.name || "Nieznany użytkownik",
+    createdAt,
+  });
+
+  return orderId;
+}
+
 export const createStandalone = mutation({
   args: {
     contact: CONTACT_VALUE,
     projectType: v.array(v.string()),
+    customLabel: v.string(),
     investment: v.optional(
       v.object({
         address: v.optional(v.string()),
@@ -498,80 +616,7 @@ export const createStandalone = mutation({
   handler: async (ctx, args): Promise<Id<"orders">> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
-
-    const createdAt = Date.now();
-    const orderNumber = await generateCode(ctx as any, args.projectType, createdAt);
-    const clientId: Id<"clients"> = await ctx.runMutation(internal.clients.getOrCreate, {
-      contact: args.contact,
-    });
-
-    const orderId: Id<"orders"> = await ctx.db.insert("orders", {
-      orderNumber,
-      status: "nowe",
-      clientId,
-      projectType: args.projectType,
-      investment: args.investment,
-      valueNetto: args.valueNetto,
-      valueVat: args.valueVat,
-      valueBrutto: args.valueBrutto,
-      vatRate: args.vatRate,
-      items: args.items,
-      clientName: args.contact.name,
-      clientEmail: args.contact.email,
-      clientPhone: args.contact.phone,
-      deadline: args.deadline,
-      deliveryDate: args.deliveryDate,
-      acceptanceDate: args.acceptanceDate,
-      ownerId: userId,
-      createdAt,
-      sharepoint: {
-        status: "pending",
-        attempts: 0,
-        lastTriedAt: 0,
-      }
-    });
-
-    // Uruchomienie schedulera do tworzenia folderu SharePoint dla zlecenia
-    await ctx.scheduler.runAfter(0, internal.sharepoint.createFolderForOrder, { orderId });
-
-    await triggerNotification(ctx, {
-      type: "new_order",
-      title: `Nowe zlecenie ${orderNumber}`,
-      message: `Utworzono nowe zlecenie dla klienta: ${args.contact.name}`,
-      link: `/admin/zlecenia/${orderId}`,
-      entityId: orderId,
-    });
-
-
-    const user = await ctx.db.get(userId);
-
-    if (args.initialNotes && args.initialNotes.length > 0) {
-      const authorName = user?.name || user?.email || "Konsultant";
-      for (let i = 0; i < args.initialNotes.length; i++) {
-        const text = args.initialNotes[i].trim();
-        if (!text) continue;
-        await ctx.db.insert("orderNotes", {
-          orderId,
-          text,
-          authorId: userId,
-          authorName,
-          createdAt: createdAt + i * 10,
-          isPartner: false,
-        });
-      }
-    }
-
-    await ctx.db.insert("orderActivity", {
-      orderId,
-      type: "order_created",
-      title: "Zlecenie utworzone pomyślnie",
-      detail: `Wartość zlecenia: ${args.valueNetto.toLocaleString("pl-PL")} PLN (netto)`,
-      authorId: userId,
-      authorName: user?.name || "Nieznany użytkownik",
-      createdAt,
-    });
-
-    return orderId;
+    return createStandaloneOrderCore(ctx, args, userId);
   },
 });
 
