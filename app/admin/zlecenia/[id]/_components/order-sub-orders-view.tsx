@@ -6,8 +6,10 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
-import { Calendar, Check, ChevronDown, ChevronRight, FileUp, Plus, Trash2, X } from "lucide-react";
+import { Calendar, Check, ChevronDown, ChevronRight, FileUp, Mail, Plus, Trash2, X } from "lucide-react";
 import { OrderSharePointOcrModal } from "./order-sharepoint-ocr-modal";
+import { OrderEmailComposeModal } from "./order-email-compose-modal";
+import { OrderEmailThreadModal } from "./order-email-thread-modal";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { SupplierCombobox } from "@/components/ui/supplier-combobox";
 import { OrderCategoryCombobox } from "@/components/ui/order-category-combobox";
@@ -110,6 +112,7 @@ export function OrderSubOrdersView({
   const updateExpectedPickupDateMut = useMutation(
     api.orderMaterialOrders.updateExpectedPickupDate
   );
+  const markThreadReadMut = useMutation(api.orderEmailsDb.markThreadRead);
 
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [onlyPickedUp, setOnlyPickedUp] = useState(false);
@@ -131,6 +134,14 @@ export function OrderSubOrdersView({
   const [quickCreateState, setQuickCreateState] = useState<{
     initialQuery: string;
     supplierName: string;
+  } | null>(null);
+
+  // Email compose & thread modals
+  const [emailComposeOrderId, setEmailComposeOrderId] =
+    useState<Id<"orderMaterialOrders"> | null>(null);
+  const [emailThreadOrder, setEmailThreadOrder] = useState<{
+    id: Id<"orderMaterialOrders">;
+    title: string;
   } | null>(null);
 
   // Confirm delete modal state
@@ -366,11 +377,26 @@ export function OrderSubOrdersView({
     }
   }
 
+  function openEmailThread(matOrder: Doc<"orderMaterialOrders">) {
+    setEmailThreadOrder({
+      id: matOrder._id,
+      title: `${matOrder.materialName} · ${matOrder.supplierName}`,
+    });
+    if ((matOrder.unreadRepliesCount ?? 0) > 0) {
+      void markThreadReadMut({ materialOrderId: matOrder._id });
+    }
+  }
+
   async function handleOrderStatusChange(
     id: Id<"orderMaterialOrders">,
     orderNumber: string,
-    nextStatus: MaterialOrderEditableStatus
+    nextStatus: MaterialOrderEditableStatus,
+    emailsCount = 0
   ) {
+    if (nextStatus === "zamowione" && emailsCount === 0) {
+      setEmailComposeOrderId(id);
+      return;
+    }
     try {
       await updateStatusMut({ id, status: nextStatus });
       toast.success(
@@ -960,6 +986,62 @@ export function OrderSubOrdersView({
                       />
                     </label>
 
+                    {/* Wątek e-mail */}
+                    <button
+                      type="button"
+                      title="Otwórz podgląd i wątek wiadomości e-mail z dostawcą"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEmailThread(matOrder);
+                      }}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "3px 9px",
+                        borderRadius: 5,
+                        border:
+                          (matOrder.unreadRepliesCount ?? 0) > 0
+                            ? "1px solid rgba(52, 211, 153, 0.4)"
+                            : "1px solid rgba(255, 255, 255, 0.1)",
+                        background:
+                          (matOrder.unreadRepliesCount ?? 0) > 0
+                            ? "rgba(16, 185, 129, 0.14)"
+                            : "rgba(255, 255, 255, 0.03)",
+                        color:
+                          (matOrder.unreadRepliesCount ?? 0) > 0
+                            ? "#6ee7b7"
+                            : (matOrder.emailsCount ?? 0) > 0
+                              ? "#7dd3fc"
+                              : "#8b949e",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <Mail size={12} />
+                      <span>
+                        {(matOrder.emailsCount ?? 0) > 0
+                          ? `Wątek (${matOrder.emailsCount})`
+                          : "E-mail"}
+                      </span>
+                      {(matOrder.unreadRepliesCount ?? 0) > 0 && (
+                        <span
+                          style={{
+                            padding: "0 5px",
+                            borderRadius: 999,
+                            background: "#10b981",
+                            color: "#052e16",
+                            fontSize: 10,
+                            fontWeight: 800,
+                          }}
+                        >
+                          +{matOrder.unreadRepliesCount}
+                        </span>
+                      )}
+                    </button>
+
                     {/* Status zamówienia (Oczekuje / Zamówione / Potwierdzone / Odebrane) */}
                     <MaterialOrderStatusSelect
                       status={receipt.pickupStatus}
@@ -970,7 +1052,12 @@ export function OrderSubOrdersView({
                       }
                       title="Zmień status zamówienia"
                       onChange={(nextStatus) =>
-                        void handleOrderStatusChange(matOrder._id, matOrder.orderNumber, nextStatus)
+                        void handleOrderStatusChange(
+                          matOrder._id,
+                          matOrder.orderNumber,
+                          nextStatus,
+                          matOrder.emailsCount ?? 0
+                        )
                       }
                     />
 
@@ -2146,6 +2233,18 @@ export function OrderSubOrdersView({
         defaultSupplier={quickCreateState?.supplierName ?? ""}
         onClose={() => setQuickCreateState(null)}
         onCreated={applySelectedWmsIndex}
+      />
+
+      <OrderEmailComposeModal
+        materialOrderId={emailComposeOrderId}
+        onClose={() => setEmailComposeOrderId(null)}
+      />
+
+      <OrderEmailThreadModal
+        materialOrderId={emailThreadOrder?.id ?? null}
+        orderTitle={emailThreadOrder?.title}
+        onClose={() => setEmailThreadOrder(null)}
+        onOpenCompose={(id) => setEmailComposeOrderId(id)}
       />
 
       <ConfirmModal

@@ -460,6 +460,22 @@ export const toggleItemPickedUp = mutation({
 export async function removeCore(ctx: MutationCtx, args: { id: Id<"orderMaterialOrders"> }) {
   const doc = await ctx.db.get(args.id);
   if (!doc) return;
+  const emails = await ctx.db
+    .query("materialOrderEmails")
+    .withIndex("by_materialOrder", (q) => q.eq("materialOrderId", args.id))
+    .collect();
+  for (const em of emails) {
+    for (const att of em.attachments ?? []) {
+      if (att.storageId) {
+        try {
+          await ctx.storage.delete(att.storageId);
+        } catch {
+          // ignore already deleted storage
+        }
+      }
+    }
+    await ctx.db.delete(em._id);
+  }
   await ctx.db.delete(args.id);
   await detachMaterialItemsFromStages(
     ctx,
@@ -499,6 +515,7 @@ export async function createManualCore(
   args: {
     orderId: Id<"orders">;
     materialName: string;
+    supplierId?: Id<"suppliers">;
     supplierName: string;
     orderNumber?: string;
     thicknessLabel?: string;
@@ -512,6 +529,16 @@ export async function createManualCore(
   if (!materialName) throw new Error("Podaj nazwę materiału.");
   if (!supplierName) throw new Error("Podaj nazwę dostawcy.");
 
+  let resolvedSupplierId = args.supplierId;
+  if (!resolvedSupplierId) {
+    const allSuppliers = await ctx.db.query("suppliers").collect();
+    const targetLower = supplierName.toLowerCase();
+    const matched = allSuppliers.find(
+      (s) => s.name.trim().toLowerCase() === targetLower
+    );
+    if (matched) resolvedSupplierId = matched._id;
+  }
+
   const normalizedPickupDate = normalizeIsoDate(args.expectedPickupDate);
 
   const now = Date.now();
@@ -524,6 +551,7 @@ export async function createManualCore(
     sourceType: "manual",
     orderNumber,
     documentDate: args.documentDate?.trim() || defaultDate,
+    ...(resolvedSupplierId ? { supplierId: resolvedSupplierId } : {}),
     supplierName,
     materialName,
     ...(args.thicknessLabel?.trim() ? { thicknessLabel: args.thicknessLabel.trim() } : {}),
@@ -559,6 +587,7 @@ export const createManual = mutation({
   args: {
     orderId: v.id("orders"),
     materialName: v.string(),
+    supplierId: v.optional(v.id("suppliers")),
     supplierName: v.string(),
     orderNumber: v.optional(v.string()),
     thicknessLabel: v.optional(v.string()),

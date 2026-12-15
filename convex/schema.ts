@@ -1375,6 +1375,7 @@ export default defineSchema({
     fileName: v.optional(v.string()),
     orderNumber: v.string(),
     documentDate: v.optional(v.string()),
+    supplierId: v.optional(v.id("suppliers")),
     supplierName: v.string(),
     supplierPhone: v.optional(v.string()),
     supplierEmail: v.optional(v.string()),
@@ -1393,6 +1394,10 @@ export default defineSchema({
     ),
     pickedUp: v.boolean(),
     pickedUpAt: v.optional(v.number()),
+    emailThreadToken: v.optional(v.string()),
+    lastEmailAt: v.optional(v.number()),
+    emailsCount: v.optional(v.number()),
+    unreadRepliesCount: v.optional(v.number()),
     items: v.array(
       v.object({
         lp: v.number(),
@@ -1437,7 +1442,50 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_order", ["orderId"])
-    .index("by_order_file", ["orderId", "fileItemId"]),
+    .index("by_order_file", ["orderId", "fileItemId"])
+    .index("by_emailThreadToken", ["emailThreadToken"]),
+
+  // Wątki korespondencji e-mail z dostawcami dla zamówień materiałów (zamowienia@exalco.pl)
+  materialOrderEmails: defineTable({
+    materialOrderId: v.id("orderMaterialOrders"),
+    orderId: v.id("orders"),
+    direction: v.union(v.literal("outbound"), v.literal("inbound")),
+    from: v.string(),
+    to: v.array(v.string()),
+    cc: v.optional(v.array(v.string())),
+    subject: v.string(),
+    textBody: v.string(),
+    htmlBody: v.optional(v.string()),
+    messageId: v.string(),
+    inReplyTo: v.optional(v.string()),
+    references: v.optional(v.array(v.string())),
+    imapUid: v.optional(v.number()),
+    status: v.union(
+      v.literal("queued"),
+      v.literal("sent"),
+      v.literal("failed"),
+      v.literal("received")
+    ),
+    errorMessage: v.optional(v.string()),
+    sentByUserId: v.optional(v.id("users")),
+    sentByName: v.optional(v.string()),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          fileName: v.string(),
+          contentType: v.optional(v.string()),
+          sizeBytes: v.optional(v.number()),
+          storageId: v.optional(v.id("_storage")),
+        })
+      )
+    ),
+    sentAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_materialOrder", ["materialOrderId", "sentAt"])
+    .index("by_order", ["orderId", "sentAt"])
+    .index("by_messageId", ["messageId"])
+    .index("by_imapUid", ["imapUid"]),
 });
 
 
