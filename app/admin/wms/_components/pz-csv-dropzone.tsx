@@ -48,10 +48,7 @@ export function PzCsvDropzone({
   const convex = useConvex();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const materials = useQuery(api.wms.listProfiles, { allCategories: true }) ?? [];
-  const locations = useQuery(api.wms.listLocations, { onlyActive: true }) ?? [];
   const suppliers = useQuery(api.suppliers.list, { onlyActive: true }) ?? [];
-  const defaultGlassMaterial = useQuery(api.wmsCsvImport.resolveDefaultGlassMaterial, {});
 
   const analyzeCsvWithAi = useAction(api.wmsCsvImport.analyzeCsvWithAi);
   const matchUnmatchedLinesWithAi = useAction(api.wmsCsvImport.matchUnmatchedLinesWithAi);
@@ -69,8 +66,6 @@ export function PzCsvDropzone({
   // Pola edytowalne w podglądzie
   const [supplier, setSupplier] = useState("");
   const [externalDocNumber, setExternalDocNumber] = useState("");
-  const [materialId, setMaterialId] = useState<string>("__AUTO__");
-  const [toLocationId, setToLocationId] = useState<string>("");
   const [saveProfile, setSaveProfile] = useState(true);
   const [aiMatchOverrides, setAiMatchOverrides] = useState<
     Record<number, NonNullable<typeof matchData>["matches"][number]>
@@ -299,8 +294,6 @@ export function PzCsvDropzone({
       };
       setRawCsv(nextRaw);
       setSupplier("");
-      setMaterialId(defaultGlassMaterial?._id ?? "__AUTO__");
-      setToLocationId("");
       setManualMatchOverrides({});
       setAiMatchOverrides({});
       lastAutoAiKeyRef.current = "";
@@ -420,11 +413,6 @@ export function PzCsvDropzone({
         supplier: supplier.trim() || undefined,
         externalDocNumber: externalDocNumber.trim() || undefined,
         notes: notesSummary,
-        defaultMaterialId:
-          materialId !== "__AUTO__" ? (materialId as Id<"materials">) : undefined,
-        defaultToLocationId: toLocationId
-          ? (toLocationId as Id<"wms_locations">)
-          : undefined,
         lines: parsed.lines.map((l) => {
           const auto = getAutoMatch(l.rowIndex);
           const ov = manualMatchOverrides[l.rowIndex];
@@ -702,7 +690,7 @@ export function PzCsvDropzone({
               ) : parsed ? (
                 <>
                   {!documentId && (
-                    <Grid cols={4}>
+                    <Grid cols={2}>
                       <Field label="Dostawca *">
                         <SupplierCombobox
                           value={supplier}
@@ -722,39 +710,6 @@ export function PzCsvDropzone({
                           onChange={(e) => setExternalDocNumber(e.target.value)}
                           placeholder="np. 5340269"
                         />
-                      </Field>
-                      <Field label="Domyślny indeks materiałowy">
-                        <select
-                          style={inputStyle}
-                          value={materialId}
-                          onChange={(e) => setMaterialId(e.target.value)}
-                        >
-                          <option value="__AUTO__">
-                            {defaultGlassMaterial
-                              ? `Auto: ${defaultGlassMaterial.name}`
-                              : "Auto: Szyba zespolona — wg specyfikacji"}
-                          </option>
-                          {materials.map((m) => (
-                            <option key={m.material._id} value={m.material._id}>
-                              {m.material.name}
-                              {m.material.sku ? ` (${m.material.sku})` : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field label="Lokalizacja przyjęcia (opcjonalnie)">
-                        <select
-                          style={inputStyle}
-                          value={toLocationId}
-                          onChange={(e) => setToLocationId(e.target.value)}
-                        >
-                          <option value="">— Brak (strefa domyślna) —</option>
-                          {locations.map((loc) => (
-                            <option key={loc._id} value={loc._id}>
-                              {loc.code} — {loc.name}
-                            </option>
-                          ))}
-                        </select>
                       </Field>
                     </Grid>
                   )}
