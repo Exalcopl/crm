@@ -584,10 +584,6 @@ export function DocumentDetailView({
 
   async function handleSaveHeader() {
     const finalSupplier = editSupplier.trim();
-    if (type === "PZ" && !finalSupplier) {
-      toast.error("Wybierz lub wpisz dostawcę.");
-      return;
-    }
     if (type === "RW" && !editOrderId) {
       toast.error("Wybierz zlecenie produkcyjne dla dokumentu RW.");
       return;
@@ -1636,7 +1632,7 @@ export function DocumentDetailView({
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {type === "PZ" ? (
                 <>
-                  <Field label="Dostawca *">
+                  <Field label="Dostawca (opcjonalnie)">
                     <SupplierCombobox
                       value={editSupplier}
                       onChange={setEditSupplier}
@@ -1806,10 +1802,6 @@ export function DocumentListPage({
 
   async function handleCreate() {
     const finalSupplier = supplier.trim();
-    if (type === "PZ" && !finalSupplier) {
-      toast.error("Wybierz lub wpisz dostawcę.");
-      return;
-    }
     if (type === "RW" && !orderId) {
       toast.error("Wybierz zlecenie produkcyjne dla dokumentu RW.");
       return;
@@ -1857,7 +1849,7 @@ export function DocumentListPage({
           <Grid cols={3}>
             {type === "PZ" ? (
               <>
-                <Field label="Dostawca *">
+                <Field label="Dostawca (opcjonalnie)">
                   <SupplierCombobox
                     value={supplier}
                     onChange={setSupplier}

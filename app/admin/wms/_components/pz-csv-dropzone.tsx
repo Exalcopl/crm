@@ -48,8 +48,6 @@ export function PzCsvDropzone({
   const convex = useConvex();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const suppliers = useQuery(api.suppliers.list, { onlyActive: true }) ?? [];
-
   const analyzeCsvWithAi = useAction(api.wmsCsvImport.analyzeCsvWithAi);
   const matchUnmatchedLinesWithAi = useAction(api.wmsCsvImport.matchUnmatchedLinesWithAi);
   const saveImportProfile = useMutation(api.wmsCsvImport.saveImportProfile);
@@ -363,17 +361,8 @@ export function PzCsvDropzone({
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  const isSupplierValid = useMemo(
-    () => suppliers.some((s) => s.name === supplier.trim()),
-    [suppliers, supplier],
-  );
-
   async function handleConfirmImport() {
     if (!rawCsv || !activeSchema || !parsed) return;
-    if (!documentId && !isSupplierValid) {
-      toast.error("Wybierz dostawcę z listy.");
-      return;
-    }
     if (parsed.lines.length === 0) {
       toast.error("Brak pozycji do zaimportowania.");
       return;
@@ -680,16 +669,12 @@ export function PzCsvDropzone({
               ) : parsed ? (
                 <>
                   {!documentId && (
-                    <Field label="Dostawca *">
+                    <Field label="Dostawca (opcjonalnie)">
                       <SupplierCombobox
                         value={supplier}
                         onChange={setSupplier}
-                        placeholder="Szukaj lub wybierz dostawcę..."
-                        required
-                        style={{
-                          height: 33,
-                          borderColor: !isSupplierValid ? C.amber : undefined,
-                        }}
+                        placeholder="Opcjonalnie — wybierz dostawcę..."
+                        style={{ height: 33 }}
                       />
                     </Field>
                   )}
@@ -1045,8 +1030,7 @@ export function PzCsvDropzone({
                     importBusy ||
                     aiBusy ||
                     !parsed ||
-                    parsed.lines.length === 0 ||
-                    (!documentId && !isSupplierValid)
+                    parsed.lines.length === 0
                   }
                 >
                   {importBusy

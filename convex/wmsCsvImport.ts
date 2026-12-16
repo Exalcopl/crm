@@ -243,7 +243,7 @@ export async function importPzFromCsvCore(
   } else {
     const created = await createDocument(ctx, userId, {
       type: "PZ",
-      supplier: args.supplier?.trim() || "Dostawca CSV",
+      supplier: args.supplier?.trim() || undefined,
       externalDocNumber: args.externalDocNumber?.trim() || undefined,
       expectedBundles: args.expectedBundles,
       notes: args.notes?.trim() || undefined,

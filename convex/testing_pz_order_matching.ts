@@ -395,7 +395,6 @@ export const runPzOrderMatchingTest = internalMutation({
       );
 
       const pz3Created = await importPzFromCsvCore(ctx, userId, {
-        supplier: "SGG Lubartów",
         defaultToLocationId: targetLocId,
         lines: [
           {
@@ -412,6 +411,12 @@ export const runPzOrderMatchingTest = internalMutation({
         ],
       });
       pz3Id = pz3Created.documentId;
+
+      const pz3Doc = await ctx.db.get(pz3Id);
+      assert(
+        pz3Doc !== null && pz3Doc.supplier === undefined,
+        "importPzFromCsvCore tworzy PZ bez dostawcy z supplier=undefined (bez fallbacku 'Dostawca CSV')",
+      );
 
       const pz3Lines = await ctx.db
         .query("wms_document_lines")
