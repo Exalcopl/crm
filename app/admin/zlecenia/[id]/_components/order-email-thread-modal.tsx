@@ -205,7 +205,7 @@ export function OrderEmailThreadModal({
                 flexShrink: 0,
               }}
             >
-              <Mail size={15} style={{ color: "#7dd3fc" }} />
+              <Mail size={15} style={{ color: "var(--tone-info)" }} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div
@@ -267,7 +267,7 @@ export function OrderEmailThreadModal({
                 borderRadius: 6,
                 border: "1px solid rgba(59, 130, 246, 0.35)",
                 background: "rgba(59, 130, 246, 0.14)",
-                color: "#60a5fa",
+                color: "var(--tone-info)",
                 fontSize: 11.5,
                 fontWeight: 600,
                 cursor: "pointer",
@@ -387,9 +387,9 @@ export function OrderEmailThreadModal({
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12 }}>
                       {isOut ? (
-                        <ArrowUpRight size={14} style={{ color: "#60a5fa" }} />
+                        <ArrowUpRight size={14} style={{ color: "var(--tone-info)" }} />
                       ) : (
-                        <ArrowDownLeft size={14} style={{ color: "#34d399" }} />
+                        <ArrowDownLeft size={14} style={{ color: "var(--tone-success)" }} />
                       )}
                       <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>
                         {isOut ? `Wysłano (${em.from})` : `Odpowiedź od ${em.from}`}
@@ -405,7 +405,7 @@ export function OrderEmailThreadModal({
                             display: "inline-flex",
                             alignItems: "center",
                             gap: 4,
-                            color: "#f85149",
+                            color: "var(--tone-danger)",
                             fontSize: 11,
                             fontWeight: 600,
                           }}
@@ -500,7 +500,7 @@ export function OrderEmailThreadModal({
                           </span>
                         )}
                         {em.aiExtraction.summary && (
-                          <span style={{ color: "#c4b5fd" }}>{em.aiExtraction.summary}</span>
+                          <span style={{ color: "var(--tone-violet)" }}>{em.aiExtraction.summary}</span>
                         )}
                       </div>
                     )}
@@ -573,7 +573,7 @@ export function OrderEmailThreadModal({
                                 borderRadius: 5,
                                 background: "rgba(56, 189, 248, 0.1)",
                                 border: "1px solid rgba(56, 189, 248, 0.25)",
-                                color: "#7dd3fc",
+                                color: "var(--tone-info)",
                                 fontSize: 11.5,
                                 textDecoration: "none",
                               }}
@@ -615,12 +615,12 @@ export function OrderEmailThreadModal({
             }}
           >
             {!thread.supplierOrderEmail ? (
-              <div style={{ fontSize: 12, color: "#fbbf24" }}>
+              <div style={{ fontSize: 12, color: "var(--tone-warning)" }}>
                 Brak pola „Email na zamówienia” u dostawcy — uzupełnij je w{" "}
                 <Link
                   href="/admin/konfiguracje?tab=dostawcy"
                   target="_blank"
-                  style={{ color: "#60a5fa", textDecoration: "underline" }}
+                  style={{ color: "var(--tone-info)", textDecoration: "underline" }}
                 >
                   Konfiguracjach → Dostawcy
                 </Link>
@@ -693,7 +693,7 @@ export function OrderEmailThreadModal({
                           padding: "2px 7px",
                           borderRadius: 4,
                           background: "rgba(56, 189, 248, 0.1)",
-                          color: "#7dd3fc",
+                          color: "var(--tone-info)",
                           fontSize: 11,
                         }}
                       >

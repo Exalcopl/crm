@@ -649,7 +649,7 @@ function AssigneePicker({
                   <span>{label}</span>
                 </div>
                 {active && (
-                  <span style={{ color: "#3fb950", fontSize: "12px", marginLeft: "8px" }}>✓</span>
+                  <span style={{ color: "var(--tone-success)", fontSize: "12px", marginLeft: "8px" }}>✓</span>
                 )}
               </button>
             );
@@ -659,7 +659,7 @@ function AssigneePicker({
               <button
                 type="button"
                 className="quote-detail-task-assignee-option"
-                style={{ width: "100%", color: "#f85149", justifyContent: "center", padding: "6px" }}
+                style={{ width: "100%", color: "var(--tone-danger)", justifyContent: "center", padding: "6px" }}
                 onClick={() => {
                   onAssign([]);
                   setOpen(false);

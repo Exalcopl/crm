@@ -365,7 +365,7 @@ export default function WmsIndeksyPage() {
                   }}
                 >
                   <div style={{ fontSize: 12, fontWeight: 700, color: C.text, marginBottom: 10 }}>
-                    Parametry techniczne dla systemu: <span style={{ color: "#60a5fa" }}>{selectedObj.name}</span> ({selectedObj.categoryName})
+                    Parametry techniczne dla systemu: <span style={{ color: "var(--tone-info)" }}>{selectedObj.name}</span> ({selectedObj.categoryName})
                   </div>
 
                   <Grid cols={3}>
@@ -563,7 +563,7 @@ export default function WmsIndeksyPage() {
                     <span
                       style={{
                         background: "rgba(59, 130, 246, 0.15)",
-                        color: "#60a5fa",
+                        color: "var(--tone-info)",
                         padding: "2px 8px",
                         borderRadius: 4,
                         fontSize: 12,

@@ -127,13 +127,13 @@ export default function ProductDetailPage() {
         );
       case "service":
         return (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(59, 130, 246, 0.12)", border: "1px solid rgba(59, 130, 246, 0.3)", borderRadius: 4, padding: "3px 8px", fontSize: 11, fontWeight: 700, color: "#60a5fa" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(59, 130, 246, 0.12)", border: "1px solid rgba(59, 130, 246, 0.3)", borderRadius: 4, padding: "3px 8px", fontSize: 11, fontWeight: 700, color: "var(--tone-info)" }}>
             <Layers size={13} /> Usługa Zewnętrzna
           </span>
         );
       case "product":
         return (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(34, 197, 94, 0.12)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "3px 8px", fontSize: 11, fontWeight: 700, color: "#4ade80" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(34, 197, 94, 0.12)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "3px 8px", fontSize: 11, fontWeight: 700, color: "var(--tone-success)" }}>
             <Package size={13} /> Produkt / Komponent
           </span>
         );
@@ -195,7 +195,7 @@ export default function ProductDetailPage() {
                 <h1 style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>{product.name}</h1>
                 {getTypeBadge(product.type)}
                 {product.isActive ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(34, 197, 94, 0.1)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "#4ade80" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(34, 197, 94, 0.1)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700, color: "var(--tone-success)" }}>
                     <CheckCircle2 size={11} /> Aktywny
                   </span>
                 ) : (
@@ -214,7 +214,7 @@ export default function ProductDetailPage() {
           {/* Base Info Card */}
           <div style={cardStyle}>
             <div style={sectionTitleStyle}>
-              <FileText size={15} style={{ color: "#60a5fa" }} /> Podstawowe Informacje i Klasyfikacja
+              <FileText size={15} style={{ color: "var(--tone-info)" }} /> Podstawowe Informacje i Klasyfikacja
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 16 }}>
@@ -236,7 +236,7 @@ export default function ProductDetailPage() {
 
             {/* Price Box */}
             <div style={{ background: "rgba(34, 197, 94, 0.05)", border: "1px solid rgba(34, 197, 94, 0.2)", borderRadius: 6, padding: 14 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#4ade80", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--tone-success)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
                 <DollarSign size={14} /> Warunki Cenowe Obróbki
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
@@ -254,7 +254,7 @@ export default function ProductDetailPage() {
 
                 <div>
                   <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Wyliczona Cena Brutto</div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: "#4ade80" }}>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: "var(--tone-success)" }}>
                     {product.priceBrutto !== undefined ? `${product.priceBrutto.toFixed(2)} ${product.currency ?? "PLN"}` : "—"}
                   </div>
                 </div>
@@ -317,7 +317,7 @@ export default function ProductDetailPage() {
           {/* Image Display Card */}
           <div style={cardStyle}>
             <div style={sectionTitleStyle}>
-              <ImageIcon size={15} style={{ color: "#60a5fa" }} /> Zdjęcie / Podgląd Pozycji
+              <ImageIcon size={15} style={{ color: "var(--tone-info)" }} /> Zdjęcie / Podgląd Pozycji
             </div>
 
             {product.imageUrl ? (
@@ -351,7 +351,7 @@ export default function ProductDetailPage() {
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Brak wgranego zdjęcia.</div>
                 <Link
                   href={`/admin/produkty/${productId}/edytuj`}
-                  style={{ fontSize: 11, color: "#60a5fa", fontWeight: 700, textDecoration: "none", marginTop: 4, display: "inline-block" }}
+                  style={{ fontSize: 11, color: "var(--tone-info)", fontWeight: 700, textDecoration: "none", marginTop: 4, display: "inline-block" }}
                 >
                   + Dodaj zdjęcie w edycji
                 </Link>
@@ -363,7 +363,7 @@ export default function ProductDetailPage() {
           <div style={cardStyle}>
             <div style={{ ...sectionTitleStyle, justifyContent: "space-between" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Truck size={15} style={{ color: "#60a5fa" }} /> Wykonawca Obróbki
+                <Truck size={15} style={{ color: "var(--tone-info)" }} /> Wykonawca Obróbki
               </span>
               <button
                 type="button"
@@ -371,7 +371,7 @@ export default function ProductDetailPage() {
                 style={{
                   background: "none",
                   border: "none",
-                  color: "#60a5fa",
+                  color: "var(--tone-info)",
                   cursor: "pointer",
                   fontSize: 11,
                   fontWeight: 600,
@@ -395,7 +395,7 @@ export default function ProductDetailPage() {
                   </div>
                   <Link
                     href="/admin/konfiguracje"
-                    style={{ padding: 6, background: "rgba(59, 130, 246, 0.15)", border: "1px solid rgba(59, 130, 246, 0.3)", borderRadius: 6, color: "#60a5fa" }}
+                    style={{ padding: 6, background: "rgba(59, 130, 246, 0.15)", border: "1px solid rgba(59, 130, 246, 0.3)", borderRadius: 6, color: "var(--tone-info)" }}
                     title="Przejdź do dostawców"
                   >
                     <Building2 size={15} />
@@ -429,7 +429,7 @@ export default function ProductDetailPage() {
                   onClick={openSupplierModal}
                   style={{
                     fontSize: 11,
-                    color: "#60a5fa",
+                    color: "var(--tone-info)",
                     fontWeight: 700,
                     background: "none",
                     border: "none",
@@ -447,16 +447,16 @@ export default function ProductDetailPage() {
           {/* Lead Time Card */}
           <div style={cardStyle}>
             <div style={sectionTitleStyle}>
-              <Clock size={15} style={{ color: "#fbbf24" }} /> Czas Realizacji
+              <Clock size={15} style={{ color: "var(--tone-warning)" }} /> Czas Realizacji
             </div>
 
             {product.leadTimeDays !== undefined ? (
               <div style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)", borderRadius: 6, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 6, background: "#fbbf24", color: "#000", display: "grid", placeItems: "center" }}>
+                <div style={{ width: 36, height: 36, borderRadius: 6, background: "var(--tone-warning)", color: "#000", display: "grid", placeItems: "center" }}>
                   <Clock size={20} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: "#fbbf24" }}>{product.leadTimeDays}</div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: "var(--tone-warning)" }}>{product.leadTimeDays}</div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-secondary)" }}>
                     {product.leadTimeDays === 1 ? "Dzień roboczy" : "Dni robocze"}
                   </div>
@@ -511,7 +511,7 @@ export default function ProductDetailPage() {
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, borderBottom: "1px solid var(--border-default)", paddingBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700 }}>
-                <Truck size={16} style={{ color: "#60a5fa" }} /> Przypisz Dostawcę / Wykonawcę
+                <Truck size={16} style={{ color: "var(--tone-info)" }} /> Przypisz Dostawcę / Wykonawcę
               </div>
               <button
                 type="button"

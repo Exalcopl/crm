@@ -188,7 +188,7 @@ function RwListPageContent() {
             <Clock size={14} color="#fbbf24" />
             <span>W trakcie przygotowania</span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#fbbf24", marginTop: 4 }}>
+          <div style={{ fontSize: 24, fontWeight: 700, color: "var(--tone-warning)", marginTop: 4 }}>
             {stats.drafts} <span style={{ fontSize: 12, fontWeight: 400, color: C.muted }}>robocze</span>
           </div>
         </div>
@@ -198,7 +198,7 @@ function RwListPageContent() {
             <CheckCircle size={14} color="#34d399" />
             <span>Zatwierdzone wydania</span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#34d399", marginTop: 4 }}>
+          <div style={{ fontSize: 24, fontWeight: 700, color: "var(--tone-success)", marginTop: 4 }}>
             {stats.approved}
           </div>
         </div>
@@ -208,7 +208,7 @@ function RwListPageContent() {
             <Layers size={14} color="#a78bfa" />
             <span>Łącznie wydane sztuki</span>
           </div>
-          <div style={{ fontSize: 24, fontWeight: 700, color: "#a78bfa", marginTop: 4 }}>
+          <div style={{ fontSize: 24, fontWeight: 700, color: "var(--tone-violet)", marginTop: 4 }}>
             {fmtNum(stats.pieces)} <span style={{ fontSize: 12, fontWeight: 400, color: C.muted }}>szt.</span>
           </div>
         </div>
@@ -242,7 +242,7 @@ function RwListPageContent() {
             onClick={() => setStatusFilter("ALL")}
             style={{
               background: statusFilter === "ALL" ? "rgba(59, 130, 246, 0.2)" : "transparent",
-              color: statusFilter === "ALL" ? "#60a5fa" : C.muted,
+              color: statusFilter === "ALL" ? "var(--tone-info)" : C.muted,
               border: "none",
               borderRadius: 4,
               padding: "6px 12px",
@@ -258,7 +258,7 @@ function RwListPageContent() {
             onClick={() => setStatusFilter("DRAFT")}
             style={{
               background: statusFilter === "DRAFT" ? "rgba(245, 158, 11, 0.2)" : "transparent",
-              color: statusFilter === "DRAFT" ? "#fbbf24" : C.muted,
+              color: statusFilter === "DRAFT" ? "var(--tone-warning)" : C.muted,
               border: "none",
               borderRadius: 4,
               padding: "6px 12px",
@@ -274,7 +274,7 @@ function RwListPageContent() {
             onClick={() => setStatusFilter("ZATWIERDZONY")}
             style={{
               background: statusFilter === "ZATWIERDZONY" ? "rgba(16, 185, 129, 0.2)" : "transparent",
-              color: statusFilter === "ZATWIERDZONY" ? "#34d399" : C.muted,
+              color: statusFilter === "ZATWIERDZONY" ? "var(--tone-success)" : C.muted,
               border: "none",
               borderRadius: 4,
               padding: "6px 12px",
@@ -296,7 +296,7 @@ function RwListPageContent() {
               gap: 8,
               background: "rgba(59, 130, 246, 0.12)",
               border: "1px solid rgba(59, 130, 246, 0.3)",
-              color: "#60a5fa",
+              color: "var(--tone-info)",
               padding: "5px 10px",
               borderRadius: 6,
               fontSize: 12,
@@ -309,7 +309,7 @@ function RwListPageContent() {
                 setFilterOrderId(null);
                 router.replace("/admin/wms/rw");
               }}
-              style={{ background: "none", border: "none", color: "#60a5fa", cursor: "pointer", padding: 0 }}
+              style={{ background: "none", border: "none", color: "var(--tone-info)", cursor: "pointer", padding: 0 }}
               title="Wyczyść filtr zlecenia"
             >
               <X size={14} />
@@ -344,7 +344,7 @@ function RwListPageContent() {
                   onClick={() => router.push(`/admin/wms/rw/${d._id}`)}
                 >
                   {/* 1. Numer dokumentu RW */}
-                  <Td mono style={{ fontWeight: 700, fontSize: 13, color: "#60a5fa" }}>
+                  <Td mono style={{ fontWeight: 700, fontSize: 13, color: "var(--tone-info)" }}>
                     {d.number}
                   </Td>
 
@@ -358,7 +358,7 @@ function RwListPageContent() {
                           style={{
                             fontWeight: 700,
                             fontFamily: "monospace",
-                            color: "#60a5fa",
+                            color: "var(--tone-info)",
                             textDecoration: "none",
                             display: "inline-flex",
                             alignItems: "center",
@@ -509,7 +509,7 @@ function RwListPageContent() {
             {/* Wybór zlecenia CRM */}
             <div>
               <label style={{ fontSize: 12, fontWeight: 600, color: C.text, display: "block", marginBottom: 6 }}>
-                Powiązane zlecenie produkcyjne z CRM <span style={{ color: "#f85149" }}>*</span>
+                Powiązane zlecenie produkcyjne z CRM <span style={{ color: "var(--tone-danger)" }}>*</span>
               </label>
               <RwOrderPicker
                 orderId={newOrderId}

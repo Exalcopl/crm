@@ -222,11 +222,11 @@ function ComposeModalBody({
               Odbiorca (Email na zamówienia)
             </div>
             {preview.supplierOrderEmail ? (
-              <div style={{ fontSize: 12.5, color: "#60a5fa", fontWeight: 600 }}>
+              <div style={{ fontSize: 12.5, color: "var(--tone-info)", fontWeight: 600 }}>
                 {preview.supplierOrderEmail}
               </div>
             ) : (
-              <div style={{ fontSize: 12, color: "#f85149", fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: "var(--tone-danger)", fontWeight: 600 }}>
                 Brak ustawionego adresu
               </div>
             )}
@@ -251,7 +251,7 @@ function ComposeModalBody({
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
-                color: "#fbbf24",
+                color: "var(--tone-warning)",
                 fontSize: 12,
                 fontWeight: 600,
               }}
@@ -306,7 +306,7 @@ function ComposeModalBody({
                 <Link
                   href="/admin/konfiguracje?tab=dostawcy"
                   target="_blank"
-                  style={{ color: "#60a5fa", textDecoration: "underline" }}
+                  style={{ color: "var(--tone-info)", textDecoration: "underline" }}
                 >
                   Konfiguracjach → Dostawcy <ExternalLink size={10} style={{ display: "inline" }} />
                 </Link>
@@ -506,7 +506,7 @@ function ComposeModalBody({
                     borderRadius: 5,
                     background: "rgba(56, 189, 248, 0.1)",
                     border: "1px solid rgba(56, 189, 248, 0.25)",
-                    color: "#7dd3fc",
+                    color: "var(--tone-info)",
                     fontSize: 11.5,
                   }}
                 >
@@ -682,7 +682,7 @@ export function OrderEmailComposeModal({
                 justifyContent: "center",
               }}
             >
-              <Mail size={15} style={{ color: "#60a5fa" }} />
+              <Mail size={15} style={{ color: "var(--tone-info)" }} />
             </div>
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>

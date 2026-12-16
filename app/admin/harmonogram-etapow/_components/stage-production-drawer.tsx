@@ -558,7 +558,7 @@ export function StageProductionDrawer({
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5 }}>
               <span style={{ color: "#cbd5e1" }}>
                 Wyprodukowano:{" "}
-                <strong style={{ color: allProduced ? "#4ade80" : "#f8fafc" }}>
+                <strong style={{ color: allProduced ? "var(--tone-success)" : "#f8fafc" }}>
                   {producedCount} / {totalCount}
                 </strong>{" "}
                 {totalCount === 1 ? "pozycja" : totalCount >= 2 && totalCount <= 4 ? "pozycje" : "pozycji"}
@@ -567,7 +567,7 @@ export function StageProductionDrawer({
                 style={{
                   fontWeight: 700,
                   fontSize: 12,
-                  color: allProduced ? "#4ade80" : "#fb923c",
+                  color: allProduced ? "var(--tone-success)" : "#fb923c",
                 }}
               >
                 {progressPct}%
@@ -623,7 +623,7 @@ export function StageProductionDrawer({
                     background: anyDrawingPresent
                       ? "rgba(255, 255, 255, 0.03)"
                       : "rgba(56, 189, 248, 0.12)",
-                    color: anyDrawingPresent ? "#94a3b8" : "#7dd3fc",
+                    color: anyDrawingPresent ? "#94a3b8" : "var(--tone-info)",
                     cursor: fetchingDrawings || hydratingDrawings ? "wait" : "pointer",
                     opacity: fetchingDrawings || hydratingDrawings ? 0.7 : 1,
                   }}
@@ -819,7 +819,7 @@ export function StageProductionDrawer({
                             background: isProduced
                               ? "rgba(34, 197, 94, 0.16)"
                               : "rgba(249, 115, 22, 0.14)",
-                            color: isProduced ? "#4ade80" : "#fdba74",
+                            color: isProduced ? "var(--tone-success)" : "#fdba74",
                             border: isProduced
                               ? "1px solid rgba(34, 197, 94, 0.28)"
                               : "1px solid rgba(249, 115, 22, 0.26)",

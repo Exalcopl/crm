@@ -185,7 +185,7 @@ function ListFormModal({
         <div style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-              Nazwa listy <span style={{ color: "#f85149" }}>*</span>
+              Nazwa listy <span style={{ color: "var(--tone-danger)" }}>*</span>
             </span>
             <input
               type="text"
@@ -686,7 +686,7 @@ function QuestionItemsModal({
                           padding: "1px 6px",
                           borderRadius: 4,
                           background: "rgba(59,130,246,0.14)",
-                          color: "#60a5fa",
+                          color: "var(--tone-info)",
                         }}
                       >
                         {ANSWER_TYPE_LABEL[item.answerType]}
@@ -704,7 +704,7 @@ function QuestionItemsModal({
                             padding: "1px 6px",
                             borderRadius: 4,
                             background: "rgba(251,191,36,0.15)",
-                            color: "#fbbf24",
+                            color: "var(--tone-warning)",
                           }}
                         >
                           Wymagane
@@ -788,7 +788,7 @@ function QuestionItemsModal({
                         background: "transparent",
                         border: "1px solid rgba(248,81,73,0.35)",
                         borderRadius: 4,
-                        color: "#f85149",
+                        color: "var(--tone-danger)",
                         padding: 4,
                         cursor: "pointer",
                       }}
@@ -1021,7 +1021,7 @@ export function QuestionListsTab({
                           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
                             {item.text}
                           </span>
-                          {item.isRequired && <span style={{ color: "#fbbf24", fontSize: 10 }}>*</span>}
+                          {item.isRequired && <span style={{ color: "var(--tone-warning)", fontSize: 10 }}>*</span>}
                         </div>
                       ))}
                       {l.questionsCount > l.previewItems.length && (
@@ -1049,7 +1049,7 @@ export function QuestionListsTab({
                       background: "rgba(59,130,246,0.14)",
                       border: "1px solid rgba(59,130,246,0.35)",
                       borderRadius: 6,
-                      color: "#60a5fa",
+                      color: "var(--tone-info)",
                       fontSize: 11,
                       fontWeight: 600,
                       padding: "4px 10px",
@@ -1090,7 +1090,7 @@ export function QuestionListsTab({
                       background: "rgba(248,81,73,0.1)",
                       border: "1px solid rgba(248,81,73,0.3)",
                       borderRadius: 6,
-                      color: "#f85149",
+                      color: "var(--tone-danger)",
                       padding: "5px 7px",
                       cursor: "pointer",
                     }}
@@ -1151,7 +1151,7 @@ export function QuestionListsTab({
               gap: 12,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#f85149" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--tone-danger)" }}>
               <AlertTriangle size={20} />
               <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
                 Usuń listę pytań

@@ -878,7 +878,7 @@ function WmsSettingsContent() {
                           catObjects.length > 0
                             ? "rgba(59, 130, 246, 0.15)"
                             : "rgba(255,255,255,0.06)",
-                        color: catObjects.length > 0 ? "#60a5fa" : C.muted,
+                        color: catObjects.length > 0 ? "var(--tone-info)" : C.muted,
                         padding: "2px 8px",
                         borderRadius: 4,
                         fontSize: 11,

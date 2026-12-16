@@ -28,7 +28,7 @@ export function getDeadlineBadge(startDate?: string, endDate?: string, isDone?: 
   if (diffHours < 0) {
     return {
       type: "overdue" as const,
-      color: "#f85149",
+      color: "var(--tone-danger)",
       bg: "rgba(248, 81, 73, 0.15)",
       border: "rgba(248, 81, 73, 0.35)",
       label: `Zaległe (${endDate})`,
@@ -46,7 +46,7 @@ export function getDeadlineBadge(startDate?: string, endDate?: string, isDone?: 
   } else {
     return {
       type: "on_time" as const,
-      color: "#3fb950",
+      color: "var(--tone-success)",
       bg: "rgba(63, 185, 80, 0.12)",
       border: "rgba(63, 185, 80, 0.25)",
       label: endDate,
@@ -536,7 +536,7 @@ export function CustomChecklistsHeader({
                             e.stopPropagation();
                             setDeletingTemplate({ id: t._id, name: t.name });
                           }}
-                          style={{ background: "none", border: "none", color: "#f85149", cursor: "pointer", padding: "3px 6px", borderRadius: 4 }}
+                          style={{ background: "none", border: "none", color: "var(--tone-danger)", cursor: "pointer", padding: "3px 6px", borderRadius: 4 }}
                           title="Usuń ten szablon"
                           onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(248, 81, 73, 0.18)")}
                           onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
@@ -621,7 +621,7 @@ export function CustomChecklistsHeader({
                       <button
                         type="button"
                         onClick={() => handleSaveTitle(list.id)}
-                        style={{ background: "none", border: "none", color: "#3fb950", cursor: "pointer", padding: 2 }}
+                        style={{ background: "none", border: "none", color: "var(--tone-success)", cursor: "pointer", padding: 2 }}
                       >
                         <Check size={15} />
                       </button>
@@ -739,7 +739,7 @@ export function CustomChecklistsHeader({
                         <button
                           type="button"
                           onClick={() => setActiveSingleLoadListId(isLoadSingleOpen ? null : list.id)}
-                          style={{ background: "none", border: "none", color: "#60a5fa", cursor: "pointer", padding: 3, borderRadius: 4, display: "flex" }}
+                          style={{ background: "none", border: "none", color: "var(--tone-info)", cursor: "pointer", padding: 3, borderRadius: 4, display: "flex" }}
                           title="Wczytaj szablon do tej kolumny"
                         >
                           <FolderOpen size={14} />
@@ -1569,7 +1569,7 @@ export function CustomChecklistsHeader({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#f85149", fontSize: 14, fontWeight: 700 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--tone-danger)", fontSize: 14, fontWeight: 700 }}>
               <AlertTriangle size={18} />
               <span>Usunięcie szablonu</span>
             </div>
@@ -1645,7 +1645,7 @@ export function CustomChecklistsHeader({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#f85149", fontSize: 14, fontWeight: 700 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--tone-danger)", fontSize: 14, fontWeight: 700 }}>
               <AlertTriangle size={18} />
               <span>Usunięcie listy</span>
             </div>
@@ -1857,7 +1857,7 @@ function ItemDatePickerPopover({
           style={{
             background: "none",
             border: "none",
-            color: "#f85149",
+            color: "var(--tone-danger)",
             fontSize: 10,
             fontWeight: 600,
             cursor: "pointer",

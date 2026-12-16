@@ -304,7 +304,7 @@ function OrderCombobox({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontWeight: 700, color: "#60a5fa", fontFamily: "monospace" }}>
+            <span style={{ fontWeight: 700, color: "var(--tone-info)", fontFamily: "monospace" }}>
               {selectedOrder.orderNumber}
             </span>
             {selectedOrder.clientName && (
@@ -389,7 +389,7 @@ function OrderCombobox({
                     onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-elevated)")}
                     onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                   >
-                    <span style={{ fontWeight: 700, color: "#60a5fa", fontFamily: "monospace" }}>
+                    <span style={{ fontWeight: 700, color: "var(--tone-info)", fontFamily: "monospace" }}>
                       {ord.orderNumber}
                     </span>
                     {ord.clientName && (
@@ -797,10 +797,10 @@ export function DocumentDetailView({
           {doc.orderNumber && (
             <div>
               <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Powiązane zlecenie</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#60a5fa" }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--tone-info)" }}>
                 <Link
                   href={`/admin/zlecenia/${doc.orderId}`}
-                  style={{ color: "#60a5fa", textDecoration: "underline", fontFamily: "monospace" }}
+                  style={{ color: "var(--tone-info)", textDecoration: "underline", fontFamily: "monospace" }}
                 >
                   {doc.orderNumber} ↗
                 </Link>
@@ -876,7 +876,7 @@ export function DocumentDetailView({
                             <span style={{ background: "rgba(255,255,255,0.08)", color: C.text, padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>
                               {cat.name}
                             </span>
-                            <span style={{ background: "rgba(59, 130, 246, 0.15)", color: "#60a5fa", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>
+                            <span style={{ background: "rgba(59, 130, 246, 0.15)", color: "var(--tone-info)", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>
                               {objectName}
                             </span>
                           </div>
@@ -1106,7 +1106,7 @@ export function DocumentDetailView({
                   fontSize: 12,
                 }}
               >
-                <span style={{ fontWeight: 700, color: "#7dd3fc", fontFamily: "monospace" }}>
+                <span style={{ fontWeight: 700, color: "var(--tone-info)", fontFamily: "monospace" }}>
                   {lo.orderNumber} ↗
                 </span>
                 <span style={{ color: C.muted }}>{lo.clientName}</span>
@@ -1116,7 +1116,7 @@ export function DocumentDetailView({
                     padding: "1px 6px",
                     borderRadius: 999,
                     background: "rgba(52, 211, 153, 0.14)",
-                    color: "#34d399",
+                    color: "var(--tone-success)",
                     fontWeight: 600,
                   }}
                 >
@@ -1212,7 +1212,7 @@ export function DocumentDetailView({
                       {line.materialName ?? line.lotLabel ?? "—"}
                     </span>
                     {line.objectName && (
-                      <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.15)", color: "#60a5fa", padding: "1px 6px", borderRadius: 3 }}>
+                      <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.15)", color: "var(--tone-info)", padding: "1px 6px", borderRadius: 3 }}>
                         {line.objectName}
                       </span>
                     )}
@@ -1329,7 +1329,7 @@ export function DocumentDetailView({
                         {(line.matchConfidence === "AI_HIGH" ||
                           line.matchConfidence === "AI_SUGGESTION") &&
                           line.matchReason && (
-                            <span style={{ fontSize: 10.5, color: "#c4b5fd" }}>
+                            <span style={{ fontSize: 10.5, color: "var(--tone-violet)" }}>
                               {line.matchReason}
                             </span>
                           )}
@@ -1344,7 +1344,7 @@ export function DocumentDetailView({
                           textDecoration: "none",
                         }}
                       >
-                        <span style={{ color: "#7dd3fc", fontWeight: 600, fontSize: 11.5, fontFamily: "monospace" }}>
+                        <span style={{ color: "var(--tone-info)", fontWeight: 600, fontSize: 11.5, fontFamily: "monospace" }}>
                           {line.matchedOrderNumber} ↗
                         </span>
                         <span style={{ color: C.muted, fontSize: 10.5 }}>
@@ -1915,7 +1915,7 @@ export function DocumentListPage({
                 <Td muted nowrap>{fmtDate(d.createdAt)}</Td>
                 <Td>
                   {type === "RW" && d.orderNumber ? (
-                    <span style={{ color: "#60a5fa", fontWeight: 600, fontFamily: "monospace" }}>
+                    <span style={{ color: "var(--tone-info)", fontWeight: 600, fontFamily: "monospace" }}>
                       {d.orderNumber}
                     </span>
                   ) : (

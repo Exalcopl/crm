@@ -752,7 +752,7 @@ function WmsScanContent() {
             </div>
             <div className="wms-row-item">
               <span className="wms-row-label">Zlecenie</span>
-              <span className="wms-row-val" style={{ color: "#60a5fa" }}>
+              <span className="wms-row-val" style={{ color: "var(--tone-info)" }}>
                 <b>{selectedOrder.orderNumber}</b> ({selectedOrder.clientName})
               </span>
             </div>
@@ -1185,7 +1185,7 @@ function WmsScanStyles() {
         .wms-metric-val {
           font-size: 26px;
           font-weight: 800;
-          color: #38bdf8;
+          color: var(--tone-info);
           margin-top: 2px;
         }
         .wms-metric-unit {
@@ -1232,7 +1232,7 @@ function WmsScanStyles() {
         .wms-recent-qty {
           font-family: monospace;
           font-weight: 700;
-          color: #f87171;
+          color: var(--tone-danger);
         }
         .wms-action-footer {
           margin-top: auto;
@@ -1361,7 +1361,7 @@ function WmsScanStyles() {
         .wms-order-number {
           font-size: 14px;
           font-weight: 700;
-          color: #60a5fa;
+          color: var(--tone-info);
         }
         .wms-order-client {
           font-size: 13px;
@@ -1612,7 +1612,7 @@ function WmsScanStyles() {
           transform: scale(1.15);
         }
         .wms-pin-error {
-          color: #f87171;
+          color: var(--tone-danger);
           font-size: 13px;
           margin-bottom: 12px;
         }

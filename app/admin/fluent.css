@@ -10029,136 +10029,170 @@ select.fluent-input {
    Warm Paper / Alabaster — Light Theme Polish Overrides
    ═══════════════════════════════════════════════════════════════════ */
 :root[data-theme="light"] .fluent-titlebar {
-  background: #fcfbf8;
-  border-bottom: 1px solid #e5dfd5;
-  box-shadow: 0 1px 3px rgba(45, 38, 30, 0.05);
+  background: var(--bg-titlebar);
+  border-bottom: 1px solid var(--border-default);
+  box-shadow: var(--shadow-header);
 }
 
 :root[data-theme="light"] .fluent-titlebar .global-search {
-  background: #f5f2eb;
-  border-color: #e5dfd5;
-  color: #5e5850;
+  background: var(--bg-input);
+  border-color: var(--border-hover);
+  color: var(--text-muted);
 }
 
 :root[data-theme="light"] .fluent-titlebar .global-search:hover {
-  border-color: #cfc6b8;
+  border-color: var(--border-focus);
 }
 
 :root[data-theme="light"] .fluent-titlebar .global-search input::placeholder {
-  color: #9a9287;
+  color: var(--text-placeholder);
 }
 
 :root[data-theme="light"] .fluent-tabs {
-  background: #fcfbf8;
-  border-bottom-color: #e5dfd5;
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--border-default);
 }
 
 :root[data-theme="light"] .fluent-tab {
-  color: #787066;
+  color: var(--text-muted);
 }
 
 :root[data-theme="light"] .fluent-tab:hover {
-  color: #26231f;
-  background: #f2ede4;
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 :root[data-theme="light"] .fluent-tab.active {
-  color: #26231f;
-  border-bottom-color: #2c2824;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border-bottom-color: var(--cta-bg);
   font-weight: 600;
+}
+
+:root[data-theme="light"] .fluent-ribbon {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+  box-shadow: 0 1px 2px rgba(38, 33, 27, 0.05);
 }
 
 :root[data-theme="light"] .fluent-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 :root[data-theme="light"] .fluent-shell textarea,
 :root[data-theme="light"] .fluent-shell select {
-  background-color: #f5f2eb;
-  border-color: #e5dfd5;
-  color: #26231f;
+  background-color: var(--bg-input);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
 }
 
 :root[data-theme="light"] .fluent-shell input::placeholder,
 :root[data-theme="light"] .fluent-shell textarea::placeholder {
-  color: #9a9287;
+  color: var(--text-placeholder);
 }
 
 :root[data-theme="light"] .fluent-shell input:focus,
 :root[data-theme="light"] .fluent-shell textarea:focus,
 :root[data-theme="light"] .fluent-shell select:focus {
-  border-color: #bfb6a8;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px rgba(38, 35, 31, 0.1);
 }
 
 :root[data-theme="light"] .fluent-shell .kbd {
-  background: #efece4;
-  border-color: #ded7cc;
-  color: #5e5850;
+  background: var(--bg-elevated);
+  border-color: var(--border-hover);
+  color: var(--text-secondary);
 }
 
 :root[data-theme="light"] .search-modal-overlay,
 :root[data-theme="light"] .modal-backdrop,
 :root[data-theme="light"] .fluent-modal-backdrop {
-  background: rgba(31, 28, 24, 0.35);
+  background: var(--backdrop-modal);
   backdrop-filter: blur(4px);
 }
 
-:root[data-theme="light"] .search-modal {
-  background: #fcfbf8;
-  border-color: #e5dfd5;
-  box-shadow: 0 16px 40px rgba(45, 38, 30, 0.16);
+:root[data-theme="light"] .search-modal,
+:root[data-theme="light"] .fluent-modal,
+:root[data-theme="light"] .side-drawer {
+  background: var(--bg-surface);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-modal);
 }
 
 :root[data-theme="light"] .fluent-card,
 :root[data-theme="light"] .dash-card,
 :root[data-theme="light"] .panel-card {
-  background: #fcfbf8;
-  border-color: #e5dfd5;
-  box-shadow: 0 1px 3px rgba(45, 38, 30, 0.04);
+  background: var(--bg-surface);
+  border-color: var(--border-default);
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Dense B2B Tables (Calm Stone separation & scanning) ── */
+:root[data-theme="light"] .fluent-shell table thead th {
+  background: var(--table-header-bg);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-default);
+}
+
+:root[data-theme="light"] .fluent-shell table tbody tr {
+  border-bottom-color: var(--border-subtle);
+}
+
+:root[data-theme="light"] .fluent-shell table tbody tr:nth-child(even) {
+  background: var(--table-row-alt);
+}
+
+:root[data-theme="light"] .fluent-shell table tbody tr:hover {
+  background: var(--table-row-hover);
+}
+
+:root[data-theme="light"] .fluent-shell table tbody tr.is-selected,
+:root[data-theme="light"] .fluent-shell table tbody tr[aria-selected="true"] {
+  background: var(--table-row-selected);
 }
 
 :root[data-theme="light"] .btn-primary,
 :root[data-theme="light"] .fluent-btn-primary,
 :root[data-theme="light"] .ribbon-btn.primary {
-  background: #2c2824;
-  color: #faf8f4;
-  border-color: #2c2824;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  border-color: var(--cta-bg);
 }
 
 :root[data-theme="light"] .btn-primary:hover,
 :root[data-theme="light"] .fluent-btn-primary:hover,
 :root[data-theme="light"] .ribbon-btn.primary:hover {
-  background: #3f3a34;
-  border-color: #3f3a34;
+  background: var(--cta-bg-hover);
+  border-color: var(--cta-bg-hover);
 }
 
 :root[data-theme="light"] .notification-bell-btn.has-unread {
-  color: #e11d48;
+  color: var(--tone-danger);
 }
 
-/* ── Kanban Board & Cards (Warm Paper / Alabaster) ── */
+/* ── Kanban Board & Cards (Calm Stone) ── */
 :root[data-theme="light"] .kanban-column {
-  background: #f3efe7;
-  border: 1px solid #e5dfd5;
-  border-top: 1px solid #e5dfd5;
+  background: var(--bg-muted);
+  border: 1px solid var(--border-default);
+  border-top: 1px solid var(--border-default);
   border-radius: 14px;
   padding: 12px;
-  box-shadow: 0 1px 2px rgba(45, 38, 30, 0.03);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 :root[data-theme="light"] .kanban-column-header {
-  padding-bottom: 2px;
+  padding-bottom: 4px;
   letter-spacing: 0.45px;
 }
 
 :root[data-theme="light"] .kanban-column-body.is-over {
-  background: rgba(44, 40, 36, 0.06);
+  background: var(--bg-active);
   border-radius: 10px;
 }
 
 :root[data-theme="light"] .kanban-card {
-  background: #fcfbf8;
-  border: 1px solid #e5dfd5;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
   border-radius: 12px;
   padding: 11px 12px 10px;
-  box-shadow: 0 1px 3px rgba(45, 38, 30, 0.05);
+  box-shadow: var(--shadow-card);
 }
 
 :root[data-theme="light"] .kanban-card::after {
@@ -10166,102 +10200,102 @@ select.fluent-input {
 }
 
 :root[data-theme="light"] .kanban-card:hover {
-  background: #fcfbf8;
-  border-color: #cfc6b8;
+  background: var(--bg-input);
+  border-color: var(--border-hover);
   box-shadow:
-    0 6px 16px rgba(45, 38, 30, 0.08),
-    0 1px 3px rgba(45, 38, 30, 0.05);
+    0 6px 16px rgba(38, 33, 27, 0.1),
+    0 1px 3px rgba(38, 33, 27, 0.06);
   transform: translateY(-1px);
 }
 
 :root[data-theme="light"] .kanban-card.is-dragging {
   opacity: 0.4;
-  border-color: #bfb6a8;
+  border-color: var(--border-focus);
   box-shadow: none;
 }
 
 :root[data-theme="light"] .kanban-card.is-overlay {
-  background: #fcfbf8;
-  border-color: #2c2824;
-  box-shadow: 0 16px 36px rgba(45, 38, 30, 0.16);
+  background: var(--bg-surface);
+  border-color: var(--cta-bg);
+  box-shadow: var(--shadow-modal);
 }
 
 :root[data-theme="light"] .kanban-card-custom-label {
-  color: #26231f;
-  background: #f7f4ee;
-  border-left: 3px solid #2c2824;
+  color: var(--text-primary);
+  background: var(--bg-nested);
+  border-left: 3px solid var(--cta-bg);
   border-radius: 0 6px 6px 0;
   padding: 4px 8px;
 }
 
 :root[data-theme="light"] .kanban-card-id {
-  color: #26231f;
+  color: var(--text-primary);
 }
 
 :root[data-theme="light"] .kanban-card-id--subtle {
-  color: #787066;
+  color: var(--text-dim);
 }
 
 :root[data-theme="light"] .kanban-card-client {
-  color: #3d3832;
+  color: var(--text-strong);
 }
 
 :root[data-theme="light"] .kanban-card-client--secondary {
-  color: #5e5850;
+  color: var(--text-muted);
 }
 
 :root[data-theme="light"] .kanban-card-owner-avatar {
-  background: #ebe5da;
-  color: #3d3832;
-  border: 1px solid #ded7cc;
+  background: var(--bg-elevated);
+  color: var(--text-strong);
+  border: 1px solid var(--border-hover);
 }
 
 :root[data-theme="light"] .kanban-card-progress-track {
-  background: #e6dfd3;
+  background: var(--bg-progress-track);
 }
 
 :root[data-theme="light"] .kanban-card-progress-fill {
-  background: #0284c7;
+  background: var(--tone-info-strong);
 }
 
 :root[data-theme="light"] .kanban-card-progress.is-complete .kanban-card-progress-fill {
-  background: #059669;
+  background: var(--tone-success-strong);
 }
 
 :root[data-theme="light"] .kanban-card-archive-btn {
-  background: rgba(5, 150, 105, 0.1);
-  border-color: rgba(5, 150, 105, 0.28);
-  color: #047857;
+  background: var(--tone-success-bg);
+  border-color: var(--tone-success-border);
+  color: var(--tone-success);
 }
 
 :root[data-theme="light"] .kanban-card-archive-btn:hover {
-  background: #047857;
-  border-color: #047857;
-  color: #faf8f4;
+  background: var(--tone-success);
+  border-color: var(--tone-success);
+  color: var(--cta-fg);
 }
 
 :root[data-theme="light"] .kanban-card-value-empty {
-  background: #f7f4ee;
-  border-color: #ded7cc;
-  color: #5e5850;
+  background: var(--bg-nested);
+  border-color: var(--border-dashed);
+  color: var(--text-muted);
 }
 
 :root[data-theme="light"] .kanban-card-value-empty:hover {
-  background: #efece4;
-  border-color: #cfc6b8;
-  color: #26231f;
+  background: var(--bg-elevated);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
 }
 
 :root[data-theme="light"] .kanban-chip-deadline {
-  background: #f3efe7;
-  border-color: #e5dfd5;
-  color: #4a453f;
+  background: var(--bg-nested);
+  border-color: var(--border-default);
+  color: var(--text-secondary);
 }
 
 :root[data-theme="light"] .kanban-label-tooltip {
-  background: #fcfbf8;
-  color: #26231f;
-  border: 1px solid #e5dfd5;
-  border-left: 3px solid #2c2824;
-  box-shadow: 0 10px 28px rgba(45, 38, 30, 0.14);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hover);
+  border-left: 3px solid var(--cta-bg);
+  box-shadow: var(--shadow-modal);
 }

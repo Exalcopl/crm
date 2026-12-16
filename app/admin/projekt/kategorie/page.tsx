@@ -147,7 +147,7 @@ function CategoryModal({
 
           <label className="users-field">
             <span>
-              Nazwa kategorii <span style={{ color: "#f85149" }}>*</span>
+              Nazwa kategorii <span style={{ color: "var(--tone-danger)" }}>*</span>
             </span>
             <input
               value={form.name}
@@ -471,7 +471,7 @@ export default function CalendarCategoriesPage() {
                           style={{
                             marginTop: 6,
                             fontSize: 11,
-                            color: "#f85149",
+                            color: "var(--tone-danger)",
                             textAlign: "right",
                           }}
                         >

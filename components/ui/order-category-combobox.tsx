@@ -398,7 +398,7 @@ export function OrderCategoryCombobox({
                         {cat.supplierCount}{" "}
                         {cat.supplierCount === 1 ? "dost." : "dost."}
                       </span>
-                      {isSelected && <Check size={13} style={{ color: "#7dd3fc" }} />}
+                      {isSelected && <Check size={13} style={{ color: "var(--tone-info)" }} />}
                     </div>
                   </button>
                 );
@@ -425,7 +425,7 @@ export function OrderCategoryCombobox({
                       ? "1px solid rgba(255, 255, 255, 0.06)"
                       : "none",
                   background: "transparent",
-                  color: "#7dd3fc",
+                  color: "var(--tone-info)",
                   fontSize: 11.5,
                   fontWeight: 500,
                   cursor: "pointer",
@@ -459,7 +459,7 @@ export function OrderCategoryCombobox({
                 alignItems: "center",
                 gap: 4,
                 fontSize: 10.5,
-                color: "#7dd3fc",
+                color: "var(--tone-info)",
                 textDecoration: "none",
                 fontWeight: 500,
               }}

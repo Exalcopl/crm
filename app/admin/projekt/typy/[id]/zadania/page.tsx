@@ -89,7 +89,7 @@ function TaskModal({
 
           <label className="users-field">
             <span>
-              Nazwa zadania <span style={{ color: "#f85149" }}>*</span>
+              Nazwa zadania <span style={{ color: "var(--tone-danger)" }}>*</span>
             </span>
             <input
               value={form.title}
@@ -438,7 +438,7 @@ export default function ProjectTypeDefaultTasksPage(props: {
                           style={{
                             marginTop: 6,
                             fontSize: 11,
-                            color: "#f85149",
+                            color: "var(--tone-danger)",
                             textAlign: "right",
                           }}
                         >

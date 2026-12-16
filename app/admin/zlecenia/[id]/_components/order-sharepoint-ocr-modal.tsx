@@ -451,7 +451,7 @@ export function OrderSharePointOcrModal({
                       Ładowanie zawartości folderu…
                     </div>
                   ) : folderError ? (
-                    <div style={{ padding: "24px 16px", textAlign: "center", color: "#f87171", fontSize: 12.5 }}>
+                    <div style={{ padding: "24px 16px", textAlign: "center", color: "var(--tone-danger)", fontSize: 12.5 }}>
                       {folderError}
                     </div>
                   ) : entries.length === 0 ? (
@@ -486,10 +486,10 @@ export function OrderSharePointOcrModal({
                           >
                             <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
                               {entry.isFolder ? (
-                                <Folder size={15} style={{ color: "#fbbf24", flexShrink: 0 }} />
+                                <Folder size={15} style={{ color: "var(--tone-warning)", flexShrink: 0 }} />
                               ) : pdf ? (
                                 selected ? (
-                                  <CheckSquare size={15} style={{ color: "#38bdf8", flexShrink: 0 }} />
+                                  <CheckSquare size={15} style={{ color: "var(--tone-info)", flexShrink: 0 }} />
                                 ) : (
                                   <Square size={15} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
                                 )
@@ -519,7 +519,7 @@ export function OrderSharePointOcrModal({
                                     padding: "1px 6px",
                                     borderRadius: 4,
                                     background: "rgba(16, 185, 129, 0.12)",
-                                    color: "#6ee7b7",
+                                    color: "var(--tone-success)",
                                     flexShrink: 0,
                                   }}
                                 >
@@ -569,7 +569,7 @@ export function OrderSharePointOcrModal({
                           borderRadius: 5,
                           background: "rgba(56, 189, 248, 0.12)",
                           border: "1px solid rgba(56, 189, 248, 0.25)",
-                          color: "#7dd3fc",
+                          color: "var(--tone-info)",
                           fontSize: 11.5,
                         }}
                       >
@@ -580,7 +580,7 @@ export function OrderSharePointOcrModal({
                           style={{
                             border: "none",
                             background: "transparent",
-                            color: "#7dd3fc",
+                            color: "var(--tone-info)",
                             cursor: "pointer",
                             padding: 0,
                             display: "inline-flex",
@@ -625,7 +625,7 @@ export function OrderSharePointOcrModal({
                     </div>
                   )}
                   {st.state === "error" && (
-                    <div style={{ fontSize: 11.5, color: "#f87171", marginTop: 2 }}>
+                    <div style={{ fontSize: 11.5, color: "var(--tone-danger)", marginTop: 2 }}>
                       {st.error}
                     </div>
                   )}
@@ -634,18 +634,18 @@ export function OrderSharePointOcrModal({
                 <div style={{ flexShrink: 0, fontSize: 11.5 }}>
                   {st.state === "pending" && <span style={{ color: "var(--text-dim)" }}>Oczekuje</span>}
                   {st.state === "running" && (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#38bdf8" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--tone-info)" }}>
                       <Loader2 size={13} className="animate-spin" />
                       Analizuję OCR…
                     </span>
                   )}
                   {st.state === "done" && (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#6ee7b7", fontWeight: 600 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--tone-success)", fontWeight: 600 }}>
                       <Check size={13} />
                       Zapisano
                     </span>
                   )}
-                  {st.state === "error" && <span style={{ color: "#f87171", fontWeight: 600 }}>Błąd</span>}
+                  {st.state === "error" && <span style={{ color: "var(--tone-danger)", fontWeight: 600 }}>Błąd</span>}
                 </div>
               </div>
             ))}

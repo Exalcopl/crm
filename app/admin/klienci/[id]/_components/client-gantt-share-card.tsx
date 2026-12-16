@@ -171,7 +171,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
         style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Calendar size={16} style={{ color: "#38bdf8" }} />
+          <Calendar size={16} style={{ color: "var(--tone-info)" }} />
           <h2 className="client-detail-card-title" style={{ margin: 0 }}>
             Udostępnianie harmonogramu klientowi
           </h2>
@@ -202,7 +202,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
             cursor: savingToggle ? "not-allowed" : "pointer",
             border: settings.enabled ? "1px solid rgba(248, 81, 73, 0.35)" : "1px solid rgba(16, 185, 129, 0.45)",
             background: settings.enabled ? "rgba(248, 81, 73, 0.1)" : "rgba(16, 185, 129, 0.15)",
-            color: settings.enabled ? "#f85149" : "#34d399",
+            color: settings.enabled ? "var(--tone-danger)" : "var(--tone-success)",
           }}
         >
           {savingToggle ? "Zapisywanie…" : settings.enabled ? "Wyłącz dostęp" : "Włącz dostęp"}
@@ -221,7 +221,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
               borderRadius: 6,
               background: "rgba(245, 158, 11, 0.12)",
               border: "1px solid rgba(245, 158, 11, 0.35)",
-              color: "#fbbf24",
+              color: "var(--tone-warning)",
               fontSize: 12,
               fontWeight: 600,
             }}
@@ -265,7 +265,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
                   borderRadius: 6,
                   border: "1px solid rgba(56, 189, 248, 0.4)",
                   background: "rgba(56, 189, 248, 0.14)",
-                  color: "#7dd3fc",
+                  color: "var(--tone-info)",
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: "pointer",
@@ -338,7 +338,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
                 gap: 4,
                 fontSize: 11,
                 fontWeight: 600,
-                color: settings.hasPassword ? "#34d399" : "#fbbf24",
+                color: settings.hasPassword ? "var(--tone-success)" : "var(--tone-warning)",
               }}
             >
               {settings.hasPassword ? (
@@ -463,7 +463,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
                 style={{
                   background: "transparent",
                   border: "none",
-                  color: "#58a6ff",
+                  color: "var(--tone-info)",
                   fontSize: 11.5,
                   fontWeight: 600,
                   cursor: savingStages ? "not-allowed" : "pointer",
@@ -523,7 +523,7 @@ export function ClientGanttShareCard({ clientId }: { clientId: Id<"clients"> }) 
           </div>
 
           {settings.visibleStages.length === 0 && (
-            <div style={{ fontSize: 11.5, color: "#fbbf24" }}>
+            <div style={{ fontSize: 11.5, color: "var(--tone-warning)" }}>
               Uwaga: żaden etap nie jest zaznaczony — klient zobaczy listę zleceń bez pasków etapów na osi.
             </div>
           )}

@@ -300,7 +300,7 @@ export default function UstawieniaPage() {
                 fontSize: "13px",
                 background: notifMessage.type === "success" ? "rgba(34, 160, 107, 0.1)" : "rgba(239, 68, 68, 0.1)",
                 border: notifMessage.type === "success" ? "1px solid rgba(34, 160, 107, 0.2)" : "1px solid rgba(239, 68, 68, 0.2)",
-                color: notifMessage.type === "success" ? "#4ade80" : "#f87171",
+                color: notifMessage.type === "success" ? "var(--tone-success)" : "var(--tone-danger)",
               }}
             >
               {notifMessage.text}
@@ -314,7 +314,7 @@ export default function UstawieniaPage() {
               disabled={clearingNotifs || savingNotif}
               style={{
                 background: "rgba(239, 68, 68, 0.12)",
-                color: "#f87171",
+                color: "var(--tone-danger)",
                 padding: "10px 14px",
                 border: "1px solid rgba(239, 68, 68, 0.35)",
                 borderRadius: "6px",
@@ -449,7 +449,7 @@ export default function UstawieniaPage() {
                 fontSize: "13px",
                 background: ocrMessage.type === "success" ? "rgba(34, 160, 107, 0.1)" : "rgba(239, 68, 68, 0.1)",
                 border: ocrMessage.type === "success" ? "1px solid rgba(34, 160, 107, 0.2)" : "1px solid rgba(239, 68, 68, 0.2)",
-                color: ocrMessage.type === "success" ? "#4ade80" : "#f87171",
+                color: ocrMessage.type === "success" ? "var(--tone-success)" : "var(--tone-danger)",
               }}
             >
               {ocrMessage.text}

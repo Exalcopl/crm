@@ -52,7 +52,7 @@ const STATUS_META: Record<
     label: "Skompletowane",
     bg: "rgba(16, 185, 129, 0.18)",
     border: "rgba(16, 185, 129, 0.5)",
-    color: "#34d399",
+    color: "var(--tone-success)",
   },
 };
 
@@ -260,7 +260,7 @@ export function StageKompletacjaDrawer({
                     flexShrink: 0,
                   }}
                 />
-                <span style={{ fontSize: 11, fontWeight: 700, color: "#facc15", textTransform: "uppercase", letterSpacing: "0.4px" }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: "var(--tone-warning)", textTransform: "uppercase", letterSpacing: "0.4px" }}>
                   Kompletacja etapu
                 </span>
               </div>
@@ -305,7 +305,7 @@ export function StageKompletacjaDrawer({
               <span>
                 Postęp kompletacji: <strong style={{ color: "var(--text-primary)" }}>{readyCount} / {totalCount}</strong> elementów
               </span>
-              <span style={{ color: progressPct === 100 && totalCount > 0 ? "#34d399" : "#fde047", fontWeight: 700 }}>
+              <span style={{ color: progressPct === 100 && totalCount > 0 ? "var(--tone-success)" : "#fde047", fontWeight: 700 }}>
                 {progressPct}%
               </span>
             </div>
@@ -371,7 +371,7 @@ export function StageKompletacjaDrawer({
                           style={{
                             fontSize: 11,
                             fontWeight: 700,
-                            color: "#7dd3fc",
+                            color: "var(--tone-info)",
                             background: "rgba(56, 189, 248, 0.12)",
                             border: "1px solid rgba(56, 189, 248, 0.35)",
                             borderRadius: 4,

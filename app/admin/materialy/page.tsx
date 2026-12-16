@@ -323,7 +323,7 @@ export default function MaterialyPage() {
                           {mat.description && <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 1 }}>{mat.description}</div>}
                         </td>
                         <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)", fontFamily: "monospace" }}>{mat.sku ?? "—"}</td>
-                        <td style={{ padding: "8px 12px", fontSize: 13, color: "#3fb950", fontWeight: 600 }}>{formatPLN(mat.priceUnit)}</td>
+                        <td style={{ padding: "8px 12px", fontSize: 13, color: "var(--tone-success)", fontWeight: 600 }}>{formatPLN(mat.priceUnit)}</td>
                         <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)" }}>{mat.unit}</td>
                         <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--text-muted)" }}>{mat.supplier ?? "—"}</td>
                         <td style={{ padding: "8px 12px" }}>

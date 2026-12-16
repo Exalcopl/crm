@@ -1036,7 +1036,7 @@ export default function MobileAppPage() {
                   style={{
                     background: "transparent",
                     border: "1px solid rgba(220, 38, 38, 0.4)",
-                    color: "#f87171",
+                    color: "var(--tone-danger)",
                     flex: 1
                   }}
                   onClick={() => handleDeleteEvent(editingEventId)}

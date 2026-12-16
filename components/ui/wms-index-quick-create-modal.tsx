@@ -205,7 +205,7 @@ function WmsIndexQuickCreateModalBody({
                 justifyContent: "center",
               }}
             >
-              <PackagePlus size={15} style={{ color: "#7dd3fc" }} />
+              <PackagePlus size={15} style={{ color: "var(--tone-info)" }} />
             </div>
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
@@ -253,7 +253,7 @@ function WmsIndexQuickCreateModalBody({
               <Link
                 href="/admin/wms/ustawienia"
                 target="_blank"
-                style={{ color: "#7dd3fc", textDecoration: "underline" }}
+                style={{ color: "var(--tone-info)", textDecoration: "underline" }}
               >
                 Ustawieniach WMS ↗
               </Link>
@@ -370,7 +370,7 @@ function WmsIndexQuickCreateModalBody({
                   }}
                 >
                   <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>
-                    Parametry techniczne: <span style={{ color: "#7dd3fc" }}>{selectedObj.name}</span>
+                    Parametry techniczne: <span style={{ color: "var(--tone-info)" }}>{selectedObj.name}</span>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
                     {customFields.map((cf) => (

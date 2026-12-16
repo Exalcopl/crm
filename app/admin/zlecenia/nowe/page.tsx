@@ -513,7 +513,7 @@ export default function NoweZleceniePage() {
                           setNettoText(null);
                         }}
                         style={{
-                          background: "none", border: "none", color: "#f85149", cursor: "pointer",
+                          background: "none", border: "none", color: "var(--tone-danger)", cursor: "pointer",
                           padding: "6px", display: "flex", alignItems: "center", justifyContent: "center"
                         }}
                         title="Usuń pozycję"
@@ -606,7 +606,7 @@ export default function NoweZleceniePage() {
                     <button
                       type="button"
                       onClick={() => setInitialNotes(initialNotes.filter((_, i) => i !== idx))}
-                      style={{ background: "none", border: "none", color: "#f85149", cursor: "pointer", display: "flex", alignItems: "center" }}
+                      style={{ background: "none", border: "none", color: "var(--tone-danger)", cursor: "pointer", display: "flex", alignItems: "center" }}
                       title="Usuń wpis"
                     >
                       <I.trash s={14} />

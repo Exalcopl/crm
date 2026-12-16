@@ -14,7 +14,7 @@ export type AppTheme = "dark" | "light";
 
 export const THEME_STORAGE_KEY = "exalco-crm-theme";
 export const THEME_COLOR_DARK = "#0b0f19";
-export const THEME_COLOR_LIGHT = "#f4f1ea";
+export const THEME_COLOR_LIGHT = "#e8e4db";
 
 const THEME_CHANGE_EVENT = "exalco-theme-change";
 

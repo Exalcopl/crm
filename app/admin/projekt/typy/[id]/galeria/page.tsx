@@ -460,7 +460,7 @@ export default function ProjectTypeGalleryPage({
           flexWrap: "wrap"
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
-            <span style={{ fontSize: 12, color: "#58a6ff", fontWeight: 600, flexShrink: 0 }}>Publiczne API JSON:</span>
+            <span style={{ fontSize: 12, color: "var(--tone-info)", fontWeight: 600, flexShrink: 0 }}>Publiczne API JSON:</span>
             <code style={{
               fontSize: 11,
               fontFamily: "monospace",

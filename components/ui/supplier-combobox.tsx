@@ -290,7 +290,7 @@ export function SupplierCombobox({
                         border: "1px solid rgba(125, 211, 252, 0.25)",
                         borderRadius: 4,
                         padding: "3px 8px",
-                        color: "#7dd3fc",
+                        color: "var(--tone-info)",
                         fontSize: 11,
                         fontWeight: 500,
                         cursor: "pointer",
@@ -372,7 +372,7 @@ export function SupplierCombobox({
                       )}
                     </div>
                     {isSelected && (
-                      <Check size={13} style={{ color: "#7dd3fc", flexShrink: 0 }} />
+                      <Check size={13} style={{ color: "var(--tone-info)", flexShrink: 0 }} />
                     )}
                   </button>
                 );
@@ -396,7 +396,7 @@ export function SupplierCombobox({
                       ? "1px solid rgba(255, 255, 255, 0.06)"
                       : "none",
                   background: "transparent",
-                  color: "#7dd3fc",
+                  color: "var(--tone-info)",
                   fontSize: 11.5,
                   fontWeight: 500,
                   cursor: "pointer",
@@ -441,7 +441,7 @@ export function SupplierCombobox({
                     background: "transparent",
                     border: "none",
                     padding: 0,
-                    color: "#7dd3fc",
+                    color: "var(--tone-info)",
                     fontSize: 10.5,
                     fontWeight: 500,
                     cursor: "pointer",

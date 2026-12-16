@@ -1221,7 +1221,7 @@ export function OrderSubOrdersView({
                                         borderRadius: 4,
                                         background: "rgba(56, 189, 248, 0.12)",
                                         border: "1px solid rgba(56, 189, 248, 0.25)",
-                                        color: "#7dd3fc",
+                                        color: "var(--tone-info)",
                                         fontFamily: "var(--mono)",
                                         fontSize: 10.5,
                                         fontWeight: 700,
@@ -1290,7 +1290,7 @@ export function OrderSubOrdersView({
                                             borderRadius: 4,
                                             background: "rgba(56, 189, 248, 0.1)",
                                             border: "1px solid rgba(56, 189, 248, 0.25)",
-                                            color: "#7dd3fc",
+                                            color: "var(--tone-info)",
                                             fontFamily: "var(--mono)",
                                             fontSize: 10.5,
                                             fontWeight: 600,
@@ -1417,7 +1417,7 @@ export function OrderSubOrdersView({
                                   padding: "6px 10px 6px 14px",
                                   textAlign: "center",
                                   fontFamily: "var(--mono)",
-                                  color: "#38bdf8",
+                                  color: "var(--tone-info)",
                                   fontSize: 11,
                                 }}
                               >
@@ -1819,7 +1819,7 @@ export function OrderSubOrdersView({
                                           borderRadius: 4,
                                           background: "rgba(56, 189, 248, 0.1)",
                                           border: "1px solid rgba(56, 189, 248, 0.25)",
-                                          color: "#7dd3fc",
+                                          color: "var(--tone-info)",
                                           fontFamily: "var(--mono)",
                                           fontSize: 10.5,
                                           fontWeight: 600,
@@ -1945,7 +1945,7 @@ export function OrderSubOrdersView({
                                   padding: "6px 10px 6px 14px",
                                   textAlign: "center",
                                   fontFamily: "var(--mono)",
-                                  color: "#38bdf8",
+                                  color: "var(--tone-info)",
                                   fontSize: 11,
                                 }}
                               >

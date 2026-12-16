@@ -145,7 +145,7 @@ function OrderLocationNoteCard({
             gap: "6px",
             fontSize: "12.5px",
             fontWeight: 700,
-            color: "#fbbf24",
+            color: "var(--tone-warning)",
           }}
         >
           <span>📍</span>
@@ -169,7 +169,7 @@ function OrderLocationNoteCard({
           style={{
             background: "none",
             border: "none",
-            color: "#fbbf24",
+            color: "var(--tone-warning)",
             cursor: "pointer",
             fontSize: "11px",
             display: "flex",
@@ -662,7 +662,7 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
                       fontSize: "10px",
                       fontWeight: 600,
                       background: "rgba(245, 158, 11, 0.2)",
-                      color: "#fbbf24",
+                      color: "var(--tone-warning)",
                       border: "1px solid rgba(245, 158, 11, 0.4)",
                       padding: "1px 5px",
                       borderRadius: "4px",
@@ -1276,7 +1276,7 @@ function OrderItemsManager({
                     borderRadius: 4,
                     border: "1px solid rgba(248, 81, 73, 0.5)",
                     background: "rgba(248, 81, 73, 0.18)",
-                    color: "#f85149",
+                    color: "var(--tone-danger)",
                     fontSize: 11,
                     fontWeight: 600,
                     cursor: deletingLp === row.lp ? "not-allowed" : "pointer",
@@ -1677,7 +1677,7 @@ function OrderItemsManager({
                               borderRadius: 4,
                               border: "1px solid rgba(248, 81, 73, 0.5)",
                               background: "rgba(248, 81, 73, 0.18)",
-                              color: "#f85149",
+                              color: "var(--tone-danger)",
                               fontSize: 11,
                               fontWeight: 600,
                               cursor: "pointer",
@@ -2044,7 +2044,7 @@ function OrderItemsManager({
                               borderRadius: 4,
                               border: "1px solid rgba(248, 81, 73, 0.5)",
                               background: "rgba(248, 81, 73, 0.18)",
-                              color: "#f85149",
+                              color: "var(--tone-danger)",
                               fontSize: 11,
                               fontWeight: 600,
                               cursor: deletingLp === row.lp ? "not-allowed" : "pointer",

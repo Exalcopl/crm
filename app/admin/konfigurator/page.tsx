@@ -117,7 +117,7 @@ function FieldModal({
           {error && <div className="users-error">{error}</div>}
 
           <label className="users-field">
-            <span>Nazwa pola <span style={{ color: "#f85149" }}>*</span></span>
+            <span>Nazwa pola <span style={{ color: "var(--tone-danger)" }}>*</span></span>
             <input
               value={form.label}
               onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
@@ -278,7 +278,7 @@ function OptionModal({
         <div className="users-modal-body">
           {error && <div className="users-error">{error}</div>}
           <label className="users-field">
-            <span>Nazwa <span style={{ color: "#f85149" }}>*</span></span>
+            <span>Nazwa <span style={{ color: "var(--tone-danger)" }}>*</span></span>
             <input value={form.label} onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))} disabled={saving} autoFocus style={inputStyle} />
           </label>
 
@@ -530,7 +530,7 @@ export default function KonfiguratorPage() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                             <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>{f.label}</span>
-                            {f.isRequired && <span style={{ fontSize: 10, color: "#fbbf24" }}>wymagane</span>}
+                            {f.isRequired && <span style={{ fontSize: 10, color: "var(--tone-warning)" }}>wymagane</span>}
                             {f.visibleWhen && <span style={{ fontSize: 10, color: "var(--text-muted)" }} title={`widoczne gdy ${f.visibleWhen.fieldKey} = ${f.visibleWhen.equals}`}>⛓ zależne</span>}
                           </div>
                           <div style={{ fontSize: 11, color: "var(--text-muted)", fontFamily: "var(--mono)" }}>{f.key}</div>

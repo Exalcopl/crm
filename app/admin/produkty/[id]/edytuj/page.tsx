@@ -287,7 +287,7 @@ export default function EditProductPage() {
               {/* Wybór typu */}
               <div style={cardStyle}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
-                  <Sparkles size={14} style={{ color: "#60a5fa" }} />
+                  <Sparkles size={14} style={{ color: "var(--tone-info)" }} />
                   Wybór Typu Pozycji *
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
@@ -356,7 +356,7 @@ export default function EditProductPage() {
               {/* Podstawowe dane */}
               <div style={cardStyle}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
-                  <FileText size={14} style={{ color: "#60a5fa" }} />
+                  <FileText size={14} style={{ color: "var(--tone-info)" }} />
                   Podstawowe Informacje
                 </div>
 
@@ -442,7 +442,7 @@ export default function EditProductPage() {
               {/* Sekcja Dostawcy / Wykonawcy */}
               <div style={cardStyle}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
-                  <Truck size={14} style={{ color: "#60a5fa" }} />
+                  <Truck size={14} style={{ color: "var(--tone-info)" }} />
                   Dostawca / Wykonawca Obróbki
                 </div>
 
@@ -466,7 +466,7 @@ export default function EditProductPage() {
               {/* Sekcja Cen i Czasu Realizacji */}
               <div style={cardStyle}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
-                  <DollarSign size={14} style={{ color: "#4ade80" }} />
+                  <DollarSign size={14} style={{ color: "var(--tone-success)" }} />
                   Cena i Czas Realizacji
                 </div>
 
@@ -550,7 +550,7 @@ export default function EditProductPage() {
               <div style={{ ...cardStyle, flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", display: "flex", alignItems: "center", gap: 6 }}>
-                    <ImageIcon size={13} style={{ color: "#60a5fa" }} /> Grafika Pozycji
+                    <ImageIcon size={13} style={{ color: "var(--tone-info)" }} /> Grafika Pozycji
                   </div>
                   
                   <div style={{ display: "flex", background: "var(--bg-base)", borderRadius: 6, border: "1px solid var(--border-subtle)", padding: 2 }}>

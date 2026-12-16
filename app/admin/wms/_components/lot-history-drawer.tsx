@@ -275,7 +275,7 @@ export function LotHistoryDrawer({ materialId, lotId, onClose }: LotHistoryDrawe
                             href={m.orderId ? `/admin/zlecenia/${m.orderId}` : `/admin/zlecenia`}
                             style={{
                               fontSize: 12,
-                              color: "#58a6ff",
+                              color: "var(--tone-info)",
                               textDecoration: "none",
                               display: "inline-flex",
                               alignItems: "center",

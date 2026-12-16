@@ -222,7 +222,7 @@ export default function StanyPage() {
             onClick={() => setGroupByIndex(true)}
             style={{
               background: groupByIndex ? "rgba(59, 130, 246, 0.2)" : "transparent",
-              color: groupByIndex ? "#60a5fa" : C.muted,
+              color: groupByIndex ? "var(--tone-info)" : C.muted,
               border: "none",
               borderRadius: 4,
               padding: "5px 10px",
@@ -238,7 +238,7 @@ export default function StanyPage() {
             onClick={() => setGroupByIndex(false)}
             style={{
               background: !groupByIndex ? "rgba(59, 130, 246, 0.2)" : "transparent",
-              color: !groupByIndex ? "#60a5fa" : C.muted,
+              color: !groupByIndex ? "var(--tone-info)" : C.muted,
               border: "none",
               borderRadius: 4,
               padding: "5px 10px",
@@ -303,7 +303,7 @@ export default function StanyPage() {
                       style={{
                         fontSize: 10,
                         background: "rgba(59, 130, 246, 0.12)",
-                        color: "#60a5fa",
+                        color: "var(--tone-info)",
                         padding: "1px 6px",
                         borderRadius: 3,
                         fontWeight: 600,
@@ -384,7 +384,7 @@ export default function StanyPage() {
                   </Td>
                   <Td>
                     <div style={{ fontSize: 12, color: C.text }}>{l.categoryName}</div>
-                    <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.12)", color: "#60a5fa", padding: "1px 6px", borderRadius: 3, fontWeight: 600, display: "inline-block", marginTop: 2 }}>
+                    <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.12)", color: "var(--tone-info)", padding: "1px 6px", borderRadius: 3, fontWeight: 600, display: "inline-block", marginTop: 2 }}>
                       {l.objectName}
                     </span>
                   </Td>

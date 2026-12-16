@@ -1335,7 +1335,7 @@ export function OrdersMaterialDashboardCard() {
                                     borderRadius: 6,
                                     border: "1px solid rgba(52, 211, 153, 0.3)",
                                     background: "rgba(16, 185, 129, 0.08)",
-                                    color: "#34d399",
+                                    color: "var(--tone-success)",
                                     fontSize: 11.5,
                                     fontWeight: 600,
                                     cursor: isBusy ? "not-allowed" : "pointer",

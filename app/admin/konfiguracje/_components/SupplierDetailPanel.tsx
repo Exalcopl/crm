@@ -162,7 +162,7 @@ export function SupplierDetailPanel({
               justifyContent: "center",
             }}
           >
-            <Building2 size={17} style={{ color: "#60a5fa" }} />
+            <Building2 size={17} style={{ color: "var(--tone-info)" }} />
           </div>
           <div>
             <div
@@ -193,7 +193,7 @@ export function SupplierDetailPanel({
                   padding: "1px 6px",
                   fontSize: 9,
                   fontWeight: 700,
-                  color: supplier.isActive ? "#4ade80" : "#f85149",
+                  color: supplier.isActive ? "var(--tone-success)" : "var(--tone-danger)",
                 }}
               >
                 <span
@@ -219,7 +219,7 @@ export function SupplierDetailPanel({
               background: "rgba(59,130,246,0.1)",
               border: "1px solid rgba(59,130,246,0.3)",
               borderRadius: 6,
-              color: "#60a5fa",
+              color: "var(--tone-info)",
               fontSize: 11,
               fontWeight: 600,
               padding: "6px 12px",
@@ -240,7 +240,7 @@ export function SupplierDetailPanel({
               background: "rgba(248,81,73,0.08)",
               border: "1px solid rgba(248,81,73,0.3)",
               borderRadius: 6,
-              color: "#f85149",
+              color: "var(--tone-danger)",
               fontSize: 11,
               fontWeight: 600,
               padding: "6px 12px",
@@ -430,7 +430,7 @@ export function SupplierDetailPanel({
                 href={`/admin/klienci/${client._id}`}
                 style={{
                   fontSize: 13,
-                  color: "#60a5fa",
+                  color: "var(--tone-info)",
                   fontWeight: 600,
                   textDecoration: "none",
                   display: "inline-flex",
@@ -520,7 +520,7 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
         <span>Oferowane produkty i obróbka ({products?.length ?? 0})</span>
         <a
           href="/admin/konfiguracje?tab=produkty"
-          style={{ color: "#60a5fa", textTransform: "none", fontSize: 11, fontWeight: 500 }}
+          style={{ color: "var(--tone-info)", textTransform: "none", fontSize: 11, fontWeight: 500 }}
         >
           + Katalog produktów
         </a>
@@ -558,7 +558,7 @@ function SupplierProductsSection({ supplierId }: { supplierId: Id<"suppliers"> }
                 </div>
               </div>
               <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "#60a5fa" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--tone-info)" }}>
                   {p.priceNetto !== undefined ? `${p.priceNetto.toFixed(2)} ${p.currency ?? "PLN"}` : "—"}
                 </div>
                 <div style={{ fontSize: 10, color: "var(--text-muted)" }}>

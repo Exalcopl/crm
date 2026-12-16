@@ -153,7 +153,7 @@ export default function EditRolePage({
           </div>
         </div>
         {savedAt ? (
-          <span style={{ fontSize: 12, color: "#4ade80" }}>Zapisano</span>
+          <span style={{ fontSize: 12, color: "var(--tone-success)" }}>Zapisano</span>
         ) : null}
         <button
           type="button"

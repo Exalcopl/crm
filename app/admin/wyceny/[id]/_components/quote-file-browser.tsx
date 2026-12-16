@@ -207,7 +207,7 @@ function FileRow({
           onClick={onPreview}
           className="truncate text-left hover:underline flex-1 min-w-0"
           style={{
-            color: selected ? "#60a5fa" : undefined,
+            color: selected ? "var(--tone-info)" : undefined,
             fontWeight: selected ? 600 : undefined,
           }}
           title={item.name}
@@ -1085,7 +1085,7 @@ export function QuoteFileBrowser({
 
                 {preview.error && (
                   <div className="quote-files-preview-placeholder">
-                    <div style={{ fontSize: 13, color: "#f85149", fontWeight: 600 }}>
+                    <div style={{ fontSize: 13, color: "var(--tone-danger)", fontWeight: 600 }}>
                       {preview.error}
                     </div>
                   </div>

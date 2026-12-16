@@ -123,7 +123,7 @@ const STAGE_META: Record<
   kompletacja: {
     label: "Kompletacja",
     shortLabel: "komp.",
-    color: "#facc15",
+    color: "var(--tone-warning)",
     border: "#eab308",
     gradient: "linear-gradient(135deg, #facc15 0%, #eab308 100%)",
     shadow: "0 2px 6px rgba(234, 179, 8, 0.35)",
@@ -148,7 +148,7 @@ const STAGE_META: Record<
   assembly: {
     label: "Montaż",
     shortLabel: "mont.",
-    color: "#34d399",
+    color: "var(--tone-success)",
     border: "#059669",
     gradient: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
     shadow: "0 2px 6px rgba(16, 185, 129, 0.25)",
@@ -156,7 +156,7 @@ const STAGE_META: Record<
   delivery: {
     label: "Odbiór",
     shortLabel: "odb.",
-    color: "#38bdf8",
+    color: "var(--tone-info)",
     border: "#0284c7",
     gradient: "linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)",
     shadow: "0 2px 6px rgba(14, 165, 233, 0.3)",
@@ -2073,7 +2073,7 @@ export function StagesGanttPanelContent({
                     borderRadius: 999,
                     background: "rgba(56, 189, 248, 0.2)",
                     border: "1px solid rgba(56, 189, 248, 0.5)",
-                    color: "#7dd3fc",
+                    color: "var(--tone-info)",
                     fontSize: 11,
                     fontWeight: 700,
                   }}
@@ -2102,7 +2102,7 @@ export function StagesGanttPanelContent({
                     background: "rgba(56, 189, 248, 0.14)",
                     border: "1px solid rgba(56, 189, 248, 0.4)",
                     borderRadius: 6,
-                    color: "#7dd3fc",
+                    color: "var(--tone-info)",
                     padding: "4px 10px",
                     fontSize: 11.5,
                     fontWeight: 600,
@@ -2347,7 +2347,7 @@ export function StagesGanttPanelContent({
                         style={{
                           background: "transparent",
                           border: "none",
-                          color: "#f85149",
+                          color: "var(--tone-danger)",
                           fontSize: 11,
                           fontWeight: 600,
                           cursor: "pointer",
@@ -2613,7 +2613,7 @@ export function StagesGanttPanelContent({
                       padding: "0 12px",
                       fontSize: 11,
                       fontWeight: 700,
-                      color: "#38bdf8",
+                      color: "var(--tone-info)",
                       letterSpacing: "0.3px",
                     }}
                   >
@@ -2968,7 +2968,7 @@ export function StagesGanttPanelContent({
                             borderRadius: 999,
                             background: "rgba(56, 189, 248, 0.16)",
                             border: "1px solid rgba(56, 189, 248, 0.45)",
-                            color: "#7dd3fc",
+                            color: "var(--tone-info)",
                             fontSize: 9,
                             fontWeight: 700,
                             whiteSpace: "nowrap",
@@ -3067,7 +3067,7 @@ export function StagesGanttPanelContent({
                       justifyContent: "center",
                       fontSize: 11,
                       fontWeight: 700,
-                      color: "#58a6ff",
+                      color: "var(--tone-info)",
                       letterSpacing: "0.5px",
                       textTransform: "uppercase",
                       padding: "0 4px",
@@ -3095,7 +3095,7 @@ export function StagesGanttPanelContent({
                         alignItems: "center",
                         justifyContent: "center",
                         background: "transparent",
-                        color: day.isToday ? "#38bdf8" : day.isWeekend ? "#475569" : "#94a3b8",
+                        color: day.isToday ? "var(--tone-info)" : day.isWeekend ? "#475569" : "#94a3b8",
                         position: "relative"
                       }}
                       title={day.dateStr}
@@ -4047,7 +4047,7 @@ export function StagesGanttPanelContent({
                         }
                         stageBounds.push({
                           name: st.name,
-                          color: st.color || "#38bdf8",
+                          color: st.color || "var(--tone-info)",
                           minStart,
                           maxEnd,
                         });

@@ -1173,11 +1173,11 @@ function DayView({
     <div className="cal-day-view">
       <div className="cal-day-header">
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div className="cal-day-header-title" style={holiday ? { color: "#ff7b72" } : undefined}>
+          <div className="cal-day-header-title" style={holiday ? { color: "var(--tone-danger)" } : undefined}>
             {formatDateLabel(selectedDate)}
           </div>
           {holiday && (
-            <span style={{ fontSize: "11.5px", color: "#ff7b72", fontWeight: 500, marginTop: "2px" }}>
+            <span style={{ fontSize: "11.5px", color: "var(--tone-danger)", fontWeight: 500, marginTop: "2px" }}>
               🎉 {holiday}
             </span>
           )}
@@ -1383,7 +1383,7 @@ class CalErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: "20px", color: "#f85149", fontSize: "13px" }}>
+        <div style={{ padding: "20px", color: "var(--tone-danger)", fontSize: "13px" }}>
           <strong>Błąd wyświetlania kalendarza:</strong>
           <pre style={{ whiteSpace: "pre-wrap", marginTop: "8px", color: "var(--text-secondary)" }}>
             {this.state.error?.message || "Nieznany błąd"}
@@ -3164,7 +3164,7 @@ export function CalendarPanel() {
         .cal-month-cell--holiday,
         .cal-month-cell--sunday > span,
         .cal-month-cell--sunday {
-          color: #ff7b72 !important;
+          color: var(--tone-danger) !important;
         }
 
         .cal-month-cell--holiday {
@@ -3657,7 +3657,7 @@ export function CalendarPanel() {
 
         .cal-btn--danger {
           background: transparent;
-          color: #f85149;
+          color: var(--tone-danger);
           border: 1px solid rgba(248, 81, 73, 0.35);
         }
 
@@ -3806,18 +3806,18 @@ export function CalendarPanel() {
 
         .cal-weekly-day-header--holiday .cal-week-day-name,
         .cal-weekly-day-header--sunday .cal-week-day-name {
-          color: #ff7b72;
+          color: var(--tone-danger);
         }
 
         .cal-weekly-day-header--holiday .cal-week-date-number,
         .cal-weekly-day-header--sunday .cal-week-date-number {
-          color: #ff7b72;
+          color: var(--tone-danger);
         }
 
         .cal-week-holiday-tag {
           font-size: 9px;
           font-weight: 600;
-          color: #ff7b72;
+          color: var(--tone-danger);
           background: rgba(255, 123, 114, 0.12);
           border: 1px solid rgba(255, 123, 114, 0.3);
           border-radius: 4px;
@@ -4290,13 +4290,13 @@ export function CalendarPanel() {
 
         .cal-monthly-day-number--holiday,
         .cal-monthly-day-number--sunday {
-          color: #ff7b72 !important;
+          color: var(--tone-danger) !important;
         }
 
         .cal-monthly-holiday-label {
           font-size: 9px;
           font-weight: 550;
-          color: #ff7b72;
+          color: var(--tone-danger);
           background: rgba(255, 123, 114, 0.12);
           border: 1px solid rgba(255, 123, 114, 0.3);
           border-radius: 4px;

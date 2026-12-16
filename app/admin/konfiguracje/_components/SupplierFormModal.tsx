@@ -246,7 +246,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                 justifyContent: "center",
               }}
             >
-              <Building2 size={16} style={{ color: "#60a5fa" }} />
+              <Building2 size={16} style={{ color: "var(--tone-info)" }} />
             </div>
             <div>
               <div
@@ -287,7 +287,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             <div style={fieldStyle}>
               <label style={labelStyle}>
                 <CreditCard size={12} />
-                NIP <span style={{ color: "#f85149" }}>*</span>
+                NIP <span style={{ color: "var(--tone-danger)" }}>*</span>
               </label>
               <div style={{ display: "flex", gap: 8 }}>
                 <input
@@ -314,7 +314,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                     background: "rgba(59,130,246,0.15)",
                     border: "1px solid rgba(59,130,246,0.35)",
                     borderRadius: 6,
-                    color: "#60a5fa",
+                    color: "var(--tone-info)",
                     fontSize: 12,
                     fontWeight: 600,
                     padding: "8px 14px",
@@ -341,7 +341,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
                     alignItems: "center",
                     gap: 6,
                     fontSize: 11,
-                    color: gusStatus === "ok" ? "#4ade80" : "#f85149",
+                    color: gusStatus === "ok" ? "var(--tone-success)" : "var(--tone-danger)",
                     marginTop: 5,
                   }}
                 >
@@ -359,7 +359,7 @@ export function SupplierFormModal({ editingId, onClose, onSuccess }: Props) {
             <div style={fieldStyle}>
               <label style={labelStyle}>
                 <Building2 size={12} />
-                Nazwa firmy <span style={{ color: "#f85149" }}>*</span>
+                Nazwa firmy <span style={{ color: "var(--tone-danger)" }}>*</span>
               </label>
               <input
                 id="supplier-name"

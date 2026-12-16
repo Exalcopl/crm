@@ -152,7 +152,7 @@ export function QuoteNotesFeed({ quoteId, archived }: { quoteId: Id<"quotes">; a
               </div>
               <div className="client-detail-note-body">
                 <div className="client-detail-note-head">
-                  <span className="client-detail-note-author" style={isClientNote ? { color: "#38bdf8", fontWeight: 700 } : undefined}>
+                  <span className="client-detail-note-author" style={isClientNote ? { color: "var(--tone-info)", fontWeight: 700 } : undefined}>
                     {isClientNote ? "Notatka od klienta" : n.authorName}
                   </span>
                   <span className="client-detail-note-time" title={new Date(n.createdAt).toLocaleString("pl-PL")}>

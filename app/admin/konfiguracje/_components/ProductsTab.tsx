@@ -99,7 +99,7 @@ export function ProductsTab() {
               padding: "2px 7px",
               fontSize: 10,
               fontWeight: 700,
-              color: "#60a5fa",
+              color: "var(--tone-info)",
             }}
           >
             <Layers size={11} /> Usługa
@@ -118,7 +118,7 @@ export function ProductsTab() {
               padding: "2px 7px",
               fontSize: 10,
               fontWeight: 700,
-              color: "#4ade80",
+              color: "var(--tone-success)",
             }}
           >
             <Package size={11} /> Produkt / Materiał
@@ -147,7 +147,7 @@ export function ProductsTab() {
         {/* Stat Cards */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
           <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ padding: 8, background: "rgba(59,130,246,0.12)", color: "#60a5fa", borderRadius: 6 }}>
+            <div style={{ padding: 8, background: "rgba(59,130,246,0.12)", color: "var(--tone-info)", borderRadius: 6 }}>
               <Boxes size={18} />
             </div>
             <div>
@@ -167,7 +167,7 @@ export function ProductsTab() {
           </div>
 
           <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ padding: 8, background: "rgba(34,197,94,0.12)", color: "#4ade80", borderRadius: 6 }}>
+            <div style={{ padding: 8, background: "rgba(34,197,94,0.12)", color: "var(--tone-success)", borderRadius: 6 }}>
               <Truck size={18} />
             </div>
             <div>
@@ -330,7 +330,7 @@ export function ProductsTab() {
                           <div>
                             <Link
                               href="/admin/konfiguracje?tab=dostawcy"
-                              style={{ fontWeight: 600, color: "#60a5fa", textDecoration: "none", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}
+                              style={{ fontWeight: 600, color: "var(--tone-info)", textDecoration: "none", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}
                             >
                               <Truck size={11} />
                               {item.supplier.name}
@@ -358,7 +358,7 @@ export function ProductsTab() {
 
                       <td style={{ padding: "12px 14px" }}>
                         {item.leadTimeDays !== undefined ? (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(245, 158, 11, 0.12)", border: "1px solid rgba(245, 158, 11, 0.3)", borderRadius: 4, padding: "2px 6px", fontSize: 10, fontWeight: 700, color: "#fbbf24" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "rgba(245, 158, 11, 0.12)", border: "1px solid rgba(245, 158, 11, 0.3)", borderRadius: 4, padding: "2px 6px", fontSize: 10, fontWeight: 700, color: "var(--tone-warning)" }}>
                             <Clock size={11} />
                             {item.leadTimeDays} {item.leadTimeDays === 1 ? "dzień" : "dni"}
                           </span>
@@ -369,7 +369,7 @@ export function ProductsTab() {
 
                       <td style={{ padding: "12px 14px" }}>
                         {item.isActive ? (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: "rgba(34, 197, 94, 0.1)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "2px 6px", fontSize: 10, fontWeight: 700, color: "#4ade80" }}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 3, background: "rgba(34, 197, 94, 0.1)", border: "1px solid rgba(34, 197, 94, 0.3)", borderRadius: 4, padding: "2px 6px", fontSize: 10, fontWeight: 700, color: "var(--tone-success)" }}>
                             <CheckCircle2 size={11} /> Aktywny
                           </span>
                         ) : (
@@ -383,7 +383,7 @@ export function ProductsTab() {
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>
                           <Link
                             href={`/admin/produkty/${item._id}`}
-                            style={{ padding: 4, color: "#60a5fa", background: "rgba(59, 130, 246, 0.1)", border: "1px solid rgba(59, 130, 246, 0.2)", borderRadius: 4 }}
+                            style={{ padding: 4, color: "var(--tone-info)", background: "rgba(59, 130, 246, 0.1)", border: "1px solid rgba(59, 130, 246, 0.2)", borderRadius: 4 }}
                             title="Widok szczegółów"
                           >
                             <ExternalLink size={13} />
@@ -399,7 +399,7 @@ export function ProductsTab() {
 
                           <button
                             onClick={() => handleDelete(item._id, item.name)}
-                            style={{ padding: 4, color: "#f85149", background: "rgba(248, 81, 73, 0.1)", border: "1px solid rgba(248, 81, 73, 0.2)", borderRadius: 4, cursor: "pointer" }}
+                            style={{ padding: 4, color: "var(--tone-danger)", background: "rgba(248, 81, 73, 0.1)", border: "1px solid rgba(248, 81, 73, 0.2)", borderRadius: 4, cursor: "pointer" }}
                             title="Usuń"
                           >
                             <Trash2 size={13} />

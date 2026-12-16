@@ -158,7 +158,7 @@ function TypeModal({
 
           <label className="users-field">
             <span>
-              Nazwa <span style={{ color: "#f85149" }}>*</span>
+              Nazwa <span style={{ color: "var(--tone-danger)" }}>*</span>
             </span>
             <input
               value={form.name}
@@ -172,7 +172,7 @@ function TypeModal({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 96px", gap: 12 }}>
             <label className="users-field">
               <span>
-                Kategoria <span style={{ color: "#f85149" }}>*</span>
+                Kategoria <span style={{ color: "var(--tone-danger)" }}>*</span>
               </span>
               <input
                 value={form.categoryName}
@@ -183,7 +183,7 @@ function TypeModal({
             </label>
             <label className="users-field">
               <span>
-                Kod <span style={{ color: "#f85149" }}>*</span>
+                Kod <span style={{ color: "var(--tone-danger)" }}>*</span>
               </span>
               <input
                 value={form.categoryCode}
@@ -569,7 +569,7 @@ export default function ProjectTypesPage() {
                           style={{
                             marginTop: 6,
                             fontSize: 11,
-                            color: "#f85149",
+                            color: "var(--tone-danger)",
                             textAlign: "right",
                           }}
                         >

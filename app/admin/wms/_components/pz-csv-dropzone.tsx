@@ -822,7 +822,7 @@ export function PzCsvDropzone({
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                         <strong style={{ color: C.text }}>Dopasowanie do zleceń:</strong>
-                        <span style={{ color: "#34d399", fontWeight: 600 }}>
+                        <span style={{ color: "var(--tone-success)", fontWeight: 600 }}>
                           Dopasowano: {effectiveSummary.matched}/{parsed.lines.length}
                         </span>
                         <span style={{ color: C.muted }}>
@@ -834,7 +834,7 @@ export function PzCsvDropzone({
                           </span>
                         )}
                         {effectiveSummary.dupSscc > 0 && (
-                          <span style={{ color: "#f87171", fontWeight: 600 }}>
+                          <span style={{ color: "var(--tone-danger)", fontWeight: 600 }}>
                             Duplikaty KOD SZYBY: {effectiveSummary.dupSscc} (zablokowane)
                           </span>
                         )}

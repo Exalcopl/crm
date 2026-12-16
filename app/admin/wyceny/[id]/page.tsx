@@ -601,7 +601,7 @@ function QuoteLocationNoteCard({
             gap: "6px",
             fontSize: "12.5px",
             fontWeight: 700,
-            color: "#fbbf24",
+            color: "var(--tone-warning)",
           }}
         >
           <span>📍</span>
@@ -625,7 +625,7 @@ function QuoteLocationNoteCard({
           style={{
             background: "none",
             border: "none",
-            color: "#fbbf24",
+            color: "var(--tone-warning)",
             cursor: "pointer",
             fontSize: "11px",
             display: "flex",
@@ -823,7 +823,7 @@ function QuoteFilesSideRibbon({
               display: "inline-flex",
               alignItems: "center",
               gap: 4,
-              color: "#60a5fa",
+              color: "var(--tone-info)",
               fontSize: 11,
               textDecoration: "none",
               flexShrink: 0,
@@ -1271,7 +1271,7 @@ function QuoteItemsManager({
           VAT ({activeVat}%): <strong>{formatPLN(totalVat)} PLN</strong>
         </div>
         <div>
-          Brutto: <strong style={{ color: "#3fb950" }}>{formatPLN(totalBrutto)} PLN</strong>
+          Brutto: <strong style={{ color: "var(--tone-success)" }}>{formatPLN(totalBrutto)} PLN</strong>
         </div>
       </div>
 
@@ -1369,7 +1369,7 @@ function QuoteDetailMain({
                   fontSize: 12.5,
                 }}
               >
-                <strong style={{ color: "#fbbf24" }}>Brak pozycji na wycenie:</strong>{" "}
+                <strong style={{ color: "var(--tone-warning)" }}>Brak pozycji na wycenie:</strong>{" "}
                 aby przekształcić wycenę w zlecenie, uzupełnij pozycje poprzez{" "}
                 <strong>OCR z SharePoint</strong> bądź <strong>ręcznie</strong> poniżej.
               </div>
@@ -1729,7 +1729,7 @@ function QuoteDetailHeader({
                     fontSize: "10px",
                     fontWeight: 600,
                     background: "rgba(245, 158, 11, 0.2)",
-                    color: "#fbbf24",
+                    color: "var(--tone-warning)",
                     border: "1px solid rgba(245, 158, 11, 0.4)",
                     padding: "1px 5px",
                     borderRadius: "4px",
@@ -2151,7 +2151,7 @@ function QuoteInfoCard({ quote, archived }: { quote: Quote; archived: boolean })
                   fontSize: "10px",
                   fontWeight: 600,
                   background: "rgba(245, 158, 11, 0.2)",
-                  color: "#fbbf24",
+                  color: "var(--tone-warning)",
                   border: "1px solid rgba(245, 158, 11, 0.4)",
                   padding: "1px 5px",
                   borderRadius: "4px",
@@ -2413,7 +2413,7 @@ function ConfirmOrderModal({
           </p>
           <div style={{ padding: "8px 12px", background: "rgba(255,255,255,0.05)", borderRadius: 6, fontSize: 13, display: "flex", justifyContent: "space-between" }}>
             <span style={{ color: "var(--text-muted)" }}>Wartość zlecenia (netto):</span>
-            <strong style={{ color: "#58a6ff" }}>{orderValue.toLocaleString("pl-PL", { minimumFractionDigits: 2 })} zł</strong>
+            <strong style={{ color: "var(--tone-info)" }}>{orderValue.toLocaleString("pl-PL", { minimumFractionDigits: 2 })} zł</strong>
           </div>
           <p className="fluent-modal-text" style={{ marginTop: 12, fontSize: 11.5, color: "var(--text-muted)" }}>
             Uwaga: Powoduje to zmianę statusu wyceny na <strong>Zrobione</strong>.

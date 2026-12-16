@@ -377,7 +377,7 @@ function ListPickerDropdown({
           {availableLists.length === 0 ? (
             <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "8px 6px" }}>
               Brak aktywnych list.{" "}
-              <Link href="/admin/konfiguracje?tab=listy-pytan" style={{ color: "#60a5fa", textDecoration: "underline" }}>
+              <Link href="/admin/konfiguracje?tab=listy-pytan" style={{ color: "var(--tone-info)", textDecoration: "underline" }}>
                 Utwórz w Konfiguracjach
               </Link>
             </div>
@@ -431,7 +431,7 @@ function ListPickerDropdown({
           <div style={{ borderTop: "1px solid var(--border-subtle)", marginTop: 4, paddingTop: 6, paddingLeft: 6 }}>
             <Link
               href="/admin/konfiguracje?tab=listy-pytan"
-              style={{ fontSize: 11, color: "#60a5fa", textDecoration: "none" }}
+              style={{ fontSize: 11, color: "var(--tone-info)", textDecoration: "none" }}
             >
               Zarządzaj listami w Konfiguracjach →
             </Link>
@@ -636,7 +636,7 @@ export function HelperQuestionsView({
                 padding: "4px 10px",
                 borderRadius: 999,
                 background: requiredMissing > 0 ? "rgba(251,191,36,0.14)" : "rgba(16,185,129,0.14)",
-                color: requiredMissing > 0 ? "#fbbf24" : "#34d399",
+                color: requiredMissing > 0 ? "var(--tone-warning)" : "var(--tone-success)",
                 border: `1px solid ${requiredMissing > 0 ? "rgba(251,191,36,0.35)" : "rgba(16,185,129,0.35)"}`,
               }}
             >
@@ -774,10 +774,10 @@ export function HelperQuestionsView({
                           <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 600, minWidth: 22 }}>
                             {idx + 1}.
                           </span>
-                          {!empty && <span style={{ color: "#34d399", fontWeight: 700 }}>✓</span>}
+                          {!empty && <span style={{ color: "var(--tone-success)", fontWeight: 700 }}>✓</span>}
                           <span>{q.text}</span>
                           {q.isRequired && empty && (
-                            <span style={{ fontSize: 11, color: "#fbbf24", whiteSpace: "nowrap" }}>
+                            <span style={{ fontSize: 11, color: "var(--tone-warning)", whiteSpace: "nowrap" }}>
                               ⚠ wymagane
                             </span>
                           )}

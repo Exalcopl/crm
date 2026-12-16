@@ -304,7 +304,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
         >
           <span>💬 {hasPartner ? partnerName : "Komunikacja z Partnerem"}</span>
           {partnerCount > 0 && (
-            <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.2)", color: "#60a5fa", padding: "1px 6px", borderRadius: 10 }}>
+            <span style={{ fontSize: 10, background: "var(--tone-info-bg)", color: "var(--tone-info)", padding: "1px 6px", borderRadius: 10 }}>
               {partnerCount}
             </span>
           )}
@@ -482,7 +482,7 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                   style={{
                     flexShrink: 0,
                     ...(isIncomingPartner
-                      ? { background: "rgba(56, 189, 248, 0.2)", color: "#38bdf8", borderColor: "rgba(56, 189, 248, 0.4)" }
+                      ? { background: "var(--tone-info-bg)", color: "var(--tone-info)", borderColor: "var(--tone-info-border)" }
                       : color
                       ? { background: `${color}22`, color, borderColor: `${color}55` }
                       : {}),

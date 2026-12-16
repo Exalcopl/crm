@@ -299,7 +299,7 @@ export function TemplateEditorModal({
                           <button
                             type="button"
                             onClick={() => handleSaveTitle(list.id)}
-                            style={{ background: "none", border: "none", color: "#3fb950", cursor: "pointer", padding: 1 }}
+                            style={{ background: "none", border: "none", color: "var(--tone-success)", cursor: "pointer", padding: 1 }}
                           >
                             <Check size={12} />
                           </button>
@@ -595,7 +595,7 @@ export function TemplateEditorModal({
                       e.currentTarget.style.borderColor = "var(--overlay-border)";
                     }}
                   >
-                    <Plus size={16} style={{ color: "#60a5fa" }} />
+                    <Plus size={16} style={{ color: "var(--tone-info)" }} />
                     <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>+ Dodaj listę</span>
                   </div>
                 );

@@ -369,7 +369,7 @@ export default function RwDetailPage({
               height: 44,
               borderRadius: 8,
               background: "rgba(59, 130, 246, 0.15)",
-              color: "#60a5fa",
+              color: "var(--tone-info)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -391,7 +391,7 @@ export default function RwDetailPage({
                     fontFamily: "monospace",
                     fontWeight: 700,
                     fontSize: 16,
-                    color: "#60a5fa",
+                    color: "var(--tone-info)",
                     textDecoration: "none",
                     display: "inline-flex",
                     alignItems: "center",
@@ -402,7 +402,7 @@ export default function RwDetailPage({
                   <ExternalLink size={14} />
                 </Link>
               ) : (
-                <span style={{ color: "#f85149", fontWeight: 600 }}>Brak przypisanego zlecenia</span>
+                <span style={{ color: "var(--tone-danger)", fontWeight: 600 }}>Brak przypisanego zlecenia</span>
               )}
 
               {doc.clientName && (
@@ -419,7 +419,7 @@ export default function RwDetailPage({
                 <span
                   style={{
                     background: "rgba(59, 130, 246, 0.15)",
-                    color: "#60a5fa",
+                    color: "var(--tone-info)",
                     fontSize: 11,
                     fontWeight: 600,
                     padding: "2px 8px",
@@ -458,7 +458,7 @@ export default function RwDetailPage({
             style={{
               background: "rgba(59, 130, 246, 0.12)",
               border: "1px solid rgba(59, 130, 246, 0.3)",
-              color: "#60a5fa",
+              color: "var(--tone-info)",
               borderRadius: 6,
               padding: "8px 14px",
               fontSize: 12,
@@ -533,7 +533,7 @@ export default function RwDetailPage({
                   {/* Grupa / Obiekt */}
                   <Td>
                     <div style={{ fontSize: 12, color: C.text }}>{line.categoryName}</div>
-                    <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.12)", color: "#60a5fa", padding: "1px 6px", borderRadius: 3, fontWeight: 600, display: "inline-block", marginTop: 2 }}>
+                    <span style={{ fontSize: 10, background: "rgba(59, 130, 246, 0.12)", color: "var(--tone-info)", padding: "1px 6px", borderRadius: 3, fontWeight: 600, display: "inline-block", marginTop: 2 }}>
                       {line.objectName}
                     </span>
                   </Td>
@@ -550,7 +550,7 @@ export default function RwDetailPage({
 
                   {/* Ilość */}
                   <Td nowrap>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: "#60a5fa" }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "var(--tone-info)" }}>
                       {fmtNum(line.quantityPieces)} {line.unit}
                     </div>
                   </Td>
@@ -641,7 +641,7 @@ export default function RwDetailPage({
               {/* Wybór partii */}
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600, color: C.text, display: "block", marginBottom: 6 }}>
-                  1. Wybierz dostępny indeks / partię z magazynu <span style={{ color: "#f85149" }}>*</span>
+                  1. Wybierz dostępny indeks / partię z magazynu <span style={{ color: "var(--tone-danger)" }}>*</span>
                 </label>
 
                 <div style={{ position: "relative", marginBottom: 8 }}>
@@ -692,7 +692,7 @@ export default function RwDetailPage({
                         >
                           <div>
                             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                              <span style={{ fontWeight: 600, color: isSel ? "#60a5fa" : C.text, fontSize: 13 }}>
+                              <span style={{ fontWeight: 600, color: isSel ? "var(--tone-info)" : C.text, fontSize: 13 }}>
                                 {l.materialName}
                               </span>
                               {l.materialSku && (
@@ -709,7 +709,7 @@ export default function RwDetailPage({
                           </div>
 
                           <div style={{ textAlign: "right" }}>
-                            <div style={{ fontSize: 14, fontWeight: 700, color: isSel ? "#60a5fa" : "#34d399" }}>
+                            <div style={{ fontSize: 14, fontWeight: 700, color: isSel ? "var(--tone-info)" : "var(--tone-success)" }}>
                               {fmtNum(l.quantityPieces)} {l.unit}
                             </div>
                             <div style={{ fontSize: 10, color: C.muted }}>dostępne</div>
@@ -724,7 +724,7 @@ export default function RwDetailPage({
               {/* Informacja o wybranej partii */}
               {chosenLot && (
                 <div style={{ background: "rgba(59, 130, 246, 0.08)", border: "1px solid rgba(59, 130, 246, 0.3)", borderRadius: 6, padding: "10px 14px", fontSize: 12 }}>
-                  <div style={{ fontWeight: 600, color: "#60a5fa" }}>Wybrano: {chosenLot.materialName}</div>
+                  <div style={{ fontWeight: 600, color: "var(--tone-info)" }}>Wybrano: {chosenLot.materialName}</div>
                   <div style={{ color: C.text, marginTop: 2 }}>
                     Dostępny stan magazynowy: <b>{chosenLot.quantityPieces} {chosenLot.unit}</b>
                     {chosenLot.totalMb > 0 && ` (${fmtMb(chosenLot.totalMb)})`}
@@ -735,7 +735,7 @@ export default function RwDetailPage({
               {/* Ilość do pobrania */}
               <div>
                 <label style={{ fontSize: 12, fontWeight: 600, color: C.text, display: "block", marginBottom: 6 }}>
-                  2. Ilość sztuk do pobrania <span style={{ color: "#f85149" }}>*</span>
+                  2. Ilość sztuk do pobrania <span style={{ color: "var(--tone-danger)" }}>*</span>
                 </label>
                 <input
                   style={{ ...inputStyle, width: 140, fontSize: 16, fontWeight: 700 }}
@@ -861,7 +861,7 @@ export default function RwDetailPage({
             {/* Zlecenie CRM */}
             <div>
               <label style={{ fontSize: 12, fontWeight: 600, color: C.text, display: "block", marginBottom: 6 }}>
-                Powiązane zlecenie produkcyjne CRM <span style={{ color: "#f85149" }}>*</span>
+                Powiązane zlecenie produkcyjne CRM <span style={{ color: "var(--tone-danger)" }}>*</span>
               </label>
               <RwOrderPicker
                 orderId={editOrderId}

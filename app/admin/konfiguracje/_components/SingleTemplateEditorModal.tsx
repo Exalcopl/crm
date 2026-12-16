@@ -325,7 +325,7 @@ export function SingleTemplateEditorModal({
                   background: "rgba(59, 130, 246, 0.15)",
                   border: "1px solid rgba(59, 130, 246, 0.4)",
                   borderRadius: 6,
-                  color: "#60a5fa",
+                  color: "var(--tone-info)",
                   fontSize: 12,
                   fontWeight: 600,
                   padding: "0 12px",
@@ -457,7 +457,7 @@ export function SingleTemplateEditorModal({
                           }}
                           title="Usuń punkt"
                         >
-                          <Trash2 size={13} style={{ color: "#f85149" }} />
+                          <Trash2 size={13} style={{ color: "var(--tone-danger)" }} />
                         </button>
                       </div>
                     </div>

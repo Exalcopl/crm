@@ -543,7 +543,7 @@ export function OfferItemsSharepointOcrModal({
                       borderRadius: 8,
                       background: "rgba(248, 81, 73, 0.12)",
                       border: "1px solid rgba(248, 81, 73, 0.35)",
-                      color: "#ff7b72",
+                      color: "var(--tone-danger)",
                       fontSize: 12.5,
                     }}
                   >
@@ -812,7 +812,7 @@ export function OfferItemsSharepointOcrModal({
                           <I.check s={14} />
                         </span>
                       ) : st.state === "error" ? (
-                        <span style={{ color: "#ff7b72", display: "inline-flex" }}>
+                        <span style={{ color: "var(--tone-danger)", display: "inline-flex" }}>
                           <I.alert s={14} />
                         </span>
                       ) : (

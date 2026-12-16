@@ -32,12 +32,12 @@ function ApiKeyModal({ apiKey, onClose }: { apiKey: string; onClose: () => void 
       <div style={{ background: "var(--bg-surface)", border: "1px solid #f85149", borderRadius: 10, width: 520, padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>🔑 Twój klucz API</div>
 
-        <div style={{ background: "rgba(248, 81, 73, 0.08)", border: "1px solid #f85149", borderRadius: 6, padding: "10px 14px", fontSize: 12, color: "#f85149" }}>
+        <div style={{ background: "rgba(248, 81, 73, 0.08)", border: "1px solid #f85149", borderRadius: 6, padding: "10px 14px", fontSize: 12, color: "var(--tone-danger)" }}>
           ⚠️ <strong>Skopiuj klucz teraz.</strong> Ze względów bezpieczeństwa nie będzie on widoczny po zamknięciu tego okna.
         </div>
 
         <div style={{ background: "var(--bg-base)", borderRadius: 6, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
-          <code style={{ flex: 1, fontSize: 13, color: "#3fb950", wordBreak: "break-all" as const, fontFamily: "monospace" }}>
+          <code style={{ flex: 1, fontSize: 13, color: "var(--tone-success)", wordBreak: "break-all" as const, fontFamily: "monospace" }}>
             {apiKey}
           </code>
           <button
@@ -168,7 +168,7 @@ function PartnerForm({
             ))}
           </select>
           {projectTypes.length === 0 && (
-            <span style={{ fontSize: 11, color: "#f85149", marginTop: 2 }}>
+            <span style={{ fontSize: 11, color: "var(--tone-danger)", marginTop: 2 }}>
               Brak aktywnych typów projektów. Dodaj je w Konfigurator → Typy projektów.
             </span>
           )}
@@ -363,7 +363,7 @@ export default function PartnerzyPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 3 }}>Tworzenie zlecenia (POST)</div>
-              <code style={{ fontSize: 12, color: "#58a6ff", fontFamily: "monospace" }}>
+              <code style={{ fontSize: 12, color: "var(--tone-info)", fontFamily: "monospace" }}>
                 {convexSiteUrl}/api/partner/orders
               </code>
             </div>
@@ -375,7 +375,7 @@ export default function PartnerzyPage() {
           <div style={{ borderTop: "1px solid var(--bg-elevated)", paddingTop: 8, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 3 }}>Przesyłanie plików (POST)</div>
-              <code style={{ fontSize: 12, color: "#58a6ff", fontFamily: "monospace" }}>
+              <code style={{ fontSize: 12, color: "var(--tone-info)", fontFamily: "monospace" }}>
                 {convexSiteUrl}/api/partner/orders/upload-file
               </code>
             </div>
@@ -387,7 +387,7 @@ export default function PartnerzyPage() {
           <div style={{ borderTop: "1px solid var(--bg-elevated)", paddingTop: 8, display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between" }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 3 }}>Dodawanie notatek (POST)</div>
-              <code style={{ fontSize: 12, color: "#58a6ff", fontFamily: "monospace" }}>
+              <code style={{ fontSize: 12, color: "var(--tone-info)", fontFamily: "monospace" }}>
                 {convexSiteUrl}/api/partner/orders/add-note
               </code>
             </div>
@@ -482,8 +482,8 @@ export default function PartnerzyPage() {
                       </span>
                     )}
                     {partner.webhookUrl && (
-                      <span style={{ fontSize: 12, color: "#3fb950" }}>
-                        🔗 Webhook: <code style={{ color: "#3fb950" }}>{partner.webhookUrl}</code>
+                      <span style={{ fontSize: 12, color: "var(--tone-success)" }}>
+                        🔗 Webhook: <code style={{ color: "var(--tone-success)" }}>{partner.webhookUrl}</code>
                       </span>
                     )}
                     {partner.lastUsedAt && (
@@ -493,7 +493,7 @@ export default function PartnerzyPage() {
                     )}
                   </div>
                   <div style={{ marginTop: 5 }}>
-                    <code style={{ fontSize: 11, color: "#58a6ff", fontFamily: "monospace", background: "var(--bg-base)", padding: "2px 6px", borderRadius: 3 }}>
+                    <code style={{ fontSize: 11, color: "var(--tone-info)", fontFamily: "monospace", background: "var(--bg-base)", padding: "2px 6px", borderRadius: 3 }}>
                       {partner.apiKeyPrefix}…
                     </code>
                     <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 6 }}>

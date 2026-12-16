@@ -516,7 +516,7 @@ function ItemsTable({
                 <td className="qvm-td qvm-td-action" style={{ textAlign: "center", verticalAlign: "middle" }}>
                   <button
                     type="button"
-                    style={{ background: "transparent", border: "none", color: "#f85149", cursor: "pointer", padding: 4 }}
+                    style={{ background: "transparent", border: "none", color: "var(--tone-danger)", cursor: "pointer", padding: 4 }}
                     onClick={() => handleDelete(idx)}
                     title="Usuń pozycję"
                   >

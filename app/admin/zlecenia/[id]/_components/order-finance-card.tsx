@@ -110,7 +110,7 @@ export function OrderFinanceCard({
               fontWeight: 700,
               textTransform: "uppercase",
               letterSpacing: "0.06em",
-              color: "#7dd3fc",
+              color: "var(--tone-info)",
             }}
           >
             Wartość zlecenia (netto)
@@ -250,7 +250,7 @@ export function OrderFinanceCard({
               padding: 0,
               border: "none",
               background: "transparent",
-              color: "#7dd3fc",
+              color: "var(--tone-info)",
               fontSize: 11.5,
               fontWeight: 500,
               cursor: "pointer",
@@ -382,7 +382,7 @@ export function OrderFinanceCard({
                 fontFamily: "var(--mono)",
                 fontSize: 14,
                 fontWeight: 700,
-                color: isOverBudget ? "#f87171" : "#34d399",
+                color: isOverBudget ? "var(--tone-danger)" : "var(--tone-success)",
               }}
             >
               {formatPLN(marginAmount)}

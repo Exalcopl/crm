@@ -232,7 +232,7 @@ export function WmsIndexCombobox({
               borderRadius: 4,
               background: "rgba(56, 189, 248, 0.14)",
               border: "1px solid rgba(56, 189, 248, 0.3)",
-              color: "#7dd3fc",
+              color: "var(--tone-info)",
               fontFamily: 'var(--mono, ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace)',
               fontSize: 10.5,
               fontWeight: 700,
@@ -368,7 +368,7 @@ export function WmsIndexCombobox({
                       style={{
                         fontSize: 12,
                         fontWeight: 600,
-                        color: "#7dd3fc",
+                        color: "var(--tone-info)",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -380,7 +380,7 @@ export function WmsIndexCombobox({
                       Dodaj jako zwykłą pozycję zamówienia (powiązanie z WMS jest opcjonalne)
                     </div>
                   </div>
-                  <Check size={13} style={{ color: "#7dd3fc", flexShrink: 0 }} />
+                  <Check size={13} style={{ color: "var(--tone-info)", flexShrink: 0 }} />
                 </button>
               )}
 
@@ -437,7 +437,7 @@ export function WmsIndexCombobox({
                                   'var(--mono, ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace)',
                                 fontSize: 11,
                                 fontWeight: 700,
-                                color: "#7dd3fc",
+                                color: "var(--tone-info)",
                                 background: "rgba(56, 189, 248, 0.12)",
                                 border: "1px solid rgba(56, 189, 248, 0.25)",
                                 borderRadius: 4,
@@ -485,7 +485,7 @@ export function WmsIndexCombobox({
                         </div>
                       </div>
                       {isSelected && (
-                        <Check size={13} style={{ color: "#7dd3fc", flexShrink: 0 }} />
+                        <Check size={13} style={{ color: "var(--tone-info)", flexShrink: 0 }} />
                       )}
                     </button>
                   );

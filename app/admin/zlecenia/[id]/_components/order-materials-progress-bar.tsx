@@ -111,7 +111,7 @@ export function OrderMaterialsProgressBar({
             borderRadius: 6,
             border: "1px solid rgba(56, 189, 248, 0.25)",
             background: "rgba(56, 189, 248, 0.08)",
-            color: "#7dd3fc",
+            color: "var(--tone-info)",
             fontSize: 11.5,
             fontWeight: 600,
             cursor: "pointer",
@@ -151,7 +151,7 @@ export function OrderMaterialsProgressBar({
         }}
       >
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-          <Package size={14} style={{ color: allDone ? "#34d399" : "#7dd3fc" }} />
+          <Package size={14} style={{ color: allDone ? "var(--tone-success)" : "var(--tone-info)" }} />
           <span
             style={{
               fontSize: 11,
@@ -186,7 +186,7 @@ export function OrderMaterialsProgressBar({
               padding: 0,
               border: "none",
               background: "transparent",
-              color: "#7dd3fc",
+              color: "var(--tone-info)",
               fontSize: 11.5,
               fontWeight: 600,
               cursor: "pointer",

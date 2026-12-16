@@ -833,7 +833,7 @@ function DashboardExpandableCard({
                                       gap: 5,
                                       fontSize: 12,
                                       fontWeight: 500,
-                                      color: "#34d399",
+                                      color: "var(--tone-success)",
                                       padding: "4px 6px",
                                     }}
                                   >
@@ -883,7 +883,7 @@ function DashboardExpandableCard({
                                     borderRadius: 6,
                                     border: "1px solid rgba(52, 211, 153, 0.3)",
                                     background: "rgba(16, 185, 129, 0.08)",
-                                    color: "#34d399",
+                                    color: "var(--tone-success)",
                                     fontSize: 12,
                                     fontWeight: 500,
                                     cursor: isBusy ? "not-allowed" : "pointer",

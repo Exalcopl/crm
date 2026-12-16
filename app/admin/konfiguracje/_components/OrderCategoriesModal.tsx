@@ -247,7 +247,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: "#38bdf8",
+                color: "var(--tone-info)",
               }}
             >
               <Tag size={14} />
@@ -603,7 +603,7 @@ export function OrderCategoriesModal({ onClose }: { onClose: () => void }) {
                               style={{
                                 background: "transparent",
                                 border: "none",
-                                color: "#f87171",
+                                color: "var(--tone-danger)",
                                 cursor: "pointer",
                                 padding: 5,
                                 borderRadius: 5,

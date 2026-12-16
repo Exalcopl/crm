@@ -260,7 +260,7 @@ export default function KonfiguracjePage() {
                           <button
                             type="button"
                             onClick={() => setDeletingTemplate({ id: t._id, name: t.name })}
-                            style={{ background: "rgba(248, 81, 73, 0.1)", border: "1px solid rgba(248, 81, 73, 0.3)", borderRadius: 4, color: "#f85149", cursor: "pointer", padding: "3px 6px" }}
+                            style={{ background: "rgba(248, 81, 73, 0.1)", border: "1px solid rgba(248, 81, 73, 0.3)", borderRadius: 4, color: "var(--tone-danger)", cursor: "pointer", padding: "3px 6px" }}
                             title="Usuń szablon"
                           >
                             <Trash2 size={12} />
@@ -387,7 +387,7 @@ export default function KonfiguracjePage() {
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#f85149", fontSize: 14, fontWeight: 700 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--tone-danger)", fontSize: 14, fontWeight: 700 }}>
               <AlertTriangle size={18} />
               <span>Usunięcie szablonu</span>
             </div>

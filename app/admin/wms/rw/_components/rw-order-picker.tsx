@@ -118,7 +118,7 @@ export function RwOrderPicker({
               height: 36,
               borderRadius: 8,
               background: "rgba(59, 130, 246, 0.2)",
-              color: "#60a5fa",
+              color: "var(--tone-info)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -135,7 +135,7 @@ export function RwOrderPicker({
                   fontFamily: "monospace",
                   fontWeight: 700,
                   fontSize: 15,
-                  color: "#60a5fa",
+                  color: "var(--tone-info)",
                 }}
               >
                 {selectedOrder.orderNumber}
@@ -315,7 +315,7 @@ export function RwOrderPicker({
                     style={{
                       fontFamily: "monospace",
                       fontWeight: 700,
-                      color: isCurrent ? "#60a5fa" : C.text,
+                      color: isCurrent ? "var(--tone-info)" : C.text,
                       fontSize: 13,
                     }}
                   >

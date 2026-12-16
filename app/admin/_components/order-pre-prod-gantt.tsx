@@ -700,7 +700,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
 
                     {/* Checkbox */}
                     <button type="button" onClick={() => handleToggleDone(step)}
-                      style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: step.done ? "#3fb950" : "#475569", flexShrink: 0, display: "flex" }}>
+                      style={{ background: "none", border: "none", cursor: "pointer", padding: 0, color: step.done ? "var(--tone-success)" : "#475569", flexShrink: 0, display: "flex" }}>
                       {step.done ? <CheckSquare size={isSubtask ? 14 : 16} /> : <Square size={isSubtask ? 14 : 16} />}
                     </button>
 
@@ -1367,7 +1367,7 @@ export function OrderPreProdGantt({ orderId, orderNumber, clientName, onClose }:
                   <button
                     type="button"
                     onClick={() => handleClearDates(stepToEdit._id)}
-                    style={{ background: "none", border: "1px solid rgba(248, 81, 73, 0.4)", borderRadius: 6, color: "#f85149", fontSize: 11, fontWeight: 600, padding: "6px 12px", cursor: "pointer" }}
+                    style={{ background: "none", border: "1px solid rgba(248, 81, 73, 0.4)", borderRadius: 6, color: "var(--tone-danger)", fontSize: 11, fontWeight: 600, padding: "6px 12px", cursor: "pointer" }}
                   >
                     Usuń daty
                   </button>

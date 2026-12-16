@@ -193,7 +193,7 @@ export function SuppliersTab() {
               background: "rgba(56, 189, 248, 0.08)",
               border: "1px solid rgba(56, 189, 248, 0.25)",
               borderRadius: 6,
-              color: "#7dd3fc",
+              color: "var(--tone-info)",
               fontSize: 11.5,
               fontWeight: 600,
               padding: "6px 12px",
@@ -332,13 +332,13 @@ export function SuppliersTab() {
           <strong style={{ color: "var(--text-primary)" }}>{sorted.length}</strong> dostawców
         </span>
         <span>
-          <strong style={{ color: "#4ade80" }}>
+          <strong style={{ color: "var(--tone-success)" }}>
             {sorted.filter((s) => s.isActive).length}
           </strong>{" "}
           aktywnych
         </span>
         <span>
-          <strong style={{ color: "#f85149" }}>
+          <strong style={{ color: "var(--tone-danger)" }}>
             {sorted.filter((s) => !s.isActive).length}
           </strong>{" "}
           nieaktywnych
@@ -488,7 +488,7 @@ export function SuppliersTab() {
                             flexShrink: 0,
                           }}
                         >
-                          <Building2 size={13} style={{ color: "#60a5fa" }} />
+                          <Building2 size={13} style={{ color: "var(--tone-info)" }} />
                         </div>
                         <span
                           style={{
@@ -570,7 +570,7 @@ export function SuppliersTab() {
                             padding: "2px 7px",
                             fontSize: 10,
                             fontWeight: 600,
-                            color: "#a78bfa",
+                            color: "var(--tone-violet)",
                           }}
                         >
                           {s.category}
@@ -594,7 +594,7 @@ export function SuppliersTab() {
                             fontSize: 11.5,
                           }}
                         >
-                          <Send size={11} style={{ flexShrink: 0, color: "#60a5fa" }} />
+                          <Send size={11} style={{ flexShrink: 0, color: "var(--tone-info)" }} />
                           <span
                             style={{
                               overflow: "hidden",
@@ -625,7 +625,7 @@ export function SuppliersTab() {
                           padding: "2px 7px",
                           fontSize: 10,
                           fontWeight: 700,
-                          color: s.isActive ? "#4ade80" : "#f85149",
+                          color: s.isActive ? "var(--tone-success)" : "var(--tone-danger)",
                         }}
                       >
                         <span
@@ -699,7 +699,7 @@ export function SuppliersTab() {
                             background: "transparent",
                             border: "1px solid rgba(248,81,73,0.3)",
                             borderRadius: 5,
-                            color: "#f85149",
+                            color: "var(--tone-danger)",
                             padding: "4px 6px",
                             cursor: "pointer",
                             display: "flex",
@@ -784,7 +784,7 @@ export function SuppliersTab() {
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
-                color: "#f85149",
+                color: "var(--tone-danger)",
                 fontSize: 14,
                 fontWeight: 700,
               }}
