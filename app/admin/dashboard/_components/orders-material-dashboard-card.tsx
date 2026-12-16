@@ -35,7 +35,7 @@ import {
   X,
 } from "lucide-react";
 
-type PickupFilter = "pending" | "picked_up" | "all";
+type PickupFilter = "pending" | MaterialOrderPickupStatus | "all";
 
 export function computeClientReceiptSummary(doc: {
   pickedUp: boolean;
@@ -445,25 +445,34 @@ export function OrdersMaterialDashboardCard() {
   const groupsList = useMemo(() => groups ?? [], [groups]);
 
   const pickupCounts = useMemo(() => {
-    let total = 0;
-    let pickedUp = 0;
+    const counts = {
+      total: 0,
+      pending: 0,
+      oczekuje: 0,
+      zamowione: 0,
+      potwierdzone: 0,
+      czesciowo: 0,
+      odebrane: 0,
+    };
     for (const g of groupsList) {
       for (const mo of g.materialOrders) {
-        total += 1;
-        if (mo.pickupStatus === "odebrane") pickedUp += 1;
+        counts.total += 1;
+        counts[mo.pickupStatus] += 1;
+        if (mo.pickupStatus !== "odebrane") {
+          counts.pending += 1;
+        }
       }
     }
-    return { total, pickedUp, pending: total - pickedUp };
+    return counts;
   }, [groupsList]);
 
   const filteredGroups = useMemo(() => {
     return groupsList
       .map((g) => {
         const visibleOrders = g.materialOrders.filter((mo) => {
-          const isPicked = mo.pickupStatus === "odebrane";
-          if (pickupFilter === "pending" && isPicked) return false;
-          if (pickupFilter === "picked_up" && !isPicked) return false;
-          return true;
+          if (pickupFilter === "all") return true;
+          if (pickupFilter === "pending") return mo.pickupStatus !== "odebrane";
+          return mo.pickupStatus === pickupFilter;
         });
         return {
           ...g,
@@ -641,42 +650,121 @@ export function OrdersMaterialDashboardCard() {
             style={{
               display: "inline-flex",
               alignItems: "center",
+              flexWrap: "wrap",
               gap: 2,
-              padding: 2,
-              borderRadius: 7,
-              background: "var(--overlay-subtle)",
+              padding: 3,
+              borderRadius: 8,
+              background: "var(--bg-elevated)",
+              border: "1px solid var(--border-default)",
             }}
           >
             {(
               [
                 { id: "pending", label: "Do odbioru", count: pickupCounts.pending },
-                { id: "picked_up", label: "Odebrane", count: pickupCounts.pickedUp },
-                { id: "all", label: "Wszystkie", count: pickupCounts.total },
-              ] as Array<{ id: PickupFilter; label: string; count: number }>
+                {
+                  id: "oczekuje",
+                  label: MATERIAL_ORDER_PICKUP_STATUS_META.oczekuje.label,
+                  count: pickupCounts.oczekuje,
+                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.oczekuje.color,
+                  dividerBefore: true,
+                },
+                {
+                  id: "zamowione",
+                  label: MATERIAL_ORDER_PICKUP_STATUS_META.zamowione.label,
+                  count: pickupCounts.zamowione,
+                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.zamowione.color,
+                },
+                {
+                  id: "potwierdzone",
+                  label: MATERIAL_ORDER_PICKUP_STATUS_META.potwierdzone.label,
+                  count: pickupCounts.potwierdzone,
+                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.potwierdzone.color,
+                },
+                {
+                  id: "czesciowo",
+                  label: MATERIAL_ORDER_PICKUP_STATUS_META.czesciowo.label,
+                  count: pickupCounts.czesciowo,
+                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.czesciowo.color,
+                },
+                {
+                  id: "odebrane",
+                  label: MATERIAL_ORDER_PICKUP_STATUS_META.odebrane.label,
+                  count: pickupCounts.odebrane,
+                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.odebrane.color,
+                },
+                {
+                  id: "all",
+                  label: "Wszystkie",
+                  count: pickupCounts.total,
+                  dividerBefore: true,
+                },
+              ] as Array<{
+                id: PickupFilter;
+                label: string;
+                count: number;
+                dotColor?: string;
+                dividerBefore?: boolean;
+              }>
             ).map((tab) => {
               const active = pickupFilter === tab.id;
+              const isEmpty = tab.count === 0 && !active;
               return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setPickupFilter(tab.id)}
-                  style={{
-                    padding: "3px 9px",
-                    borderRadius: 5,
-                    border: "none",
-                    fontSize: 11.5,
-                    fontWeight: active ? 600 : 500,
-                    cursor: "pointer",
-                    background: active ? "var(--overlay-hover)" : "transparent",
-                    color: active ? "var(--text-primary)" : "var(--text-muted)",
-                    transition: "background 0.12s, color 0.12s",
-                  }}
-                >
-                  {tab.label}
-                  <span style={{ marginLeft: 5, opacity: 0.6, fontSize: 10.5 }}>
-                    {tab.count}
-                  </span>
-                </button>
+                <React.Fragment key={tab.id}>
+                  {tab.dividerBefore && (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: 1,
+                        height: 14,
+                        background: "var(--border-default)",
+                        margin: "0 3px",
+                      }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPickupFilter(tab.id)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "3px 9px",
+                      borderRadius: 6,
+                      border: active ? "1px solid var(--border-default)" : "1px solid transparent",
+                      fontSize: 11.5,
+                      fontWeight: active ? 600 : 500,
+                      cursor: "pointer",
+                      background: active ? "var(--bg-surface)" : "transparent",
+                      color: active ? "var(--text-primary)" : "var(--text-muted)",
+                      boxShadow: active ? "var(--shadow-pill)" : "none",
+                      opacity: isEmpty ? 0.55 : 1,
+                      transition: "background 0.12s, color 0.12s, opacity 0.12s",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {tab.dotColor && (
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: "50%",
+                          background: tab.dotColor,
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                    <span>{tab.label}</span>
+                    <span
+                      style={{
+                        opacity: active ? 0.75 : 0.65,
+                        fontSize: 10.5,
+                        fontFamily: "var(--mono)",
+                      }}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                </React.Fragment>
               );
             })}
           </div>
