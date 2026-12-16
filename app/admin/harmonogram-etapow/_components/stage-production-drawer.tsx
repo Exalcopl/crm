@@ -428,7 +428,7 @@ export function StageProductionDrawer({
           zIndex: 1,
           width: "min(860px, 95vw)",
           height: "100%",
-          backgroundColor: "#0c111d",
+          backgroundColor: "var(--bg-surface)",
           borderLeft: "1px solid rgba(255, 255, 255, 0.1)",
           boxShadow: "-16px 0 48px rgba(0, 0, 0, 0.55)",
           display: "flex",
@@ -938,7 +938,7 @@ export function StageProductionDrawer({
             style={{
               width: "min(980px, 94vw)",
               maxHeight: "92vh",
-              background: "#0f172a",
+              background: "var(--bg-elevated)",
               border: "1px solid var(--overlay-border)",
               borderRadius: 14,
               overflow: "hidden",

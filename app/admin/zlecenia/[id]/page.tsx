@@ -1410,7 +1410,7 @@ function OrderItemsManager({
       </div>
 
       {!isEditing && (
-        <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, background: "#090d13" }}>
+        <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, background: "var(--bg-nested)" }}>
           {/* Stage sections (Jira Sprints) */}
           {stages.map((stage, stageIdx) => {
             const color = stage.color || "#0ea5e9";
@@ -2094,7 +2094,7 @@ function OrderItemsManager({
       <div style={{ padding: 16, background: "var(--bg-surface)", borderTop: "1px solid var(--border-subtle)", display: "flex", justifyContent: "flex-end", gap: 24, fontSize: 13 }}>
         <div>Netto: <strong>{formatCurrency(totalNetto)}</strong></div>
         <div>VAT ({order.vatRate || 23}%): <strong>{formatCurrency(totalVat)}</strong></div>
-        <div>Brutto: <strong style={{ color: "#3fb950" }}>{formatCurrency(totalBrutto)}</strong></div>
+        <div>Brutto: <strong style={{ color: "var(--tone-success)" }}>{formatCurrency(totalBrutto)}</strong></div>
       </div>
     </div>
   );

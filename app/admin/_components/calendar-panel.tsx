@@ -4262,7 +4262,7 @@ export function CalendarPanel() {
         }
 
         .cal-monthly-day-cell--outside {
-          background: #0d0f13;
+          background: var(--bg-base);
           opacity: 0.45;
         }
 

@@ -497,19 +497,19 @@ export function OrderNotesFeed({ orderId, archived }: { orderId: Id<"orders">; a
                       className="client-detail-note-author"
                       style={{
                         fontWeight: 700,
-                        color: isIncomingPartner ? "#38bdf8" : "var(--text-primary)",
+                        color: isIncomingPartner ? "var(--tone-info)" : "var(--text-primary)",
                         fontSize: 13,
                       }}
                     >
                       {isIncomingPartner ? (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                           🏢 {incomingMeta?.companyLabel || n.authorName}{" "}
-                          <span style={{ fontSize: 10, opacity: 0.8, fontWeight: 500, background: "rgba(56, 189, 248, 0.15)", padding: "1px 5px", borderRadius: 4 }}>Partner API</span>
+                          <span style={{ fontSize: 10, fontWeight: 600, background: "var(--tone-info-bg)", color: "var(--tone-info)", border: "1px solid var(--tone-info-border)", padding: "1px 6px", borderRadius: 4 }}>Partner API</span>
                         </span>
                       ) : (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                           {n.authorName}{" "}
-                          <span style={{ fontSize: 10, opacity: 0.8, fontWeight: 500, background: isOutgoingPartner ? "rgba(37,99,235,0.2)" : "rgba(35, 134, 54, 0.2)", color: isOutgoingPartner ? "#60a5fa" : "#3fb950", padding: "1px 5px", borderRadius: 4 }}>
+                          <span style={{ fontSize: 10, fontWeight: 600, background: isOutgoingPartner ? "var(--tone-info-bg)" : "var(--tone-success-bg)", color: isOutgoingPartner ? "var(--tone-info)" : "var(--tone-success)", border: isOutgoingPartner ? "1px solid var(--tone-info-border)" : "1px solid var(--tone-success-border)", padding: "1px 6px", borderRadius: 4 }}>
                             {isOutgoingPartner ? `Wysłano do ${partnerName}` : "ALCO Wewnętrzna"}
                           </span>
                         </span>
