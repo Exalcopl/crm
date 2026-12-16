@@ -2465,6 +2465,75 @@ export default function OrderDetailPage({
   const [updating, setUpdating] = useState(false);
   const [isInvestmentOpen, setIsInvestmentOpen] = useState(false);
 
+  // Rozciągana szerokość kolumny plików (jak w Eksploratorze Windows)
+  const FILES_COL_STORAGE_KEY = "exalco_order_files_col_width";
+  const DEFAULT_FILES_COL_WIDTH = 320;
+  const MIN_FILES_COL_WIDTH = 240;
+  const MAX_FILES_COL_WIDTH = 680;
+  const [filesColWidth, setFilesColWidth] = useState<number>(DEFAULT_FILES_COL_WIDTH);
+  const [isResizingFilesCol, setIsResizingFilesCol] = useState(false);
+  const filesGridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(FILES_COL_STORAGE_KEY);
+      if (saved) {
+        const parsed = Number(saved);
+        if (Number.isFinite(parsed) && parsed >= MIN_FILES_COL_WIDTH && parsed <= MAX_FILES_COL_WIDTH) {
+          setFilesColWidth(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleFilesResizeStart = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsResizingFilesCol(true);
+    const prevCursor = document.body.style.cursor;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    let latestWidth = filesColWidth;
+
+    const onMove = (ev: PointerEvent) => {
+      const grid = filesGridRef.current;
+      if (!grid) return;
+      const rect = grid.getBoundingClientRect();
+      const dynamicMax = Math.min(MAX_FILES_COL_WIDTH, Math.max(MIN_FILES_COL_WIDTH, Math.floor(rect.width * 0.5)));
+      const next = Math.round(Math.min(dynamicMax, Math.max(MIN_FILES_COL_WIDTH, ev.clientX - rect.left)));
+      latestWidth = next;
+      setFilesColWidth(next);
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevSelect;
+      setIsResizingFilesCol(false);
+      try {
+        window.localStorage.setItem(FILES_COL_STORAGE_KEY, String(latestWidth));
+      } catch {
+        // ignore storage errors
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }, [filesColWidth]);
+
+  const handleFilesResizeReset = useCallback(() => {
+    setFilesColWidth(DEFAULT_FILES_COL_WIDTH);
+    try {
+      window.localStorage.setItem(FILES_COL_STORAGE_KEY, String(DEFAULT_FILES_COL_WIDTH));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
   if (order === undefined) {
     return (
       <main className="fluent-content">
@@ -2664,10 +2733,14 @@ export default function OrderDetailPage({
           onOpenOrdersTab={() => setActiveView("zamowienia")}
         />
 
-        {/* Grid 4-kolumnowy (taki sam jak wycena) */}
-        <div className="quote-detail-grid-customizable">
+        {/* Rozciągany układ z panelem plików po lewej (jak Eksplorator Windows) */}
+        <div
+          ref={filesGridRef}
+          className="order-detail-resizable-grid"
+          style={{ ["--files-col-width" as string]: `${filesColWidth}px` }}
+        >
           {/* Kolumna 1: Pliki / SharePoint */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="order-detail-files-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {quote?.sharepoint ? (
               <QuoteFileBrowser quote={quote} archived={false} />
             ) : order.sharepoint ? (
@@ -2675,8 +2748,19 @@ export default function OrderDetailPage({
             ) : null}
           </div>
 
-          {/* Kolumny 2-3: Notatki + Pozycje */}
-          <div className="quote-widget-item quote-widget-span-2" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Uchwyt rozciągania kolumny plików */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Zmień szerokość panelu plików"
+            title="Przeciągnij, aby zmienić szerokość panelu plików (podwójne kliknięcie przywraca domyślną)"
+            className={`order-detail-splitter${isResizingFilesCol ? " is-dragging" : ""}`}
+            onPointerDown={handleFilesResizeStart}
+            onDoubleClick={handleFilesResizeReset}
+          />
+
+          {/* Kolumna środkowa: Notatki + Pozycje */}
+          <div className="quote-widget-item order-detail-center-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="cal-card">
               <div className="cal-card-title">Notatki</div>
               <OrderLocationNoteCard
@@ -2689,8 +2773,8 @@ export default function OrderDetailPage({
             <OrderItemsManager orderId={orderId} order={order} quote={quote} />
           </div>
 
-          {/* Kolumna 4: Finanse nad Terminy i Historia i Aktywność */}
-          <div className="quote-widget-item quote-widget-span-1" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Kolumna prawa: Finanse nad Terminy i Historia i Aktywność */}
+          <div className="quote-widget-item order-detail-right-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
 
             <OrderDeadlines orderId={orderId} order={order} />

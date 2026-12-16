@@ -1785,6 +1785,97 @@
   }
 }
 
+/* === Rozciągana kolumna plików w szczegółach zlecenia (jak Eksplorator Windows) === */
+.order-detail-resizable-grid {
+  display: grid;
+  grid-template-columns: var(--files-col-width, 320px) 12px minmax(0, 2fr) minmax(0, 1fr);
+  column-gap: 0;
+  row-gap: 14px;
+  align-items: start;
+}
+
+.order-detail-resizable-grid > .order-detail-files-col {
+  min-width: 0;
+}
+
+.order-detail-resizable-grid > .order-detail-center-col {
+  min-width: 0;
+}
+
+.order-detail-resizable-grid > .order-detail-right-col {
+  min-width: 0;
+  margin-left: 14px;
+}
+
+.order-detail-splitter {
+  align-self: stretch;
+  min-height: 120px;
+  cursor: col-resize;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.order-detail-splitter::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: transparent;
+  transition: background 140ms ease, width 140ms ease;
+}
+
+.order-detail-splitter::after {
+  content: "";
+  position: sticky;
+  top: 50vh;
+  width: 4px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--border-default);
+  opacity: 0.45;
+  transition: opacity 140ms ease, background 140ms ease, height 140ms ease;
+}
+
+.order-detail-splitter:hover::before,
+.order-detail-splitter.is-dragging::before {
+  background: var(--accent, #2563eb);
+  width: 3px;
+}
+
+.order-detail-splitter:hover::after,
+.order-detail-splitter.is-dragging::after {
+  opacity: 1;
+  background: var(--accent, #2563eb);
+  height: 48px;
+}
+
+@media (max-width: 1200px) {
+  .order-detail-resizable-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: 14px;
+  }
+  .order-detail-splitter {
+    display: none;
+  }
+  .order-detail-resizable-grid > .order-detail-right-col {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .order-detail-resizable-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
 .quote-detail-archived-banner {
   position: relative;
   display: flex;
