@@ -290,7 +290,7 @@ function getProductionBadgeMeta(
         : "Zlecenie nie ma jeszcze zaplanowanej daty produkcji ani odbioru (bez montażu) w harmonogramie";
 
     return {
-      label: "brak daty",
+      label: "nie zaplanowano",
       hasDate: false,
       isDone,
       timingKind,
@@ -831,6 +831,31 @@ export function OrdersMaterialDashboardCard() {
         </div>
       ) : (
         <div>
+          {/* Column Header Strip */}
+          <div
+            style={{
+              padding: "6px 16px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              background: "var(--table-header-bg)",
+              borderBottom: "1px solid var(--border-default)",
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: "0.05em",
+              textTransform: "uppercase",
+              color: "var(--text-muted)",
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0, paddingLeft: 22 }}>Zlecenie</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+              <div style={{ width: 170 }}>Dostawa materiału</div>
+              <div style={{ width: 210 }}>Harmonogram (start)</div>
+              <div style={{ width: 92, textAlign: "right" }}>Odebrano</div>
+            </div>
+          </div>
+
           {filteredGroups.map((group, groupIdx) => {
             const isExpanded = Boolean(expandedOrderIds[group._id]);
             const allGroupPicked = group.pickedOrdersCount === group.totalOrdersCount;
@@ -947,7 +972,7 @@ export function OrdersMaterialDashboardCard() {
                 key={group._id}
                 style={{
                   borderTop:
-                    groupIdx === 0 ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
+                    groupIdx === 0 ? "none" : "1px solid var(--border-subtle)",
                 }}
               >
                 {/* Zlecenie Group Row */}
@@ -959,7 +984,7 @@ export function OrdersMaterialDashboardCard() {
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 12,
-                    background: isExpanded ? "rgba(255, 255, 255, 0.025)" : "transparent",
+                    background: isExpanded ? "var(--overlay-subtle)" : "transparent",
                     cursor: "pointer",
                     userSelect: "none",
                     transition: "background 0.12s",
@@ -1033,55 +1058,101 @@ export function OrdersMaterialDashboardCard() {
                     )}
                   </div>
 
-                  {/* Right Summary: Earliest Expected Pickup + Production Countdown + Progress */}
+                  {/* Right Summary: Aligned Columns (Dostawa materiału | Harmonogram | Odebrano) */}
                   <div
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 8,
+                      gap: 12,
                       flexShrink: 0,
                       flexWrap: "wrap",
                     }}
                   >
-                    {group.earliestPendingPickupDate && earliestPickupTone && (
-                      <span
-                        title={`Najbliższy przewidywany odbiór: ${formatFullDatePl(
-                          group.earliestPendingPickupDate
-                        )}`}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                          padding: "2px 8px",
-                          borderRadius: 6,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: earliestPickupTone.color,
-                          background: earliestPickupTone.bg,
-                          border: `1px solid ${earliestPickupTone.border}`,
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        <Calendar size={11} style={{ flexShrink: 0 }} />
-                        Odbiór {formatShortDatePl(group.earliestPendingPickupDate)}
-                        {earliestPickupTone.shortRelative
-                          ? ` (${earliestPickupTone.shortRelative})`
-                          : ""}
-                      </span>
-                    )}
+                    {/* Col 1: Dostawa materiału */}
+                    <div style={{ width: 170, display: "flex", alignItems: "center" }}>
+                      {group.earliestPendingPickupDate && earliestPickupTone ? (
+                        <span
+                          title={`Najbliższa przewidywana dostawa / odbiór materiału: ${formatFullDatePl(
+                            group.earliestPendingPickupDate
+                          )}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "2px 8px",
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: earliestPickupTone.color,
+                            background: earliestPickupTone.bg,
+                            border: `1px solid ${earliestPickupTone.border}`,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          <Calendar size={11} style={{ flexShrink: 0 }} />
+                          {formatShortDatePl(group.earliestPendingPickupDate)}
+                          {earliestPickupTone.shortRelative
+                            ? ` (${earliestPickupTone.shortRelative})`
+                            : ""}
+                        </span>
+                      ) : (
+                        <span
+                          title="Brak ustawionej daty dostawy / odbioru materiału"
+                          style={{
+                            fontSize: 11,
+                            color: "var(--text-dim)",
+                          }}
+                        >
+                          — brak daty
+                        </span>
+                      )}
+                    </div>
 
-                    {groupStageBadges.map((badge, idx) => (
-                      <ProductionTimingBadge
-                        key={`${badge.stage?.name ?? "fallback"}-${idx}`}
-                        meta={badge}
-                      />
-                    ))}
+                    {/* Col 2: Harmonogram (start produkcji / odbioru) */}
+                    <div
+                      style={{
+                        width: 210,
+                        display: "flex",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 4,
+                      }}
+                    >
+                      {groupStageBadges.length > 0 ? (
+                        groupStageBadges.map((badge, idx) =>
+                          badge.hasDate ? (
+                            <ProductionTimingBadge
+                              key={`${badge.stage?.name ?? "fallback"}-${idx}`}
+                              meta={badge}
+                            />
+                          ) : (
+                            <span
+                              key={`${badge.stage?.name ?? "fallback"}-${idx}`}
+                              title={badge.title}
+                              style={{
+                                fontSize: 11,
+                                color: "var(--text-dim)",
+                              }}
+                            >
+                              — nie zaplanowano
+                            </span>
+                          )
+                        )
+                      ) : (
+                        <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
+                          — nie zaplanowano
+                        </span>
+                      )}
+                    </div>
 
+                    {/* Col 3: Odebrano */}
                     <div
                       title={`Odebrane zamówienia: ${group.pickedOrdersCount} z ${group.totalOrdersCount} (${progressPct}%)`}
                       style={{
+                        width: 92,
                         display: "inline-flex",
                         alignItems: "center",
+                        justifyContent: "flex-end",
                         gap: 7,
                         flexShrink: 0,
                       }}
@@ -1091,7 +1162,7 @@ export function OrdersMaterialDashboardCard() {
                           width: 56,
                           height: 5,
                           borderRadius: 999,
-                          background: "var(--overlay-hover)",
+                          background: "var(--bg-progress-track)",
                           overflow: "hidden",
                         }}
                       >
@@ -1100,7 +1171,9 @@ export function OrdersMaterialDashboardCard() {
                             width: `${progressPct}%`,
                             height: "100%",
                             borderRadius: 999,
-                            background: allGroupPicked ? "#34d399" : "#38bdf8",
+                            background: allGroupPicked
+                              ? "var(--tone-success-strong)"
+                              : "var(--tone-info-strong)",
                             transition: "width 0.2s ease",
                           }}
                         />
