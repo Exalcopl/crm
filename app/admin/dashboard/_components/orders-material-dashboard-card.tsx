@@ -1278,9 +1278,7 @@ export function OrdersMaterialDashboardCard() {
                                             month: "2-digit",
                                           }
                                         )}`
-                                      : mo.totalItemsCount > 0
-                                        ? `${pickupMeta.label} · 0/${mo.totalPieces}`
-                                        : pickupMeta.label
+                                      : pickupMeta.label
                                 }
                                 title={
                                   mo.totalItemsCount > 0 && mo.pickupStatus !== "odebrane"

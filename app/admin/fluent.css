@@ -9183,7 +9183,7 @@ select.fluent-input {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.72);
+  background: var(--backdrop-modal);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-start;
@@ -9195,10 +9195,10 @@ select.fluent-input {
 .search-modal-container {
   width: 100%;
   max-width: 680px;
-  background: #141820;
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hover);
   border-radius: 12px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--overlay-border);
+  box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -9221,7 +9221,7 @@ select.fluent-input {
   gap: 12px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--border-default);
-  background: #181d26;
+  background: var(--bg-surface);
 }
 
 .search-input-icon {
@@ -9232,16 +9232,17 @@ select.fluent-input {
 
 .search-modal-input {
   flex: 1;
-  background: transparent;
-  border: none;
+  background: transparent !important;
+  border: none !important;
   outline: none;
+  box-shadow: none !important;
   font-size: 15px;
   color: var(--text-primary);
   font-family: inherit;
 }
 
 .search-modal-input::placeholder {
-  color: var(--text-dim);
+  color: var(--text-placeholder);
 }
 
 .search-clear-btn {
@@ -9255,7 +9256,7 @@ select.fluent-input {
 }
 
 .search-clear-btn:hover {
-  color: #ffffff;
+  color: var(--text-primary);
   background: var(--bg-elevated);
 }
 
