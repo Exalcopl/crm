@@ -9,7 +9,6 @@ import {
   Sparkles,
   FileUp,
   AlertTriangle,
-  CheckCircle2,
   Loader2,
   X,
 } from "lucide-react";
@@ -612,38 +611,6 @@ export function PzCsvDropzone({
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 11.5,
-                    padding: "4px 9px",
-                    borderRadius: 999,
-                    background:
-                      schemaSource === "ai"
-                        ? "rgba(163, 113, 247, 0.16)"
-                        : "rgba(63, 185, 80, 0.14)",
-                    color: schemaSource === "ai" ? "#d2a8ff" : C.green,
-                    fontWeight: 600,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <CheckCircle2 size={13} />
-                  {schemaSource === "preset"
-                    ? "Preset: Pilkington"
-                    : schemaSource === "profile"
-                      ? "Zapisany profil"
-                      : schemaSource === "ai"
-                        ? "Dopasowano przez AI"
-                        : "Dopasowanie lokalne"}
-                </span>
-                <Btn
-                  onClick={() => void runAiAnalysis(rawCsv)}
-                  disabled={aiBusy}
-                >
-                  <Sparkles size={13} style={{ marginRight: 5, verticalAlign: -2 }} />
-                  {aiBusy ? "Analiza AI…" : "Dopasuj AI"}
-                </Btn>
                 <button
                   type="button"
                   onClick={closeModal}
