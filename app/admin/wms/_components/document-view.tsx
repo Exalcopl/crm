@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Mail, Paperclip, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -426,6 +426,10 @@ export function DocumentDetailView({
     api.wmsCsvImport.listOrderMatchOptions,
     type === "PZ" ? {} : "skip",
   );
+  const sourceEmail = useQuery(
+    api.pzEmailsDb.getByPzDocument,
+    type === "PZ" ? { documentId: id } : "skip",
+  );
 
   const approve = useMutation(api.wms.approve);
   const cancel = useMutation(api.wms.cancel);
@@ -813,6 +817,67 @@ export function DocumentDetailView({
             <div style={{ gridColumn: "span 2" }}>
               <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Uwagi</div>
               <div style={{ fontSize: 13, color: C.text }}>{doc.notes}</div>
+            </div>
+          )}
+          {sourceEmail && (
+            <div
+              style={{
+                gridColumn: "1 / -1",
+                marginTop: 4,
+                padding: "10px 12px",
+                borderRadius: 8,
+                background: "var(--tone-info-bg, rgba(59, 130, 246, 0.08))",
+                border: "1px solid var(--tone-info-border, rgba(59, 130, 246, 0.25))",
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "var(--tone-info)" }}>
+                <Mail size={13} />
+                Zaimportowano automatycznie ze skrzynki wz@exalco.pl
+                <span style={{ fontWeight: 400, color: C.muted }}>
+                  · {fmtDate(sourceEmail.sentAt)}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: C.text }}>
+                <strong>Od:</strong> {sourceEmail.from} · <strong>Temat:</strong> {sourceEmail.subject}
+              </div>
+              {sourceEmail.aiAnalysis?.reason && (
+                <div style={{ fontSize: 11.5, color: C.muted }}>
+                  AI: {sourceEmail.aiAnalysis.reason}
+                </div>
+              )}
+              {sourceEmail.attachments.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
+                  {sourceEmail.attachments.map((att, idx) =>
+                    att.url ? (
+                      <a
+                        key={`${att.fileName}-${idx}`}
+                        href={att.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 5,
+                          fontSize: 11.5,
+                          padding: "3px 8px",
+                          borderRadius: 6,
+                          border: `1px solid ${C.border}`,
+                          background: C.card,
+                          color: "var(--tone-info)",
+                          textDecoration: "none",
+                          fontWeight: 500,
+                        }}
+                      >
+                        <Paperclip size={11} />
+                        {att.fileName} ↗
+                      </a>
+                    ) : null,
+                  )}
+                </div>
+              )}
             </div>
           )}
         </Grid>
@@ -1775,8 +1840,14 @@ export function DocumentListPage({
   const orders = useQuery(api.orders.list, {}) ?? [];
   const createDraft = useMutation(api.wms.createDraft);
   const deleteDocument = useMutation(api.wms.deleteDocument);
+  const refreshPzInbox = useAction(api.pzEmails.refreshPzInbox);
+  const pzEmailSyncStatus = useQuery(
+    api.pzEmailsDb.getSyncStatus,
+    type === "PZ" ? {} : "skip",
+  );
 
   const [showNew, setShowNew] = useState(false);
+  const [emailSyncBusy, setEmailSyncBusy] = useState(false);
   const [docToDelete, setDocToDelete] = useState<{ id: Id<"wms_documents">; number: string; status: string } | null>(null);
   const [supplier, setSupplier] = useState("");
   const [extNumber, setExtNumber] = useState("");
@@ -1839,9 +1910,52 @@ export function DocumentListPage({
       title={title}
       subtitle={subtitle}
       actions={
-        <Btn primary onClick={() => setShowNew(true)}>
-          + {createLabel}
-        </Btn>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {type === "PZ" && (
+            <span
+              title={
+                pzEmailSyncStatus?.lastSyncedAt
+                  ? `Ostatnia synchronizacja: ${fmtDate(pzEmailSyncStatus.lastSyncedAt)}`
+                  : "Pobierz nowe dokumenty WZ/PZ ze skrzynki wz@exalco.pl"
+              }
+            >
+              <Btn
+                disabled={emailSyncBusy}
+                onClick={async () => {
+                  setEmailSyncBusy(true);
+                  try {
+                    const res = await refreshPzInbox({});
+                    if (res.draftsCreated > 0) {
+                      toast.success(
+                        `Sprawdzono ${res.checked} maili z wz@exalco.pl — utworzono ${res.draftsCreated} szkic(ów) PZ`,
+                      );
+                    } else if (res.checked > 0) {
+                      toast.info(
+                        `Sprawdzono ${res.checked} maili z wz@exalco.pl — brak nowych dokumentów PZ (pominięto: ${res.skipped})`,
+                      );
+                    } else {
+                      toast.info("Brak nowych wiadomości w skrzynce wz@exalco.pl");
+                    }
+                  } catch (e) {
+                    toast.error(errMsg(e));
+                  } finally {
+                    setEmailSyncBusy(false);
+                  }
+                }}
+              >
+                {emailSyncBusy ? (
+                  <Loader2 size={13} style={{ marginRight: 5, verticalAlign: -2, animation: "spin 1s linear infinite" }} />
+                ) : (
+                  <Mail size={13} style={{ marginRight: 5, verticalAlign: -2 }} />
+                )}
+                {emailSyncBusy ? "Sprawdzanie wz@exalco.pl…" : "Sprawdź wz@exalco.pl"}
+              </Btn>
+            </span>
+          )}
+          <Btn primary onClick={() => setShowNew(true)}>
+            + {createLabel}
+          </Btn>
+        </div>
       }
     >
       {showNew && (

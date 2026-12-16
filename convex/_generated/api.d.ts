@@ -9,6 +9,7 @@
  */
 
 import type * as _lib_companyLookup from "../_lib/companyLookup.js";
+import type * as _lib_csvPzParser from "../_lib/csvPzParser.js";
 import type * as _lib_gusBir from "../_lib/gusBir.js";
 import type * as _lib_itemSchema from "../_lib/itemSchema.js";
 import type * as _lib_ocrNormalize from "../_lib/ocrNormalize.js";
@@ -53,6 +54,8 @@ import type * as projectTypeDefaultTasks from "../projectTypeDefaultTasks.js";
 import type * as projectTypeGallery from "../projectTypeGallery.js";
 import type * as projectTypeQuestions from "../projectTypeQuestions.js";
 import type * as projectTypes from "../projectTypes.js";
+import type * as pzEmails from "../pzEmails.js";
+import type * as pzEmailsDb from "../pzEmailsDb.js";
 import type * as questionLists from "../questionLists.js";
 import type * as quoteActivity from "../quoteActivity.js";
 import type * as quoteAnswers from "../quoteAnswers.js";
@@ -91,6 +94,7 @@ import type * as testing_paint_shop_ocr from "../testing_paint_shop_ocr.js";
 import type * as testing_partner_note_sender from "../testing_partner_note_sender.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_perf_projections from "../testing_perf_projections.js";
+import type * as testing_pz_emails from "../testing_pz_emails.js";
 import type * as testing_pz_order_matching from "../testing_pz_order_matching.js";
 import type * as testing_question_lists from "../testing_question_lists.js";
 import type * as testing_quote_archive from "../testing_quote_archive.js";
@@ -115,6 +119,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "_lib/companyLookup": typeof _lib_companyLookup;
+  "_lib/csvPzParser": typeof _lib_csvPzParser;
   "_lib/gusBir": typeof _lib_gusBir;
   "_lib/itemSchema": typeof _lib_itemSchema;
   "_lib/ocrNormalize": typeof _lib_ocrNormalize;
@@ -159,6 +164,8 @@ declare const fullApi: ApiFromModules<{
   projectTypeGallery: typeof projectTypeGallery;
   projectTypeQuestions: typeof projectTypeQuestions;
   projectTypes: typeof projectTypes;
+  pzEmails: typeof pzEmails;
+  pzEmailsDb: typeof pzEmailsDb;
   questionLists: typeof questionLists;
   quoteActivity: typeof quoteActivity;
   quoteAnswers: typeof quoteAnswers;
@@ -197,6 +204,7 @@ declare const fullApi: ApiFromModules<{
   testing_partner_note_sender: typeof testing_partner_note_sender;
   testing_partners: typeof testing_partners;
   testing_perf_projections: typeof testing_perf_projections;
+  testing_pz_emails: typeof testing_pz_emails;
   testing_pz_order_matching: typeof testing_pz_order_matching;
   testing_question_lists: typeof testing_question_lists;
   testing_quote_archive: typeof testing_quote_archive;

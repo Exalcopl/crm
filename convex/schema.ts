@@ -1503,6 +1503,52 @@ export default defineSchema({
     .index("by_order", ["orderId", "sentAt"])
     .index("by_messageId", ["messageId"])
     .index("by_imapUid", ["imapUid"]),
+
+  // Przychodzące wiadomości e-mail ze skrzynki wz@exalco.pl (automatyczne szkice PZ)
+  pzInboxEmails: defineTable({
+    messageId: v.string(),
+    imapUid: v.optional(v.number()),
+    from: v.string(),
+    to: v.array(v.string()),
+    subject: v.string(),
+    textBody: v.string(),
+    sentAt: v.number(),
+    status: v.union(
+      v.literal("draft_created"),
+      v.literal("skipped"),
+      v.literal("failed"),
+    ),
+    pzDocumentId: v.optional(v.id("wms_documents")),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          fileName: v.string(),
+          contentType: v.optional(v.string()),
+          sizeBytes: v.optional(v.number()),
+          storageId: v.optional(v.id("_storage")),
+        }),
+      ),
+    ),
+    aiAnalysis: v.optional(
+      v.object({
+        isPz: v.boolean(),
+        confidence: v.optional(v.string()),
+        documentType: v.optional(v.string()),
+        reason: v.optional(v.string()),
+        supplier: v.optional(v.string()),
+        externalDocNumber: v.optional(v.string()),
+        deliveryDate: v.optional(v.string()),
+        provider: v.optional(v.string()),
+        analyzedAt: v.number(),
+      }),
+    ),
+    errorMessage: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_messageId", ["messageId"])
+    .index("by_imapUid", ["imapUid"])
+    .index("by_pzDocumentId", ["pzDocumentId"])
+    .index("by_sentAt", ["sentAt"]),
 });
 
 

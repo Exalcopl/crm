@@ -15,5 +15,11 @@ crons.interval(
   internal.orderEmails.syncInboxImap,
 );
 
+crons.interval(
+  "sync-pz-emails-imap",
+  { minutes: 2 },
+  internal.pzEmails.syncPzInboxImap,
+);
+
 export default crons;
 

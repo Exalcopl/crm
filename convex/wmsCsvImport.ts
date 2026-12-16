@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import {
   action,
+  internalAction,
   internalMutation,
   internalQuery,
   mutation,
@@ -981,99 +982,110 @@ export const _applyAiMatchesToDraft = internalMutation({
   },
 });
 
-export const aiMatchDocumentDraftLines = action({
-  args: { documentId: v.id("wms_documents") },
-  handler: async (
-    ctx,
-    { documentId },
-  ): Promise<{ updated: number; totalUnmatched: number; provider: string | null; warning?: string }> => {
-    await requireUser(ctx);
-    const draft = await ctx.runQuery(internal.wmsCsvImport._getDraftUnmatchedLines, {
-      documentId,
-    });
-    if (!draft) {
-      throw new Error("Dokument PZ musi być w statusie Szkic.");
-    }
-    if (draft.unmatched.length === 0) {
-      return { updated: 0, totalUnmatched: 0, provider: null };
-    }
+async function aiMatchDocumentDraftLinesCore(
+  ctx: ActionCtx,
+  documentId: Id<"wms_documents">,
+): Promise<{ updated: number; totalUnmatched: number; provider: string | null; warning?: string }> {
+  const draft = await ctx.runQuery(internal.wmsCsvImport._getDraftUnmatchedLines, {
+    documentId,
+  });
+  if (!draft) {
+    throw new Error("Dokument PZ musi być w statusie Szkic.");
+  }
+  if (draft.unmatched.length === 0) {
+    return { updated: 0, totalUnmatched: 0, provider: null };
+  }
 
-    const csvLines = draft.unmatched.map((u) => ({
-      rowIndex: u.rowIndex,
-      productionJob: u.productionJob,
-      recipientOrderNumber: u.recipientOrderNumber,
-      supplierOrderNumber: u.supplierOrderNumber,
-      positionNo: u.positionNo,
-      widthMm: u.widthMm,
-      heightMm: u.heightMm,
-      quantityPieces: u.quantityPieces,
-      ssccCode: u.ssccCode,
-      description: u.description,
+  const csvLines = draft.unmatched.map((u) => ({
+    rowIndex: u.rowIndex,
+    productionJob: u.productionJob,
+    recipientOrderNumber: u.recipientOrderNumber,
+    supplierOrderNumber: u.supplierOrderNumber,
+    positionNo: u.positionNo,
+    widthMm: u.widthMm,
+    heightMm: u.heightMm,
+    quantityPieces: u.quantityPieces,
+    ssccCode: u.ssccCode,
+    description: u.description,
+  }));
+
+  const { candidates, existingSsccSet } = await ctx.runQuery(
+    internal.wmsCsvImport._getAiMatchContext,
+    {
+      supplierHint: draft.supplier,
+      lines: csvLines,
+    },
+  );
+
+  if (candidates.length === 0) {
+    return {
+      updated: 0,
+      totalUnmatched: draft.unmatched.length,
+      provider: null,
+      warning: "Brak otwartych zamówień materiałowych do dopasowania.",
+    };
+  }
+
+  const { matches: validated, provider: usedProvider, firstWarning } = await runAiMatchingForLines(
+    ctx,
+    {
+      lines: csvLines,
+      candidates,
+      existingSsccSet,
+      supplierHint: draft.supplier,
+    },
+  );
+
+  const lineIdByRow = new Map(draft.unmatched.map((u) => [u.rowIndex, u.lineId]));
+  const updates = validated
+    .filter(
+      (m) =>
+        !m.duplicateSscc &&
+        m.matchedOrderId &&
+        m.matchedMaterialOrderId &&
+        m.matchedItemLp !== undefined &&
+        (m.confidence === "AI_HIGH" || m.confidence === "AI_SUGGESTION"),
+    )
+    .map((m) => ({
+      lineId: lineIdByRow.get(m.rowIndex)!,
+      matchedOrderId: m.matchedOrderId!,
+      matchedMaterialOrderId: m.matchedMaterialOrderId!,
+      matchedItemLp: m.matchedItemLp!,
+      matchConfidence: m.confidence as "AI_HIGH" | "AI_SUGGESTION",
+      ...(m.reason ? { matchReason: m.reason } : {}),
     }));
 
-    const { candidates, existingSsccSet } = await ctx.runQuery(
-      internal.wmsCsvImport._getAiMatchContext,
-      {
-        supplierHint: draft.supplier,
-        lines: csvLines,
-      },
-    );
-
-    if (candidates.length === 0) {
-      return {
-        updated: 0,
-        totalUnmatched: draft.unmatched.length,
-        provider: null,
-        warning: "Brak otwartych zamówień materiałowych do dopasowania.",
-      };
-    }
-
-    const { matches: validated, provider: usedProvider, firstWarning } = await runAiMatchingForLines(
-      ctx,
-      {
-        lines: csvLines,
-        candidates,
-        existingSsccSet,
-        supplierHint: draft.supplier,
-      },
-    );
-
-    const lineIdByRow = new Map(draft.unmatched.map((u) => [u.rowIndex, u.lineId]));
-    const updates = validated
-      .filter(
-        (m) =>
-          !m.duplicateSscc &&
-          m.matchedOrderId &&
-          m.matchedMaterialOrderId &&
-          m.matchedItemLp !== undefined &&
-          (m.confidence === "AI_HIGH" || m.confidence === "AI_SUGGESTION"),
-      )
-      .map((m) => ({
-        lineId: lineIdByRow.get(m.rowIndex)!,
-        matchedOrderId: m.matchedOrderId!,
-        matchedMaterialOrderId: m.matchedMaterialOrderId!,
-        matchedItemLp: m.matchedItemLp!,
-        matchConfidence: m.confidence as "AI_HIGH" | "AI_SUGGESTION",
-        ...(m.reason ? { matchReason: m.reason } : {}),
-      }));
-
-    if (updates.length === 0) {
-      return {
-        updated: 0,
-        totalUnmatched: draft.unmatched.length,
-        provider: usedProvider,
-        ...(firstWarning ? { warning: firstWarning } : {}),
-      };
-    }
-
-    const applied = await ctx.runMutation(internal.wmsCsvImport._applyAiMatchesToDraft, {
-      documentId,
-      updates,
-    });
+  if (updates.length === 0) {
     return {
-      updated: applied.updated,
+      updated: 0,
       totalUnmatched: draft.unmatched.length,
       provider: usedProvider,
+      ...(firstWarning ? { warning: firstWarning } : {}),
     };
+  }
+
+  const applied = await ctx.runMutation(internal.wmsCsvImport._applyAiMatchesToDraft, {
+    documentId,
+    updates,
+  });
+  return {
+    updated: applied.updated,
+    totalUnmatched: draft.unmatched.length,
+    provider: usedProvider,
+  };
+}
+
+export const aiMatchDocumentDraftLines = action({
+  args: { documentId: v.id("wms_documents") },
+  handler: async (ctx, { documentId }) => {
+    await requireUser(ctx);
+    return aiMatchDocumentDraftLinesCore(ctx, documentId);
+  },
+});
+
+export const _aiMatchDraftLinesInternal = internalAction({
+  args: { documentId: v.id("wms_documents") },
+  handler: async (ctx, { documentId }) => {
+    return aiMatchDocumentDraftLinesCore(ctx, documentId);
   },
 });
