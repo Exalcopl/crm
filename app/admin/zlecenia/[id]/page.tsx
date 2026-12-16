@@ -2465,8 +2465,8 @@ export default function OrderDetailPage({
   const [updating, setUpdating] = useState(false);
   const [isInvestmentOpen, setIsInvestmentOpen] = useState(false);
 
-  // Rozciągana szerokość kolumny plików (jak w Eksploratorze Windows)
-  const FILES_COL_STORAGE_KEY = "exalco_order_files_col_width";
+  // Rozciągana szerokość kolumny plików zapamiętywana osobno dla każdego zlecenia
+  const filesColStorageKey = `exalco_order_files_col_width_${orderId}`;
   const DEFAULT_FILES_COL_WIDTH = 320;
   const MIN_FILES_COL_WIDTH = 240;
   const MAX_FILES_COL_WIDTH = 680;
@@ -2476,17 +2476,19 @@ export default function OrderDetailPage({
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(FILES_COL_STORAGE_KEY);
+      const saved = window.localStorage.getItem(filesColStorageKey);
       if (saved) {
         const parsed = Number(saved);
         if (Number.isFinite(parsed) && parsed >= MIN_FILES_COL_WIDTH && parsed <= MAX_FILES_COL_WIDTH) {
           setFilesColWidth(parsed);
+          return;
         }
       }
+      setFilesColWidth(DEFAULT_FILES_COL_WIDTH);
     } catch {
       // ignore storage errors
     }
-  }, []);
+  }, [filesColStorageKey]);
 
   const handleFilesResizeStart = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -2508,31 +2510,35 @@ export default function OrderDetailPage({
       setFilesColWidth(next);
     };
 
-    const onUp = () => {
+    const onEnd = () => {
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("blur", onEnd);
       document.body.style.cursor = prevCursor;
       document.body.style.userSelect = prevSelect;
       setIsResizingFilesCol(false);
       try {
-        window.localStorage.setItem(FILES_COL_STORAGE_KEY, String(latestWidth));
+        window.localStorage.setItem(filesColStorageKey, String(latestWidth));
       } catch {
         // ignore storage errors
       }
     };
 
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  }, [filesColWidth]);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+    window.addEventListener("blur", onEnd);
+  }, [filesColWidth, filesColStorageKey]);
 
   const handleFilesResizeReset = useCallback(() => {
     setFilesColWidth(DEFAULT_FILES_COL_WIDTH);
     try {
-      window.localStorage.setItem(FILES_COL_STORAGE_KEY, String(DEFAULT_FILES_COL_WIDTH));
+      window.localStorage.removeItem(filesColStorageKey);
     } catch {
       // ignore storage errors
     }
-  }, []);
+  }, [filesColStorageKey]);
 
   if (order === undefined) {
     return (
