@@ -192,8 +192,8 @@ export function parseCsvRaw(
 }
 
 export const PILKINGTON_GLASS_PRESET: CsvMappingSchema = {
-  profileName: "Pilkington / Specyfikacja szyb (CSV)",
-  suggestedSupplier: "Pilkington",
+  profileName: "Specyfikacja szyb (CSV)",
+  suggestedSupplier: null,
   dimensionUnit: "mm",
   decimalSeparator: ",",
   columns: {
