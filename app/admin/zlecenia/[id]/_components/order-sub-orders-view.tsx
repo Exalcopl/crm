@@ -524,7 +524,7 @@ export function OrderSubOrdersView({
                   borderRadius: 6,
                   border: "none",
                   background: onlyPickedUp ? "rgba(16, 185, 129, 0.14)" : "transparent",
-                  color: onlyPickedUp ? "#6ee7b7" : "var(--text-muted)",
+                  color: onlyPickedUp ? "var(--tone-success)" : "var(--text-muted)",
                   fontSize: 12,
                   fontWeight: onlyPickedUp ? 600 : 500,
                   cursor: "pointer",
@@ -1633,7 +1633,7 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 14px 8px 10px",
                                 textAlign: "right",
-                                color: matOrder.pickedUp ? "#6ee7b7" : "var(--text-dim)",
+                                color: matOrder.pickedUp ? "var(--tone-success)" : "var(--text-dim)",
                                 fontWeight: matOrder.pickedUp ? 600 : 500,
                               }}
                             >
@@ -2251,7 +2251,7 @@ export function OrderSubOrdersView({
                               style={{
                                 padding: "8px 14px 8px 10px",
                                 textAlign: "right",
-                                color: matOrder.pickedUp ? "#6ee7b7" : "var(--text-dim)",
+                                color: matOrder.pickedUp ? "var(--tone-success)" : "var(--text-dim)",
                                 fontWeight: matOrder.pickedUp ? 600 : 500,
                               }}
                             >

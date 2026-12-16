@@ -537,7 +537,7 @@ export function StageProductionDrawer({
             {dateLabel && (
               <>
                 <span>·</span>
-                <span style={{ color: "#fdba74", fontWeight: 500 }}>{dateLabel}</span>
+                <span style={{ color: "var(--tone-orange)", fontWeight: 500 }}>{dateLabel}</span>
               </>
             )}
           </div>
@@ -660,7 +660,7 @@ export function StageProductionDrawer({
                     background: allProduced
                       ? "rgba(255, 255, 255, 0.04)"
                       : "rgba(249, 115, 22, 0.14)",
-                    color: allProduced ? "#cbd5e1" : "#fdba74",
+                    color: allProduced ? "#cbd5e1" : "var(--tone-orange)",
                     cursor: bulkBusy || busyLp !== null ? "wait" : "pointer",
                     opacity: bulkBusy || busyLp !== null ? 0.65 : 1,
                   }}
@@ -819,7 +819,7 @@ export function StageProductionDrawer({
                             background: isProduced
                               ? "rgba(34, 197, 94, 0.16)"
                               : "rgba(249, 115, 22, 0.14)",
-                            color: isProduced ? "var(--tone-success)" : "#fdba74",
+                            color: isProduced ? "var(--tone-success)" : "var(--tone-orange)",
                             border: isProduced
                               ? "1px solid rgba(34, 197, 94, 0.28)"
                               : "1px solid rgba(249, 115, 22, 0.26)",

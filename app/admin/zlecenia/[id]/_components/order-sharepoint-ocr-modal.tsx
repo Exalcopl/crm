@@ -619,7 +619,7 @@ export function OrderSharePointOcrModal({
                   {st.state === "done" && (
                     <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>
                       {st.supplierName} · {st.orderNumber} · {st.positionsCount} poz. ·{" "}
-                      <span style={{ color: "#6ee7b7", fontFamily: "var(--mono)" }}>
+                      <span style={{ color: "var(--tone-success)", fontFamily: "var(--mono)" }}>
                         {formatPln(st.priceTotal ?? 0)}
                       </span>
                     </div>

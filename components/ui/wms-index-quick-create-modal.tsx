@@ -244,7 +244,7 @@ function WmsIndexQuickCreateModalBody({
                 borderRadius: 7,
                 background: "rgba(245, 158, 11, 0.1)",
                 border: "1px solid rgba(245, 158, 11, 0.3)",
-                color: "#fcd34d",
+                color: "var(--tone-warning)",
                 fontSize: 12.5,
                 lineHeight: 1.5,
               }}

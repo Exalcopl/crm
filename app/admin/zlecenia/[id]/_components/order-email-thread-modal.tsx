@@ -475,7 +475,7 @@ export function OrderEmailThreadModal({
                             background: em.aiExtraction.confirmed
                               ? "rgba(16, 185, 129, 0.2)"
                               : "rgba(255, 255, 255, 0.08)",
-                            color: em.aiExtraction.confirmed ? "#6ee7b7" : "var(--text-secondary)",
+                            color: em.aiExtraction.confirmed ? "var(--tone-success)" : "var(--text-secondary)",
                             fontWeight: 700,
                             fontSize: 10.5,
                           }}
@@ -512,7 +512,7 @@ export function OrderEmailThreadModal({
                           padding: "6px 10px",
                           borderRadius: 5,
                           background: "rgba(248, 81, 73, 0.1)",
-                          color: "#fca5a5",
+                          color: "var(--tone-danger)",
                           fontSize: 11.5,
                         }}
                       >

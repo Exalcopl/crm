@@ -147,40 +147,40 @@ function getPickupDateTone(
     const overdue = Math.abs(days);
     return {
       shortRelative: `${overdue} ${overdue === 1 ? "dzień" : "dni"} po terminie`,
-      color: "#fca5a5",
-      bg: "rgba(239, 68, 68, 0.16)",
-      border: "rgba(248, 113, 113, 0.42)",
+      color: "var(--tone-danger)",
+      bg: "var(--tone-danger-bg)",
+      border: "var(--tone-danger-border)",
     };
   }
   if (days === 0) {
     return {
       shortRelative: "dziś",
-      color: "#fdba74",
-      bg: "rgba(249, 115, 22, 0.16)",
-      border: "rgba(251, 146, 60, 0.42)",
+      color: "var(--tone-orange)",
+      bg: "var(--tone-orange-bg)",
+      border: "var(--tone-orange-border)",
     };
   }
   if (days === 1) {
     return {
       shortRelative: "jutro",
-      color: "#fcd34d",
-      bg: "rgba(245, 158, 11, 0.14)",
-      border: "rgba(251, 191, 36, 0.36)",
+      color: "var(--tone-warning)",
+      bg: "var(--tone-warning-bg)",
+      border: "var(--tone-warning-border)",
     };
   }
   if (days <= 5) {
     return {
       shortRelative: `za ${days} dni`,
-      color: "#fcd34d",
-      bg: "rgba(245, 158, 11, 0.11)",
-      border: "rgba(251, 191, 36, 0.28)",
+      color: "var(--tone-warning)",
+      bg: "var(--tone-warning-bg)",
+      border: "var(--tone-warning-border)",
     };
   }
   return {
     shortRelative: `za ${days} dni`,
     color: "var(--text-secondary)",
-    bg: "rgba(255, 255, 255, 0.04)",
-    border: "rgba(255, 255, 255, 0.1)",
+    bg: "var(--overlay-subtle)",
+    border: "var(--border-default)",
   };
 }
 
@@ -242,24 +242,24 @@ function getProductionBadgeMeta(
     if (!isDone) {
       if (daysUntilTarget < 0) {
         // Po terminie -> czerwony
-        color = "#fca5a5";
-        bg = "rgba(239, 68, 68, 0.18)";
-        border = "rgba(248, 113, 113, 0.45)";
+        color = "var(--tone-danger)";
+        bg = "var(--tone-danger-bg)";
+        border = "var(--tone-danger-border)";
       } else if (daysUntilTarget <= 3) {
         // dziś, jutro, 2–3 dni -> pomarańczowy
-        color = "#fdba74";
-        bg = "rgba(249, 115, 22, 0.17)";
-        border = "rgba(251, 146, 60, 0.44)";
+        color = "var(--tone-orange)";
+        bg = "var(--tone-orange-bg)";
+        border = "var(--tone-orange-border)";
       } else if (daysUntilTarget <= 10) {
         // 4–10 dni -> żółty
-        color = "#fcd34d";
-        bg = "rgba(245, 158, 11, 0.15)";
-        border = "rgba(251, 191, 36, 0.38)";
+        color = "var(--tone-warning)";
+        bg = "var(--tone-warning-bg)";
+        border = "var(--tone-warning-border)";
       } else {
         // > 10 dni -> zielony
-        color = "#6ee7b7";
-        bg = "rgba(16, 185, 129, 0.14)";
-        border = "rgba(52, 211, 153, 0.36)";
+        color = "var(--tone-success)";
+        bg = "var(--tone-success-bg)";
+        border = "var(--tone-success-border)";
       }
     }
 
@@ -316,16 +316,16 @@ function ProductionTimingBadge({
     ? {
         label: "Odbiór",
         Icon: Truck,
-        color: meta.isDone ? "var(--text-muted)" : "#38bdf8",
-        bg: meta.isDone ? "rgba(255, 255, 255, 0.04)" : "rgba(14, 165, 233, 0.15)",
-        border: meta.isDone ? "var(--overlay-border)" : "rgba(56, 189, 248, 0.35)",
+        color: meta.isDone ? "var(--text-muted)" : "var(--tone-info)",
+        bg: meta.isDone ? "var(--overlay-subtle)" : "var(--tone-info-bg)",
+        border: meta.isDone ? "var(--border-default)" : "var(--tone-info-border)",
       }
     : {
         label: "Produkcja",
         Icon: Factory,
-        color: meta.isDone ? "var(--text-muted)" : "#fb923c",
-        bg: meta.isDone ? "rgba(255, 255, 255, 0.04)" : "rgba(249, 115, 22, 0.15)",
-        border: meta.isDone ? "var(--overlay-border)" : "rgba(251, 146, 60, 0.35)",
+        color: meta.isDone ? "var(--text-muted)" : "var(--tone-orange)",
+        bg: meta.isDone ? "var(--overlay-subtle)" : "var(--tone-orange-bg)",
+        border: meta.isDone ? "var(--border-default)" : "var(--tone-orange-border)",
       };
   const PhaseIcon = phaseMeta.Icon;
 
@@ -1638,7 +1638,7 @@ export function OrdersMaterialDashboardCard() {
                                     borderRadius: 5,
                                     border: "1px solid rgba(248, 113, 113, 0.25)",
                                     background: "rgba(239, 68, 68, 0.08)",
-                                    color: "#fca5a5",
+                                    color: "var(--tone-danger)",
                                     fontSize: 11.5,
                                     fontWeight: 500,
                                     cursor: isBusy ? "not-allowed" : "pointer",

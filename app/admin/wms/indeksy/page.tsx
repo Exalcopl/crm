@@ -593,7 +593,7 @@ export default function WmsIndeksyPage() {
                                 style={{
                                   fontSize: 11,
                                   background: "rgba(59, 130, 246, 0.12)",
-                                  color: "#93c5fd",
+                                  color: "var(--tone-info)",
                                   border: "1px solid rgba(59, 130, 246, 0.25)",
                                   padding: "2px 6px",
                                   borderRadius: 4,

@@ -1258,7 +1258,7 @@ export function DocumentDetailView({
                                     ? "rgba(139, 92, 246, 0.2)"
                                     : "rgba(245, 158, 11, 0.16)",
                                 color:
-                                  line.matchConfidence === "AI_HIGH" ? "#c4b5fd" : "#fbbf24",
+                                  line.matchConfidence === "AI_HIGH" ? "var(--tone-violet)" : "#fbbf24",
                                 whiteSpace: "nowrap",
                               }}
                             >

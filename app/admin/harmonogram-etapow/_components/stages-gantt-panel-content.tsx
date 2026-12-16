@@ -2222,7 +2222,7 @@ export function StagesGanttPanelContent({
                         whiteSpace: "nowrap",
                         cursor: "pointer",
                         background: allOrdersCollapsed ? "rgba(56, 189, 248, 0.16)" : "var(--bg-elevated)",
-                        color: allOrdersCollapsed ? "#7dd3fc" : "var(--text-primary)",
+                        color: allOrdersCollapsed ? "var(--tone-info)" : "var(--text-primary)",
                         border: `1px solid ${allOrdersCollapsed ? "rgba(56, 189, 248, 0.45)" : "var(--border-subtle)"}`,
                         transition: "all 0.15s ease",
                       }}
@@ -2950,7 +2950,7 @@ export function StagesGanttPanelContent({
                               borderRadius: 4,
                               padding: "1px 5px",
                               cursor: "pointer",
-                              color: isCollapsed ? "#7dd3fc" : "var(--text-muted)",
+                              color: isCollapsed ? "var(--tone-info)" : "var(--text-muted)",
                               fontSize: 9.5,
                               fontWeight: 600,
                               whiteSpace: "nowrap",

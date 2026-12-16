@@ -452,7 +452,7 @@ export function WmsIndexCombobox({
                             style={{
                               fontSize: 12.5,
                               fontWeight: isSelected ? 700 : 500,
-                              color: isSelected ? "#7dd3fc" : "var(--text-primary)",
+                              color: isSelected ? "var(--tone-info)" : "var(--text-primary)",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",

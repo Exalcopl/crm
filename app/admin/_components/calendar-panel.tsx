@@ -3015,17 +3015,22 @@ export function CalendarPanel() {
           max-width: 100vw;
           z-index: 50;
           background: var(--bg-surface);
-          border-left: 1px solid var(--bg-elevated);
-          box-shadow: -10px 0 36px rgba(0, 0, 0, 0.6);
+          border-left: 1px solid var(--border-default);
+          box-shadow: none;
           display: flex;
           flex-direction: column;
           right: -400px;
-          transition: right 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+          visibility: hidden;
+          pointer-events: none;
+          transition: right 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.28s, box-shadow 0.28s;
           overflow: hidden;
         }
 
         .cal-panel--open {
           right: 0;
+          visibility: visible;
+          pointer-events: auto;
+          box-shadow: var(--shadow-modal);
         }
 
         .cal-panel-header {
@@ -3418,18 +3423,21 @@ export function CalendarPanel() {
           max-width: 100vw;
           z-index: 51;
           background: var(--bg-surface);
-          border-left: 1px solid var(--bg-elevated);
-          box-shadow: -10px 0 36px rgba(0, 0, 0, 0.4);
+          border-left: 1px solid var(--border-default);
+          box-shadow: none;
           display: flex;
           flex-direction: column;
           right: -400px;
           visibility: hidden;
-          transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s;
+          pointer-events: none;
+          transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s, box-shadow 0.3s;
         }
 
         .cal-drawer--open {
           right: 0;
           visibility: visible;
+          pointer-events: auto;
+          box-shadow: var(--shadow-modal);
           transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
@@ -3669,23 +3677,27 @@ export function CalendarPanel() {
         .cal-company-panel {
           position: fixed;
           top: 0;
-          right: 0;
           bottom: 0;
           width: 75vw;
           max-width: 100vw;
           z-index: 50;
           background: var(--bg-surface);
-          border-left: 1px solid var(--bg-elevated);
-          box-shadow: -10px 0 36px rgba(0, 0, 0, 0.6);
+          border-left: 1px solid var(--border-default);
+          box-shadow: none;
           display: flex;
           flex-direction: column;
           right: -75vw;
-          transition: right 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+          visibility: hidden;
+          pointer-events: none;
+          transition: right 0.32s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.32s, box-shadow 0.32s;
           overflow: hidden;
         }
 
         .cal-company-panel--open {
           right: 0;
+          visibility: visible;
+          pointer-events: auto;
+          box-shadow: var(--shadow-modal);
         }
 
         .cal-company-nav-bar {

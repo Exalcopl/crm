@@ -377,7 +377,7 @@ function WmsSettingsContent() {
                         background: cf.required
                           ? "rgba(239, 68, 68, 0.15)"
                           : "rgba(255,255,255,0.06)",
-                        color: cf.required ? "#fca5a5" : C.text,
+                        color: cf.required ? "var(--tone-danger)" : C.text,
                         border: `1px solid ${cf.required ? "rgba(239, 68, 68, 0.3)" : C.border}`,
                         padding: "1px 6px",
                         borderRadius: 3,

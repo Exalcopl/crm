@@ -1528,7 +1528,7 @@ function WmsScanStyles() {
         .wms-error-banner {
           background: rgba(239, 68, 68, 0.15);
           border: 1px solid rgba(239, 68, 68, 0.3);
-          color: #fca5a5;
+          color: var(--tone-danger);
           padding: 10px 14px;
           border-radius: 10px;
           font-size: 13px;
@@ -1537,7 +1537,7 @@ function WmsScanStyles() {
         .wms-alert-depleted {
           background: rgba(239, 68, 68, 0.1);
           border: 1px solid rgba(239, 68, 68, 0.25);
-          color: #fca5a5;
+          color: var(--tone-danger);
           padding: 12px;
           border-radius: 10px;
           font-size: 13px;

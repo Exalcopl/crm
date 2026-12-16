@@ -936,7 +936,7 @@ export function PzCsvDropzone({
                               case "DIMENSION_TOLERANCE":
                                 return { label: "±1 mm", color: "#f59e0b", bg: "rgba(245,158,11,0.14)" };
                               case "AI_HIGH":
-                                return { label: "AI (pewne)", color: "#c4b5fd", bg: "rgba(139,92,246,0.2)" };
+                                return { label: "AI (pewne)", color: "var(--tone-violet)", bg: "rgba(139,92,246,0.2)" };
                               case "AI_SUGGESTION":
                                 return { label: "AI (sprawdź)", color: "#fbbf24", bg: "rgba(245,158,11,0.16)" };
                               case "MANUAL":
@@ -1052,7 +1052,7 @@ export function PzCsvDropzone({
                                           color:
                                             effectiveConfidence === "UNMATCHED"
                                               ? C.muted
-                                              : "#c4b5fd",
+                                              : "var(--tone-violet)",
                                         }}
                                       >
                                         {effectiveConfidence !== "UNMATCHED" ? "AI: " : ""}

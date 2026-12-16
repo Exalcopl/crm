@@ -46,7 +46,7 @@ const STATUS_META: Record<
     label: "Zamówione",
     bg: "rgba(250, 204, 21, 0.15)",
     border: "rgba(250, 204, 21, 0.45)",
-    color: "#fde047",
+    color: "var(--tone-warning)",
   },
   ready: {
     label: "Skompletowane",
@@ -270,7 +270,7 @@ export function StageKompletacjaDrawer({
               <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                 {order.orderNumber} · {order.clientName}
                 {stage.kompletacjaStartDate && stage.kompletacjaEndDate && (
-                  <span style={{ color: "#fde047", marginLeft: 8 }}>
+                  <span style={{ color: "var(--tone-warning)", marginLeft: 8 }}>
                     ({stage.kompletacjaStartDate} – {stage.kompletacjaEndDate})
                   </span>
                 )}
@@ -305,7 +305,7 @@ export function StageKompletacjaDrawer({
               <span>
                 Postęp kompletacji: <strong style={{ color: "var(--text-primary)" }}>{readyCount} / {totalCount}</strong> elementów
               </span>
-              <span style={{ color: progressPct === 100 && totalCount > 0 ? "var(--tone-success)" : "#fde047", fontWeight: 700 }}>
+              <span style={{ color: progressPct === 100 && totalCount > 0 ? "var(--tone-success)" : "var(--tone-warning)", fontWeight: 700 }}>
                 {progressPct}%
               </span>
             </div>

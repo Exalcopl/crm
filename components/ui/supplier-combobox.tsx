@@ -348,7 +348,7 @@ export function SupplierCombobox({
                         style={{
                           fontSize: 12,
                           fontWeight: isSelected ? 600 : 500,
-                          color: isSelected ? "#7dd3fc" : "var(--text-primary)",
+                          color: isSelected ? "var(--tone-info)" : "var(--text-primary)",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",

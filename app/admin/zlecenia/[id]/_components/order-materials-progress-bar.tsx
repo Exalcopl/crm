@@ -171,7 +171,7 @@ export function OrderMaterialsProgressBar({
               fontFamily: "var(--mono)",
               fontSize: 13,
               fontWeight: 700,
-              color: allDone ? "#34d399" : stats.progressPct > 0 ? "#7dd3fc" : "var(--text-muted)",
+              color: allDone ? "#34d399" : stats.progressPct > 0 ? "var(--tone-info)" : "var(--text-muted)",
             }}
           >
             {stats.progressPct}%
