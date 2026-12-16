@@ -184,9 +184,9 @@
   --tone-violet-bg: rgba(124, 58, 237, 0.11);
   --tone-violet-border: rgba(124, 58, 237, 0.32);
 
-  --tone-orange: #9a3412;
-  --tone-orange-bg: rgba(234, 88, 12, 0.12);
-  --tone-orange-border: rgba(234, 88, 12, 0.36);
+  --tone-orange: #d9580b;
+  --tone-orange-bg: rgba(249, 115, 22, 0.14);
+  --tone-orange-border: rgba(249, 115, 22, 0.48);
 
   /* Overlays, Selection, Shadows, Skeletons */
   --overlay-subtle: rgba(38, 33, 27, 0.045);
