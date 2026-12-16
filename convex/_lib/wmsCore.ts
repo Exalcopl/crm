@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
@@ -268,7 +269,7 @@ export async function deleteDocumentCore(
   documentId: Id<"wms_documents">,
 ): Promise<{ success: boolean; number: string; deletedLots: number; deletedMovements: number }> {
   const doc = await ctx.db.get(documentId);
-  if (!doc) throw new Error("Dokument nie istnieje.");
+  if (!doc) throw new ConvexError("Dokument nie istnieje.");
 
   // Sprawdź powiązania z sesjami inwentaryzacyjnymi
   const invSession = await ctx.db
@@ -276,7 +277,7 @@ export async function deleteDocumentCore(
     .filter((q) => q.eq(q.field("correctionDocumentId"), documentId))
     .first();
   if (invSession) {
-    throw new Error(`Nie można usunąć dokumentu powiązanego z sesją inwentaryzacyjną: ${invSession.name}`);
+    throw new ConvexError(`Nie można usunąć dokumentu powiązanego z sesją inwentaryzacyjną: ${invSession.name}`);
   }
 
   const lines = await ctx.db
@@ -312,8 +313,8 @@ export async function deleteDocumentCore(
           .filter((q) => q.eq(q.field("parentLotId"), lotId))
           .first();
         if (childLot) {
-          throw new Error(
-            `Nie można usunąć dokumentu PZ: partia materiałowa została już wydzielona lub podzielona w magazynie.`,
+          throw new ConvexError(
+            `Nie można usunąć dokumentu ${doc.number}: partia materiałowa została już wydzielona lub podzielona w magazynie.`,
           );
         }
 
@@ -323,8 +324,8 @@ export async function deleteDocumentCore(
           .filter((q) => q.eq(q.field("lotId"), lotId))
           .first();
         if (invCount) {
-          throw new Error(
-            `Nie można usunąć dokumentu PZ: partia materiałowa została uwzględniona w sesji inwentaryzacyjnej.`,
+          throw new ConvexError(
+            `Nie można usunąć dokumentu ${doc.number}: partia materiałowa została uwzględniona w sesji inwentaryzacyjnej.`,
           );
         }
 
@@ -336,8 +337,23 @@ export async function deleteDocumentCore(
 
         const otherMovements = movements.filter((m) => m.documentId !== documentId);
         if (otherMovements.length > 0) {
-          throw new Error(
-            `Nie można usunąć dokumentu PZ: przyjęty towar został już użyty lub przesunięty w magazynie (znaleziono ${otherMovements.length} powiązanych ruchów magazynowych, np. RW lub MM). Najpierw wycofaj powiązane dokumenty.`,
+          const blockingDocIds = Array.from(
+            new Set(
+              otherMovements
+                .map((m) => m.documentId)
+                .filter((id): id is Id<"wms_documents"> => id !== undefined),
+            ),
+          );
+          const blockingDocs = await Promise.all(blockingDocIds.map((id) => ctx.db.get(id)));
+          const blockingNumbers = blockingDocs
+            .map((d) => d?.number)
+            .filter((n): n is string => Boolean(n));
+          const docsInfo =
+            blockingNumbers.length > 0
+              ? `powiązane dokumenty: ${blockingNumbers.join(", ")}`
+              : `znaleziono ${otherMovements.length} powiązanych ruchów magazynowych`;
+          throw new ConvexError(
+            `Nie można usunąć dokumentu ${doc.number}: przyjęty towar został już użyty lub przesunięty w magazynie (${docsInfo}). Najpierw wycofaj powiązane dokumenty.`,
           );
         }
       }
@@ -410,7 +426,7 @@ export async function deleteDocumentCore(
         deletedMovementsCount++;
       }
     } else {
-      throw new Error(
+      throw new ConvexError(
         `Usuwanie zatwierdzonego dokumentu typu ${doc.type} nie jest dozwolone. Tylko dokumenty PZ i RW mogą zostać bezpiecznie wycofane.`,
       );
     }
