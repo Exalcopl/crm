@@ -24,7 +24,7 @@ import {
   parseCsvRaw,
   type CsvMappingSchema,
 } from "../_lib/csvPzParser";
-import { Btn, C, Field, Grid, errMsg, fmtNum, inputStyle } from "./ui";
+import { Btn, C, Field, errMsg, fmtNum } from "./ui";
 
 type RawCsvState = {
   fileName: string;
@@ -65,7 +65,6 @@ export function PzCsvDropzone({
 
   // Pola edytowalne w podglądzie
   const [supplier, setSupplier] = useState("");
-  const [externalDocNumber, setExternalDocNumber] = useState("");
   const [saveProfile, setSaveProfile] = useState(true);
   const [aiMatchOverrides, setAiMatchOverrides] = useState<
     Record<number, NonNullable<typeof matchData>["matches"][number]>
@@ -302,8 +301,6 @@ export function PzCsvDropzone({
       if (preset) {
         setSchema(preset);
         setSchemaSource("preset");
-        const p = applyMappingToCsv(raw.headers, raw.rows, preset);
-        setExternalDocNumber(p.supplierOrders.join(", "));
         return;
       }
 
@@ -317,8 +314,6 @@ export function PzCsvDropzone({
         const profSchema = existingProfile.mapping as CsvMappingSchema;
         setSchema(profSchema);
         setSchemaSource("profile");
-        const p = applyMappingToCsv(raw.headers, raw.rows, profSchema);
-        setExternalDocNumber(p.supplierOrders.join(", "));
         return;
       }
 
@@ -342,15 +337,11 @@ export function PzCsvDropzone({
         const aiSchema = res.schema as CsvMappingSchema;
         setSchema(aiSchema);
         setSchemaSource("ai");
-        const p = applyMappingToCsv(targetRaw.headers, targetRaw.rows, aiSchema);
-        setExternalDocNumber(p.supplierOrders.join(", "));
         toast.success("AI dopasowało schemat kolumn pliku CSV");
       } else {
         const fallback = heuristicSchemaFromHeaders(targetRaw.headers);
         setSchema(fallback);
         setSchemaSource("heuristic");
-        const p = applyMappingToCsv(targetRaw.headers, targetRaw.rows, fallback);
-        setExternalDocNumber(p.supplierOrders.join(", "));
         if (res.message) toast.info(res.message);
       }
     } catch (e) {
@@ -411,7 +402,6 @@ export function PzCsvDropzone({
       const res = await importPzFromCsv({
         documentId,
         supplier: supplier.trim() || undefined,
-        externalDocNumber: externalDocNumber.trim() || undefined,
         notes: notesSummary,
         lines: parsed.lines.map((l) => {
           const auto = getAutoMatch(l.rowIndex);
@@ -690,28 +680,18 @@ export function PzCsvDropzone({
               ) : parsed ? (
                 <>
                   {!documentId && (
-                    <Grid cols={2}>
-                      <Field label="Dostawca *">
-                        <SupplierCombobox
-                          value={supplier}
-                          onChange={setSupplier}
-                          placeholder="Szukaj lub wybierz dostawcę..."
-                          required
-                          style={{
-                            height: 33,
-                            borderColor: !isSupplierValid ? C.amber : undefined,
-                          }}
-                        />
-                      </Field>
-                      <Field label="Nr zam. / WZ dostawcy">
-                        <input
-                          style={inputStyle}
-                          value={externalDocNumber}
-                          onChange={(e) => setExternalDocNumber(e.target.value)}
-                          placeholder="np. 5340269"
-                        />
-                      </Field>
-                    </Grid>
+                    <Field label="Dostawca *">
+                      <SupplierCombobox
+                        value={supplier}
+                        onChange={setSupplier}
+                        placeholder="Szukaj lub wybierz dostawcę..."
+                        required
+                        style={{
+                          height: 33,
+                          borderColor: !isSupplierValid ? C.amber : undefined,
+                        }}
+                      />
+                    </Field>
                   )}
 
                   <div style={{ marginTop: documentId ? 0 : 14 }} />
