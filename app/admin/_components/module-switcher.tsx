@@ -1,40 +1,21 @@
 "use client";
 
-import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
-const KEY_CRM = "exalco:lastCrmPath";
-const KEY_WMS = "exalco:lastWmsPath";
 const isWmsPath = (p: string) => p === "/admin/wms" || p.startsWith("/admin/wms/");
 
 /**
  * Przełącznik modułów CRM | WMS obok logotypu w titlebarze.
- * Zapamiętuje ostatnią ścieżkę każdego modułu (localStorage), więc powrót
- * do modułu przywraca miejsce, w którym użytkownik skończył.
+ * Zawsze przełącza na domyślny widok wybranego modułu.
  */
 export function ModuleSwitcher() {
   const pathname = usePathname() ?? "/admin";
   const router = useRouter();
   const inWms = isWmsPath(pathname);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(inWms ? KEY_WMS : KEY_CRM, pathname);
-    } catch {
-      /* localStorage niedostępny — pomijamy */
-    }
-  }, [pathname, inWms]);
-
   function go(target: "crm" | "wms") {
     if ((target === "wms") === inWms) return;
-    let dest = target === "wms" ? "/admin/wms/stany" : "/admin/panel";
-    try {
-      const saved = localStorage.getItem(target === "wms" ? KEY_WMS : KEY_CRM);
-      if (saved && isWmsPath(saved) === (target === "wms") && saved !== "/admin/wms") dest = saved;
-    } catch {
-      /* ignore */
-    }
-    router.push(dest);
+    router.push(target === "wms" ? "/admin/wms/stany" : "/admin/panel");
   }
 
   const seg = (active: boolean, accent: string): React.CSSProperties => ({
