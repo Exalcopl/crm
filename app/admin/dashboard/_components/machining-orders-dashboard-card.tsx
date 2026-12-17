@@ -718,6 +718,39 @@ export function MachiningOrdersDashboardCard() {
           </button>
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {(activeOrder.status === "utworzono" || activeOrder.status === "do_zamowienia") && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await updateOrder({
+                      id: activeOrder._id,
+                      status: "zamowiono",
+                      orderDate: activeOrder.orderDate || todayIso(),
+                    });
+                    toast.success(`Zamówienie ${activeOrder.orderNumber} oznaczone jako zamówione`);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Błąd zmiany statusu");
+                  }
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "4px 11px",
+                  borderRadius: 6,
+                  border: "1px solid rgba(59, 130, 246, 0.45)",
+                  background: "rgba(59, 130, 246, 0.16)",
+                  color: "var(--tone-info, #3b82f6)",
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <Check size={13} /> Oznacz jako zamówione
+              </button>
+            )}
             <label
               style={{
                 display: "inline-flex",
@@ -1142,6 +1175,42 @@ export function MachiningOrdersDashboardCard() {
                       onClick={(e) => e.stopPropagation()}
                       style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}
                     >
+                      {(mo.status === "utworzono" || mo.status === "do_zamowienia") && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await updateOrder({
+                                id: mo._id,
+                                status: "zamowiono",
+                                orderDate: mo.orderDate || todayIso(),
+                              });
+                              toast.success(`Zamówienie ${mo.orderNumber} oznaczone jako zamówione`);
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd zmiany statusu"
+                              );
+                            }
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            padding: "3px 9px",
+                            borderRadius: 6,
+                            border: "1px solid rgba(59, 130, 246, 0.45)",
+                            background: "rgba(59, 130, 246, 0.16)",
+                            color: "var(--tone-info, #3b82f6)",
+                            fontSize: 11,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                          title="Jednym kliknięciem oznacz zamówienie jako zamówione"
+                        >
+                          <Check size={12} /> Oznacz jako zamówione
+                        </button>
+                      )}
                       <select
                         value={mo.status}
                         onChange={async (e) => {

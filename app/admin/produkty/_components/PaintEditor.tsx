@@ -183,7 +183,9 @@ export function PaintEditor({
 
   // Tryb pełnoekranowy (Fullscreen)
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [, setResizeTick] = useState(0);
+  const [resizeTick, setResizeTick] = useState(0);
+  const hasSizedCanvasRef = useRef(false);
+  const pendingAutoCenterRef = useRef(readOnly);
 
   // Powiększenie i przesuwanie widoku CAD (Zoom & Pan)
   const [zoom, setZoom] = useState(1.0);
@@ -421,14 +423,19 @@ export function PaintEditor({
     });
   }, [nodes, segmentCustoms]);
 
-  // Automatyczne wyśrodkowanie w trybie podglądu (readOnly)
+  // Automatyczne wyśrodkowanie w trybie podglądu (readOnly) — po zmierzeniu realnego rozmiaru płótna
+  useEffect(() => {
+    if (readOnly) {
+      pendingAutoCenterRef.current = true;
+    }
+  }, [readOnly, resetKey]);
+
   useEffect(() => {
     if (!readOnly || nodes.length === 0) return;
-    const raf = requestAnimationFrame(() => {
-      centerDrawing();
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [readOnly, resetKey, centerDrawing, nodes.length]);
+    if (!hasSizedCanvasRef.current || !pendingAutoCenterRef.current) return;
+    pendingAutoCenterRef.current = false;
+    centerDrawing();
+  }, [readOnly, resetKey, resizeTick, centerDrawing, nodes.length]);
 
   // Obsługa klawiszy (Shift, Space, Escape, Ctrl+Z)
   useEffect(() => {
@@ -525,6 +532,7 @@ export function PaintEditor({
               fhCtx?.putImageData(existingData, 0, 0);
             }
           }
+          hasSizedCanvasRef.current = true;
           setResizeTick((t) => t + 1);
         }
       }
