@@ -8,7 +8,7 @@ export function SignInForm() {
   const { signIn } = useAuthActions();
   const router = useRouter();
   const params = useSearchParams();
-  const callbackUrl = params.get("callbackUrl") || "/admin/panel";
+  const callbackUrl = params.get("callbackUrl") || "/admin/dashboard";
 
   const [mode, setMode] = useState<"password" | "pin">("password");
   const [email, setEmail] = useState("");

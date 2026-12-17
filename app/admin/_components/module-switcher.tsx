@@ -15,7 +15,7 @@ export function ModuleSwitcher() {
 
   function go(target: "crm" | "wms") {
     if ((target === "wms") === inWms) return;
-    router.push(target === "wms" ? "/admin/wms/stany" : "/admin/panel");
+    router.push(target === "wms" ? "/admin/wms/stany" : "/admin/dashboard");
   }
 
   const seg = (active: boolean, accent: string): React.CSSProperties => ({

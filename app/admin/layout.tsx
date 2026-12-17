@@ -51,13 +51,7 @@ const TABS: TabDef[] = [
     id: "dashboard",
     label: "Dashboard",
     href: "/admin/dashboard",
-    match: (p) => p === "/admin/dashboard" || p.startsWith("/admin/dashboard/"),
-  },
-  {
-    id: "panel",
-    label: "Panel",
-    href: "/admin/panel",
-    match: (p) => p === "/admin" || p.startsWith("/admin/panel"),
+    match: (p) => p === "/admin" || p === "/admin/dashboard" || p.startsWith("/admin/dashboard/"),
   },
   {
     id: "wyceny",
@@ -173,9 +167,9 @@ function AdminShell({ children }: { children: ReactNode }) {
     <div className="fluent-shell" data-density="compact">
       <div className="fluent-titlebar">
         <Link
-          href={inWms ? "/admin/wms/stany" : "/admin/panel"}
+          href={inWms ? "/admin/wms/stany" : "/admin/dashboard"}
           className="brand"
-          title={inWms ? "Przejdź do Stanów magazynowych" : "Przejdź do Panelu"}
+          title={inWms ? "Przejdź do Stanów magazynowych" : "Przejdź do Dashboardu"}
         >
           <div className="brand-mark">E</div>
           <span>Exalco {inWms ? "WMS" : "CRM"}</span>

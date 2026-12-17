@@ -17,7 +17,7 @@ export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
   const authed = await convexAuth.isAuthenticated();
 
   if (isSignInRoute(request) && authed) {
-    return nextjsMiddlewareRedirect(request, "/admin/panel");
+    return nextjsMiddlewareRedirect(request, "/admin/dashboard");
   }
   if (!isPublicRoute(request) && !authed) {
     const url = new URL(request.url);
