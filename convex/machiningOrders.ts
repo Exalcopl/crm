@@ -130,6 +130,7 @@ export async function createOrderCore(
     supplierId?: Id<"suppliers">;
     supplierName?: string;
     externalOrderNumber?: string;
+    orderDate?: string;
     pickupDate?: string;
     notes?: string;
     status?: MachiningOrderStatus;
@@ -152,6 +153,7 @@ export async function createOrderCore(
     supplierName,
     externalOrderNumber: args.externalOrderNumber?.trim() || undefined,
     status: args.status ?? "utworzono",
+    orderDate: args.orderDate?.trim() || undefined,
     pickupDate: args.pickupDate?.trim() || undefined,
     notes: args.notes?.trim() || undefined,
     createdBy: args.createdBy,
@@ -171,6 +173,7 @@ export async function updateOrderCore(
     supplierName?: string | null;
     externalOrderNumber?: string | null;
     status?: MachiningOrderStatus;
+    orderDate?: string | null;
     pickupDate?: string | null;
     notes?: string | null;
   }
@@ -201,6 +204,9 @@ export async function updateOrderCore(
   }
   if (args.status !== undefined) {
     patch.status = args.status;
+  }
+  if (args.orderDate !== undefined) {
+    patch.orderDate = args.orderDate?.trim() || undefined;
   }
   if (args.pickupDate !== undefined) {
     patch.pickupDate = args.pickupDate?.trim() || undefined;
@@ -449,6 +455,7 @@ export const createOrder = mutation({
     supplierId: v.optional(v.id("suppliers")),
     supplierName: v.optional(v.string()),
     externalOrderNumber: v.optional(v.string()),
+    orderDate: v.optional(v.string()),
     pickupDate: v.optional(v.string()),
     notes: v.optional(v.string()),
     status: v.optional(MACHINING_ORDER_STATUS_VALIDATOR),
@@ -467,6 +474,7 @@ export const updateOrder = mutation({
     supplierName: v.optional(v.union(v.string(), v.null())),
     externalOrderNumber: v.optional(v.union(v.string(), v.null())),
     status: v.optional(MACHINING_ORDER_STATUS_VALIDATOR),
+    orderDate: v.optional(v.union(v.string(), v.null())),
     pickupDate: v.optional(v.union(v.string(), v.null())),
     notes: v.optional(v.union(v.string(), v.null())),
   },

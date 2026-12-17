@@ -43,8 +43,8 @@ export const verifyMachiningOrders = mutation({
       const created = await createOrderCore(ctx, {
         orderId,
         supplierId,
+        orderDate: "2026-12-17",
         pickupDate: "2026-12-22",
-        notes: "Testowe zamówienie na obróbkę",
       });
       machiningOrderId = created.id;
 
@@ -101,6 +101,9 @@ export const verifyMachiningOrders = mutation({
       if (found.crmOrder?.orderNumber !== `TEST-MACH-${ts}`) {
         throw new Error("Brak poprawnego powiązania ze zleceniem CRM");
       }
+      if (found.orderDate !== "2026-12-17" || found.pickupDate !== "2026-12-22") {
+        throw new Error(`Niepoprawne daty zamówienia: ${found.orderDate} / ${found.pickupDate}`);
+      }
       if (found.items[0]!.cadDataJson !== sampleCadJson) {
         throw new Error("cadDataJson nie został poprawnie zapisany/odczytany");
       }
@@ -117,6 +120,7 @@ export const verifyMachiningOrders = mutation({
       await updateOrderCore(ctx, {
         id: machiningOrderId,
         status: "zamowiono",
+        orderDate: "2026-12-18",
         externalOrderNumber: "EXT-99",
       });
 

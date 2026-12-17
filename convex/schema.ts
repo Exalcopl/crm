@@ -1564,7 +1564,8 @@ export default defineSchema({
       v.literal("do_odbioru"),
       v.literal("odebrane")
     ),
-    pickupDate: v.optional(v.string()), // YYYY-MM-DD
+    orderDate: v.optional(v.string()), // YYYY-MM-DD (termin zamówienia)
+    pickupDate: v.optional(v.string()), // YYYY-MM-DD (termin odbioru)
     notes: v.optional(v.string()),
     createdBy: v.optional(v.id("users")),
     createdAt: v.number(),

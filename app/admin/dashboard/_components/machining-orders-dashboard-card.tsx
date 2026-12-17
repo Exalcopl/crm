@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowUpRight,
-  Building2,
   Calendar,
   Check,
   ChevronRight,
@@ -24,6 +23,7 @@ import {
   Layers,
   Minus,
   Plus,
+  Search,
   Trash2,
   Wrench,
   X,
@@ -75,6 +75,14 @@ const STATUS_LIST: MachiningOrderStatus[] = [
   "odebrane",
 ];
 
+function todayIso(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function formatShortDatePl(isoDate: string): string {
   const parts = isoDate.split("-");
   if (parts.length !== 3) return isoDate;
@@ -111,9 +119,187 @@ const fieldInputStyle: React.CSSProperties = {
   fontFamily: "inherit",
 };
 
+interface CrmOrderOption {
+  _id: Id<"orders">;
+  orderNumber: string;
+  clientName: string;
+}
+
+function CrmOrderAutocomplete({
+  orders,
+  value,
+  onChange,
+}: {
+  orders: CrmOrderOption[];
+  value: string;
+  onChange: (orderId: string) => void;
+}) {
+  const selected = orders.find((o) => o._id === value) ?? null;
+  const [queryText, setQueryText] = useState("");
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const suggestions = useMemo(() => {
+    const q = queryText.trim().toLowerCase();
+    if (!q) return orders.slice(0, 12);
+    return orders
+      .filter(
+        (o) =>
+          o.orderNumber.toLowerCase().includes(q) ||
+          o.clientName.toLowerCase().includes(q)
+      )
+      .slice(0, 12);
+  }, [orders, queryText]);
+
+  return (
+    <div ref={wrapperRef} style={{ position: "relative" }}>
+      <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+        <Search
+          size={13}
+          style={{
+            position: "absolute",
+            left: 9,
+            color: "var(--text-muted)",
+            pointerEvents: "none",
+          }}
+        />
+        <input
+          type="text"
+          style={{
+            ...fieldInputStyle,
+            paddingLeft: 28,
+            paddingRight: selected ? 26 : 9,
+          }}
+          placeholder="Wpisz numer zlecenia lub klienta…"
+          value={open ? queryText : selected ? `${selected.orderNumber} — ${selected.clientName}` : queryText}
+          onFocus={() => {
+            setQueryText("");
+            setOpen(true);
+          }}
+          onChange={(e) => {
+            setQueryText(e.target.value);
+            if (!open) setOpen(true);
+            if (!e.target.value.trim() && value) {
+              onChange("");
+            }
+          }}
+        />
+        {selected && (
+          <button
+            type="button"
+            title="Wyczyść zlecenie CRM"
+            onClick={() => {
+              onChange("");
+              setQueryText("");
+              setOpen(false);
+            }}
+            style={{
+              position: "absolute",
+              right: 6,
+              background: "transparent",
+              border: "none",
+              color: "var(--text-muted)",
+              cursor: "pointer",
+              padding: 2,
+              display: "inline-flex",
+            }}
+          >
+            <X size={13} />
+          </button>
+        )}
+      </div>
+
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 4px)",
+            left: 0,
+            right: 0,
+            zIndex: 50,
+            maxHeight: 220,
+            overflowY: "auto",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border-default)",
+            borderRadius: 8,
+            boxShadow: "0 10px 24px rgba(0,0,0,0.22)",
+          }}
+        >
+          {suggestions.length === 0 ? (
+            <div
+              style={{
+                padding: "10px 12px",
+                fontSize: 11.5,
+                color: "var(--text-muted)",
+              }}
+            >
+              Brak pasujących zleceń CRM
+            </div>
+          ) : (
+            suggestions.map((o) => {
+              const isChosen = o._id === value;
+              return (
+                <button
+                  key={o._id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onChange(o._id);
+                    setQueryText("");
+                    setOpen(false);
+                  }}
+                  style={{
+                    width: "100%",
+                    textAlign: "left",
+                    padding: "7px 10px",
+                    border: "none",
+                    borderBottom: "1px solid var(--border-default)",
+                    background: isChosen ? "rgba(212, 29, 60, 0.08)" : "transparent",
+                    color: "var(--text-primary)",
+                    fontSize: 12,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ fontFamily: "var(--mono)", fontWeight: 700, flexShrink: 0 }}>
+                    {o.orderNumber}
+                  </span>
+                  <span
+                    style={{
+                      color: "var(--text-muted)",
+                      fontSize: 11.5,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {o.clientName}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MachiningOrdersDashboardCard() {
   const orders = useQuery(api.machiningOrders.listForDashboard);
-  const suppliers = useQuery(api.suppliers.list, { onlyActive: true }) ?? [];
   const crmOrders = useQuery(api.orders.list, {}) ?? [];
 
   const generateUploadUrl = useMutation(api.machiningOrders.generateUploadUrl);
@@ -131,10 +317,10 @@ export function MachiningOrdersDashboardCard() {
 
   // Formularz nowego zamówienia
   const [showNewOrderForm, setShowNewOrderForm] = useState(false);
-  const [newSupplierId, setNewSupplierId] = useState("");
   const [newCrmOrderId, setNewCrmOrderId] = useState("");
+  const [newOrderDate, setNewOrderDate] = useState(() => todayIso());
   const [newPickupDate, setNewPickupDate] = useState("");
-  const [newOrderNotes, setNewOrderNotes] = useState("");
+  const [newStatus, setNewStatus] = useState<MachiningOrderStatus>("utworzono");
   const [creatingOrder, setCreatingOrder] = useState(false);
 
   // Aktywna pozycja wybrana do edycji w CAD po prawej
@@ -148,7 +334,6 @@ export function MachiningOrdersDashboardCard() {
   const [draftLengthMm, setDraftLengthMm] = useState("");
   const [draftMaterial, setDraftMaterial] = useState("");
   const [draftColor, setDraftColor] = useState("");
-  const [draftNotes, setDraftNotes] = useState("");
   const [draftCadFile, setDraftCadFile] = useState<File | null>(null);
   const [draftCadPreviewUrl, setDraftCadPreviewUrl] = useState<string | null>(null);
   const [draftCadData, setDraftCadData] = useState<PaintEditorCadData | null>(null);
@@ -161,7 +346,6 @@ export function MachiningOrdersDashboardCard() {
   const [editLengthMm, setEditLengthMm] = useState("");
   const [editMaterial, setEditMaterial] = useState("");
   const [editColor, setEditColor] = useState("");
-  const [editNotes, setEditNotes] = useState("");
 
   // Liczniki do pigułek statusu
   const counts = useMemo(() => {
@@ -231,7 +415,6 @@ export function MachiningOrdersDashboardCard() {
     setDraftLengthMm("");
     setDraftMaterial("");
     setDraftColor("");
-    setDraftNotes("");
     setDraftCadFile(null);
     setDraftCadPreviewUrl(null);
     setDraftCadData(null);
@@ -263,18 +446,17 @@ export function MachiningOrdersDashboardCard() {
     setCreatingOrder(true);
     try {
       const res = await createOrder({
-        supplierId: newSupplierId ? (newSupplierId as Id<"suppliers">) : undefined,
         orderId: newCrmOrderId ? (newCrmOrderId as Id<"orders">) : undefined,
+        orderDate: newOrderDate || undefined,
         pickupDate: newPickupDate || undefined,
-        notes: newOrderNotes.trim() || undefined,
+        status: newStatus,
       });
       toast.success(`Utworzono zamówienie ${res.orderNumber} — możesz teraz dodać i narysować pozycje`);
       setShowNewOrderForm(false);
-      setNewSupplierId("");
       setNewCrmOrderId("");
+      setNewOrderDate(todayIso());
       setNewPickupDate("");
-      setNewOrderNotes("");
-      // Przejdź od razu do widoku pozycji + AutoCAD dla nowo utworzonego zamówienia
+      setNewStatus("utworzono");
       resetDraftItemForm();
       setActiveOrderId(res.id);
       setSelectedItemId(null);
@@ -316,7 +498,6 @@ export function MachiningOrdersDashboardCard() {
         lengthMm: parsedLen && Number.isFinite(parsedLen) && parsedLen > 0 ? parsedLen : undefined,
         materialThickness: draftMaterial.trim() || undefined,
         colorCode: draftColor.trim() || undefined,
-        notes: draftNotes.trim() || undefined,
         drawingStorageId,
         cadDataJson: draftCadData ? JSON.stringify(draftCadData) : undefined,
       });
@@ -369,7 +550,6 @@ export function MachiningOrdersDashboardCard() {
     setEditLengthMm(item.lengthMm ? String(item.lengthMm) : "");
     setEditMaterial(item.materialThickness ?? "");
     setEditColor(item.colorCode ?? "");
-    setEditNotes(item.notes ?? "");
   }
 
   async function handleSaveItemEdit(itemId: Id<"machiningOrderItems">) {
@@ -387,7 +567,6 @@ export function MachiningOrdersDashboardCard() {
         lengthMm: parsedLen && Number.isFinite(parsedLen) && parsedLen > 0 ? parsedLen : null,
         materialThickness: editMaterial.trim() || null,
         colorCode: editColor.trim() || null,
-        notes: editNotes.trim() || null,
       });
       toast.success("Zaktualizowano pozycję");
       setEditingItemId(null);
@@ -403,15 +582,17 @@ export function MachiningOrdersDashboardCard() {
         background: "var(--bg-surface)",
         border: "1px solid var(--border-default)",
         borderRadius: 12,
-        overflow: "hidden",
+        overflow: "visible",
         boxShadow: "var(--shadow-card, 0 1px 3px rgba(0,0,0,0.08))",
       }}
     >
-      {/* ─── NAGŁÓWEK KONTENERA (BEZ POLA SEARCH) ───────────────────────── */}
+      {/* ─── NAGŁÓWEK KONTENERA ─────────────────────────────────────────── */}
       <div
         style={{
           padding: "14px 18px",
           borderBottom: "1px solid var(--border-default)",
+          borderTopLeftRadius: 12,
+          borderTopRightRadius: 12,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -577,47 +758,25 @@ export function MachiningOrdersDashboardCard() {
             </div>
           )}
 
-          {/* W widoku wybranego zamówienia: metadane zamówienia */}
-          {activeOrder && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {activeOrder.resolvedSupplierName && (
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    fontSize: 11.5,
-                    color: "var(--text-secondary)",
-                    background: "var(--overlay-subtle)",
-                    border: "1px solid var(--overlay-border)",
-                    padding: "2px 8px",
-                    borderRadius: 5,
-                  }}
-                >
-                  <Building2 size={12} />
-                  {activeOrder.resolvedSupplierName}
-                </span>
-              )}
-              {activeOrder.crmOrder && (
-                <Link
-                  href={`/admin/zlecenia/${activeOrder.crmOrder._id}`}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 3,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "var(--tone-info, #3b82f6)",
-                    textDecoration: "none",
-                  }}
-                >
-                  <span>
-                    {activeOrder.crmOrder.orderNumber} ({activeOrder.crmOrder.clientName})
-                  </span>
-                  <ArrowUpRight size={12} />
-                </Link>
-              )}
-            </div>
+          {/* W widoku wybranego zamówienia: link do zlecenia CRM */}
+          {activeOrder?.crmOrder && (
+            <Link
+              href={`/admin/zlecenia/${activeOrder.crmOrder._id}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 3,
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: "var(--tone-info, #3b82f6)",
+                textDecoration: "none",
+              }}
+            >
+              <span>
+                {activeOrder.crmOrder.orderNumber} ({activeOrder.crmOrder.clientName})
+              </span>
+              <ArrowUpRight size={12} />
+            </Link>
           )}
         </div>
 
@@ -657,9 +816,52 @@ export function MachiningOrdersDashboardCard() {
                 borderRadius: 6,
                 padding: "3px 8px",
               }}
+              title="Termin zamówienia"
+            >
+              <Calendar size={12} />
+              <span>Zam.:</span>
+              <input
+                type="date"
+                value={activeOrder.orderDate ?? ""}
+                onChange={async (e) => {
+                  try {
+                    await updateOrder({
+                      id: activeOrder._id,
+                      orderDate: e.target.value || null,
+                    });
+                    toast.success("Zaktualizowano termin zamówienia");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Błąd zapisu daty");
+                  }
+                }}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "var(--text-primary)",
+                  fontSize: 11.5,
+                  padding: 0,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                }}
+              />
+            </label>
+
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                fontSize: 11.5,
+                color: "var(--text-muted)",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-default)",
+                borderRadius: 6,
+                padding: "3px 8px",
+              }}
               title="Termin odbioru"
             >
               <Calendar size={12} />
+              <span>Odb.:</span>
               <input
                 type="date"
                 value={activeOrder.pickupDate ?? ""}
@@ -738,16 +940,16 @@ export function MachiningOrdersDashboardCard() {
               }}
             >
               <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>
-                Nowe zamówienie na obróbkę — najpierw utwórz zamówienie, a następnie dodaj i narysuj pozycje
+                Nowe zamówienie na obróbkę
               </div>
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                  gridTemplateColumns: "minmax(240px, 1.5fr) 1fr 1fr 1fr",
                   gap: 10,
                 }}
               >
-                <label
+                <div
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -756,20 +958,13 @@ export function MachiningOrdersDashboardCard() {
                     color: "var(--text-muted)",
                   }}
                 >
-                  <span>Podwykonawca</span>
-                  <select
-                    style={fieldInputStyle}
-                    value={newSupplierId}
-                    onChange={(e) => setNewSupplierId(e.target.value)}
-                  >
-                    <option value="">— Wybierz z bazy dostawców —</option>
-                    {suppliers.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  <span>Zlecenie CRM</span>
+                  <CrmOrderAutocomplete
+                    orders={crmOrders}
+                    value={newCrmOrderId}
+                    onChange={setNewCrmOrderId}
+                  />
+                </div>
 
                 <label
                   style={{
@@ -780,19 +975,13 @@ export function MachiningOrdersDashboardCard() {
                     color: "var(--text-muted)",
                   }}
                 >
-                  <span>Zlecenie CRM (opcjonalne)</span>
-                  <select
+                  <span>Termin zamówienia</span>
+                  <input
+                    type="date"
                     style={fieldInputStyle}
-                    value={newCrmOrderId}
-                    onChange={(e) => setNewCrmOrderId(e.target.value)}
-                  >
-                    <option value="">— Bez powiązania —</option>
-                    {crmOrders.map((o) => (
-                      <option key={o._id} value={o._id}>
-                        {o.orderNumber} — {o.clientName}
-                      </option>
-                    ))}
-                  </select>
+                    value={newOrderDate}
+                    onChange={(e) => setNewOrderDate(e.target.value)}
+                  />
                 </label>
 
                 <label
@@ -822,13 +1011,18 @@ export function MachiningOrdersDashboardCard() {
                     color: "var(--text-muted)",
                   }}
                 >
-                  <span>Uwagi</span>
-                  <input
+                  <span>Status</span>
+                  <select
                     style={fieldInputStyle}
-                    placeholder="np. pilne, folia ochronna…"
-                    value={newOrderNotes}
-                    onChange={(e) => setNewOrderNotes(e.target.value)}
-                  />
+                    value={newStatus}
+                    onChange={(e) => setNewStatus(e.target.value as MachiningOrderStatus)}
+                  >
+                    {STATUS_LIST.map((st) => (
+                      <option key={st} value={st}>
+                        {STATUS_META[st].label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
@@ -921,7 +1115,7 @@ export function MachiningOrdersDashboardCard() {
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: 10,
+                        gap: 12,
                         minWidth: 0,
                         flex: 1,
                         flexWrap: "wrap",
@@ -937,25 +1131,6 @@ export function MachiningOrdersDashboardCard() {
                       >
                         {mo.orderNumber}
                       </span>
-
-                      {mo.resolvedSupplierName && (
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            fontSize: 11.5,
-                            color: "var(--text-secondary)",
-                            background: "var(--overlay-subtle)",
-                            border: "1px solid var(--overlay-border)",
-                            padding: "2px 8px",
-                            borderRadius: 5,
-                          }}
-                        >
-                          <Building2 size={11} />
-                          {mo.resolvedSupplierName}
-                        </span>
-                      )}
 
                       {mo.crmOrder && (
                         <Link
@@ -982,6 +1157,21 @@ export function MachiningOrdersDashboardCard() {
                         Pozycji: <b>{mo.items.length}</b> ({mo.receivedPieces}/{mo.totalPieces} szt.)
                       </span>
 
+                      {mo.orderDate && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            fontSize: 11.5,
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          <Calendar size={11} />
+                          Zam.: {formatShortDatePl(mo.orderDate)}
+                        </span>
+                      )}
+
                       {mo.pickupDate && (
                         <span
                           style={{
@@ -993,7 +1183,7 @@ export function MachiningOrdersDashboardCard() {
                           }}
                         >
                           <Calendar size={11} />
-                          Odbiór: {formatShortDatePl(mo.pickupDate)}
+                          Odb.: {formatShortDatePl(mo.pickupDate)}
                         </span>
                       )}
                     </div>
@@ -1146,23 +1336,9 @@ export function MachiningOrdersDashboardCard() {
               padding: 14,
               gap: 10,
               background: "var(--bg-surface)",
+              borderBottomLeftRadius: 12,
             }}
           >
-            {activeOrder.notes && (
-              <div
-                style={{
-                  fontSize: 11.5,
-                  color: "var(--text-muted)",
-                  padding: "6px 10px",
-                  borderRadius: 6,
-                  background: "var(--overlay-subtle)",
-                  border: "1px solid var(--overlay-border)",
-                }}
-              >
-                Uwagi do zamówienia: {activeOrder.notes}
-              </div>
-            )}
-
             <div
               style={{
                 display: "flex",
@@ -1287,13 +1463,6 @@ export function MachiningOrdersDashboardCard() {
                   />
                 </div>
 
-                <input
-                  style={fieldInputStyle}
-                  placeholder="Uwagi (opcjonalnie)"
-                  value={draftNotes}
-                  onChange={(e) => setDraftNotes(e.target.value)}
-                />
-
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
                   <button
                     type="button"
@@ -1414,12 +1583,6 @@ export function MachiningOrdersDashboardCard() {
                               onChange={(e) => setEditColor(e.target.value)}
                             />
                           </div>
-                          <input
-                            style={fieldInputStyle}
-                            placeholder="Uwagi do pozycji"
-                            value={editNotes}
-                            onChange={(e) => setEditNotes(e.target.value)}
-                          />
                           <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
                             <button
                               type="button"
@@ -1535,18 +1698,6 @@ export function MachiningOrdersDashboardCard() {
                               {item.materialThickness && <span>· {item.materialThickness}</span>}
                               {item.colorCode && <span>· {item.colorCode}</span>}
                             </div>
-
-                            {item.notes && (
-                              <div
-                                style={{
-                                  fontSize: 10.5,
-                                  color: "var(--text-muted)",
-                                  marginTop: 3,
-                                }}
-                              >
-                                {item.notes}
-                              </div>
-                            )}
 
                             <div
                               onClick={(e) => e.stopPropagation()}
@@ -1732,6 +1883,7 @@ export function MachiningOrdersDashboardCard() {
               padding: 12,
               gap: 10,
               minWidth: 0,
+              borderBottomRightRadius: 12,
             }}
           >
             {/* Pasek kontekstu CAD */}
