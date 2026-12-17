@@ -1123,11 +1123,6 @@ export function DocumentDetailView({
         </div>
       )}
 
-      {/* Tabela pozycji */}
-      {type === "PZ" && isDraft && (
-        <PzCsvDropzone documentId={doc._id} compact />
-      )}
-
       {/* Powiązane zlecenia (PZ) */}
       {type === "PZ" && data.linkedOrders && data.linkedOrders.length > 0 && (
         <Card title={`Powiązane zlecenia (${data.linkedOrders.length})`}>
