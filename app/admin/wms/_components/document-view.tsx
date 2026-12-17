@@ -1234,10 +1234,9 @@ export function DocumentDetailView({
               type === "PZ" ? "Indeks / System" : "Partia źródłowa",
               "Wymiary / Parametry",
               "Ilość",
-              "Cechy (kolor/partia)",
+              ...(type !== "PZ" ? ["Cechy (kolor/partia)"] : []),
               ...(type === "PZ" ? ["Powiązanie ze zleceniem"] : []),
-              "Atest",
-              "Kontrola jakości",
+              ...(type !== "PZ" ? ["Atest", "Kontrola jakości"] : []),
               ...(isDraft ? [""] : []),
             ]}
           >
@@ -1272,11 +1271,13 @@ export function DocumentDetailView({
                 <Td nowrap style={{ fontWeight: 600 }}>
                   {fmtNum(line.quantityPieces)} {line.unit ?? "szt."}
                 </Td>
-                <Td>
-                  {line.colorCode ?? "—"}
-                  {line.surfaceType && <div style={{ fontSize: 11, color: C.muted }}>{SURFACE_LABEL[line.surfaceType]}</div>}
-                  {line.heatNumber && <div style={{ fontSize: 10, color: C.muted, fontFamily: "monospace" }}>Partia: {line.heatNumber}</div>}
-                </Td>
+                {type !== "PZ" && (
+                  <Td>
+                    {line.colorCode ?? "—"}
+                    {line.surfaceType && <div style={{ fontSize: 11, color: C.muted }}>{SURFACE_LABEL[line.surfaceType]}</div>}
+                    {line.heatNumber && <div style={{ fontSize: 10, color: C.muted, fontFamily: "monospace" }}>Partia: {line.heatNumber}</div>}
+                  </Td>
+                )}
                 {type === "PZ" && (
                   <Td>
                     {isDraft ? (
@@ -1394,28 +1395,32 @@ export function DocumentDetailView({
                     )}
                   </Td>
                 )}
-                <Td>
-                  {line.certificateUrl ? (
-                    <a href={line.certificateUrl} target="_blank" rel="noreferrer" style={{ color: C.accent, fontSize: 12 }}>
-                      📄 {line.certificateName ?? "Pobierz"}
-                    </a>
-                  ) : (
-                    <span style={{ color: C.muted, fontSize: 12 }}>brak</span>
-                  )}
-                </Td>
-                <Td>
-                  {line.damage ? (
-                    <div style={{ fontSize: 11 }}>
-                      <span style={{ color: line.damage.disposition === "REJECT" ? C.red : C.amber, fontWeight: 700 }}>
-                        {line.damage.disposition === "REJECT" ? "ODRZUCONE" : "WADA"}:
-                      </span>{" "}
-                      {line.damage.description}
-                      {line.damage.positionMm ? ` (na ${line.damage.positionMm} mm)` : ""}
-                    </div>
-                  ) : (
-                    <span style={{ color: C.green, fontSize: 12 }}>✓ OK</span>
-                  )}
-                </Td>
+                {type !== "PZ" && (
+                  <>
+                    <Td>
+                      {line.certificateUrl ? (
+                        <a href={line.certificateUrl} target="_blank" rel="noreferrer" style={{ color: C.accent, fontSize: 12 }}>
+                          📄 {line.certificateName ?? "Pobierz"}
+                        </a>
+                      ) : (
+                        <span style={{ color: C.muted, fontSize: 12 }}>brak</span>
+                      )}
+                    </Td>
+                    <Td>
+                      {line.damage ? (
+                        <div style={{ fontSize: 11 }}>
+                          <span style={{ color: line.damage.disposition === "REJECT" ? C.red : C.amber, fontWeight: 700 }}>
+                            {line.damage.disposition === "REJECT" ? "ODRZUCONE" : "WADA"}:
+                          </span>{" "}
+                          {line.damage.description}
+                          {line.damage.positionMm ? ` (na ${line.damage.positionMm} mm)` : ""}
+                        </div>
+                      ) : (
+                        <span style={{ color: C.green, fontSize: 12 }}>✓ OK</span>
+                      )}
+                    </Td>
+                  </>
+                )}
                 {isDraft && (
                   <Td>
                     <Btn small danger onClick={() => handleRemoveLine(line)}>
