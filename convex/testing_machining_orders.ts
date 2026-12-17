@@ -4,6 +4,7 @@ import {
   createOrderCore,
   deleteOrderCore,
   listForDashboardCore,
+  receiveAllItemsCore,
   removeItemCore,
   updateItemCore,
   updateItemReceiptCore,
@@ -137,6 +138,23 @@ export const verifyMachiningOrders = mutation({
       }
       if (afterReceipt.receivedPieces !== 7 || afterReceipt.totalPieces !== 7) {
         throw new Error(`Niepoprawny odbiór: ${afterReceipt.receivedPieces}/${afterReceipt.totalPieces}`);
+      }
+
+      // 5b. Zbiorcze cofnięcie i ponowny odbiór przez receiveAllItemsCore
+      await receiveAllItemsCore(ctx, { machiningOrderId, received: false });
+      const afterResetAll = (await listForDashboardCore(ctx)).find(
+        (o) => o._id === machiningOrderId
+      );
+      if (!afterResetAll || afterResetAll.receivedPieces !== 0 || afterResetAll.status !== "do_odbioru") {
+        throw new Error("receiveAllItemsCore(false) nie cofnęło odbioru poprawnie");
+      }
+
+      await receiveAllItemsCore(ctx, { machiningOrderId, received: true });
+      const afterReceiveAll = (await listForDashboardCore(ctx)).find(
+        (o) => o._id === machiningOrderId
+      );
+      if (!afterReceiveAll || afterReceiveAll.receivedPieces !== 7 || afterReceiveAll.status !== "odebrane") {
+        throw new Error("receiveAllItemsCore(true) nie oznaczyło wszystkich pozycji jako odebrane");
       }
 
       // 6. Usunięcie pojedynczej pozycji

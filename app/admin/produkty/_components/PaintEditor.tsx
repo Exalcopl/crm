@@ -22,6 +22,7 @@ import {
   ZoomIn,
   ZoomOut,
   Hand,
+  Lock,
 } from "lucide-react";
 
 export interface ProfileNode {
@@ -56,6 +57,7 @@ interface PaintEditorProps {
   resetKey?: string | number;
   applyLabel?: string;
   exportFormat?: "webp" | "png";
+  readOnly?: boolean;
 }
 
 type Mode = "profile_add" | "profile_select" | "pan" | "profile_color" | "freehand";
@@ -116,6 +118,7 @@ export function PaintEditor({
   resetKey,
   applyLabel,
   exportFormat = "webp",
+  readOnly = false,
 }: PaintEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -418,9 +421,24 @@ export function PaintEditor({
     });
   }, [nodes, segmentCustoms]);
 
+  // Automatyczne wyśrodkowanie w trybie podglądu (readOnly)
+  useEffect(() => {
+    if (!readOnly || nodes.length === 0) return;
+    const raf = requestAnimationFrame(() => {
+      centerDrawing();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [readOnly, resetKey, centerDrawing, nodes.length]);
+
   // Obsługa klawiszy (Shift, Space, Escape, Ctrl+Z)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (readOnly) {
+        if (e.key === "Escape" && isFullscreen) {
+          setIsFullscreen(false);
+        }
+        return;
+      }
       if (e.key === "Shift") setIsShiftPressed(true);
       if (e.code === "Space" && !["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
         e.preventDefault();
@@ -471,7 +489,7 @@ export function PaintEditor({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [nodes, mode, editingSegmentIndex, editingAngleIndex, isFullscreen, undo, redo]);
+  }, [readOnly, nodes, mode, editingSegmentIndex, editingAngleIndex, isFullscreen, undo, redo]);
 
   // Inicjalizacja pomocniczego canvas dla wolnego rysowania oraz ResizeObserver
   useEffect(() => {
@@ -660,7 +678,7 @@ export function PaintEditor({
     }
 
     // Podgląd na żywo strony koloru pod kursorem (w trybie profile_color)
-    if (mode === "profile_color" && mousePos && nodes.length > 1) {
+    if (!readOnly && mode === "profile_color" && mousePos && nodes.length > 1) {
       let bestIdx = -1;
       let bestDist = 32 / zoom;
       let bestOrientation: "above" | "below" = "above";
@@ -706,7 +724,7 @@ export function PaintEditor({
     ctx.stroke();
 
     // Rysowanie podglądu ostaniej linii przerywanej w trybie dodawania
-    if (mode === "profile_add" && effectiveNodes.length > nodes.length) {
+    if (!readOnly && mode === "profile_add" && effectiveNodes.length > nodes.length) {
       const pPrev = nodes[nodes.length - 1];
       const pNext = effectiveNodes[effectiveNodes.length - 1];
       ctx.beginPath();
@@ -997,6 +1015,7 @@ export function PaintEditor({
     profileColor,
     zoom,
     panOffset,
+    readOnly,
   ]);
 
   // Ponowne przeliczenie i wyrenderowanie przy każdej zmianie stanu
@@ -1012,7 +1031,13 @@ export function PaintEditor({
     const screenX = e.clientX - rect.left;
     const screenY = e.clientY - rect.top;
 
-    // Przesuwanie widoku (Pan) za pomocą narzędzia Łapka, środkowego przycisku myszy lub spacji
+    // Przesuwanie widoku (Pan) — w trybie readOnly każde przeciągnięcie przesuwa podgląd
+    if (readOnly) {
+      setIsPanning(true);
+      setPanStartPos({ x: e.clientX, y: e.clientY });
+      setPanStartOffset(panOffset);
+      return;
+    }
     if (mode === "pan" || e.button === 1 || (isSpacePressed && e.button === 0)) {
       setIsPanning(true);
       setPanStartPos({ x: e.clientX, y: e.clientY });
@@ -1405,6 +1430,7 @@ export function PaintEditor({
 
   // PODWÓJNE KLIKNIĘCIE - ZAKOŃCZENIE DODAWANIA PUNKTÓW
   const handleDoubleClick = () => {
+    if (readOnly) return;
     if (mode === "profile_add" && nodes.length > 0) {
       setMode("profile_select");
     }
@@ -1668,149 +1694,167 @@ export function PaintEditor({
           flexWrap: "wrap",
           gap: 8,
           background: "var(--bg-surface)",
-          padding: 12,
+          padding: readOnly ? "8px 12px" : 12,
           borderRadius: 8,
           border: "1px solid var(--border-subtle)",
           alignItems: "center",
         }}
       >
-        <button
-          type="button"
-          onClick={() => setMode("profile_add")}
-          style={btnStyle(mode === "profile_add")}
-          title="Klikaj na płótnie, aby dodawać wierzchołki profilu"
-        >
-          <PlusCircle size={14} /> 📐 Rysuj Profil
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode("pan")}
-          style={btnStyle(mode === "pan")}
-          title="Łapka: Przesuwaj widok płótna / konstrukcję (możesz też przytrzymać Spację)"
-        >
-          <Hand size={14} /> ✋ Łapka
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode("profile_select")}
-          style={btnStyle(mode === "profile_select")}
-          title="Przesuwaj punkty lub całą konstrukcję profilu"
-        >
-          <Move size={14} /> ↔️ Przesuń / Zaznacz
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode("profile_color")}
-          style={btnStyle(mode === "profile_color", "red")}
-          title="Kliknij na segment profilu, aby oznaczyć stronę malowaną (KOLOR ▼)"
-        >
-          <Palette size={14} /> 🎨 Strona Koloru
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMode("freehand")}
-          style={btnStyle(mode === "freehand")}
-          title="Dowolny ołówek do dodawania odręcznych notatek"
-        >
-          <Pen size={14} /> ✏️ Ołówek
-        </button>
-
-        <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 20, margin: "0 4px" }} />
-
-        {/* PRZELICZNIK SKALI MM */}
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontSize: 12,
-            color: "var(--text-muted)",
-            fontWeight: 600,
-          }}
-          title="Mnożnik przelicznika z pikseli na mm"
-        >
-          <Ruler size={14} style={{ color: "#60a5fa" }} /> Skala mm:
-          <input
-            type="number"
-            step="0.1"
-            min="0.1"
-            max="10"
-            value={scaleFactor}
-            onChange={(e) => setScaleFactor(Math.max(0.1, parseFloat(e.target.value) || 1))}
+        {readOnly ? (
+          <span
             style={{
-              width: 50,
-              background: "var(--bg-base)",
-              border: "1px solid var(--border-subtle)",
-              borderRadius: 4,
-              color: "var(--text-primary)",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
               fontSize: 12,
-              padding: "2px 6px",
+              fontWeight: 600,
+              color: "var(--text-muted)",
+              marginRight: "auto",
             }}
-          />
-        </label>
+          >
+            <Lock size={13} /> Podgląd rysunku (tylko do odczytu)
+          </span>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => setMode("profile_add")}
+              style={btnStyle(mode === "profile_add")}
+              title="Klikaj na płótnie, aby dodawać wierzchołki profilu"
+            >
+              <PlusCircle size={14} /> 📐 Rysuj Profil
+            </button>
 
-        {/* KOLOR PROFILU */}
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontSize: 12,
-            color: "var(--text-muted)",
-            fontWeight: 600,
-            marginLeft: 4,
-          }}
-        >
-          Profil:
-          <input
-            type="color"
-            value={profileColor}
-            onChange={(e) => setProfileColor(e.target.value)}
-            style={{
-              width: 24,
-              height: 24,
-              padding: 0,
-              border: "none",
-              borderRadius: 4,
-              background: "transparent",
-              cursor: "pointer",
-            }}
-          />
-        </label>
+            <button
+              type="button"
+              onClick={() => setMode("pan")}
+              style={btnStyle(mode === "pan")}
+              title="Łapka: Przesuwaj widok płótna / konstrukcję (możesz też przytrzymać Spację)"
+            >
+              <Hand size={14} /> ✋ Łapka
+            </button>
 
-        {/* PRZYCISKI AKCJI COFNIJ / PONÓW */}
-        <button
-          type="button"
-          onClick={undo}
-          disabled={historyMeta.index <= 0}
-          style={{
-            ...btnStyle(false),
-            opacity: historyMeta.index <= 0 ? 0.4 : 1,
-            cursor: historyMeta.index <= 0 ? "not-allowed" : "pointer",
-          }}
-          title="Cofnij (Ctrl+Z / Cmd+Z)"
-        >
-          <Undo2 size={14} />
-        </button>
-        <button
-          type="button"
-          onClick={redo}
-          disabled={historyMeta.index >= historyMeta.length - 1}
-          style={{
-            ...btnStyle(false),
-            opacity: historyMeta.index >= historyMeta.length - 1 ? 0.4 : 1,
-            cursor: historyMeta.index >= historyMeta.length - 1 ? "not-allowed" : "pointer",
-          }}
-          title="Ponów (Ctrl+Shift+Z / Ctrl+Y)"
-        >
-          <Redo2 size={14} />
-        </button>
+            <button
+              type="button"
+              onClick={() => setMode("profile_select")}
+              style={btnStyle(mode === "profile_select")}
+              title="Przesuwaj punkty lub całą konstrukcję profilu"
+            >
+              <Move size={14} /> ↔️ Przesuń / Zaznacz
+            </button>
 
-        <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 20, margin: "0 4px" }} />
+            <button
+              type="button"
+              onClick={() => setMode("profile_color")}
+              style={btnStyle(mode === "profile_color", "red")}
+              title="Kliknij na segment profilu, aby oznaczyć stronę malowaną (KOLOR ▼)"
+            >
+              <Palette size={14} /> 🎨 Strona Koloru
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMode("freehand")}
+              style={btnStyle(mode === "freehand")}
+              title="Dowolny ołówek do dodawania odręcznych notatek"
+            >
+              <Pen size={14} /> ✏️ Ołówek
+            </button>
+
+            <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 20, margin: "0 4px" }} />
+
+            {/* PRZELICZNIK SKALI MM */}
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 12,
+                color: "var(--text-muted)",
+                fontWeight: 600,
+              }}
+              title="Mnożnik przelicznika z pikseli na mm"
+            >
+              <Ruler size={14} style={{ color: "#60a5fa" }} /> Skala mm:
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                max="10"
+                value={scaleFactor}
+                onChange={(e) => setScaleFactor(Math.max(0.1, parseFloat(e.target.value) || 1))}
+                style={{
+                  width: 50,
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: 4,
+                  color: "var(--text-primary)",
+                  fontSize: 12,
+                  padding: "2px 6px",
+                }}
+              />
+            </label>
+
+            {/* KOLOR PROFILU */}
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 12,
+                color: "var(--text-muted)",
+                fontWeight: 600,
+                marginLeft: 4,
+              }}
+            >
+              Profil:
+              <input
+                type="color"
+                value={profileColor}
+                onChange={(e) => setProfileColor(e.target.value)}
+                style={{
+                  width: 24,
+                  height: 24,
+                  padding: 0,
+                  border: "none",
+                  borderRadius: 4,
+                  background: "transparent",
+                  cursor: "pointer",
+                }}
+              />
+            </label>
+
+            {/* PRZYCISKI AKCJI COFNIJ / PONÓW */}
+            <button
+              type="button"
+              onClick={undo}
+              disabled={historyMeta.index <= 0}
+              style={{
+                ...btnStyle(false),
+                opacity: historyMeta.index <= 0 ? 0.4 : 1,
+                cursor: historyMeta.index <= 0 ? "not-allowed" : "pointer",
+              }}
+              title="Cofnij (Ctrl+Z / Cmd+Z)"
+            >
+              <Undo2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={historyMeta.index >= historyMeta.length - 1}
+              style={{
+                ...btnStyle(false),
+                opacity: historyMeta.index >= historyMeta.length - 1 ? 0.4 : 1,
+                cursor: historyMeta.index >= historyMeta.length - 1 ? "not-allowed" : "pointer",
+              }}
+              title="Ponów (Ctrl+Shift+Z / Ctrl+Y)"
+            >
+              <Redo2 size={14} />
+            </button>
+
+            <span style={{ borderLeft: "1px solid var(--border-subtle)", height: 20, margin: "0 4px" }} />
+          </>
+        )}
 
         {/* PRZEŁĄCZNIK LEGENDY */}
         <button
@@ -1931,7 +1975,7 @@ export function PaintEditor({
           {isFullscreen ? "Zmniejsz" : "Pełny ekran"}
         </button>
 
-        {activeNodeId && (
+        {!readOnly && activeNodeId && (
           <button
             type="button"
             onClick={removeActiveNode}
@@ -1941,18 +1985,20 @@ export function PaintEditor({
           </button>
         )}
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: activeNodeId ? 0 : "auto", flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={clearAll}
-            style={{
-              ...btnStyle(false, "red"),
-              color: "#f85149",
-              borderColor: "rgba(248,81,73,0.3)",
-            }}
-          >
-            <RotateCcw size={14} /> Wyczyść
-          </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: !readOnly && activeNodeId ? 0 : readOnly ? 0 : "auto", flexWrap: "wrap" }}>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={clearAll}
+              style={{
+                ...btnStyle(false, "red"),
+                color: "#f85149",
+                borderColor: "rgba(248,81,73,0.3)",
+              }}
+            >
+              <RotateCcw size={14} /> Wyczyść
+            </button>
+          )}
 
           <div style={{ display: "flex", gap: 4 }}>
             <button
@@ -1973,32 +2019,34 @@ export function PaintEditor({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleApplyDrawing}
-            style={{
-              background: "#238636",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: 6,
-              color: "#ffffff",
-              fontSize: 12,
-              fontWeight: 700,
-              padding: "6px 14px",
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              whiteSpace: "nowrap",
-              boxShadow: "0 1px 4px rgba(35, 134, 54, 0.25)",
-            }}
-          >
-            <Check size={14} /> {applyLabel ?? "Zatwierdź Szkic"}
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={handleApplyDrawing}
+              style={{
+                background: "#238636",
+                border: "1px solid rgba(255,255,255,0.12)",
+                borderRadius: 6,
+                color: "#ffffff",
+                fontSize: 12,
+                fontWeight: 700,
+                padding: "6px 14px",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                whiteSpace: "nowrap",
+                boxShadow: "0 1px 4px rgba(35, 134, 54, 0.25)",
+              }}
+            >
+              <Check size={14} /> {applyLabel ?? "Zatwierdź Szkic"}
+            </button>
+          )}
         </div>
       </div>
 
       {/* PASEK SZYBKIEJ EDYCJI WYMIARÓW I KĄTÓW */}
-      {nodes.length > 1 && (
+      {!readOnly && nodes.length > 1 && (
         <div
           style={{
             display: "flex",
@@ -2117,7 +2165,7 @@ export function PaintEditor({
           minHeight: isFullscreen ? 500 : 450,
           position: "relative",
           background: "var(--bg-base)",
-          border: "2px dashed var(--border-subtle)",
+          border: readOnly ? "1px solid var(--border-subtle)" : "2px dashed var(--border-subtle)",
           borderRadius: 8,
           display: "flex",
           alignItems: "center",
@@ -2129,7 +2177,7 @@ export function PaintEditor({
           ref={canvasRef}
           style={{
             cursor:
-              mode === "pan"
+              readOnly || mode === "pan"
                 ? isPanning
                   ? "grabbing"
                   : "grab"
@@ -2418,10 +2466,19 @@ export function PaintEditor({
       {/* STOPKA I INSTRUKCJA */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
         <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <span>💡 <b>Shift</b>: Blokowanie kątów (0°, 45°, 90°).</span>
-          <span>🔍 <b>Kółko myszy / Ctrl+Scroll</b>: Zoom widoku.</span>
-          <span>✋ <b>Spacja / Śr. przycisk</b>: Przesuwanie widoku (Pan).</span>
-          <span>🖱️ <b>Kliknij wymiar lub kąt</b>: Edycja wartości.</span>
+          {readOnly ? (
+            <>
+              <span>🔍 <b>Kółko myszy / Ctrl+Scroll</b>: Zoom podglądu.</span>
+              <span>✋ <b>Przeciągnij myszą</b>: Przesuwanie rysunku.</span>
+            </>
+          ) : (
+            <>
+              <span>💡 <b>Shift</b>: Blokowanie kątów (0°, 45°, 90°).</span>
+              <span>🔍 <b>Kółko myszy / Ctrl+Scroll</b>: Zoom widoku.</span>
+              <span>✋ <b>Spacja / Śr. przycisk</b>: Przesuwanie widoku (Pan).</span>
+              <span>🖱️ <b>Kliknij wymiar lub kąt</b>: Edycja wartości.</span>
+            </>
+          )}
           {isFullscreen && <span style={{ color: "#38bdf8" }}>🖥️ <b>Tryb Pełnoekranowy (Esc - wyjdź)</b></span>}
         </div>
         {isFullscreen && (

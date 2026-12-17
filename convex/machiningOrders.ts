@@ -412,6 +412,44 @@ export async function updateItemReceiptCore(
   return clamped;
 }
 
+export async function receiveAllItemsCore(
+  ctx: MutationCtx,
+  args: {
+    machiningOrderId: Id<"machiningOrders">;
+    received: boolean;
+  }
+) {
+  const parent = await ctx.db.get(args.machiningOrderId);
+  if (!parent) throw new Error("Nie znaleziono zamówienia na obróbkę.");
+
+  const allItems = await ctx.db
+    .query("machiningOrderItems")
+    .withIndex("by_machiningOrder", (q) =>
+      q.eq("machiningOrderId", args.machiningOrderId)
+    )
+    .collect();
+
+  const now = Date.now();
+  for (const it of allItems) {
+    await ctx.db.patch(it._id, {
+      receivedQuantity: args.received ? it.quantity : 0,
+      updatedAt: now,
+    });
+  }
+
+  if (allItems.length > 0) {
+    if (args.received && parent.status !== "odebrane") {
+      await ctx.db.patch(parent._id, { status: "odebrane", updatedAt: now });
+    } else if (!args.received && parent.status === "odebrane") {
+      await ctx.db.patch(parent._id, { status: "do_odbioru", updatedAt: now });
+    } else {
+      await ctx.db.patch(parent._id, { updatedAt: now });
+    }
+  }
+
+  return allItems.length;
+}
+
 export async function removeItemCore(
   ctx: MutationCtx,
   itemId: Id<"machiningOrderItems">
@@ -536,6 +574,17 @@ export const updateItemReceipt = mutation({
   handler: async (ctx, args) => {
     await requireAuth(ctx);
     return await updateItemReceiptCore(ctx, args);
+  },
+});
+
+export const receiveAllItems = mutation({
+  args: {
+    machiningOrderId: v.id("machiningOrders"),
+    received: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    await requireAuth(ctx);
+    return await receiveAllItemsCore(ctx, args);
   },
 });
 

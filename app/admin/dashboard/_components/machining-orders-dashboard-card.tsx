@@ -15,10 +15,14 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Calendar,
+  Check,
+  CheckCheck,
   ChevronRight,
+  Circle,
   Download,
   Image as ImageIcon,
   Layers,
+  Lock,
   Plus,
   Search,
   Trash2,
@@ -311,6 +315,8 @@ export function MachiningOrdersDashboardCard() {
   const deleteOrder = useMutation(api.machiningOrders.deleteOrder);
   const addItem = useMutation(api.machiningOrders.addItem);
   const updateItem = useMutation(api.machiningOrders.updateItem);
+  const updateItemReceipt = useMutation(api.machiningOrders.updateItemReceipt);
+  const receiveAllItems = useMutation(api.machiningOrders.receiveAllItems);
   const removeItem = useMutation(api.machiningOrders.removeItem);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
@@ -359,6 +365,10 @@ export function MachiningOrdersDashboardCard() {
 
   const activeOrder =
     activeOrderId && orders ? (orders.find((o) => o._id === activeOrderId) ?? null) : null;
+
+  const isOrderLocked = activeOrder
+    ? ["zamowiono", "do_odbioru", "odebrane"].includes(activeOrder.status)
+    : false;
 
   const selectedItemIndex =
     activeOrder && selectedItemId
@@ -1061,6 +1071,42 @@ export function MachiningOrdersDashboardCard() {
                         Pozycji: <b>{mo.items.length}</b>
                       </span>
 
+                      {mo.items.length > 0 && (
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            padding: "1px 7px",
+                            borderRadius: 999,
+                            background:
+                              mo.receivedPieces >= mo.totalPieces
+                                ? "rgba(34, 197, 94, 0.14)"
+                                : mo.receivedPieces > 0
+                                  ? "rgba(245, 158, 11, 0.14)"
+                                  : "var(--overlay-subtle)",
+                            border:
+                              mo.receivedPieces >= mo.totalPieces
+                                ? "1px solid rgba(34, 197, 94, 0.35)"
+                                : mo.receivedPieces > 0
+                                  ? "1px solid rgba(245, 158, 11, 0.35)"
+                                  : "1px solid var(--overlay-border)",
+                            color:
+                              mo.receivedPieces >= mo.totalPieces
+                                ? "var(--tone-success, #22c55e)"
+                                : mo.receivedPieces > 0
+                                  ? "var(--tone-orange, #f59e0b)"
+                                  : "var(--text-muted)",
+                            fontFamily: "var(--mono)",
+                          }}
+                        >
+                          <Check size={11} />
+                          Odebrano {mo.receivedPieces}/{mo.totalPieces}
+                        </span>
+                      )}
+
                       {mo.orderDate && (
                         <span
                           style={{
@@ -1249,39 +1295,97 @@ export function MachiningOrdersDashboardCard() {
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 8,
+                flexWrap: "wrap",
               }}
             >
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: "var(--text-secondary)",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.04em",
-                }}
-              >
-                Pozycje ({activeOrder.items.length})
-              </span>
-              <button
-                type="button"
-                disabled={addingItem}
-                onClick={() => void handleAddNumberedPosition()}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "5px 10px",
-                  borderRadius: 6,
-                  border: "none",
-                  background: "#d41d3c",
-                  color: "#ffffff",
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  cursor: addingItem ? "wait" : "pointer",
-                }}
-              >
-                <Plus size={13} /> {addingItem ? "Dodawanie…" : "Dodaj pozycję"}
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: "var(--text-secondary)",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.04em",
+                  }}
+                >
+                  Pozycje ({activeOrder.items.length})
+                </span>
+                {activeOrder.items.length > 0 && (
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      fontFamily: "var(--mono)",
+                      color:
+                        activeOrder.receivedPieces >= activeOrder.totalPieces
+                          ? "var(--tone-success, #22c55e)"
+                          : "var(--text-muted)",
+                    }}
+                  >
+                    · Odebrano {activeOrder.receivedPieces}/{activeOrder.totalPieces}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {activeOrder.items.length > 0 &&
+                  activeOrder.receivedPieces < activeOrder.totalPieces && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await receiveAllItems({
+                            machiningOrderId: activeOrder._id,
+                            received: true,
+                          });
+                          toast.success("Potwierdzono odbiór wszystkich pozycji");
+                        } catch (err) {
+                          toast.error(
+                            err instanceof Error ? err.message : "Błąd potwierdzania odbioru"
+                          );
+                        }
+                      }}
+                      title="Oznacz wszystkie pozycje jako odebrane"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "5px 9px",
+                        borderRadius: 6,
+                        border: "1px solid rgba(34, 197, 94, 0.35)",
+                        background: "rgba(34, 197, 94, 0.12)",
+                        color: "var(--tone-success, #22c55e)",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <CheckCheck size={13} /> Odbierz wszystkie
+                    </button>
+                  )}
+                {!isOrderLocked && (
+                  <button
+                    type="button"
+                    disabled={addingItem}
+                    onClick={() => void handleAddNumberedPosition()}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "5px 10px",
+                      borderRadius: 6,
+                      border: "none",
+                      background: "#d41d3c",
+                      color: "#ffffff",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      cursor: addingItem ? "wait" : "pointer",
+                    }}
+                  >
+                    <Plus size={13} /> {addingItem ? "Dodawanie…" : "Dodaj pozycję"}
+                  </button>
+                )}
+              </div>
             </div>
 
             {activeOrder.items.length === 0 ? (
@@ -1300,6 +1404,7 @@ export function MachiningOrdersDashboardCard() {
                 {activeOrder.items.map((item, idx) => {
                   const isSelected = selectedItemId === item._id;
                   const positionLabel = `Pozycja ${idx + 1}`;
+                  const isReceived = (item.receivedQuantity ?? 0) >= item.quantity;
 
                   return (
                     <div
@@ -1310,8 +1415,14 @@ export function MachiningOrdersDashboardCard() {
                         borderRadius: 8,
                         border: isSelected
                           ? "1px solid var(--accent-primary, #d41d3c)"
-                          : "1px solid var(--border-default)",
-                        background: isSelected ? "rgba(212, 29, 60, 0.07)" : "var(--bg-base)",
+                          : isReceived
+                            ? "1px solid rgba(34, 197, 94, 0.4)"
+                            : "1px solid var(--border-default)",
+                        background: isSelected
+                          ? "rgba(212, 29, 60, 0.07)"
+                          : isReceived
+                            ? "rgba(34, 197, 94, 0.05)"
+                            : "var(--bg-base)",
                         cursor: "pointer",
                         display: "flex",
                         alignItems: "center",
@@ -1373,6 +1484,50 @@ export function MachiningOrdersDashboardCard() {
                         onClick={(e) => e.stopPropagation()}
                         style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}
                       >
+                        <button
+                          type="button"
+                          title={isReceived ? "Cofnij potwierdzenie odbioru" : "Potwierdź odbiór pozycji"}
+                          onClick={async () => {
+                            try {
+                              await updateItemReceipt({
+                                itemId: item._id,
+                                receivedQuantity: isReceived ? 0 : item.quantity,
+                              });
+                              toast.success(
+                                isReceived
+                                  ? `Cofnięto odbiór: ${positionLabel}`
+                                  : `Potwierdzono odbiór: ${positionLabel}`
+                              );
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd zapisu odbioru"
+                              );
+                            }
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            padding: "4px 8px",
+                            borderRadius: 6,
+                            border: isReceived
+                              ? "1px solid rgba(34, 197, 94, 0.45)"
+                              : "1px solid var(--border-default)",
+                            background: isReceived
+                              ? "rgba(34, 197, 94, 0.16)"
+                              : "var(--bg-surface)",
+                            color: isReceived
+                              ? "var(--tone-success, #22c55e)"
+                              : "var(--text-secondary)",
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {isReceived ? <Check size={12} /> : <Circle size={12} />}
+                          <span>{isReceived ? "Odebrane" : "Odbierz"}</span>
+                        </button>
                         {item.drawingUrl && (
                           <a
                             href={item.drawingUrl}
@@ -1389,36 +1544,38 @@ export function MachiningOrdersDashboardCard() {
                             <Download size={14} />
                           </a>
                         )}
-                        <button
-                          type="button"
-                          title="Usuń pozycję"
-                          onClick={async () => {
-                            try {
-                              await removeItem({ itemId: item._id });
-                              if (selectedItemId === item._id) {
-                                const remaining = activeOrder.items.filter(
-                                  (x) => x._id !== item._id
+                        {!isOrderLocked && (
+                          <button
+                            type="button"
+                            title="Usuń pozycję"
+                            onClick={async () => {
+                              try {
+                                await removeItem({ itemId: item._id });
+                                if (selectedItemId === item._id) {
+                                  const remaining = activeOrder.items.filter(
+                                    (x) => x._id !== item._id
+                                  );
+                                  setSelectedItemId(remaining[0]?._id ?? null);
+                                }
+                                toast.success(`Usunięto: ${positionLabel}`);
+                              } catch (err) {
+                                toast.error(
+                                  err instanceof Error ? err.message : "Błąd usuwania pozycji"
                                 );
-                                setSelectedItemId(remaining[0]?._id ?? null);
                               }
-                              toast.success(`Usunięto: ${positionLabel}`);
-                            } catch (err) {
-                              toast.error(
-                                err instanceof Error ? err.message : "Błąd usuwania pozycji"
-                              );
-                            }
-                          }}
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: "var(--text-muted)",
-                            padding: 4,
-                            cursor: "pointer",
-                            display: "inline-flex",
-                          }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                            }}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "var(--text-muted)",
+                              padding: 4,
+                              cursor: "pointer",
+                              display: "inline-flex",
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1455,22 +1612,30 @@ export function MachiningOrdersDashboardCard() {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    background: selectedItem ? "#22c55e" : "var(--text-muted)",
-                    flexShrink: 0,
-                  }}
-                />
+                {isOrderLocked ? (
+                  <Lock size={13} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                ) : (
+                  <span
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: "50%",
+                      background: selectedItem ? "#22c55e" : "var(--text-muted)",
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
                 {selectedItem ? (
                   <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-                    Rysujesz: Pozycja {selectedItemIndex + 1}
+                    {isOrderLocked
+                      ? `Podgląd (zamówione): Pozycja ${selectedItemIndex + 1}`
+                      : `Rysujesz: Pozycja ${selectedItemIndex + 1}`}
                   </span>
                 ) : (
                   <span style={{ color: "var(--text-muted)" }}>
-                    Narysuj szkic — zapis automatycznie utworzy nową pozycję
+                    {isOrderLocked
+                      ? "Wybierz pozycję po lewej, aby podejrzeć rysunek"
+                      : "Narysuj szkic — zapis automatycznie utworzy nową pozycję"}
                   </span>
                 )}
               </div>
@@ -1501,6 +1666,7 @@ export function MachiningOrdersDashboardCard() {
               initialData={activeCadInitialData}
               resetKey={cadResetKey}
               exportFormat="png"
+              readOnly={isOrderLocked}
               applyLabel={
                 cadSaving
                   ? "Zapisywanie…"
