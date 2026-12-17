@@ -15,13 +15,10 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Calendar,
-  Check,
   ChevronRight,
   Download,
-  Edit2,
   Image as ImageIcon,
   Layers,
-  Minus,
   Plus,
   Search,
   Trash2,
@@ -181,7 +178,13 @@ function CrmOrderAutocomplete({
             paddingRight: selected ? 26 : 9,
           }}
           placeholder="Wpisz numer zlecenia lub klienta…"
-          value={open ? queryText : selected ? `${selected.orderNumber} — ${selected.clientName}` : queryText}
+          value={
+            open
+              ? queryText
+              : selected
+                ? `${selected.orderNumber} — ${selected.clientName}`
+                : queryText
+          }
           onFocus={() => {
             setQueryText("");
             setOpen(true);
@@ -308,7 +311,6 @@ export function MachiningOrdersDashboardCard() {
   const deleteOrder = useMutation(api.machiningOrders.deleteOrder);
   const addItem = useMutation(api.machiningOrders.addItem);
   const updateItem = useMutation(api.machiningOrders.updateItem);
-  const updateItemReceipt = useMutation(api.machiningOrders.updateItemReceipt);
   const removeItem = useMutation(api.machiningOrders.removeItem);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
@@ -325,27 +327,8 @@ export function MachiningOrdersDashboardCard() {
 
   // Aktywna pozycja wybrana do edycji w CAD po prawej
   const [selectedItemId, setSelectedItemId] = useState<Id<"machiningOrderItems"> | null>(null);
+  const [addingItem, setAddingItem] = useState(false);
   const [cadSaving, setCadSaving] = useState(false);
-
-  // Formularz dodawania nowej pozycji (w otwartym zamówieniu)
-  const [isAddingItem, setIsAddingItem] = useState(false);
-  const [draftName, setDraftName] = useState("");
-  const [draftQty, setDraftQty] = useState("1");
-  const [draftLengthMm, setDraftLengthMm] = useState("");
-  const [draftMaterial, setDraftMaterial] = useState("");
-  const [draftColor, setDraftColor] = useState("");
-  const [draftCadFile, setDraftCadFile] = useState<File | null>(null);
-  const [draftCadPreviewUrl, setDraftCadPreviewUrl] = useState<string | null>(null);
-  const [draftCadData, setDraftCadData] = useState<PaintEditorCadData | null>(null);
-  const [savingItem, setSavingItem] = useState(false);
-
-  // Inline edycja parametrów istniejącej pozycji
-  const [editingItemId, setEditingItemId] = useState<Id<"machiningOrderItems"> | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editQty, setEditQty] = useState("1");
-  const [editLengthMm, setEditLengthMm] = useState("");
-  const [editMaterial, setEditMaterial] = useState("");
-  const [editColor, setEditColor] = useState("");
 
   // Liczniki do pigułek statusu
   const counts = useMemo(() => {
@@ -377,22 +360,17 @@ export function MachiningOrdersDashboardCard() {
   const activeOrder =
     activeOrderId && orders ? (orders.find((o) => o._id === activeOrderId) ?? null) : null;
 
-  const selectedItem =
+  const selectedItemIndex =
     activeOrder && selectedItemId
-      ? (activeOrder.items.find((x) => x._id === selectedItemId) ?? null)
-      : null;
+      ? activeOrder.items.findIndex((x) => x._id === selectedItemId)
+      : -1;
+  const selectedItem =
+    activeOrder && selectedItemIndex >= 0 ? activeOrder.items[selectedItemIndex]! : null;
 
-  const activeCadInitialData = isAddingItem
-    ? draftCadData
-    : selectedItem
-      ? parseCadData(selectedItem.cadDataJson)
-      : null;
-
-  const cadResetKey = isAddingItem
-    ? `new-${activeOrder?._id ?? "none"}`
-    : selectedItem
-      ? `item-${selectedItem._id}`
-      : `order-idle-${activeOrder?._id ?? "none"}`;
+  const activeCadInitialData = selectedItem ? parseCadData(selectedItem.cadDataJson) : null;
+  const cadResetKey = selectedItem
+    ? `item-${selectedItem._id}`
+    : `order-idle-${activeOrder?._id ?? "none"}`;
 
   async function uploadDrawingFile(file: File): Promise<Id<"_storage">> {
     const uploadUrl = await generateUploadUrl({});
@@ -407,38 +385,34 @@ export function MachiningOrdersDashboardCard() {
     return json.storageId as Id<"_storage">;
   }
 
-  function resetDraftItemForm() {
-    if (draftCadPreviewUrl) URL.revokeObjectURL(draftCadPreviewUrl);
-    setIsAddingItem(false);
-    setDraftName("");
-    setDraftQty("1");
-    setDraftLengthMm("");
-    setDraftMaterial("");
-    setDraftColor("");
-    setDraftCadFile(null);
-    setDraftCadPreviewUrl(null);
-    setDraftCadData(null);
-  }
-
   function openOrderWorkspace(mo: NonNullable<typeof orders>[number]) {
-    resetDraftItemForm();
-    setEditingItemId(null);
     setShowNewOrderForm(false);
     setActiveOrderId(mo._id);
-    if (mo.items.length > 0) {
-      setSelectedItemId(mo.items[0]!._id);
-      setIsAddingItem(false);
-    } else {
-      setSelectedItemId(null);
-      setIsAddingItem(true);
-    }
+    setSelectedItemId(mo.items[0]?._id ?? null);
   }
 
   function closeOrderWorkspace() {
-    resetDraftItemForm();
-    setEditingItemId(null);
     setSelectedItemId(null);
     setActiveOrderId(null);
+  }
+
+  async function handleAddNumberedPosition() {
+    if (!activeOrder || addingItem) return;
+    setAddingItem(true);
+    try {
+      const nextNum = activeOrder.items.length + 1;
+      const newItemId = await addItem({
+        machiningOrderId: activeOrder._id,
+        name: `Pozycja ${nextNum}`,
+        quantity: 1,
+      });
+      setSelectedItemId(newItemId);
+      toast.success(`Dodano: Pozycja ${nextNum}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd dodawania pozycji");
+    } finally {
+      setAddingItem(false);
+    }
   }
 
   async function handleCreateOrder(e: React.FormEvent) {
@@ -451,16 +425,20 @@ export function MachiningOrdersDashboardCard() {
         pickupDate: newPickupDate || undefined,
         status: newStatus,
       });
-      toast.success(`Utworzono zamówienie ${res.orderNumber} — możesz teraz dodać i narysować pozycje`);
+      // Od razu dodaj Pozycję 1 i otwórz edytor CAD
+      const firstItemId = await addItem({
+        machiningOrderId: res.id,
+        name: "Pozycja 1",
+        quantity: 1,
+      });
+      toast.success(`Utworzono zamówienie ${res.orderNumber}`);
       setShowNewOrderForm(false);
       setNewCrmOrderId("");
       setNewOrderDate(todayIso());
       setNewPickupDate("");
       setNewStatus("utworzono");
-      resetDraftItemForm();
       setActiveOrderId(res.id);
-      setSelectedItemId(null);
-      setIsAddingItem(true);
+      setSelectedItemId(firstItemId);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd tworzenia zamówienia");
     } finally {
@@ -468,110 +446,36 @@ export function MachiningOrdersDashboardCard() {
     }
   }
 
-  async function handleSaveNewItem(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeOrder) return;
-    const qty = parseFloat(draftQty.replace(",", "."));
-    if (!draftName.trim()) {
-      toast.error("Podaj nazwę pozycji obróbki");
-      return;
-    }
-    if (!Number.isFinite(qty) || qty <= 0) {
-      toast.error("Podaj poprawną ilość (> 0)");
-      return;
-    }
-
-    setSavingItem(true);
-    try {
-      let drawingStorageId: Id<"_storage"> | undefined;
-      if (draftCadFile) {
-        drawingStorageId = await uploadDrawingFile(draftCadFile);
-      }
-      const parsedLen = draftLengthMm.trim()
-        ? parseFloat(draftLengthMm.replace(",", "."))
-        : undefined;
-
-      const newItemId = await addItem({
-        machiningOrderId: activeOrder._id,
-        name: draftName.trim(),
-        quantity: qty,
-        lengthMm: parsedLen && Number.isFinite(parsedLen) && parsedLen > 0 ? parsedLen : undefined,
-        materialThickness: draftMaterial.trim() || undefined,
-        colorCode: draftColor.trim() || undefined,
-        drawingStorageId,
-        cadDataJson: draftCadData ? JSON.stringify(draftCadData) : undefined,
-      });
-
-      toast.success("Dodano pozycję obróbki");
-      resetDraftItemForm();
-      setSelectedItemId(newItemId);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd dodawania pozycji");
-    } finally {
-      setSavingItem(false);
-    }
-  }
-
   async function handleCadApply(file: File, cadData?: PaintEditorCadData) {
-    if (isAddingItem && activeOrder) {
-      if (draftCadPreviewUrl) URL.revokeObjectURL(draftCadPreviewUrl);
-      setDraftCadFile(file);
-      setDraftCadPreviewUrl(URL.createObjectURL(file));
-      setDraftCadData(cadData ?? null);
-      toast.success("Szkic CAD przypięty do nowej pozycji — kliknij „Dodaj pozycję”, aby zapisać");
-      return;
-    }
+    if (!activeOrder) return;
 
-    if (selectedItem) {
-      setCadSaving(true);
-      try {
-        const storageId = await uploadDrawingFile(file);
+    setCadSaving(true);
+    try {
+      const storageId = await uploadDrawingFile(file);
+      if (selectedItem) {
         await updateItem({
           itemId: selectedItem._id,
           drawingStorageId: storageId,
           cadDataJson: cadData ? JSON.stringify(cadData) : undefined,
         });
-        toast.success(`Zapisano rysunek CAD dla „${selectedItem.name}”`);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Błąd zapisu rysunku CAD");
-      } finally {
-        setCadSaving(false);
+        toast.success(`Zapisano rysunek dla: Pozycja ${selectedItemIndex + 1}`);
+      } else {
+        // Jeśli nie była zaznaczona żadna pozycja, utwórz automatycznie kolejną i zapisz szkic
+        const nextNum = activeOrder.items.length + 1;
+        const newItemId = await addItem({
+          machiningOrderId: activeOrder._id,
+          name: `Pozycja ${nextNum}`,
+          quantity: 1,
+          drawingStorageId: storageId,
+          cadDataJson: cadData ? JSON.stringify(cadData) : undefined,
+        });
+        setSelectedItemId(newItemId);
+        toast.success(`Zapisano jako: Pozycja ${nextNum}`);
       }
-      return;
-    }
-
-    toast.info("Wybierz pozycję po lewej lub kliknij „+ Dodaj pozycję”, aby zapisać rysunek");
-  }
-
-  function startEditItem(item: NonNullable<typeof orders>[number]["items"][number]) {
-    setEditingItemId(item._id);
-    setEditName(item.name);
-    setEditQty(String(item.quantity));
-    setEditLengthMm(item.lengthMm ? String(item.lengthMm) : "");
-    setEditMaterial(item.materialThickness ?? "");
-    setEditColor(item.colorCode ?? "");
-  }
-
-  async function handleSaveItemEdit(itemId: Id<"machiningOrderItems">) {
-    const qty = parseFloat(editQty.replace(",", "."));
-    if (!editName.trim() || !Number.isFinite(qty) || qty <= 0) {
-      toast.error("Podaj nazwę i poprawną ilość");
-      return;
-    }
-    const parsedLen = editLengthMm.trim() ? parseFloat(editLengthMm.replace(",", ".")) : null;
-    try {
-      await updateItem({
-        itemId,
-        name: editName.trim(),
-        quantity: qty,
-        lengthMm: parsedLen && Number.isFinite(parsedLen) && parsedLen > 0 ? parsedLen : null,
-        materialThickness: editMaterial.trim() || null,
-        colorCode: editColor.trim() || null,
-      });
-      toast.success("Zaktualizowano pozycję");
-      setEditingItemId(null);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd zapisu pozycji");
+      toast.error(err instanceof Error ? err.message : "Błąd zapisu rysunku CAD");
+    } finally {
+      setCadSaving(false);
     }
   }
 
@@ -1154,7 +1058,7 @@ export function MachiningOrdersDashboardCard() {
                       )}
 
                       <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                        Pozycji: <b>{mo.items.length}</b> ({mo.receivedPieces}/{mo.totalPieces} szt.)
+                        Pozycji: <b>{mo.items.length}</b>
                       </span>
 
                       {mo.orderDate && (
@@ -1320,12 +1224,12 @@ export function MachiningOrdersDashboardCard() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "minmax(360px, 42%) minmax(0, 1fr)",
+            gridTemplateColumns: "minmax(260px, 32%) minmax(0, 1fr)",
             alignItems: "stretch",
             minHeight: 620,
           }}
         >
-          {/* ═══ LEWA KOLUMNA: POZYCJE WYBRANEGO ZAMÓWIENIA ═══ */}
+          {/* ═══ LEWA KOLUMNA: AUTOMATYCZNIE NUMEROWANE POZYCJE ═══ */}
           <div
             style={{
               borderRight: "1px solid var(--border-default)",
@@ -1356,517 +1260,166 @@ export function MachiningOrdersDashboardCard() {
                   letterSpacing: "0.04em",
                 }}
               >
-                Pozycje ({activeOrder.items.length}) · {activeOrder.receivedPieces}/
-                {activeOrder.totalPieces} szt.
+                Pozycje ({activeOrder.items.length})
               </span>
-              {!isAddingItem && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedItemId(null);
-                    setEditingItemId(null);
-                    setIsAddingItem(true);
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    padding: "4px 10px",
-                    borderRadius: 6,
-                    border: "none",
-                    background: "#d41d3c",
-                    color: "#ffffff",
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <Plus size={13} /> Dodaj pozycję
-                </button>
-              )}
-            </div>
-
-            {/* Formularz dodawania nowej pozycji */}
-            {isAddingItem && (
-              <form
-                onSubmit={handleSaveNewItem}
+              <button
+                type="button"
+                disabled={addingItem}
+                onClick={() => void handleAddNumberedPosition()}
                 style={{
-                  padding: 12,
-                  borderRadius: 8,
-                  border: "1px dashed var(--accent-primary, #d41d3c)",
-                  background: "var(--bg-elevated)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "5px 10px",
+                  borderRadius: 6,
+                  border: "none",
+                  background: "#d41d3c",
+                  color: "#ffffff",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: addingItem ? "wait" : "pointer",
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: "var(--text-primary)",
-                  }}
-                >
-                  <span>Nowa pozycja obróbki</span>
-                  {draftCadPreviewUrl ? (
-                    <span style={{ fontSize: 11, color: "var(--tone-success, #22c55e)" }}>
-                      ✓ Szkic CAD przypięty
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: 10.5, color: "var(--text-muted)", fontWeight: 500 }}>
-                      Narysuj profil po prawej →
-                    </span>
-                  )}
-                </div>
+                <Plus size={13} /> {addingItem ? "Dodawanie…" : "Dodaj pozycję"}
+              </button>
+            </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 6 }}>
-                  <input
-                    style={fieldInputStyle}
-                    placeholder="Nazwa obróbki (np. Ogniomur, Parapet) *"
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    autoFocus
-                  />
-                  <input
-                    style={fieldInputStyle}
-                    type="number"
-                    min="1"
-                    placeholder="Ilość (szt.) *"
-                    value={draftQty}
-                    onChange={(e) => setDraftQty(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                  <input
-                    style={fieldInputStyle}
-                    type="number"
-                    min="1"
-                    placeholder="Długość (mm)"
-                    value={draftLengthMm}
-                    onChange={(e) => setDraftLengthMm(e.target.value)}
-                  />
-                  <input
-                    style={fieldInputStyle}
-                    placeholder="Blacha / grubość"
-                    value={draftMaterial}
-                    onChange={(e) => setDraftMaterial(e.target.value)}
-                  />
-                  <input
-                    style={fieldInputStyle}
-                    placeholder="Kolor RAL"
-                    value={draftColor}
-                    onChange={(e) => setDraftColor(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
-                  <button
-                    type="button"
-                    onClick={resetDraftItemForm}
-                    style={{
-                      padding: "5px 10px",
-                      borderRadius: 5,
-                      border: "1px solid var(--border-default)",
-                      background: "transparent",
-                      color: "var(--text-secondary)",
-                      fontSize: 11.5,
-                      cursor: "pointer",
-                    }}
-                  >
-                    Anuluj
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingItem}
-                    style={{
-                      padding: "5px 12px",
-                      borderRadius: 5,
-                      border: "none",
-                      background: "#238636",
-                      color: "#fff",
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      cursor: savingItem ? "wait" : "pointer",
-                    }}
-                  >
-                    {savingItem ? "Zapisywanie…" : "Dodaj pozycję"}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Lista pozycji */}
             {activeOrder.items.length === 0 ? (
-              !isAddingItem && (
-                <div
-                  style={{
-                    padding: "24px 12px",
-                    textAlign: "center",
-                    fontSize: 12,
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  Brak pozycji w tym zamówieniu. Kliknij „+ Dodaj pozycję”, aby dodać pierwszą obróbkę.
-                </div>
-              )
+              <div
+                style={{
+                  padding: "28px 12px",
+                  textAlign: "center",
+                  fontSize: 12,
+                  color: "var(--text-muted)",
+                }}
+              >
+                Brak pozycji. Kliknij „+ Dodaj pozycję” lub narysuj szkic po prawej i kliknij zapisz.
+              </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {activeOrder.items.map((item) => {
-                  const isSelected = !isAddingItem && selectedItemId === item._id;
-                  const isEditing = editingItemId === item._id;
-                  const rec = item.receivedQuantity ?? 0;
-                  const isDone = rec >= item.quantity;
+                {activeOrder.items.map((item, idx) => {
+                  const isSelected = selectedItemId === item._id;
+                  const positionLabel = `Pozycja ${idx + 1}`;
 
                   return (
                     <div
                       key={item._id}
-                      onClick={() => {
-                        if (isEditing) return;
-                        if (isAddingItem) resetDraftItemForm();
-                        setSelectedItemId(item._id);
-                      }}
+                      onClick={() => setSelectedItemId(item._id)}
                       style={{
-                        padding: "9px 10px",
+                        padding: "8px 10px",
                         borderRadius: 8,
                         border: isSelected
                           ? "1px solid var(--accent-primary, #d41d3c)"
                           : "1px solid var(--border-default)",
                         background: isSelected ? "rgba(212, 29, 60, 0.07)" : "var(--bg-base)",
-                        cursor: isEditing ? "default" : "pointer",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
                         transition: "border-color 0.12s, background 0.12s",
                       }}
                     >
-                      {isEditing ? (
+                      {/* Miniaturka szkicu CAD */}
+                      <div
+                        style={{
+                          width: 64,
+                          height: 48,
+                          borderRadius: 6,
+                          border: "1px solid var(--border-default)",
+                          background: "#ffffff",
+                          flexShrink: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {item.drawingUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={item.drawingUrl}
+                            alt={positionLabel}
+                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                          />
+                        ) : (
+                          <ImageIcon size={16} color="#94a3b8" />
+                        )}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <div
-                          onClick={(e) => e.stopPropagation()}
-                          style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 700,
+                            color: "var(--text-primary)",
+                          }}
                         >
-                          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 6 }}>
-                            <input
-                              style={fieldInputStyle}
-                              placeholder="Nazwa pozycji *"
-                              value={editName}
-                              onChange={(e) => setEditName(e.target.value)}
-                            />
-                            <input
-                              style={fieldInputStyle}
-                              type="number"
-                              min="1"
-                              placeholder="Ilość *"
-                              value={editQty}
-                              onChange={(e) => setEditQty(e.target.value)}
-                            />
-                          </div>
-                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
-                            <input
-                              style={fieldInputStyle}
-                              type="number"
-                              min="1"
-                              placeholder="Długość (mm)"
-                              value={editLengthMm}
-                              onChange={(e) => setEditLengthMm(e.target.value)}
-                            />
-                            <input
-                              style={fieldInputStyle}
-                              placeholder="Materiał / grubość"
-                              value={editMaterial}
-                              onChange={(e) => setEditMaterial(e.target.value)}
-                            />
-                            <input
-                              style={fieldInputStyle}
-                              placeholder="Kolor RAL"
-                              value={editColor}
-                              onChange={(e) => setEditColor(e.target.value)}
-                            />
-                          </div>
-                          <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
-                            <button
-                              type="button"
-                              onClick={() => setEditingItemId(null)}
-                              style={{
-                                padding: "4px 8px",
-                                borderRadius: 5,
-                                border: "1px solid var(--border-default)",
-                                background: "transparent",
-                                color: "var(--text-muted)",
-                                fontSize: 11,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Anuluj
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleSaveItemEdit(item._id)}
-                              style={{
-                                padding: "4px 10px",
-                                borderRadius: 5,
-                                border: "none",
-                                background: "#238636",
-                                color: "#fff",
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Zapisz
-                            </button>
-                          </div>
+                          {positionLabel}
                         </div>
-                      ) : (
-                        <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                          {/* Miniaturka szkicu CAD */}
-                          <div
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: item.drawingUrl
+                              ? "var(--tone-success, #22c55e)"
+                              : "var(--text-muted)",
+                            marginTop: 2,
+                          }}
+                        >
+                          {item.drawingUrl ? "Rysunek zapisany" : "Brak rysunku — narysuj po prawej"}
+                        </div>
+                      </div>
+
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}
+                      >
+                        {item.drawingUrl && (
+                          <a
+                            href={item.drawingUrl}
+                            download={`${activeOrder.orderNumber.replace(/\//g, "-")}_Pozycja_${idx + 1}.png`}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Pobierz rysunek PNG"
                             style={{
-                              width: 58,
-                              height: 46,
-                              borderRadius: 6,
-                              border: "1px solid var(--border-default)",
-                              background: "#ffffff",
-                              flexShrink: 0,
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              overflow: "hidden",
+                              color: "var(--tone-info, #3b82f6)",
+                              padding: 4,
+                              display: "inline-flex",
                             }}
                           >
-                            {item.drawingUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={item.drawingUrl}
-                                alt={item.name}
-                                style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                              />
-                            ) : (
-                              <ImageIcon size={16} color="#94a3b8" />
-                            )}
-                          </div>
-
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 6,
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: 12.5,
-                                  fontWeight: 600,
-                                  color: "var(--text-primary)",
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {item.name}
-                              </span>
-                              <span
-                                style={{
-                                  fontSize: 11.5,
-                                  fontWeight: 700,
-                                  fontFamily: "var(--mono)",
-                                  color: "var(--text-primary)",
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {item.quantity} szt.
-                              </span>
-                            </div>
-
-                            <div
-                              style={{
-                                display: "flex",
-                                flexWrap: "wrap",
-                                gap: 6,
-                                marginTop: 4,
-                                fontSize: 11,
-                                color: "var(--text-muted)",
-                              }}
-                            >
-                              {item.lengthMm && (
-                                <span style={{ fontFamily: "var(--mono)" }}>
-                                  L={item.lengthMm} mm
-                                </span>
-                              )}
-                              {item.materialThickness && <span>· {item.materialThickness}</span>}
-                              {item.colorCode && <span>· {item.colorCode}</span>}
-                            </div>
-
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: 8,
-                                marginTop: 6,
-                              }}
-                            >
-                              {/* Stepper odbioru */}
-                              <div
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: 4,
-                                  fontSize: 11,
-                                  color: isDone
-                                    ? "var(--tone-success, #22c55e)"
-                                    : "var(--text-muted)",
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  disabled={rec <= 0}
-                                  onClick={() =>
-                                    void updateItemReceipt({
-                                      itemId: item._id,
-                                      receivedQuantity: Math.max(0, rec - 1),
-                                    })
-                                  }
-                                  style={{
-                                    width: 18,
-                                    height: 18,
-                                    borderRadius: 4,
-                                    border: "1px solid var(--border-default)",
-                                    background: "var(--bg-surface)",
-                                    color: "var(--text-secondary)",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    cursor: rec <= 0 ? "not-allowed" : "pointer",
-                                    opacity: rec <= 0 ? 0.4 : 1,
-                                  }}
-                                >
-                                  <Minus size={10} />
-                                </button>
-                                <span style={{ fontFamily: "var(--mono)", fontWeight: 600 }}>
-                                  {rec}/{item.quantity}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={rec >= item.quantity}
-                                  onClick={() =>
-                                    void updateItemReceipt({
-                                      itemId: item._id,
-                                      receivedQuantity: Math.min(item.quantity, rec + 1),
-                                    })
-                                  }
-                                  style={{
-                                    width: 18,
-                                    height: 18,
-                                    borderRadius: 4,
-                                    border: "1px solid var(--border-default)",
-                                    background: "var(--bg-surface)",
-                                    color: "var(--text-secondary)",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    cursor: rec >= item.quantity ? "not-allowed" : "pointer",
-                                    opacity: rec >= item.quantity ? 0.4 : 1,
-                                  }}
-                                >
-                                  <Plus size={10} />
-                                </button>
-                                {!isDone && (
-                                  <button
-                                    type="button"
-                                    title="Oznacz jako odebrane w całości"
-                                    onClick={() =>
-                                      void updateItemReceipt({
-                                        itemId: item._id,
-                                        receivedQuantity: item.quantity,
-                                      })
-                                    }
-                                    style={{
-                                      padding: "1px 5px",
-                                      borderRadius: 4,
-                                      border: "1px solid rgba(34, 197, 94, 0.35)",
-                                      background: "rgba(34, 197, 94, 0.12)",
-                                      color: "var(--tone-success, #22c55e)",
-                                      fontSize: 10,
-                                      fontWeight: 600,
-                                      cursor: "pointer",
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 2,
-                                    }}
-                                  >
-                                    <Check size={10} /> OK
-                                  </button>
-                                )}
-                              </div>
-
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                {item.drawingUrl && (
-                                  <a
-                                    href={item.drawingUrl}
-                                    download={`${activeOrder.orderNumber.replace(/\//g, "-")}_${item.name}.png`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    title="Pobierz rysunek PNG"
-                                    style={{
-                                      color: "var(--tone-info, #3b82f6)",
-                                      padding: 3,
-                                      display: "inline-flex",
-                                    }}
-                                  >
-                                    <Download size={13} />
-                                  </a>
-                                )}
-                                <button
-                                  type="button"
-                                  title="Edytuj parametry pozycji"
-                                  onClick={() => startEditItem(item)}
-                                  style={{
-                                    background: "transparent",
-                                    border: "none",
-                                    color: "var(--text-muted)",
-                                    padding: 3,
-                                    cursor: "pointer",
-                                    display: "inline-flex",
-                                  }}
-                                >
-                                  <Edit2 size={13} />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="Usuń pozycję"
-                                  onClick={async () => {
-                                    try {
-                                      await removeItem({ itemId: item._id });
-                                      if (selectedItemId === item._id) {
-                                        setSelectedItemId(null);
-                                      }
-                                      toast.success("Usunięto pozycję");
-                                    } catch (err) {
-                                      toast.error(
-                                        err instanceof Error ? err.message : "Błąd usuwania pozycji"
-                                      );
-                                    }
-                                  }}
-                                  style={{
-                                    background: "transparent",
-                                    border: "none",
-                                    color: "var(--text-muted)",
-                                    padding: 3,
-                                    cursor: "pointer",
-                                    display: "inline-flex",
-                                  }}
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                            <Download size={14} />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          title="Usuń pozycję"
+                          onClick={async () => {
+                            try {
+                              await removeItem({ itemId: item._id });
+                              if (selectedItemId === item._id) {
+                                const remaining = activeOrder.items.filter(
+                                  (x) => x._id !== item._id
+                                );
+                                setSelectedItemId(remaining[0]?._id ?? null);
+                              }
+                              toast.success(`Usunięto: ${positionLabel}`);
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd usuwania pozycji"
+                              );
+                            }
+                          }}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "var(--text-muted)",
+                            padding: 4,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -1907,34 +1460,25 @@ export function MachiningOrdersDashboardCard() {
                     width: 8,
                     height: 8,
                     borderRadius: "50%",
-                    background: isAddingItem
-                      ? "#f59e0b"
-                      : selectedItem
-                        ? "#22c55e"
-                        : "var(--text-muted)",
+                    background: selectedItem ? "#22c55e" : "var(--text-muted)",
                     flexShrink: 0,
                   }}
                 />
-                {isAddingItem ? (
+                {selectedItem ? (
                   <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-                    Nowy szkic CAD dla pozycji w{" "}
-                    <span style={{ fontFamily: "var(--mono)" }}>{activeOrder.orderNumber}</span>
-                  </span>
-                ) : selectedItem ? (
-                  <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-                    Edycja szkicu: {selectedItem.name}
+                    Rysujesz: Pozycja {selectedItemIndex + 1}
                   </span>
                 ) : (
                   <span style={{ color: "var(--text-muted)" }}>
-                    Wybierz pozycję po lewej lub kliknij „+ Dodaj pozycję”, aby rysować
+                    Narysuj szkic — zapis automatycznie utworzy nową pozycję
                   </span>
                 )}
               </div>
 
-              {selectedItem?.drawingUrl && !isAddingItem && (
+              {selectedItem?.drawingUrl && (
                 <a
                   href={selectedItem.drawingUrl}
-                  download={`${activeOrder.orderNumber.replace(/\//g, "-")}_${selectedItem.name}.png`}
+                  download={`${activeOrder.orderNumber.replace(/\//g, "-")}_Pozycja_${selectedItemIndex + 1}.png`}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -1960,11 +1504,9 @@ export function MachiningOrdersDashboardCard() {
               applyLabel={
                 cadSaving
                   ? "Zapisywanie…"
-                  : isAddingItem
-                    ? "Przypnij szkic do nowej pozycji"
-                    : selectedItem
-                      ? "Zapisz szkic do pozycji"
-                      : "Zatwierdź Szkic"
+                  : selectedItem
+                    ? `Zapisz rysunek (Pozycja ${selectedItemIndex + 1})`
+                    : `Zapisz jako Pozycja ${activeOrder.items.length + 1}`
               }
             />
           </div>

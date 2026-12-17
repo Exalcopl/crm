@@ -92,6 +92,24 @@ function snapToOrtho(start: { x: number; y: number }, current: { x: number; y: n
 // Domyślne litery wymiarowe dla kolejnych segmentów
 const DEFAULT_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"];
 
+type HistorySnapshot = {
+  nodes: ProfileNode[];
+  segmentCustoms: Record<number, SegmentCustomization>;
+  angleCustoms: Record<number, AngleCustomization>;
+};
+
+function cloneSnapshot(
+  snapNodes: ProfileNode[],
+  snapSegs: Record<number, SegmentCustomization>,
+  snapAngles: Record<number, AngleCustomization>
+): HistorySnapshot {
+  return {
+    nodes: JSON.parse(JSON.stringify(snapNodes)),
+    segmentCustoms: JSON.parse(JSON.stringify(snapSegs)),
+    angleCustoms: JSON.parse(JSON.stringify(snapAngles)),
+  };
+}
+
 export function PaintEditor({
   onApply,
   initialData,
@@ -131,19 +149,25 @@ export function PaintEditor({
   const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
   const [isShiftPressed, setIsShiftPressed] = useState(false);
   const [isDraggingNode, setIsDraggingNode] = useState(false);
+  const hasNodeDraggedRef = useRef(false);
   const [isDraggingProfile, setIsDraggingProfile] = useState(false);
   const [dragProfileStart, setDragProfileStart] = useState<{ x: number; y: number } | null>(null);
   const [dragNodesSnapshot, setDragNodesSnapshot] = useState<ProfileNode[]>([]);
   const [hasProfileDragged, setHasProfileDragged] = useState(false);
   const [pendingSegmentClickIndex, setPendingSegmentClickIndex] = useState<number | null>(null);
 
-  // Historia do Undo / Redo
-  const [history, setHistory] = useState<{
-    nodes: ProfileNode[];
-    segmentCustoms: Record<number, SegmentCustomization>;
-    angleCustoms: Record<number, AngleCustomization>;
-  }[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
+  // Historia do Undo / Redo (ref jako źródło prawdy eliminuje stale closures przy szybkim Ctrl+Z)
+  const historyRef = useRef<{ entries: HistorySnapshot[]; index: number }>({
+    entries: [
+      cloneSnapshot(
+        initialData?.nodes ?? [],
+        initialData?.segmentCustoms ?? {},
+        initialData?.angleCustoms ?? {}
+      ),
+    ],
+    index: 0,
+  });
+  const [historyMeta, setHistoryMeta] = useState({ index: 0, length: 1 });
 
   // Modal edycji wymiaru segmentu
   const [editingSegmentIndex, setEditingSegmentIndex] = useState<number | null>(null);
@@ -192,8 +216,9 @@ export function PaintEditor({
     setPanOffset({ x: 0, y: 0 });
     setEditingSegmentIndex(null);
     setEditingAngleIndex(null);
-    setHistory([{ nodes: nextNodes, segmentCustoms: nextSegs, angleCustoms: nextAngles }]);
-    setHistoryIndex(0);
+    const initialSnap = cloneSnapshot(nextNodes, nextSegs, nextAngles);
+    historyRef.current = { entries: [initialSnap], index: 0 };
+    setHistoryMeta({ index: 0, length: 1 });
 
     if (freehandCanvasRef.current) {
       const fhCtx = freehandCanvasRef.current.getContext("2d");
@@ -247,38 +272,55 @@ export function PaintEditor({
 
   const pushHistory = useCallback(
     (newNodes: ProfileNode[], newSegs = segmentCustoms, newAngles = angleCustoms) => {
-      const state = {
-        nodes: JSON.parse(JSON.stringify(newNodes)),
-        segmentCustoms: JSON.parse(JSON.stringify(newSegs)),
-        angleCustoms: JSON.parse(JSON.stringify(newAngles)),
-      };
-      const nextHistory = history.slice(0, historyIndex + 1);
-      nextHistory.push(state);
-      setHistory(nextHistory);
-      setHistoryIndex(nextHistory.length - 1);
+      const state = cloneSnapshot(newNodes, newSegs, newAngles);
+      const { entries, index } = historyRef.current;
+      const current = entries[index];
+      // Pomiń identyczny duplikat (np. kliknięcie węzła bez przesunięcia)
+      if (current && JSON.stringify(current) === JSON.stringify(state)) {
+        return;
+      }
+      const nextEntries = entries.slice(0, index + 1);
+      nextEntries.push(state);
+      const nextIndex = nextEntries.length - 1;
+      historyRef.current = { entries: nextEntries, index: nextIndex };
+      setHistoryMeta({ index: nextIndex, length: nextEntries.length });
     },
-    [history, historyIndex, segmentCustoms, angleCustoms]
+    [segmentCustoms, angleCustoms]
   );
 
-  const undo = () => {
-    if (historyIndex > 0) {
-      const prev = history[historyIndex - 1];
-      setNodes(prev.nodes);
-      setSegmentCustoms(prev.segmentCustoms);
-      setAngleCustoms(prev.angleCustoms);
-      setHistoryIndex(historyIndex - 1);
-    }
-  };
+  const undo = useCallback(() => {
+    const { entries, index } = historyRef.current;
+    if (index <= 0) return;
+    const prevIndex = index - 1;
+    const prev = entries[prevIndex];
+    if (!prev) return;
+    const restored = cloneSnapshot(prev.nodes, prev.segmentCustoms, prev.angleCustoms);
+    historyRef.current = { entries, index: prevIndex };
+    setHistoryMeta({ index: prevIndex, length: entries.length });
+    setNodes(restored.nodes);
+    setSegmentCustoms(restored.segmentCustoms);
+    setAngleCustoms(restored.angleCustoms);
+    setActiveNodeId((curr) =>
+      curr && restored.nodes.some((n) => n.id === curr) ? curr : null
+    );
+  }, []);
 
-  const redo = () => {
-    if (historyIndex < history.length - 1) {
-      const next = history[historyIndex + 1];
-      setNodes(next.nodes);
-      setSegmentCustoms(next.segmentCustoms);
-      setAngleCustoms(next.angleCustoms);
-      setHistoryIndex(historyIndex + 1);
-    }
-  };
+  const redo = useCallback(() => {
+    const { entries, index } = historyRef.current;
+    if (index >= entries.length - 1) return;
+    const nextIndex = index + 1;
+    const next = entries[nextIndex];
+    if (!next) return;
+    const restored = cloneSnapshot(next.nodes, next.segmentCustoms, next.angleCustoms);
+    historyRef.current = { entries, index: nextIndex };
+    setHistoryMeta({ index: nextIndex, length: entries.length });
+    setNodes(restored.nodes);
+    setSegmentCustoms(restored.segmentCustoms);
+    setAngleCustoms(restored.angleCustoms);
+    setActiveNodeId((curr) =>
+      curr && restored.nodes.some((n) => n.id === curr) ? curr : null
+    );
+  }, []);
 
   // Wyśrodkowanie rysunku na płótnie i optymalne dopasowanie widoku
   const centerDrawing = useCallback(() => {
@@ -345,9 +387,21 @@ export function PaintEditor({
           }
         }
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-        if (e.shiftKey) redo();
-        else undo();
+      const targetEl = e.target as HTMLElement | null;
+      const isEditableTarget =
+        Boolean(targetEl) &&
+        (["INPUT", "TEXTAREA", "SELECT"].includes(targetEl!.tagName) ||
+          targetEl!.isContentEditable);
+
+      if (!isEditableTarget && (e.ctrlKey || e.metaKey)) {
+        if (e.code === "KeyZ" || e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+        } else if (e.code === "KeyY" || e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          redo();
+        }
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -364,7 +418,7 @@ export function PaintEditor({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [nodes, mode, historyIndex, history, editingSegmentIndex, editingAngleIndex, isFullscreen]);
+  }, [nodes, mode, editingSegmentIndex, editingAngleIndex, isFullscreen, undo, redo]);
 
   // Inicjalizacja pomocniczego canvas dla wolnego rysowania oraz ResizeObserver
   useEffect(() => {
@@ -895,6 +949,7 @@ export function PaintEditor({
     if (clickedNodeIndex !== -1) {
       setActiveNodeId(nodes[clickedNodeIndex].id);
       setIsDraggingNode(true);
+      hasNodeDraggedRef.current = false;
       if (mode === "profile_add") {
         setMode("profile_select");
       }
@@ -1139,6 +1194,7 @@ export function PaintEditor({
 
     // Przeciąganie aktywnego wierzchołka w trybie wyboru
     if (isDraggingNode && activeNodeId && mode === "profile_select") {
+      hasNodeDraggedRef.current = true;
       setNodes((prevNodes) =>
         prevNodes.map((n) => {
           if (n.id !== activeNodeId) return n;
@@ -1162,7 +1218,10 @@ export function PaintEditor({
     }
     if (isDraggingNode) {
       setIsDraggingNode(false);
-      pushHistory(nodes);
+      if (hasNodeDraggedRef.current) {
+        hasNodeDraggedRef.current = false;
+        pushHistory(nodes);
+      }
     }
     if (isDraggingProfile) {
       setIsDraggingProfile(false);
@@ -1571,26 +1630,26 @@ export function PaintEditor({
         <button
           type="button"
           onClick={undo}
-          disabled={historyIndex <= 0}
+          disabled={historyMeta.index <= 0}
           style={{
             ...btnStyle(false),
-            opacity: historyIndex <= 0 ? 0.4 : 1,
-            cursor: historyIndex <= 0 ? "not-allowed" : "pointer",
+            opacity: historyMeta.index <= 0 ? 0.4 : 1,
+            cursor: historyMeta.index <= 0 ? "not-allowed" : "pointer",
           }}
-          title="Cofnij (Ctrl+Z)"
+          title="Cofnij (Ctrl+Z / Cmd+Z)"
         >
           <Undo2 size={14} />
         </button>
         <button
           type="button"
           onClick={redo}
-          disabled={historyIndex >= history.length - 1}
+          disabled={historyMeta.index >= historyMeta.length - 1}
           style={{
             ...btnStyle(false),
-            opacity: historyIndex >= history.length - 1 ? 0.4 : 1,
-            cursor: historyIndex >= history.length - 1 ? "not-allowed" : "pointer",
+            opacity: historyMeta.index >= historyMeta.length - 1 ? 0.4 : 1,
+            cursor: historyMeta.index >= historyMeta.length - 1 ? "not-allowed" : "pointer",
           }}
-          title="Ponów (Ctrl+Shift+Z)"
+          title="Ponów (Ctrl+Shift+Z / Ctrl+Y)"
         >
           <Redo2 size={14} />
         </button>
