@@ -322,7 +322,7 @@ export function PaintEditor({
     );
   }, []);
 
-  // Wyśrodkowanie rysunku na płótnie i optymalne dopasowanie widoku
+  // Wyśrodkowanie rysunku na płótnie i optymalne dopasowanie widoku (z uwzględnieniem wymiarów, kątów i KOLOR)
   const centerDrawing = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || canvas.width <= 0 || canvas.height <= 0) return;
@@ -337,33 +337,86 @@ export function PaintEditor({
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
+
+    const includePoint = (px: number, py: number, pad = 0) => {
+      if (px - pad < minX) minX = px - pad;
+      if (px + pad > maxX) maxX = px + pad;
+      if (py - pad < minY) minY = py - pad;
+      if (py + pad > maxY) maxY = py + pad;
+    };
+
+    // 1. Wierzchołki + etykiety numerów punktów (1, 2, 3...)
     for (const n of nodes) {
-      if (n.x < minX) minX = n.x;
-      if (n.x > maxX) maxX = n.x;
-      if (n.y < minY) minY = n.y;
-      if (n.y > maxY) maxY = n.y;
+      includePoint(n.x, n.y, 26);
+    }
+
+    // 2. Linie wymiarowe, etykiety wymiarów oraz oznaczenia KOLOR
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const p1 = nodes[i];
+      const p2 = nodes[i + 1];
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 2) continue;
+
+      const nx = -dy / len;
+      const ny = dx / len;
+      const custom = segmentCustoms[i] || {};
+      const hasColorOnDimSide =
+        Boolean(custom.showColorSide) && (custom.colorSideOrientation ?? "above") === "above";
+      const dimOffset = hasColorOnDimSide ? 50 : 34;
+
+      // Końce linii pomocniczych i wymiarowej
+      includePoint(p1.x + nx * (dimOffset + 8), p1.y + ny * (dimOffset + 8), 8);
+      includePoint(p2.x + nx * (dimOffset + 8), p2.y + ny * (dimOffset + 8), 8);
+
+      // Etykieta wymiaru (np. "B [ 105 mm ]") na środku linii wymiarowej
+      const dimMidX = (p1.x + p2.x) / 2 + nx * dimOffset;
+      const dimMidY = (p1.y + p2.y) / 2 + ny * dimOffset;
+      includePoint(dimMidX, dimMidY, 26);
+
+      // Oznaczenie KOLOR po wybranej stronie
+      if (custom.showColorSide) {
+        const sign = custom.colorSideOrientation === "below" ? -1 : 1;
+        const cMidX = (p1.x + p2.x) / 2 + nx * (sign * 19);
+        const cMidY = (p1.y + p2.y) / 2 + ny * (sign * 19);
+        includePoint(cMidX, cMidY, 22);
+      }
+    }
+
+    // 3. Łuki i etykiety kątów gięcia przy wierzchołkach wewnętrznych
+    for (let i = 1; i < nodes.length - 1; i++) {
+      const pPrev = nodes[i - 1];
+      const pCurr = nodes[i];
+      const pNext = nodes[i + 1];
+      const a1 = Math.atan2(pPrev.y - pCurr.y, pPrev.x - pCurr.x);
+      const a2 = Math.atan2(pNext.y - pCurr.y, pNext.x - pCurr.x);
+      let diff = a2 - a1;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      const startAngle = diff < 0 ? a2 : a1;
+      const endAngle = diff < 0 ? a1 : a2;
+      const midAngle = startAngle + (endAngle - startAngle) / 2;
+      includePoint(pCurr.x + Math.cos(midAngle) * 39, pCurr.y + Math.sin(midAngle) * 39, 22);
     }
 
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
+    const width = Math.max(maxX - minX, 1);
+    const height = Math.max(maxY - minY, 1);
 
-    const width = maxX - minX;
-    const height = maxY - minY;
-    let fitZoom = 1.0;
-    if (width > 0 && height > 0) {
-      const padding = 140;
-      const zoomX = (canvas.width - padding) / width;
-      const zoomY = (canvas.height - padding) / height;
-      fitZoom = Math.min(2.0, Math.max(0.4, Math.min(zoomX, zoomY)));
-      fitZoom = Math.round(fitZoom * 10) / 10;
-    }
+    const screenMargin = 24;
+    const availW = Math.max(canvas.width - screenMargin * 2, 40);
+    const availH = Math.max(canvas.height - screenMargin * 2, 40);
+    const rawZoom = Math.min(availW / width, availH / height);
+    const fitZoom = Math.min(2.0, Math.max(0.2, Math.floor(rawZoom * 20) / 20));
 
     setZoom(fitZoom);
     setPanOffset({
       x: Math.round(canvas.width / 2 - cx * fitZoom),
       y: Math.round(canvas.height / 2 - cy * fitZoom),
     });
-  }, [nodes]);
+  }, [nodes, segmentCustoms]);
 
   // Obsługa klawiszy (Shift, Space, Escape, Ctrl+Z)
   useEffect(() => {
