@@ -750,138 +750,120 @@ export function DocumentDetailView({
         </>
       }
     >
-      {/* Nagłówek dokumentu */}
-      <Card
-        title="Informacje o dokumencie"
-        right={
-          isDraft ? (
-            <Btn small onClick={openEditHeader}>
-              ✏️ Edytuj dane
-            </Btn>
-          ) : undefined
-        }
+      {/* Minimalistyczny pasek informacji o dokumencie */}
+      <div
+        style={{
+          background: C.card,
+          border: `1px solid ${C.border}`,
+          borderRadius: 8,
+          padding: "10px 14px",
+          marginBottom: 12,
+        }}
       >
-        <Grid cols={4}>
-          <div>
-            <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Numer</div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.text, fontFamily: "monospace" }}>{doc.number}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Status</div>
-            <div style={{ marginTop: 2 }}><Badge status={doc.status} /></div>
-          </div>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "6px 18px",
+            fontSize: 12.5,
+          }}
+        >
+          <Badge status={doc.status} />
           {doc.supplier && (
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Dostawca</div>
-              <div style={{ fontSize: 13, color: C.text }}>{doc.supplier}</div>
-            </div>
+            <span style={{ color: C.text }}>
+              <span style={{ color: C.muted }}>Dostawca: </span>
+              <span style={{ fontWeight: 500 }}>{doc.supplier}</span>
+            </span>
           )}
           {doc.externalDocNumber && (
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Nr zewn. / WZ dostawcy</div>
-              <div style={{ fontSize: 13, color: C.text, fontFamily: "monospace" }}>{doc.externalDocNumber}</div>
-            </div>
+            <span style={{ color: C.text }}>
+              <span style={{ color: C.muted }}>Nr zewn.: </span>
+              <span style={{ fontFamily: "monospace", fontWeight: 500 }}>{doc.externalDocNumber}</span>
+            </span>
           )}
           {doc.expectedBundles !== undefined && (
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Oczekiwane paczki</div>
-              <div style={{ fontSize: 13, color: C.text }}>{doc.expectedBundles} paczek</div>
-            </div>
+            <span style={{ color: C.text }}>
+              <span style={{ color: C.muted }}>Paczki: </span>
+              <span style={{ fontWeight: 500 }}>{doc.expectedBundles}</span>
+            </span>
           )}
           {doc.targetNote && (
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Cel</div>
-              <div style={{ fontSize: 13, color: C.text }}>{doc.targetNote}</div>
-            </div>
+            <span style={{ color: C.text }}>
+              <span style={{ color: C.muted }}>Cel: </span>
+              <span>{doc.targetNote}</span>
+            </span>
           )}
           {doc.orderNumber && (
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Powiązane zlecenie</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--tone-info)" }}>
-                <Link
-                  href={`/admin/zlecenia/${doc.orderId}`}
-                  style={{ color: "var(--tone-info)", textDecoration: "underline", fontFamily: "monospace" }}
-                >
-                  {doc.orderNumber} ↗
-                </Link>
-              </div>
-            </div>
+            <span>
+              <span style={{ color: C.muted }}>Zlecenie: </span>
+              <Link
+                href={`/admin/zlecenia/${doc.orderId}`}
+                style={{ color: "var(--tone-info)", textDecoration: "underline", fontFamily: "monospace", fontWeight: 600 }}
+              >
+                {doc.orderNumber} ↗
+              </Link>
+            </span>
           )}
           {approvedByName && (
-            <div>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Zatwierdził</div>
-              <div style={{ fontSize: 13, color: C.text }}>{approvedByName} {doc.approvedAt ? `(${fmtDate(doc.approvedAt)})` : ""}</div>
-            </div>
+            <span style={{ color: C.text }}>
+              <span style={{ color: C.muted }}>Zatwierdził: </span>
+              <span>{approvedByName}{doc.approvedAt ? ` (${fmtDate(doc.approvedAt)})` : ""}</span>
+            </span>
           )}
-          {doc.notes && (
-            <div style={{ gridColumn: "span 2" }}>
-              <div style={{ fontSize: 11, color: C.muted, textTransform: "uppercase" }}>Uwagi</div>
-              <div style={{ fontSize: 13, color: C.text }}>{doc.notes}</div>
-            </div>
-          )}
-          {sourceEmail && (
-            <div
-              style={{
-                gridColumn: "1 / -1",
-                marginTop: 4,
-                padding: "10px 12px",
-                borderRadius: 8,
-                background: "var(--tone-info-bg, rgba(59, 130, 246, 0.08))",
-                border: "1px solid var(--tone-info-border, rgba(59, 130, 246, 0.25))",
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "var(--tone-info)" }}>
-                <Mail size={13} />
-                Zaimportowano automatycznie ze skrzynki wz@exalco.pl
-                <span style={{ fontWeight: 400, color: C.muted }}>
-                  · {fmtDate(sourceEmail.sentAt)}
-                </span>
-              </div>
-              <div style={{ fontSize: 12, color: C.text }}>
-                <strong>Od:</strong> {sourceEmail.from} · <strong>Temat:</strong> {sourceEmail.subject}
-              </div>
-              {sourceEmail.aiAnalysis?.reason && (
-                <div style={{ fontSize: 11.5, color: C.muted }}>
-                  AI: {sourceEmail.aiAnalysis.reason}
-                </div>
-              )}
-              {sourceEmail.attachments.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
-                  {sourceEmail.attachments.map((att, idx) =>
-                    att.url ? (
-                      <a
-                        key={`${att.fileName}-${idx}`}
-                        href={att.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                          fontSize: 11.5,
-                          padding: "3px 8px",
-                          borderRadius: 6,
-                          border: `1px solid ${C.border}`,
-                          background: C.card,
-                          color: "var(--tone-info)",
-                          textDecoration: "none",
-                          fontWeight: 500,
-                        }}
-                      >
-                        <Paperclip size={11} />
-                        {att.fileName} ↗
-                      </a>
-                    ) : null,
-                  )}
-                </div>
+          {sourceEmail && sourceEmail.attachments.some((a) => a.url) && (
+            <div style={{ display: "inline-flex", flexWrap: "wrap", gap: 6 }}>
+              {sourceEmail.attachments.map((att, idx) =>
+                att.url ? (
+                  <a
+                    key={`${att.fileName}-${idx}`}
+                    href={att.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      fontSize: 11.5,
+                      padding: "2px 7px",
+                      borderRadius: 5,
+                      border: `1px solid ${C.border}`,
+                      background: C.bg,
+                      color: "var(--tone-info)",
+                      textDecoration: "none",
+                      fontWeight: 500,
+                    }}
+                  >
+                    <Paperclip size={11} />
+                    {att.fileName} ↗
+                  </a>
+                ) : null,
               )}
             </div>
           )}
-        </Grid>
-      </Card>
+          {isDraft && (
+            <div style={{ marginLeft: "auto" }}>
+              <Btn small onClick={openEditHeader}>
+                ✏️ Edytuj
+              </Btn>
+            </div>
+          )}
+        </div>
+        {doc.notes && (
+          <div
+            style={{
+              marginTop: 8,
+              paddingTop: 7,
+              borderTop: `1px solid ${C.border}`,
+              fontSize: 12,
+              color: C.muted,
+              lineHeight: 1.4,
+            }}
+          >
+            <strong style={{ fontWeight: 500, color: C.text }}>Uwagi:</strong> {doc.notes}
+          </div>
+        )}
+      </div>
 
       {/* Formularz dodawania pozycji (tylko w trybie DRAFT) */}
       {isDraft && (
