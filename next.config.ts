@@ -5,12 +5,22 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/",
-        destination: "/admin/panel",
+        destination: "/admin/dashboard",
         permanent: false,
       },
       {
         source: "/admin",
-        destination: "/admin/panel",
+        destination: "/admin/dashboard",
+        permanent: false,
+      },
+      {
+        source: "/admin/panel",
+        destination: "/admin/dashboard",
+        permanent: false,
+      },
+      {
+        source: "/admin/panel/:path*",
+        destination: "/admin/dashboard",
         permanent: false,
       },
     ];
