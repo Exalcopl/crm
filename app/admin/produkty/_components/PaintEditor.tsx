@@ -1888,7 +1888,7 @@ export function PaintEditor({
           </button>
         )}
 
-        <div style={{ display: "flex", gap: 6, marginLeft: activeNodeId ? 0 : "auto" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: activeNodeId ? 0 : "auto", flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={clearAll}
@@ -1919,76 +1919,30 @@ export function PaintEditor({
               <Download size={13} /> JPG
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleApplyDrawing}
+            style={{
+              background: "#238636",
+              border: "1px solid rgba(255,255,255,0.12)",
+              borderRadius: 6,
+              color: "#ffffff",
+              fontSize: 12,
+              fontWeight: 700,
+              padding: "6px 14px",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              whiteSpace: "nowrap",
+              boxShadow: "0 1px 4px rgba(35, 134, 54, 0.25)",
+            }}
+          >
+            <Check size={14} /> {applyLabel ?? "Zatwierdź Szkic"}
+          </button>
         </div>
       </div>
-
-      {/* PASEK POMOCNICZY TRYBU "STRONA KOLORU" */}
-      {mode === "profile_color" && nodes.length > 1 && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            flexWrap: "wrap",
-            padding: "7px 12px",
-            background: "rgba(225, 29, 72, 0.08)",
-            border: "1px solid rgba(225, 29, 72, 0.25)",
-            borderRadius: 8,
-            fontSize: 11.5,
-          }}
-        >
-          <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
-            🎨 Kliknij po zewnętrznej lub wewnętrznej stronie dowolnego odcinka, aby oznaczyć stronę lakierowaną:
-          </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => {
-                const updated: Record<number, SegmentCustomization> = { ...segmentCustoms };
-                for (let i = 0; i < nodes.length - 1; i++) {
-                  updated[i] = { ...(updated[i] || {}), showColorSide: true, colorSideOrientation: "above" };
-                }
-                setSegmentCustoms(updated);
-                pushHistory(nodes, updated);
-              }}
-              style={{ ...btnStyle(false, "red"), padding: "3px 9px", fontSize: 11 }}
-            >
-              Cały profil: Strona 1
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const updated: Record<number, SegmentCustomization> = { ...segmentCustoms };
-                for (let i = 0; i < nodes.length - 1; i++) {
-                  updated[i] = { ...(updated[i] || {}), showColorSide: true, colorSideOrientation: "below" };
-                }
-                setSegmentCustoms(updated);
-                pushHistory(nodes, updated);
-              }}
-              style={{ ...btnStyle(false, "red"), padding: "3px 9px", fontSize: 11 }}
-            >
-              Cały profil: Strona 2 (odwrotna)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const updated: Record<number, SegmentCustomization> = { ...segmentCustoms };
-                for (let i = 0; i < nodes.length - 1; i++) {
-                  if (updated[i]) {
-                    updated[i] = { ...updated[i], showColorSide: false };
-                  }
-                }
-                setSegmentCustoms(updated);
-                pushHistory(nodes, updated);
-              }}
-              style={{ ...btnStyle(false), padding: "3px 9px", fontSize: 11 }}
-            >
-              Wyczyść kolor
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* PASEK SZYBKIEJ EDYCJI WYMIARÓW I KĄTÓW */}
       {nodes.length > 1 && (
@@ -2417,8 +2371,8 @@ export function PaintEditor({
           <span>🖱️ <b>Kliknij wymiar lub kąt</b>: Edycja wartości.</span>
           {isFullscreen && <span style={{ color: "#38bdf8" }}>🖥️ <b>Tryb Pełnoekranowy (Esc - wyjdź)</b></span>}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {isFullscreen && (
+        {isFullscreen && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button
               type="button"
               onClick={() => setIsFullscreen(false)}
@@ -2438,28 +2392,8 @@ export function PaintEditor({
             >
               <Minimize2 size={15} /> Zmniejsz
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleApplyDrawing}
-            style={{
-              background: "#238636",
-              border: "1px solid rgba(255,255,255,0.1)",
-              borderRadius: 6,
-              color: "#ffffff",
-              fontSize: 13,
-              fontWeight: 700,
-              padding: "8px 24px",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              boxShadow: "0 2px 8px rgba(35, 134, 54, 0.2)",
-            }}
-          >
-            <Check size={16} /> {applyLabel ?? "Zatwierdź Szkic"}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
