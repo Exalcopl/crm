@@ -41,8 +41,21 @@ export interface AngleCustomization {
   overrideText?: string; // Np. "90°", "135°", "45°", "150°"
 }
 
+export interface PaintEditorCadData {
+  nodes: ProfileNode[];
+  segmentCustoms: Record<number, SegmentCustomization>;
+  angleCustoms: Record<number, AngleCustomization>;
+  scaleFactor: number;
+  profileColor: string;
+  showLegend: boolean;
+}
+
 interface PaintEditorProps {
-  onApply: (file: File) => void;
+  onApply: (file: File, cadData?: PaintEditorCadData) => void;
+  initialData?: PaintEditorCadData | null;
+  resetKey?: string | number;
+  applyLabel?: string;
+  exportFormat?: "webp" | "png";
 }
 
 type Mode = "profile_add" | "profile_select" | "pan" | "profile_color" | "freehand";
@@ -79,23 +92,35 @@ function snapToOrtho(start: { x: number; y: number }, current: { x: number; y: n
 // Domyślne litery wymiarowe dla kolejnych segmentów
 const DEFAULT_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"];
 
-export function PaintEditor({ onApply }: PaintEditorProps) {
+export function PaintEditor({
+  onApply,
+  initialData,
+  resetKey,
+  applyLabel,
+  exportFormat = "webp",
+}: PaintEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Główne stany profilu CAD
-  const [nodes, setNodes] = useState<ProfileNode[]>([]);
-  const [segmentCustoms, setSegmentCustoms] = useState<Record<number, SegmentCustomization>>({});
-  const [angleCustoms, setAngleCustoms] = useState<Record<number, AngleCustomization>>({});
+  const [nodes, setNodes] = useState<ProfileNode[]>(() => initialData?.nodes ?? []);
+  const [segmentCustoms, setSegmentCustoms] = useState<Record<number, SegmentCustomization>>(
+    () => initialData?.segmentCustoms ?? {}
+  );
+  const [angleCustoms, setAngleCustoms] = useState<Record<number, AngleCustomization>>(
+    () => initialData?.angleCustoms ?? {}
+  );
 
   // Przelicznik skali (1 piksel = N mm, domyślnie 1.0)
-  const [scaleFactor, setScaleFactor] = useState<number>(1.0);
+  const [scaleFactor, setScaleFactor] = useState<number>(() => initialData?.scaleFactor ?? 1.0);
 
   // Tryby i narzędzia
-  const [mode, setMode] = useState<Mode>("profile_add");
+  const [mode, setMode] = useState<Mode>(() =>
+    initialData && initialData.nodes.length > 0 ? "profile_select" : "profile_add"
+  );
   const [activeNodeId, setActiveNodeId] = useState<string | null>(null);
-  const [showLegend, setShowLegend] = useState(true);
-  const [profileColor, setProfileColor] = useState("#dc2626"); // Czerwony kolor profilu
+  const [showLegend, setShowLegend] = useState(() => initialData?.showLegend ?? true);
+  const [profileColor, setProfileColor] = useState(() => initialData?.profileColor ?? "#dc2626"); // Czerwony kolor profilu
 
   // Rysowanie swobodne (Freehand)
   const [freehandColor] = useState("#000000");
@@ -144,6 +169,37 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
   // Podpowiedź "Przytrzymaj Ctrl, aby powiększyć"
   const [showCtrlZoomHint, setShowCtrlZoomHint] = useState(false);
   const ctrlHintTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Przeładowanie stanu CAD przy zmianie pozycji (resetKey)
+  const lastResetKeyRef = useRef<string | number | undefined>(resetKey);
+  useEffect(() => {
+    if (resetKey === undefined || lastResetKeyRef.current === resetKey) return;
+    lastResetKeyRef.current = resetKey;
+
+    const nextNodes = initialData?.nodes ? initialData.nodes.map((n) => ({ ...n })) : [];
+    const nextSegs = initialData?.segmentCustoms ? { ...initialData.segmentCustoms } : {};
+    const nextAngles = initialData?.angleCustoms ? { ...initialData.angleCustoms } : {};
+
+    setNodes(nextNodes);
+    setSegmentCustoms(nextSegs);
+    setAngleCustoms(nextAngles);
+    setScaleFactor(initialData?.scaleFactor ?? 1.0);
+    setProfileColor(initialData?.profileColor ?? "#dc2626");
+    setShowLegend(initialData?.showLegend ?? true);
+    setMode(nextNodes.length > 0 ? "profile_select" : "profile_add");
+    setActiveNodeId(null);
+    setZoom(1.0);
+    setPanOffset({ x: 0, y: 0 });
+    setEditingSegmentIndex(null);
+    setEditingAngleIndex(null);
+    setHistory([{ nodes: nextNodes, segmentCustoms: nextSegs, angleCustoms: nextAngles }]);
+    setHistoryIndex(0);
+
+    if (freehandCanvasRef.current) {
+      const fhCtx = freehandCanvasRef.current.getContext("2d");
+      fhCtx?.clearRect(0, 0, freehandCanvasRef.current.width, freehandCanvasRef.current.height);
+    }
+  }, [resetKey, initialData]);
 
   // Kółko myszy ze scrollem dla zoomowania - WYŁĄCZNIE z przytrzymanym klawiszem Ctrl (lub Cmd na Macu)
   useEffect(() => {
@@ -1161,7 +1217,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
     pushHistory([], {}, {});
   };
 
-  // ZAPIS I ZATWIERDZENIE GŁÓWNEGO SZKICU WEBP
+  // ZAPIS I ZATWIERDZENIE GŁÓWNEGO SZKICU (WEBP / PNG) + GEOMETRII CAD
   const handleApplyDrawing = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1169,18 +1225,30 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
     // Przelicz przed wygenerowaniem podglądu
     renderCanvas();
 
+    const cadData: PaintEditorCadData = {
+      nodes: nodes.map((n) => ({ ...n })),
+      segmentCustoms: { ...segmentCustoms },
+      angleCustoms: { ...angleCustoms },
+      scaleFactor,
+      profileColor,
+      showLegend,
+    };
+
+    const mimeType = exportFormat === "png" ? "image/png" : "image/webp";
+    const ext = exportFormat === "png" ? "png" : "webp";
+
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
-        const file = new File([blob], `szkic-profilu-${Date.now()}.webp`, {
-          type: "image/webp",
+        const file = new File([blob], `szkic-profilu-${Date.now()}.${ext}`, {
+          type: mimeType,
         });
         if (isFullscreen) {
           setIsFullscreen(false);
         }
-        onApply(file);
+        onApply(file, cadData);
       },
-      "image/webp",
+      mimeType,
       0.95
     );
   };
@@ -2159,7 +2227,7 @@ export function PaintEditor({ onApply }: PaintEditorProps) {
               boxShadow: "0 2px 8px rgba(35, 134, 54, 0.2)",
             }}
           >
-            <Check size={16} /> Zatwierdź Szkic
+            <Check size={16} /> {applyLabel ?? "Zatwierdź Szkic"}
           </button>
         </div>
       </div>

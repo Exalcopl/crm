@@ -1549,6 +1549,48 @@ export default defineSchema({
     .index("by_imapUid", ["imapUid"])
     .index("by_pzDocumentId", ["pzDocumentId"])
     .index("by_sentAt", ["sentAt"]),
+
+  // Zamówienia na obróbkę (np. gięcie / cięcie blach u podwykonawców) z rysunkami CAD
+  machiningOrders: defineTable({
+    orderNumber: v.string(), // np. OBR/2026/001
+    orderId: v.optional(v.id("orders")),
+    supplierId: v.optional(v.id("suppliers")),
+    supplierName: v.optional(v.string()),
+    externalOrderNumber: v.optional(v.string()),
+    status: v.union(
+      v.literal("utworzono"),
+      v.literal("do_zamowienia"),
+      v.literal("zamowiono"),
+      v.literal("do_odbioru"),
+      v.literal("odebrane")
+    ),
+    pickupDate: v.optional(v.string()), // YYYY-MM-DD
+    notes: v.optional(v.string()),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_order", ["orderId"])
+    .index("by_supplier", ["supplierId"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Pozycje w zamówieniach na obróbkę (z parametrami i rysunkiem CAD)
+  machiningOrderItems: defineTable({
+    machiningOrderId: v.id("machiningOrders"),
+    order: v.number(),
+    name: v.string(),
+    quantity: v.number(),
+    receivedQuantity: v.optional(v.number()),
+    lengthMm: v.optional(v.number()),
+    materialThickness: v.optional(v.string()),
+    colorCode: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    drawingStorageId: v.optional(v.id("_storage")),
+    cadDataJson: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_machiningOrder", ["machiningOrderId"]),
 });
 
 
