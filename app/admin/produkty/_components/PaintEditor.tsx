@@ -539,42 +539,103 @@ export function PaintEditor({
       effectiveNodes.push({ id: "preview", x: nextPos.x, y: nextPos.y });
     }
 
-    // 2. RYSOWANIE LINII OBSZARU "KOLOR ▼" DLA SEGMENTÓW
+    // 2. RYSOWANIE LINII OBSZARU "KOLOR" DLA SEGMENTÓW + PODGLĄD NA ŻYWO W TRYBIE STRONA KOLORU
+    const drawColorSideIndicator = (
+      p1: ProfileNode,
+      p2: ProfileNode,
+      orientation: "above" | "below",
+      isPreview: boolean
+    ) => {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 2) return;
+
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const sign = orientation === "below" ? -1 : 1;
+      const cOffset = sign * 7;
+
+      ctx.save();
+      if (isPreview) {
+        ctx.globalAlpha = 0.45;
+      }
+
+      // Równoległa linia powłoki lakierowanej
+      ctx.beginPath();
+      ctx.moveTo(p1.x + nx * cOffset, p1.y + ny * cOffset);
+      ctx.lineTo(p2.x + nx * cOffset, p2.y + ny * cOffset);
+      ctx.strokeStyle = "#e11d48";
+      ctx.lineWidth = isPreview ? 2.5 : 3;
+      ctx.setLineDash(isPreview ? [5, 4] : [8, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Obrócona etykieta "KOLOR" ze strzałką skierowaną do blachy (zawsze czytelna)
+      const labelDist = sign * 19;
+      const mx = (p1.x + p2.x) / 2 + nx * labelDist;
+      const my = (p1.y + p2.y) / 2 + ny * labelDist;
+
+      let angle = Math.atan2(dy, dx);
+      let flipped = false;
+      if (angle > Math.PI / 2 || angle < -Math.PI / 2) {
+        angle += Math.PI;
+        flipped = true;
+      }
+      const arrowPointsUp = (sign > 0 && !flipped) || (sign < 0 && flipped);
+      const labelText = arrowPointsUp ? "▲ KOLOR" : "▼ KOLOR";
+
+      ctx.translate(mx, my);
+      ctx.rotate(angle);
+      ctx.fillStyle = "#e11d48";
+      ctx.font = "bold 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(labelText, 0, 0);
+      ctx.restore();
+    };
+
     for (let i = 0; i < nodes.length - 1; i++) {
       const p1 = nodes[i];
       const p2 = nodes[i + 1];
       const custom = segmentCustoms[i] || {};
-
       if (custom.showColorSide) {
-        const dx = p2.x - p1.x;
-        const dy = p2.y - p1.y;
-        const len = Math.hypot(dx, dy);
-        if (len > 0) {
-          const ux = dx / len;
-          const uy = dy / len;
-          const nx = -uy;
-          const ny = ux;
-          const cOffset = custom.colorSideOrientation === "below" ? -7 : 7;
+        drawColorSideIndicator(p1, p2, custom.colorSideOrientation ?? "above", false);
+      }
+    }
 
-          // Rysuj podwójną linię koloru (czerwony pasek powłoki)
-          ctx.beginPath();
-          ctx.moveTo(p1.x + nx * cOffset, p1.y + ny * cOffset);
-          ctx.lineTo(p2.x + nx * cOffset, p2.y + ny * cOffset);
-          ctx.strokeStyle = "#e11d48";
-          ctx.lineWidth = 3;
-          ctx.stroke();
+    // Podgląd na żywo strony koloru pod kursorem (w trybie profile_color)
+    if (mode === "profile_color" && mousePos && nodes.length > 1) {
+      let bestIdx = -1;
+      let bestDist = 32 / zoom;
+      let bestOrientation: "above" | "below" = "above";
 
-          // Tekst "KOLOR ▼" na środku segmentu
-          const mx = (p1.x + p2.x) / 2 + nx * (cOffset > 0 ? 18 : -18);
-          const my = (p1.y + p2.y) / 2 + ny * (cOffset > 0 ? 18 : -18);
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const p1 = nodes[i];
+        const p2 = nodes[i + 1];
+        const d = distToSegment(mousePos.x, mousePos.y, p1.x, p1.y, p2.x, p2.y);
+        if (d < bestDist) {
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 2) continue;
+          const nx = -dy / len;
+          const ny = dx / len;
+          const signedDist = (mousePos.x - p1.x) * nx + (mousePos.y - p1.y) * ny;
+          bestDist = d;
+          bestIdx = i;
+          bestOrientation = signedDist < 0 ? "below" : "above";
+        }
+      }
 
-          ctx.save();
-          ctx.fillStyle = "#e11d48";
-          ctx.font = "bold 11px sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText("KOLOR ▼", mx, my);
-          ctx.restore();
+      if (bestIdx !== -1) {
+        const cur = segmentCustoms[bestIdx];
+        const alreadySame =
+          cur?.showColorSide && (cur.colorSideOrientation ?? "above") === bestOrientation;
+        if (!alreadySame) {
+          drawColorSideIndicator(nodes[bestIdx], nodes[bestIdx + 1], bestOrientation, true);
         }
       }
     }
@@ -631,7 +692,9 @@ export function PaintEditor({
       const nx = -uy;
       const ny = ux;
 
-      const offset = 34; // Odstęp linii wymiarowej
+      const hasColorOnDimSide =
+        Boolean(custom.showColorSide) && (custom.colorSideOrientation ?? "above") === "above";
+      const offset = hasColorOnDimSide ? 50 : 34; // Odstęp linii wymiarowej (odsuń, gdy po tej samej stronie jest KOLOR)
       const dimP1 = { x: p1.x + nx * offset, y: p1.y + ny * offset };
       const dimP2 = { x: p2.x + nx * offset, y: p2.y + ny * offset };
 
@@ -926,24 +989,61 @@ export function PaintEditor({
     });
 
     if (mode === "profile_color") {
-      // Kliknięcie w pobliżu segmentu dodaje / przełącza KOLOR ▼
+      // Znajdź najbliższy odcinek (działa na całej długości linii, nie tylko na środku)
+      let bestIdx = -1;
+      let bestDist = 32 / zoom;
+      let bestSignedDist = 0;
+
       for (let i = 0; i < nodes.length - 1; i++) {
         const p1 = nodes[i];
         const p2 = nodes[i + 1];
-        const midX = (p1.x + p2.x) / 2;
-        const midY = (p1.y + p2.y) / 2;
-        if (Math.hypot(midX - x, midY - y) < 40 / zoom) {
-          const updated = { ...segmentCustoms };
-          const cur = updated[i] || {};
-          updated[i] = {
-            ...cur,
-            showColorSide: !cur.showColorSide,
-          };
-          setSegmentCustoms(updated);
-          pushHistory(nodes, updated);
-          return;
+        const d = distToSegment(x, y, p1.x, p1.y, p2.x, p2.y);
+        if (d < bestDist) {
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 2) continue;
+          const nx = -dy / len;
+          const ny = dx / len;
+          bestDist = d;
+          bestIdx = i;
+          bestSignedDist = (x - p1.x) * nx + (y - p1.y) * ny;
         }
       }
+
+      if (bestIdx !== -1) {
+        const updated = { ...segmentCustoms };
+        const cur = updated[bestIdx] || {};
+        const curOrientation = cur.colorSideOrientation ?? "above";
+        const onAxis = Math.abs(bestSignedDist) <= 4 / zoom;
+
+        if (onAxis) {
+          // Kliknięcie dokładnie na linii przełącza cyklicznie: brak -> strona 1 -> strona 2 -> brak
+          if (!cur.showColorSide) {
+            updated[bestIdx] = { ...cur, showColorSide: true, colorSideOrientation: "above" };
+          } else if (curOrientation === "above") {
+            updated[bestIdx] = { ...cur, showColorSide: true, colorSideOrientation: "below" };
+          } else {
+            updated[bestIdx] = { ...cur, showColorSide: false };
+          }
+        } else {
+          // Kliknięcie po konkretnej stronie (zewnętrznej lub wewnętrznej) ustawia tę stronę lub wyłącza, jeśli już była aktywna
+          const clickedOrientation: "above" | "below" = bestSignedDist < 0 ? "below" : "above";
+          if (cur.showColorSide && curOrientation === clickedOrientation) {
+            updated[bestIdx] = { ...cur, showColorSide: false };
+          } else {
+            updated[bestIdx] = {
+              ...cur,
+              showColorSide: true,
+              colorSideOrientation: clickedOrientation,
+            };
+          }
+        }
+
+        setSegmentCustoms(updated);
+        pushHistory(nodes, updated);
+      }
+      return;
     }
 
     if (clickedNodeIndex !== -1) {
@@ -1003,7 +1103,10 @@ export function PaintEditor({
       const nx = -uy;
       const ny = ux;
 
-      const offset = 34; // Odstęp linii wymiarowej
+      const segCustom = segmentCustoms[i] || {};
+      const hasColorOnDimSide =
+        Boolean(segCustom.showColorSide) && (segCustom.colorSideOrientation ?? "above") === "above";
+      const offset = hasColorOnDimSide ? 50 : 34; // Odstęp linii wymiarowej
       const dimP1 = { x: p1.x + nx * offset, y: p1.y + ny * offset };
       const dimP2 = { x: p2.x + nx * offset, y: p2.y + ny * offset };
       const dimMidX = (dimP1.x + dimP2.x) / 2;
@@ -1818,6 +1921,74 @@ export function PaintEditor({
           </div>
         </div>
       </div>
+
+      {/* PASEK POMOCNICZY TRYBU "STRONA KOLORU" */}
+      {mode === "profile_color" && nodes.length > 1 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            flexWrap: "wrap",
+            padding: "7px 12px",
+            background: "rgba(225, 29, 72, 0.08)",
+            border: "1px solid rgba(225, 29, 72, 0.25)",
+            borderRadius: 8,
+            fontSize: 11.5,
+          }}
+        >
+          <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
+            🎨 Kliknij po zewnętrznej lub wewnętrznej stronie dowolnego odcinka, aby oznaczyć stronę lakierowaną:
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => {
+                const updated: Record<number, SegmentCustomization> = { ...segmentCustoms };
+                for (let i = 0; i < nodes.length - 1; i++) {
+                  updated[i] = { ...(updated[i] || {}), showColorSide: true, colorSideOrientation: "above" };
+                }
+                setSegmentCustoms(updated);
+                pushHistory(nodes, updated);
+              }}
+              style={{ ...btnStyle(false, "red"), padding: "3px 9px", fontSize: 11 }}
+            >
+              Cały profil: Strona 1
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const updated: Record<number, SegmentCustomization> = { ...segmentCustoms };
+                for (let i = 0; i < nodes.length - 1; i++) {
+                  updated[i] = { ...(updated[i] || {}), showColorSide: true, colorSideOrientation: "below" };
+                }
+                setSegmentCustoms(updated);
+                pushHistory(nodes, updated);
+              }}
+              style={{ ...btnStyle(false, "red"), padding: "3px 9px", fontSize: 11 }}
+            >
+              Cały profil: Strona 2 (odwrotna)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const updated: Record<number, SegmentCustomization> = { ...segmentCustoms };
+                for (let i = 0; i < nodes.length - 1; i++) {
+                  if (updated[i]) {
+                    updated[i] = { ...updated[i], showColorSide: false };
+                  }
+                }
+                setSegmentCustoms(updated);
+                pushHistory(nodes, updated);
+              }}
+              style={{ ...btnStyle(false), padding: "3px 9px", fontSize: 11 }}
+            >
+              Wyczyść kolor
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* PASEK SZYBKIEJ EDYCJI WYMIARÓW I KĄTÓW */}
       {nodes.length > 1 && (
