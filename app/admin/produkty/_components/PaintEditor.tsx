@@ -376,12 +376,15 @@ export function PaintEditor({
       if (py + pad > maxY) maxY = py + pad;
     };
 
+    const showDimensionsLayer = viewMode === "full" || viewMode === "dimensions";
+    const showColorLayer = viewMode === "full" || viewMode === "color";
+
     // 1. Wierzchołki + etykiety numerów punktów (1, 2, 3...)
     for (const n of nodes) {
       includePoint(n.x, n.y, 26);
     }
 
-    // 2. Linie wymiarowe, etykiety wymiarów oraz oznaczenia KOLOR
+    // 2. Linie wymiarowe, etykiety wymiarów oraz oznaczenia KOLOR (tylko widoczne warstwy)
     for (let i = 0; i < nodes.length - 1; i++) {
       const p1 = nodes[i];
       const p2 = nodes[i + 1];
@@ -393,21 +396,26 @@ export function PaintEditor({
       const nx = -dy / len;
       const ny = dx / len;
       const custom = segmentCustoms[i] || {};
-      const hasColorOnDimSide =
-        Boolean(custom.showColorSide) && (custom.colorSideOrientation ?? "above") === "above";
-      const dimOffset = hasColorOnDimSide ? 50 : 34;
 
-      // Końce linii pomocniczych i wymiarowej
-      includePoint(p1.x + nx * (dimOffset + 8), p1.y + ny * (dimOffset + 8), 8);
-      includePoint(p2.x + nx * (dimOffset + 8), p2.y + ny * (dimOffset + 8), 8);
+      if (showDimensionsLayer) {
+        const hasColorOnDimSide =
+          showColorLayer &&
+          Boolean(custom.showColorSide) &&
+          (custom.colorSideOrientation ?? "above") === "above";
+        const dimOffset = hasColorOnDimSide ? 50 : 34;
 
-      // Etykieta wymiaru (np. "B [ 105 mm ]") na środku linii wymiarowej
-      const dimMidX = (p1.x + p2.x) / 2 + nx * dimOffset;
-      const dimMidY = (p1.y + p2.y) / 2 + ny * dimOffset;
-      includePoint(dimMidX, dimMidY, 26);
+        // Końce linii pomocniczych i wymiarowej
+        includePoint(p1.x + nx * (dimOffset + 8), p1.y + ny * (dimOffset + 8), 8);
+        includePoint(p2.x + nx * (dimOffset + 8), p2.y + ny * (dimOffset + 8), 8);
+
+        // Etykieta wymiaru (np. "B [ 105 mm ]") na środku linii wymiarowej
+        const dimMidX = (p1.x + p2.x) / 2 + nx * dimOffset;
+        const dimMidY = (p1.y + p2.y) / 2 + ny * dimOffset;
+        includePoint(dimMidX, dimMidY, 26);
+      }
 
       // Oznaczenie KOLOR po wybranej stronie
-      if (custom.showColorSide) {
+      if (showColorLayer && custom.showColorSide) {
         const sign = custom.colorSideOrientation === "below" ? -1 : 1;
         const cMidX = (p1.x + p2.x) / 2 + nx * (sign * 19);
         const cMidY = (p1.y + p2.y) / 2 + ny * (sign * 19);
@@ -416,7 +424,7 @@ export function PaintEditor({
     }
 
     // 3. Łuki i etykiety kątów gięcia przy wierzchołkach wewnętrznych
-    for (let i = 1; i < nodes.length - 1; i++) {
+    for (let i = 1; i < (showDimensionsLayer ? nodes.length - 1 : 0); i++) {
       const pPrev = nodes[i - 1];
       const pCurr = nodes[i];
       const pNext = nodes[i + 1];
@@ -440,14 +448,15 @@ export function PaintEditor({
     const availW = Math.max(canvas.width - screenMargin * 2, 40);
     const availH = Math.max(canvas.height - screenMargin * 2, 40);
     const rawZoom = Math.min(availW / width, availH / height);
-    const fitZoom = Math.min(2.0, Math.max(0.2, Math.floor(rawZoom * 20) / 20));
+    const maxFitZoom = minimal ? 3.5 : 2.0;
+    const fitZoom = Math.min(maxFitZoom, Math.max(0.2, Math.floor(rawZoom * 20) / 20));
 
     setZoom(fitZoom);
     setPanOffset({
       x: Math.round(canvas.width / 2 - cx * fitZoom),
       y: Math.round(canvas.height / 2 - cy * fitZoom),
     });
-  }, [nodes, segmentCustoms]);
+  }, [nodes, segmentCustoms, viewMode, minimal]);
 
   // Automatyczne wyśrodkowanie w trybie podglądu (readOnly) — po zmierzeniu realnego rozmiaru płótna
   useEffect(() => {
@@ -1742,7 +1751,11 @@ export function PaintEditor({
               display: "flex",
               flexDirection: "column",
               gap: 12,
+              width: "100%",
               height: "100%",
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
             }
       }
     >
@@ -2221,7 +2234,8 @@ export function PaintEditor({
         style={{
           width: "100%",
           flex: 1,
-          minHeight: minimal ? 300 : isFullscreen ? 500 : 450,
+          minWidth: 0,
+          minHeight: minimal ? 220 : isFullscreen ? 500 : 450,
           position: "relative",
           background: "var(--bg-base)",
           border: readOnly ? "1px solid var(--border-subtle)" : "2px dashed var(--border-subtle)",
