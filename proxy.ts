@@ -12,6 +12,8 @@ const isPublicRoute = createRouteMatcher([
   "/app/(.*)",   // All sub-routes of /app
   "/harmonogram-klienta",
   "/harmonogram-klienta/(.*)",
+  "/tablet",        // Aplikacja tabletowa (podgląd zamówień na obróbkę) – dostęp przez token
+  "/tablet/(.*)",
 ]);
 export default convexAuthNextjsMiddleware(async (request, { convexAuth }) => {
   const authed = await convexAuth.isAuthenticated();

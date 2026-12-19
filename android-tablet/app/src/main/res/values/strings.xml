@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Exalco Obróbka</string>
+    <string name="error_title">Brak połączenia z serwerem</string>
+    <string name="error_retry">Spróbuj ponownie</string>
+    <string name="error_missing_token">Aplikacja nie została zbudowana z kluczem dostępu (TABLET_ACCESS_TOKEN).</string>
+</resources>

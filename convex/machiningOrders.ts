@@ -471,6 +471,67 @@ export async function removeItemCore(
 
 // ─── Public Convex API ──────────────────────────────────────────────────────
 
+// --- Tablet (aplikacja bez logowania, dostęp przez token) ---
+
+/** Statusy zamówień widocznych w aplikacji tabletowej (zamówione, jeszcze nieodebrane). */
+const TABLET_VISIBLE_STATUSES: MachiningOrderStatus[] = ["zamowiono", "do_odbioru"];
+
+/**
+ * Porównanie tokenu dostępu tabletu w stałym czasie.
+ * Token po stronie serwera (env TABLET_ACCESS_TOKEN) musi mieć min. 16 znaków.
+ */
+export function isTabletTokenValid(
+  provided: string | undefined,
+  expected: string | undefined
+): boolean {
+  if (!expected || expected.length < 16) return false;
+  if (!provided || provided.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) {
+    diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export async function listForTabletCore(ctx: QueryCtx) {
+  const all = await listForDashboardCore(ctx);
+  return all
+    .filter((o) => TABLET_VISIBLE_STATUSES.includes(o.status))
+    .map((o) => ({
+      _id: o._id,
+      orderNumber: o.orderNumber,
+      status: o.status,
+      orderDate: o.orderDate,
+      pickupDate: o.pickupDate,
+      crmOrder: o.crmOrder
+        ? { orderNumber: o.crmOrder.orderNumber, clientName: o.crmOrder.clientName }
+        : null,
+      items: o.items.map((it, idx) => ({
+        _id: it._id,
+        position: idx + 1,
+        notes: it.notes,
+        drawingUrl: it.drawingUrl,
+        cadDataJson: it.cadDataJson,
+        receivedQuantity: it.receivedQuantity ?? 0,
+        quantity: it.quantity,
+      })),
+    }));
+}
+
+/**
+ * Publiczne zapytanie dla aplikacji tabletowej (bez logowania użytkownika).
+ * Zwraca null przy niepoprawnym tokenie.
+ */
+export const listForTablet = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      return null;
+    }
+    return await listForTabletCore(ctx);
+  },
+});
+
 export const listForDashboard = query({
   args: {},
   handler: async (ctx) => {

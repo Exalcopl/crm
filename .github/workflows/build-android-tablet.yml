@@ -1,0 +1,50 @@
+name: Build Exalco Tablet APK (zamówienia na obróbkę)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android-tablet/**"
+      - ".github/workflows/build-android-tablet.yml"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify tablet access token is configured
+        env:
+          TABLET_ACCESS_TOKEN: ${{ secrets.TABLET_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$TABLET_ACCESS_TOKEN" ]; then
+            echo "::error::Brak sekretu TABLET_ACCESS_TOKEN (GitHub -> Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.4"
+
+      - name: Build Debug APK
+        env:
+          CRM_BASE_URL: ${{ vars.CRM_BASE_URL }}
+          TABLET_ACCESS_TOKEN: ${{ secrets.TABLET_ACCESS_TOKEN }}
+        run: gradle -p android-tablet assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exalco-tablet-obrobka
+          path: android-tablet/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

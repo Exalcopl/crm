@@ -1,0 +1,37 @@
+plugins {
+    id "com.android.application"
+}
+
+// Adres CRM oraz klucz dostępu tabletu przekazywane przy budowaniu (GitHub Actions).
+def crmBaseUrl = (System.getenv("CRM_BASE_URL") ?: "https://crm-exalco.vercel.app").trim()
+def tabletToken = (System.getenv("TABLET_ACCESS_TOKEN") ?: "").trim()
+
+android {
+    namespace "pl.exalco.tablet"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "pl.exalco.tablet"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+        buildConfigField "String", "CRM_BASE_URL", "\"${crmBaseUrl}\""
+        buildConfigField "String", "TABLET_ACCESS_TOKEN", "\"${tabletToken}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

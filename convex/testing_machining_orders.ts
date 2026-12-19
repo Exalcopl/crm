@@ -3,7 +3,9 @@ import {
   addItemCore,
   createOrderCore,
   deleteOrderCore,
+  isTabletTokenValid,
   listForDashboardCore,
+  listForTabletCore,
   receiveAllItemsCore,
   removeItemCore,
   updateItemCore,
@@ -115,6 +117,20 @@ export const verifyMachiningOrders = mutation({
         throw new Error(`Niepoprawne sumy sztuk: ${found.receivedPieces}/${found.totalPieces}`);
       }
 
+      // 3b. Tablet: zamówienie 'do_zamowienia' NIE może być widoczne
+      const tabletBefore = await listForTabletCore(ctx);
+      if (tabletBefore.some((o) => o._id === machiningOrderId)) {
+        throw new Error("Tablet nie powinien widzieć zamówienia o statusie do_zamowienia");
+      }
+
+      // 3c. Walidacja tokenu dostępu tabletu
+      const goodToken = "abcdefghijklmnop1234567890";
+      if (!isTabletTokenValid(goodToken, goodToken)) throw new Error("Poprawny token odrzucony");
+      if (isTabletTokenValid("zly-token-zly-token-zly-tok", goodToken)) throw new Error("Zły token zaakceptowany");
+      if (isTabletTokenValid(undefined, goodToken)) throw new Error("Brak tokenu zaakceptowany");
+      if (isTabletTokenValid(goodToken, undefined)) throw new Error("Brak tokenu na serwerze zaakceptowany");
+      if (isTabletTokenValid("krotki", "krotki")) throw new Error("Za krótki token zaakceptowany");
+
       // 4. Edycja pozycji i aktualizacja zamówienia
       await updateItemCore(ctx, {
         itemId: item1Id,
@@ -135,6 +151,22 @@ export const verifyMachiningOrders = mutation({
         externalOrderNumber: "EXT-99",
       });
 
+      // 4b. Tablet: zamówienie 'zamowiono' ma być widoczne z numerowanymi pozycjami, opisem i geometrią CAD
+      const tabletAfter = (await listForTabletCore(ctx)).find((o) => o._id === machiningOrderId);
+      if (!tabletAfter) throw new Error("Tablet powinien widzieć zamówienie o statusie zamowiono");
+      if (tabletAfter.items.length !== 2 || tabletAfter.items[0]!.position !== 1 || tabletAfter.items[1]!.position !== 2) {
+        throw new Error("Pozycje na tablecie nie są poprawnie numerowane");
+      }
+      if (tabletAfter.items[0]!.notes !== "Opis pozycji: gięcie 90°, folia ochronna") {
+        throw new Error("Opis pozycji nie jest widoczny na tablecie");
+      }
+      if (tabletAfter.items[0]!.cadDataJson !== sampleCadJson) {
+        throw new Error("Geometria CAD nie jest widoczna na tablecie");
+      }
+      if (tabletAfter.crmOrder?.orderNumber !== `TEST-MACH-${ts}`) {
+        throw new Error("Powiązane zlecenie CRM nie jest widoczne na tablecie");
+      }
+
       // 5. Rejestracja pełnego odbioru pozycji -> automatyczny status odebrane
       await updateItemReceiptCore(ctx, { itemId: item1Id, receivedQuantity: 5 });
       await updateItemReceiptCore(ctx, { itemId: item2Id, receivedQuantity: 2 });
@@ -148,6 +180,12 @@ export const verifyMachiningOrders = mutation({
       }
       if (afterReceipt.receivedPieces !== 7 || afterReceipt.totalPieces !== 7) {
         throw new Error(`Niepoprawny odbiór: ${afterReceipt.receivedPieces}/${afterReceipt.totalPieces}`);
+      }
+
+      // 5a. Tablet: zamówienie 'odebrane' ma zniknąć z listy
+      const tabletReceived = await listForTabletCore(ctx);
+      if (tabletReceived.some((o) => o._id === machiningOrderId)) {
+        throw new Error("Tablet nie powinien widzieć zamówienia o statusie odebrane");
       }
 
       // 5b. Zbiorcze cofnięcie i ponowny odbiór przez receiveAllItemsCore

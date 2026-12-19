@@ -58,6 +58,10 @@ interface PaintEditorProps {
   applyLabel?: string;
   exportFormat?: "webp" | "png";
   readOnly?: boolean;
+  /** full = wszystko; dimensions = wymiary i kąty bez strony koloru; color = strona koloru bez wymiarów */
+  viewMode?: "full" | "dimensions" | "color";
+  /** Uproszczony podgląd (bez paska narzędzi i stopki) — do aplikacji tabletowej */
+  minimal?: boolean;
 }
 
 type Mode = "profile_add" | "profile_select" | "pan" | "profile_color" | "freehand";
@@ -94,6 +98,19 @@ function snapToOrtho(start: { x: number; y: number }, current: { x: number; y: n
 // Domyślne litery wymiarowe dla kolejnych segmentów
 const DEFAULT_LABELS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"];
 
+const TABLET_ZOOM_BTN_STYLE: React.CSSProperties = {
+  width: 40,
+  height: 40,
+  borderRadius: 8,
+  border: "1px solid #cbd5e1",
+  background: "rgba(255,255,255,0.95)",
+  color: "#0f172a",
+  fontSize: 20,
+  fontWeight: 700,
+  cursor: "pointer",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.12)",
+};
+
 type HistorySnapshot = {
   nodes: ProfileNode[];
   segmentCustoms: Record<number, SegmentCustomization>;
@@ -119,6 +136,8 @@ export function PaintEditor({
   applyLabel,
   exportFormat = "webp",
   readOnly = false,
+  viewMode = "full",
+  minimal = false,
 }: PaintEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -185,6 +204,7 @@ export function PaintEditor({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [resizeTick, setResizeTick] = useState(0);
   const hasSizedCanvasRef = useRef(false);
+  const pinchRef = useRef<{ dist: number; zoom: number; wx: number; wy: number } | null>(null);
   const pendingAutoCenterRef = useRef(readOnly);
   // Węzły, które zostaną załadowane po zmianie pozycji — wyśrodkowanie dopiero, gdy trafią do stanu
   const expectedNodesRef = useRef<ProfileNode[] | null>(null);
@@ -235,7 +255,7 @@ export function PaintEditor({
       const fhCtx = freehandCanvasRef.current.getContext("2d");
       fhCtx?.clearRect(0, 0, freehandCanvasRef.current.width, freehandCanvasRef.current.height);
     }
-  }, [resetKey, initialData]);
+  }, [resetKey, initialData, readOnly]);
 
   // Kółko myszy ze scrollem dla zoomowania - WYŁĄCZNIE z przytrzymanym klawiszem Ctrl (lub Cmd na Macu)
   useEffect(() => {
@@ -688,7 +708,7 @@ export function PaintEditor({
       const p1 = nodes[i];
       const p2 = nodes[i + 1];
       const custom = segmentCustoms[i] || {};
-      if (custom.showColorSide) {
+      if (custom.showColorSide && viewMode !== "dimensions") {
         drawColorSideIndicator(p1, p2, custom.colorSideOrientation ?? "above", false);
       }
     }
@@ -773,6 +793,7 @@ export function PaintEditor({
       const calculatedMm = Math.round(pxLen * scaleFactor);
       const finalMm = custom.lengthMm !== undefined ? custom.lengthMm : calculatedMm;
       calculatedSegmentLengths.push(finalMm);
+      if (viewMode === "color") continue;
 
       const ux = dx / pxLen;
       const uy = dy / pxLen;
@@ -859,7 +880,7 @@ export function PaintEditor({
     }
 
     // 5. RYSOWANIE KĄTÓW GIĘCIA W STOPNIACH NA WSZYSTKICH WIERZCHOŁKACH GIĘCIA
-    for (let i = 1; i < nodes.length - 1; i++) {
+    for (let i = 1; i < (viewMode === "color" ? 0 : nodes.length - 1); i++) {
       const pPrev = nodes[i - 1];
       const pCurr = nodes[i];
       const pNext = nodes[i + 1];
@@ -946,7 +967,7 @@ export function PaintEditor({
     ctx.restore();
 
     // 7. TABELA LEGENDY SPECIFIKACJI ORAZ SUMY ROZWINIĘCIA BLACHY (W MM)
-    if (showLegend && nodes.length > 1) {
+    if (showLegend && viewMode !== "color" && nodes.length > 1) {
       const padding = 12;
       const boxWidth = 205;
       const lineHeight = 20;
@@ -982,7 +1003,7 @@ export function PaintEditor({
       for (let i = 0; i < segCount; i++) {
         const labelName = segmentCustoms[i]?.label || DEFAULT_LABELS[i] || `L${i + 1}`;
         const valMm = calculatedSegmentLengths[i] || 0;
-        const hasColor = segmentCustoms[i]?.showColorSide;
+        const hasColor = segmentCustoms[i]?.showColorSide && viewMode !== "dimensions";
 
         const rowY = boxY + 36 + i * lineHeight;
         
@@ -1032,6 +1053,7 @@ export function PaintEditor({
     zoom,
     panOffset,
     readOnly,
+    viewMode,
   ]);
 
   // Ponowne przeliczenie i wyrenderowanie przy każdej zmianie stanu
@@ -1657,6 +1679,18 @@ export function PaintEditor({
     }
   };
 
+  const zoomAtCenter = (factor: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const sx = canvas.width / 2;
+    const sy = canvas.height / 2;
+    const wx = (sx - panOffset.x) / zoom;
+    const wy = (sy - panOffset.y) / zoom;
+    const newZoom = Math.min(5.0, Math.max(0.2, Math.round(zoom * factor * 100) / 100));
+    setZoom(newZoom);
+    setPanOffset({ x: Math.round(sx - wx * newZoom), y: Math.round(sy - wy * newZoom) });
+  };
+
   const btnStyle = (isActive: boolean, variant: "blue" | "red" | "green" | "gray" = "blue"): React.CSSProperties => {
     const activeColor = variant === "red" ? "#f85149" : variant === "green" ? "#2ea043" : "#60a5fa";
     const activeBg = variant === "red" ? "rgba(248,81,73,0.15)" : variant === "green" ? "rgba(46,160,67,0.15)" : "rgba(96,165,250,0.15)";
@@ -1706,7 +1740,7 @@ export function PaintEditor({
       {/* PASEK NARZĘDZI (TOOLBAR) */}
       <div
         style={{
-          display: "flex",
+          display: minimal ? "none" : "flex",
           flexWrap: "wrap",
           gap: 8,
           background: "var(--bg-surface)",
@@ -2178,7 +2212,7 @@ export function PaintEditor({
         style={{
           width: "100%",
           flex: 1,
-          minHeight: isFullscreen ? 500 : 450,
+          minHeight: minimal ? 300 : isFullscreen ? 500 : 450,
           position: "relative",
           background: "var(--bg-base)",
           border: readOnly ? "1px solid var(--border-subtle)" : "2px dashed var(--border-subtle)",
@@ -2214,6 +2248,23 @@ export function PaintEditor({
           onMouseUp={handleMouseUp}
           onDoubleClick={handleDoubleClick}
           onTouchStart={(e) => {
+            if (e.touches.length === 2) {
+              const [t1, t2] = [e.touches[0], e.touches[1]];
+              const canvas = canvasRef.current;
+              if (canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const sx = (t1.clientX + t2.clientX) / 2 - rect.left;
+                const sy = (t1.clientY + t2.clientY) / 2 - rect.top;
+                pinchRef.current = {
+                  dist: Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY) || 1,
+                  zoom,
+                  wx: (sx - panOffset.x) / zoom,
+                  wy: (sy - panOffset.y) / zoom,
+                };
+                setIsPanning(false);
+              }
+              return;
+            }
             if (e.touches.length === 1) {
               const touch = e.touches[0];
               const fakeMouseEvent = {
@@ -2226,6 +2277,26 @@ export function PaintEditor({
             }
           }}
           onTouchMove={(e) => {
+            if (e.touches.length === 2 && pinchRef.current) {
+              const [t1, t2] = [e.touches[0], e.touches[1]];
+              const canvas = canvasRef.current;
+              if (canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const sx = (t1.clientX + t2.clientX) / 2 - rect.left;
+                const sy = (t1.clientY + t2.clientY) / 2 - rect.top;
+                const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY) || 1;
+                const newZoom = Math.min(
+                  5.0,
+                  Math.max(0.2, Math.round(pinchRef.current.zoom * (dist / pinchRef.current.dist) * 100) / 100)
+                );
+                setZoom(newZoom);
+                setPanOffset({
+                  x: Math.round(sx - pinchRef.current.wx * newZoom),
+                  y: Math.round(sy - pinchRef.current.wy * newZoom),
+                });
+              }
+              return;
+            }
             if (e.touches.length === 1) {
               const touch = e.touches[0];
               const fakeMouseEvent = {
@@ -2237,9 +2308,34 @@ export function PaintEditor({
             }
           }}
           onTouchEnd={() => {
+            pinchRef.current = null;
             handleMouseUp();
           }}
         />
+
+        {/* Przyciski zoomu dla uproszczonego podglądu na tablecie */}
+        {minimal && (
+          <div
+            style={{
+              position: "absolute",
+              top: 8,
+              right: 8,
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+            }}
+          >
+            <button type="button" title="Przybliż" onClick={() => zoomAtCenter(1.25)} style={TABLET_ZOOM_BTN_STYLE}>
+              +
+            </button>
+            <button type="button" title="Oddal" onClick={() => zoomAtCenter(1 / 1.25)} style={TABLET_ZOOM_BTN_STYLE}>
+              −
+            </button>
+            <button type="button" title="Wyśrodkuj" onClick={() => centerDrawing()} style={TABLET_ZOOM_BTN_STYLE}>
+              ◎
+            </button>
+          </div>
+        )}
 
         {/* Podpowiedź dla użytkownika, gdy scrolluje bez klawisza Ctrl */}
         {showCtrlZoomHint && (
@@ -2480,7 +2576,7 @@ export function PaintEditor({
       )}
 
       {/* STOPKA I INSTRUKCJA */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+      <div style={{ display: minimal ? "none" : "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
         <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           {readOnly ? (
             <>
