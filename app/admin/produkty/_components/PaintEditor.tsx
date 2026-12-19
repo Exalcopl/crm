@@ -186,6 +186,8 @@ export function PaintEditor({
   const [resizeTick, setResizeTick] = useState(0);
   const hasSizedCanvasRef = useRef(false);
   const pendingAutoCenterRef = useRef(readOnly);
+  // Węzły, które zostaną załadowane po zmianie pozycji — wyśrodkowanie dopiero, gdy trafią do stanu
+  const expectedNodesRef = useRef<ProfileNode[] | null>(null);
 
   // Powiększenie i przesuwanie widoku CAD (Zoom & Pan)
   const [zoom, setZoom] = useState(1.0);
@@ -209,6 +211,10 @@ export function PaintEditor({
     const nextSegs = initialData?.segmentCustoms ? { ...initialData.segmentCustoms } : {};
     const nextAngles = initialData?.angleCustoms ? { ...initialData.angleCustoms } : {};
 
+    if (readOnly) {
+      expectedNodesRef.current = nextNodes;
+      pendingAutoCenterRef.current = true;
+    }
     setNodes(nextNodes);
     setSegmentCustoms(nextSegs);
     setAngleCustoms(nextAngles);
@@ -433,9 +439,11 @@ export function PaintEditor({
   useEffect(() => {
     if (!readOnly || nodes.length === 0) return;
     if (!hasSizedCanvasRef.current || !pendingAutoCenterRef.current) return;
+    if (expectedNodesRef.current && nodes !== expectedNodesRef.current) return;
+    expectedNodesRef.current = null;
     pendingAutoCenterRef.current = false;
     centerDrawing();
-  }, [readOnly, resetKey, resizeTick, centerDrawing, nodes.length]);
+  }, [readOnly, resetKey, resizeTick, centerDrawing, nodes]);
 
   // Obsługa klawiszy (Shift, Space, Escape, Ctrl+Z)
   useEffect(() => {
