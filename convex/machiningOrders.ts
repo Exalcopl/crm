@@ -152,7 +152,7 @@ export async function createOrderCore(
     supplierId: args.supplierId,
     supplierName,
     externalOrderNumber: args.externalOrderNumber?.trim() || undefined,
-    status: args.status ?? "utworzono",
+    status: args.status ?? "do_zamowienia",
     orderDate: args.orderDate?.trim() || undefined,
     pickupDate: args.pickupDate?.trim() || undefined,
     notes: args.notes?.trim() || undefined,

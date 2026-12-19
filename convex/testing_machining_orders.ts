@@ -93,6 +93,9 @@ export const verifyMachiningOrders = mutation({
       const list = await listForDashboardCore(ctx);
       const found = list.find((o) => o._id === machiningOrderId);
       if (!found) throw new Error("Nie znaleziono zamówienia w listForDashboardCore");
+      if (found.status !== "do_zamowienia") {
+        throw new Error(`Oczekiwano domyślnego statusu 'do_zamowienia', otrzymano '${found.status}'`);
+      }
       if (found.items.length !== 2) {
         throw new Error(`Oczekiwano 2 pozycji, otrzymano ${found.items.length}`);
       }
@@ -117,7 +120,14 @@ export const verifyMachiningOrders = mutation({
         itemId: item1Id,
         quantity: 5,
         colorCode: "RAL 7016 STRUKTURA",
+        notes: "Opis pozycji: gięcie 90°, folia ochronna",
       });
+      const afterNotes = (await listForDashboardCore(ctx)).find(
+        (o) => o._id === machiningOrderId
+      );
+      if (afterNotes?.items.find((i) => i._id === item1Id)?.notes !== "Opis pozycji: gięcie 90°, folia ochronna") {
+        throw new Error("Opis pozycji (notes) nie został zapisany");
+      }
       await updateOrderCore(ctx, {
         id: machiningOrderId,
         status: "zamowiono",

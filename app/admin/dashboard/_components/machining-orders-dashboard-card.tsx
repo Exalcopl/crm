@@ -30,18 +30,17 @@ import {
   X,
 } from "lucide-react";
 
-type StatusFilter = "active" | MachiningOrderStatus | "all";
+type VisibleMachiningStatus = Exclude<MachiningOrderStatus, "utworzono">;
+type StatusFilter = "active" | VisibleMachiningStatus | "all";
+
+function normalizeStatus(status: MachiningOrderStatus): VisibleMachiningStatus {
+  return status === "utworzono" ? "do_zamowienia" : status;
+}
 
 const STATUS_META: Record<
-  MachiningOrderStatus,
+  VisibleMachiningStatus,
   { label: string; color: string; bg: string; border: string }
 > = {
-  utworzono: {
-    label: "Utworzono",
-    color: "var(--text-muted)",
-    bg: "var(--overlay-subtle)",
-    border: "var(--overlay-border)",
-  },
   do_zamowienia: {
     label: "Do zamówienia",
     color: "var(--tone-orange, #f59e0b)",
@@ -68,8 +67,7 @@ const STATUS_META: Record<
   },
 };
 
-const STATUS_LIST: MachiningOrderStatus[] = [
-  "utworzono",
+const STATUS_LIST: VisibleMachiningStatus[] = [
   "do_zamowienia",
   "zamowiono",
   "do_odbioru",
@@ -305,6 +303,56 @@ function CrmOrderAutocomplete({
   );
 }
 
+function ItemDescriptionField({
+  initialValue,
+  disabled,
+  onSave,
+}: {
+  initialValue: string;
+  disabled: boolean;
+  onSave: (value: string) => Promise<void>;
+}) {
+  const [value, setValue] = useState(initialValue);
+
+  if (disabled) {
+    if (!initialValue.trim()) return null;
+    return (
+      <div
+        style={{
+          width: "100%",
+          fontSize: 11.5,
+          color: "var(--text-secondary)",
+          whiteSpace: "pre-wrap",
+          padding: "4px 2px 0",
+        }}
+      >
+        {initialValue}
+      </div>
+    );
+  }
+
+  return (
+    <textarea
+      value={value}
+      rows={2}
+      placeholder="Opis pozycji (np. wymiary, wykończenie, uwagi dla podwykonawcy)…"
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={() => {
+        if (value.trim() !== initialValue.trim()) {
+          void onSave(value);
+        }
+      }}
+      style={{
+        ...fieldInputStyle,
+        width: "100%",
+        resize: "vertical",
+        minHeight: 38,
+        lineHeight: 1.35,
+      }}
+    />
+  );
+}
+
 export function MachiningOrdersDashboardCard() {
   const orders = useQuery(api.machiningOrders.listForDashboard);
   const crmOrders = useQuery(api.orders.list, {}) ?? [];
@@ -328,7 +376,7 @@ export function MachiningOrdersDashboardCard() {
   const [newCrmOrderId, setNewCrmOrderId] = useState("");
   const [newOrderDate, setNewOrderDate] = useState(() => todayIso());
   const [newPickupDate, setNewPickupDate] = useState("");
-  const [newStatus, setNewStatus] = useState<MachiningOrderStatus>("utworzono");
+  const [newStatus, setNewStatus] = useState<VisibleMachiningStatus>("do_zamowienia");
   const [creatingOrder, setCreatingOrder] = useState(false);
 
   // Aktywna pozycja wybrana do edycji w CAD po prawej
@@ -339,15 +387,14 @@ export function MachiningOrdersDashboardCard() {
   // Liczniki do pigułek statusu
   const counts = useMemo(() => {
     const list = orders ?? [];
-    const byStatus: Record<MachiningOrderStatus, number> = {
-      utworzono: 0,
+    const byStatus: Record<VisibleMachiningStatus, number> = {
       do_zamowienia: 0,
       zamowiono: 0,
       do_odbioru: 0,
       odebrane: 0,
     };
     for (const o of list) {
-      byStatus[o.status] += 1;
+      byStatus[normalizeStatus(o.status)] += 1;
     }
     return {
       ...byStatus,
@@ -359,8 +406,8 @@ export function MachiningOrdersDashboardCard() {
   const filteredOrders = useMemo(() => {
     const list = orders ?? [];
     if (statusFilter === "all") return list;
-    if (statusFilter === "active") return list.filter((o) => o.status !== "odebrane");
-    return list.filter((o) => o.status === statusFilter);
+    if (statusFilter === "active") return list.filter((o) => normalizeStatus(o.status) !== "odebrane");
+    return list.filter((o) => normalizeStatus(o.status) === statusFilter);
   }, [orders, statusFilter]);
 
   const activeOrder =
@@ -446,7 +493,7 @@ export function MachiningOrdersDashboardCard() {
       setNewCrmOrderId("");
       setNewOrderDate(todayIso());
       setNewPickupDate("");
-      setNewStatus("utworzono");
+      setNewStatus("do_zamowienia");
       setActiveOrderId(res.id);
       setSelectedItemId(firstItemId);
     } catch (err) {
@@ -836,12 +883,12 @@ export function MachiningOrdersDashboardCard() {
             </label>
 
             <select
-              value={activeOrder.status}
+              value={normalizeStatus(activeOrder.status)}
               onChange={async (e) => {
                 try {
                   await updateOrder({
                     id: activeOrder._id,
-                    status: e.target.value as MachiningOrderStatus,
+                    status: e.target.value as VisibleMachiningStatus,
                   });
                   toast.success("Zmieniono status zamówienia");
                 } catch (err) {
@@ -853,9 +900,9 @@ export function MachiningOrdersDashboardCard() {
                 fontWeight: 600,
                 padding: "4px 9px",
                 borderRadius: 6,
-                border: `1px solid ${STATUS_META[activeOrder.status].border}`,
-                background: STATUS_META[activeOrder.status].bg,
-                color: STATUS_META[activeOrder.status].color,
+                border: `1px solid ${STATUS_META[normalizeStatus(activeOrder.status)].border}`,
+                background: STATUS_META[normalizeStatus(activeOrder.status)].bg,
+                color: STATUS_META[normalizeStatus(activeOrder.status)].color,
                 cursor: "pointer",
                 fontFamily: "inherit",
               }}
@@ -962,7 +1009,7 @@ export function MachiningOrdersDashboardCard() {
                   <select
                     style={fieldInputStyle}
                     value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value as MachiningOrderStatus)}
+                    onChange={(e) => setNewStatus(e.target.value as VisibleMachiningStatus)}
                   >
                     {STATUS_LIST.map((st) => (
                       <option key={st} value={st}>
@@ -1042,7 +1089,8 @@ export function MachiningOrdersDashboardCard() {
           ) : (
             <div>
               {filteredOrders.map((mo) => {
-                const statusInfo = STATUS_META[mo.status];
+                const normalizedStatus = normalizeStatus(mo.status);
+                const statusInfo = STATUS_META[normalizedStatus];
                 return (
                   <div
                     key={mo._id}
@@ -1212,12 +1260,12 @@ export function MachiningOrdersDashboardCard() {
                         </button>
                       )}
                       <select
-                        value={mo.status}
+                        value={normalizedStatus}
                         onChange={async (e) => {
                           try {
                             await updateOrder({
                               id: mo._id,
-                              status: e.target.value as MachiningOrderStatus,
+                              status: e.target.value as VisibleMachiningStatus,
                             });
                             toast.success("Zmieniono status zamówienia");
                           } catch (err) {
@@ -1496,6 +1544,7 @@ export function MachiningOrdersDashboardCard() {
                         display: "flex",
                         alignItems: "center",
                         gap: 10,
+                        flexWrap: "wrap",
                         transition: "border-color 0.12s, background 0.12s",
                       }}
                     >
@@ -1645,6 +1694,25 @@ export function MachiningOrdersDashboardCard() {
                             <Trash2 size={14} />
                           </button>
                         )}
+                      </div>
+
+                      {/* Opis pozycji */}
+                      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%" }}>
+                        <ItemDescriptionField
+                          key={`${item._id}-${item.notes ?? ""}`}
+                          initialValue={item.notes ?? ""}
+                          disabled={isOrderLocked}
+                          onSave={async (val) => {
+                            try {
+                              await updateItem({ itemId: item._id, notes: val.trim() || null });
+                              toast.success(`Zapisano opis: ${positionLabel}`);
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd zapisu opisu"
+                              );
+                            }
+                          }}
+                        />
                       </div>
                     </div>
                   );
