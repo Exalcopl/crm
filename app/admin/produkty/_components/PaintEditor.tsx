@@ -967,7 +967,7 @@ export function PaintEditor({
     ctx.restore();
 
     // 7. TABELA LEGENDY SPECIFIKACJI ORAZ SUMY ROZWINIĘCIA BLACHY (W MM)
-    if (showLegend && viewMode !== "color" && nodes.length > 1) {
+    if (showLegend && !minimal && viewMode !== "color" && nodes.length > 1) {
       const padding = 12;
       const boxWidth = 205;
       const lineHeight = 20;
@@ -1054,6 +1054,7 @@ export function PaintEditor({
     panOffset,
     readOnly,
     viewMode,
+    minimal,
   ]);
 
   // Ponowne przeliczenie i wyrenderowanie przy każdej zmianie stanu

@@ -8,6 +8,7 @@ import {
   listForTabletCore,
   receiveAllItemsCore,
   removeItemCore,
+  setItemReceiptForTabletCore,
   updateItemCore,
   updateItemReceiptCore,
   updateOrderCore,
@@ -117,10 +118,19 @@ export const verifyMachiningOrders = mutation({
         throw new Error(`Niepoprawne sumy sztuk: ${found.receivedPieces}/${found.totalPieces}`);
       }
 
-      // 3b. Tablet: zamówienie 'do_zamowienia' NIE może być widoczne
+      // 3b. Tablet: zamówienie 'do_zamowienia' NIE może być widoczne ani odbierane
       const tabletBefore = await listForTabletCore(ctx);
       if (tabletBefore.some((o) => o._id === machiningOrderId)) {
         throw new Error("Tablet nie powinien widzieć zamówienia o statusie do_zamowienia");
+      }
+      let blockedBeforeOrdered = false;
+      try {
+        await setItemReceiptForTabletCore(ctx, { itemId: item1Id, received: true });
+      } catch {
+        blockedBeforeOrdered = true;
+      }
+      if (!blockedBeforeOrdered) {
+        throw new Error("Tablet nie powinien móc odebrać pozycji ze statusem do_zamowienia");
       }
 
       // 3c. Walidacja tokenu dostępu tabletu
@@ -167,6 +177,21 @@ export const verifyMachiningOrders = mutation({
         throw new Error("Powiązane zlecenie CRM nie jest widoczne na tablecie");
       }
 
+      // 4c. Tablet: potwierdzenie i cofnięcie odbioru pozycji przez setItemReceiptForTabletCore
+      await setItemReceiptForTabletCore(ctx, { itemId: item1Id, received: true });
+      const tabletAfterOneReceived = (await listForTabletCore(ctx)).find((o) => o._id === machiningOrderId);
+      if (!tabletAfterOneReceived) {
+        throw new Error("Zamówienie powinno nadal być widoczne po odbiorze 1 z 2 pozycji");
+      }
+      if (tabletAfterOneReceived.items[0]!.receivedQuantity !== 5) {
+        throw new Error("setItemReceiptForTabletCore(true) nie zapisało odbioru pozycji 1");
+      }
+      await setItemReceiptForTabletCore(ctx, { itemId: item1Id, received: false });
+      const tabletAfterUndo = (await listForTabletCore(ctx)).find((o) => o._id === machiningOrderId);
+      if (tabletAfterUndo?.items[0]!.receivedQuantity !== 0) {
+        throw new Error("setItemReceiptForTabletCore(false) nie cofnęło odbioru pozycji 1");
+      }
+
       // 5. Rejestracja pełnego odbioru pozycji -> automatyczny status odebrane
       await updateItemReceiptCore(ctx, { itemId: item1Id, receivedQuantity: 5 });
       await updateItemReceiptCore(ctx, { itemId: item2Id, receivedQuantity: 2 });
@@ -182,10 +207,19 @@ export const verifyMachiningOrders = mutation({
         throw new Error(`Niepoprawny odbiór: ${afterReceipt.receivedPieces}/${afterReceipt.totalPieces}`);
       }
 
-      // 5a. Tablet: zamówienie 'odebrane' ma zniknąć z listy
+      // 5a. Tablet: zamówienie 'odebrane' ma zniknąć z listy i nie pozwalać na odbiór
       const tabletReceived = await listForTabletCore(ctx);
       if (tabletReceived.some((o) => o._id === machiningOrderId)) {
         throw new Error("Tablet nie powinien widzieć zamówienia o statusie odebrane");
+      }
+      let blockedAfterReceived = false;
+      try {
+        await setItemReceiptForTabletCore(ctx, { itemId: item1Id, received: false });
+      } catch {
+        blockedAfterReceived = true;
+      }
+      if (!blockedAfterReceived) {
+        throw new Error("Tablet nie powinien modyfikować zamówienia o statusie odebrane");
       }
 
       // 5b. Zbiorcze cofnięcie i ponowny odbiór przez receiveAllItemsCore

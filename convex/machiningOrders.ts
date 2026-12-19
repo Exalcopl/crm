@@ -532,6 +532,48 @@ export const listForTablet = query({
   },
 });
 
+export async function setItemReceiptForTabletCore(
+  ctx: MutationCtx,
+  args: {
+    itemId: Id<"machiningOrderItems">;
+    received: boolean;
+  }
+) {
+  const existing = await ctx.db.get(args.itemId);
+  if (!existing) throw new Error("Nie znaleziono pozycji obróbki.");
+
+  const parent = await ctx.db.get(existing.machiningOrderId);
+  if (!parent || !TABLET_VISIBLE_STATUSES.includes(parent.status)) {
+    throw new Error("To zamówienie nie jest dostępne na tablecie.");
+  }
+
+  return await updateItemReceiptCore(ctx, {
+    itemId: args.itemId,
+    receivedQuantity: args.received ? existing.quantity : 0,
+  });
+}
+
+/**
+ * Publiczna mutacja potwierdzająca lub cofająca odbiór pozycji z aplikacji tabletowej.
+ * Wymaga poprawnego TABLET_ACCESS_TOKEN i dozwolonego statusu zamówienia.
+ */
+export const setItemReceiptForTablet = mutation({
+  args: {
+    token: v.string(),
+    itemId: v.id("machiningOrderItems"),
+    received: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    return await setItemReceiptForTabletCore(ctx, {
+      itemId: args.itemId,
+      received: args.received,
+    });
+  },
+});
+
 export const listForDashboard = query({
   args: {},
   handler: async (ctx) => {

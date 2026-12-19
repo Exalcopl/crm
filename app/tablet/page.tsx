@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { useQuery } from "convex/react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import {
   PaintEditor,
   type PaintEditorCadData,
@@ -16,6 +17,10 @@ const COLORS = {
   muted: "#64748b",
   accent: "#d41d3c",
   accentSoft: "rgba(212, 29, 60, 0.08)",
+  success: "#16a34a",
+  successDark: "#15803d",
+  successSoft: "#dcfce7",
+  successText: "#166534",
 };
 
 function parseCadData(json?: string): PaintEditorCadData | null {
@@ -29,7 +34,7 @@ function parseCadData(json?: string): PaintEditorCadData | null {
       angleCustoms: parsed.angleCustoms ?? {},
       scaleFactor: typeof parsed.scaleFactor === "number" ? parsed.scaleFactor : 1.0,
       profileColor: typeof parsed.profileColor === "string" ? parsed.profileColor : "#dc2626",
-      showLegend: typeof parsed.showLegend === "boolean" ? parsed.showLegend : true,
+      showLegend: false,
     };
   } catch {
     return null;
@@ -123,8 +128,51 @@ function CadPanel({
 
 function TabletApp({ token }: { token: string }) {
   const orders = useQuery(api.machiningOrders.listForTablet, { token });
+  const setItemReceipt = useMutation(api.machiningOrders.setItemReceiptForTablet);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 3200);
+    return () => clearTimeout(t);
+  }, [feedback]);
+
+  async function handleToggleReceipt(
+    itemId: Id<"machiningOrderItems">,
+    position: number,
+    orderNumber: string,
+    isLastUnreceived: boolean,
+    nextReceived: boolean
+  ) {
+    setBusyItemId(itemId);
+    setFeedback(null);
+    try {
+      await setItemReceipt({ token, itemId, received: nextReceived });
+      if (nextReceived && isLastUnreceived) {
+        setFeedback({
+          type: "ok",
+          text: `Odebrano wszystkie pozycje — zamówienie ${orderNumber} zakończone`,
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: nextReceived
+            ? `Potwierdzono odbiór: Pozycja ${position}`
+            : `Cofnięto odbiór: Pozycja ${position}`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Nie udało się zapisać odbioru.",
+      });
+    } finally {
+      setBusyItemId(null);
+    }
+  }
 
   if (orders === undefined) {
     return <CenteredMessage title="Ładowanie…" />;
@@ -209,6 +257,22 @@ function TabletApp({ token }: { token: string }) {
                 <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>
                   Zamówiono: {formatDatePl(o.orderDate)} · Odbiór: {formatDatePl(o.pickupDate)}
                 </div>
+                {o.items.length > 0 && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color:
+                        o.items.filter((i) => i.receivedQuantity >= i.quantity).length > 0
+                          ? COLORS.successText
+                          : COLORS.muted,
+                      marginTop: 4,
+                    }}
+                  >
+                    Odebrano: {o.items.filter((i) => i.receivedQuantity >= i.quantity).length}/
+                    {o.items.length}
+                  </div>
+                )}
               </button>
 
               {isOpen && (
@@ -220,6 +284,7 @@ function TabletApp({ token }: { token: string }) {
                   )}
                   {o.items.map((it) => {
                     const active = item?._id === it._id;
+                    const received = it.receivedQuantity >= it.quantity;
                     return (
                       <button
                         key={it._id}
@@ -231,8 +296,18 @@ function TabletApp({ token }: { token: string }) {
                           gap: 10,
                           padding: 8,
                           borderRadius: 10,
-                          border: `1px solid ${active ? COLORS.accent : COLORS.border}`,
-                          background: active ? COLORS.accentSoft : "#f8fafc",
+                          border: `1px solid ${
+                            active
+                              ? COLORS.accent
+                              : received
+                                ? COLORS.success
+                                : COLORS.border
+                          }`,
+                          background: active
+                            ? COLORS.accentSoft
+                            : received
+                              ? "#f0fdf4"
+                              : "#f8fafc",
                           cursor: "pointer",
                           textAlign: "left",
                           color: COLORS.text,
@@ -261,8 +336,25 @@ function TabletApp({ token }: { token: string }) {
                             />
                           ) : null}
                         </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 15, fontWeight: 700 }}>Pozycja {it.position}</div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                            <span style={{ fontSize: 15, fontWeight: 700 }}>Pozycja {it.position}</span>
+                            {received && (
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  color: COLORS.successText,
+                                  background: COLORS.successSoft,
+                                  padding: "2px 6px",
+                                  borderRadius: 999,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                ✓
+                              </span>
+                            )}
+                          </div>
                           {it.notes && (
                             <div
                               style={{
@@ -348,28 +440,121 @@ function TabletApp({ token }: { token: string }) {
               </div>
             )}
 
-            <div
-              style={{
-                background: COLORS.panel,
-                border: `1px solid ${COLORS.border}`,
-                borderRadius: 12,
-                padding: "12px 16px",
-                maxHeight: 160,
-                overflowY: "auto",
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, marginBottom: 4 }}>
-                OPIS POZYCJI
+            <div style={{ display: "flex", gap: 12, alignItems: "stretch" }}>
+              <div
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  background: COLORS.panel,
+                  border: `1px solid ${COLORS.border}`,
+                  borderRadius: 12,
+                  padding: "12px 16px",
+                  maxHeight: 160,
+                  overflowY: "auto",
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, marginBottom: 4 }}>
+                  OPIS POZYCJI
+                </div>
+                <div style={{ fontSize: 17, whiteSpace: "pre-wrap", lineHeight: 1.4 }}>
+                  {item.notes?.trim() ? item.notes : "Brak opisu."}
+                </div>
               </div>
-              <div style={{ fontSize: 17, whiteSpace: "pre-wrap", lineHeight: 1.4 }}>
-                {item.notes?.trim() ? item.notes : "Brak opisu."}
-              </div>
+
+              {(() => {
+                const isReceived = item.receivedQuantity >= item.quantity;
+                const isBusy = busyItemId === item._id;
+                const unreceivedCount = order.items.filter(
+                  (i) => i.receivedQuantity < i.quantity
+                ).length;
+                const isLastUnreceived = !isReceived && unreceivedCount === 1;
+
+                return (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() =>
+                      void handleToggleReceipt(
+                        item._id,
+                        item.position,
+                        order.orderNumber,
+                        isLastUnreceived,
+                        !isReceived
+                      )
+                    }
+                    style={{
+                      flexShrink: 0,
+                      minWidth: 230,
+                      padding: "14px 24px",
+                      borderRadius: 12,
+                      border: isReceived
+                        ? `2px solid ${COLORS.success}`
+                        : `2px solid ${COLORS.successDark}`,
+                      background: isReceived ? COLORS.successSoft : COLORS.success,
+                      color: isReceived ? COLORS.successText : "#ffffff",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 4,
+                      cursor: isBusy ? "wait" : "pointer",
+                      opacity: isBusy ? 0.7 : 1,
+                      boxShadow: isReceived
+                        ? "none"
+                        : "0 4px 14px rgba(22, 163, 74, 0.28)",
+                      transition: "background 0.15s, opacity 0.15s",
+                    }}
+                  >
+                    <span style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2 }}>
+                      {isBusy
+                        ? "Zapisywanie…"
+                        : isReceived
+                          ? "✓ Odebrano"
+                          : "✓ Potwierdź odbiór"}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        opacity: isReceived ? 0.85 : 0.92,
+                      }}
+                    >
+                      {isReceived
+                        ? "Dotknij, aby cofnąć"
+                        : isLastUnreceived
+                          ? `Pozycja ${item.position} (ostatnia)`
+                          : `Pozycja ${item.position}`}
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </>
         ) : (
           <CenteredMessage title="Brak pozycji w tym zamówieniu" />
         )}
       </main>
+
+      {feedback && (
+        <div
+          role="status"
+          style={{
+            position: "fixed",
+            top: 16,
+            right: 16,
+            zIndex: 100,
+            padding: "12px 18px",
+            borderRadius: 10,
+            fontSize: 15,
+            fontWeight: 700,
+            background: feedback.type === "ok" ? "#166534" : "#b91c1c",
+            color: "#ffffff",
+            boxShadow: "0 8px 24px rgba(0,0,0,0.22)",
+          }}
+        >
+          {feedback.text}
+        </div>
+      )}
     </div>
   );
 }
