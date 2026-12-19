@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { action, internalMutation } from "./_generated/server";
+import { action, internalAction, internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { createAccount, modifyAccountCredentials } from "@convex-dev/auth/server";
 import { RESOURCES, ACTIONS, SCOPES } from "./permissions";
@@ -219,5 +219,62 @@ export const resetAdminPassword = action({
       account: { id: email, secret: password },
     });
     return { ok: true };
+  },
+});
+
+export const createAdminUser = internalAction({
+  args: {
+    email: v.string(),
+    password: v.string(),
+    name: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<{ userId: Id<"users">; created: boolean }> => {
+    const email = args.email.trim().toLowerCase();
+    if (!email.includes("@")) throw new Error("Niepoprawny e-mail");
+    if (args.password.length < 8) {
+      throw new Error("Hasło musi mieć co najmniej 8 znaków");
+    }
+
+    await ctx.runMutation(internal.seed._internalEnsurePermissions, {});
+    const roleResult: { roleId: Id<"roles">; added: number } = await ctx.runMutation(
+      internal.seed._internalEnsureSuperAdminRole,
+      {},
+    );
+
+    const existingId: Id<"users"> | null = await ctx.runMutation(
+      internal.seed._internalFindUserByEmail,
+      { email },
+    );
+
+    if (existingId) {
+      await modifyAccountCredentials(ctx, {
+        provider: "password",
+        account: { id: email, secret: args.password },
+      });
+      await ctx.runMutation(internal.seed._internalSetSuperAdmin, {
+        userId: existingId,
+        roleId: roleResult.roleId,
+      });
+      return { userId: existingId, created: false };
+    }
+
+    const result = await createAccount(ctx, {
+      provider: "password",
+      account: { id: email, secret: args.password },
+      profile: {
+        email,
+        name: args.name?.trim() || "Admin",
+        isActive: true,
+        mustChangePassword: false,
+        roleId: roleResult.roleId,
+      },
+    });
+
+    await ctx.runMutation(internal.seed._internalAttachRole, {
+      userId: result.user._id,
+      roleId: roleResult.roleId,
+    });
+
+    return { userId: result.user._id, created: true };
   },
 });
