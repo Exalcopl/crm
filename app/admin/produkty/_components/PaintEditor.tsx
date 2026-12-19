@@ -58,8 +58,8 @@ interface PaintEditorProps {
   applyLabel?: string;
   exportFormat?: "webp" | "png";
   readOnly?: boolean;
-  /** full = wszystko; dimensions = wymiary i kąty bez strony koloru; color = strona koloru bez wymiarów */
-  viewMode?: "full" | "dimensions" | "color";
+  /** full = wszystko; dimensions = wymiary i kąty; color = strona koloru; plain = sam profil bez dodatków */
+  viewMode?: "full" | "dimensions" | "color" | "plain";
   /** Uproszczony podgląd (bez paska narzędzi i stopki) — do aplikacji tabletowej */
   minimal?: boolean;
 }
@@ -542,19 +542,22 @@ export function PaintEditor({
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
         if (width <= 0 || height <= 0) continue;
-        if (canvas.width !== width || canvas.height !== height) {
-          const fhCanvas = freehandCanvasRef.current;
-          let existingData: ImageData | null = null;
-          if (fhCanvas && fhCanvas.width > 0 && fhCanvas.height > 0) {
-            const fhCtx = fhCanvas.getContext("2d");
-            if (fhCtx) existingData = fhCtx.getImageData(0, 0, fhCanvas.width, fhCanvas.height);
-          }
+          const w = Math.round(width);
+          const h = Math.round(height);
+          if (w <= 0 || h <= 0) continue;
+          if (canvas.width !== w || canvas.height !== h) {
+            const fhCanvas = freehandCanvasRef.current;
+            let existingData: ImageData | null = null;
+            if (fhCanvas && fhCanvas.width > 0 && fhCanvas.height > 0) {
+              const fhCtx = fhCanvas.getContext("2d");
+              if (fhCtx) existingData = fhCtx.getImageData(0, 0, fhCanvas.width, fhCanvas.height);
+            }
 
-          canvas.width = width;
-          canvas.height = height;
-          if (fhCanvas) {
-            fhCanvas.width = width;
-            fhCanvas.height = height;
+            canvas.width = w;
+            canvas.height = h;
+            if (fhCanvas) {
+              fhCanvas.width = w;
+              fhCanvas.height = h;
             if (existingData) {
               const fhCtx = fhCanvas.getContext("2d");
               fhCtx?.putImageData(existingData, 0, 0);
@@ -704,11 +707,14 @@ export function PaintEditor({
       ctx.restore();
     };
 
+    const showDimensionsLayer = viewMode === "full" || viewMode === "dimensions";
+    const showColorLayer = viewMode === "full" || viewMode === "color";
+
     for (let i = 0; i < nodes.length - 1; i++) {
       const p1 = nodes[i];
       const p2 = nodes[i + 1];
       const custom = segmentCustoms[i] || {};
-      if (custom.showColorSide && viewMode !== "dimensions") {
+      if (custom.showColorSide && showColorLayer) {
         drawColorSideIndicator(p1, p2, custom.colorSideOrientation ?? "above", false);
       }
     }
@@ -793,7 +799,7 @@ export function PaintEditor({
       const calculatedMm = Math.round(pxLen * scaleFactor);
       const finalMm = custom.lengthMm !== undefined ? custom.lengthMm : calculatedMm;
       calculatedSegmentLengths.push(finalMm);
-      if (viewMode === "color") continue;
+      if (!showDimensionsLayer) continue;
 
       const ux = dx / pxLen;
       const uy = dy / pxLen;
@@ -801,7 +807,9 @@ export function PaintEditor({
       const ny = ux;
 
       const hasColorOnDimSide =
-        Boolean(custom.showColorSide) && (custom.colorSideOrientation ?? "above") === "above";
+        showColorLayer &&
+        Boolean(custom.showColorSide) &&
+        (custom.colorSideOrientation ?? "above") === "above";
       const offset = hasColorOnDimSide ? 50 : 34; // Odstęp linii wymiarowej (odsuń, gdy po tej samej stronie jest KOLOR)
       const dimP1 = { x: p1.x + nx * offset, y: p1.y + ny * offset };
       const dimP2 = { x: p2.x + nx * offset, y: p2.y + ny * offset };
@@ -880,7 +888,7 @@ export function PaintEditor({
     }
 
     // 5. RYSOWANIE KĄTÓW GIĘCIA W STOPNIACH NA WSZYSTKICH WIERZCHOŁKACH GIĘCIA
-    for (let i = 1; i < (viewMode === "color" ? 0 : nodes.length - 1); i++) {
+    for (let i = 1; i < (showDimensionsLayer ? nodes.length - 1 : 0); i++) {
       const pPrev = nodes[i - 1];
       const pCurr = nodes[i];
       const pNext = nodes[i + 1];
@@ -967,7 +975,7 @@ export function PaintEditor({
     ctx.restore();
 
     // 7. TABELA LEGENDY SPECIFIKACJI ORAZ SUMY ROZWINIĘCIA BLACHY (W MM)
-    if (showLegend && !minimal && viewMode !== "color" && nodes.length > 1) {
+    if (showLegend && !minimal && showDimensionsLayer && nodes.length > 1) {
       const padding = 12;
       const boxWidth = 205;
       const lineHeight = 20;
@@ -1003,7 +1011,7 @@ export function PaintEditor({
       for (let i = 0; i < segCount; i++) {
         const labelName = segmentCustoms[i]?.label || DEFAULT_LABELS[i] || `L${i + 1}`;
         const valMm = calculatedSegmentLengths[i] || 0;
-        const hasColor = segmentCustoms[i]?.showColorSide && viewMode !== "dimensions";
+        const hasColor = segmentCustoms[i]?.showColorSide && showColorLayer;
 
         const rowY = boxY + 36 + i * lineHeight;
         

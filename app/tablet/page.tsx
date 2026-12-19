@@ -70,24 +70,76 @@ function CenteredMessage({ title, text }: { title: string; text?: string }) {
   );
 }
 
-function CadPanel({
-  title,
-  subtitle,
-  mode,
-  cad,
-  panelKey,
+function LayerToggleButton({
+  active,
+  label,
+  accentColor,
+  accentSoft,
+  onClick,
 }: {
-  title: string;
-  subtitle: string;
-  mode: "dimensions" | "color";
-  cad: PaintEditorCadData;
-  panelKey: string;
+  active: boolean;
+  label: string;
+  accentColor: string;
+  accentSoft: string;
+  onClick: () => void;
 }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        padding: "9px 16px",
+        borderRadius: 10,
+        border: `2px solid ${active ? accentColor : COLORS.border}`,
+        background: active ? accentSoft : "#f8fafc",
+        color: active ? accentColor : COLORS.text,
+        fontSize: 15,
+        fontWeight: 700,
+        cursor: "pointer",
+        lineHeight: 1.15,
+        whiteSpace: "nowrap",
+        transition: "background 0.15s, border-color 0.15s, color 0.15s",
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+function SingleCadPanel({
+  cad,
+  itemKey,
+  showDimensions,
+  showColor,
+  onToggleDimensions,
+  onToggleColor,
+  onClearLayers,
+}: {
+  cad: PaintEditorCadData;
+  itemKey: string;
+  showDimensions: boolean;
+  showColor: boolean;
+  onToggleDimensions: () => void;
+  onToggleColor: () => void;
+  onClearLayers: () => void;
+}) {
+  const viewMode: "full" | "dimensions" | "color" | "plain" =
+    showDimensions && showColor
+      ? "full"
+      : showDimensions
+        ? "dimensions"
+        : showColor
+          ? "color"
+          : "plain";
+
+  const isPlain = !showDimensions && !showColor;
+
   return (
     <div
       style={{
         flex: 1,
         minWidth: 0,
+        minHeight: 0,
         display: "flex",
         flexDirection: "column",
         background: COLORS.panel,
@@ -101,24 +153,55 @@ function CadPanel({
           padding: "10px 14px",
           borderBottom: `1px solid ${COLORS.border}`,
           display: "flex",
-          alignItems: "baseline",
+          alignItems: "center",
           justifyContent: "space-between",
-          gap: 8,
+          gap: 10,
+          flexWrap: "wrap",
         }}
       >
-        <span style={{ fontSize: 16, fontWeight: 700, color: COLORS.text }}>{title}</span>
-        <span style={{ fontSize: 12, color: COLORS.muted }}>{subtitle}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <LayerToggleButton
+            active={showDimensions}
+            label={showDimensions ? "✓ Wymiary" : "Wymiary"}
+            accentColor="#1d4ed8"
+            accentSoft="#dbeafe"
+            onClick={onToggleDimensions}
+          />
+          <LayerToggleButton
+            active={showColor}
+            label={showColor ? "✓ Strona koloru" : "Strona koloru"}
+            accentColor="#e11d48"
+            accentSoft="#ffe4e6"
+            onClick={onToggleColor}
+          />
+          <LayerToggleButton
+            active={isPlain}
+            label="Bez dodatków"
+            accentColor="#334155"
+            accentSoft="#e2e8f0"
+            onClick={onClearLayers}
+          />
+        </div>
+        <span style={{ fontSize: 12.5, color: COLORS.muted }}>
+          {viewMode === "full"
+            ? "Wymiary + strona koloru"
+            : viewMode === "dimensions"
+              ? "Wymiary i kąty gięcia"
+              : viewMode === "color"
+                ? "Strona lakierowana"
+                : "Sam profil"}
+        </span>
       </div>
       <div style={{ flex: 1, minHeight: 0, padding: 8, display: "flex" }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex" }}>
           <PaintEditor
-            key={panelKey}
+            key={itemKey}
             onApply={() => {}}
             initialData={cad}
             exportFormat="png"
             readOnly
             minimal
-            viewMode={mode}
+            viewMode={viewMode}
           />
         </div>
       </div>
@@ -131,6 +214,8 @@ function TabletApp({ token }: { token: string }) {
   const setItemReceipt = useMutation(api.machiningOrders.setItemReceiptForTablet);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [showDimensions, setShowDimensions] = useState(true);
+  const [showColor, setShowColor] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
@@ -405,22 +490,18 @@ function TabletApp({ token }: { token: string }) {
             </div>
 
             {cad ? (
-              <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 12 }}>
-                <CadPanel
-                  title="Wymiary"
-                  subtitle="wymiary i kąty gięcia"
-                  mode="dimensions"
-                  cad={cad}
-                  panelKey={`${item._id}-dimensions`}
-                />
-                <CadPanel
-                  title="Strona koloru"
-                  subtitle="strona lakierowana"
-                  mode="color"
-                  cad={cad}
-                  panelKey={`${item._id}-color`}
-                />
-              </div>
+              <SingleCadPanel
+                cad={cad}
+                itemKey={item._id}
+                showDimensions={showDimensions}
+                showColor={showColor}
+                onToggleDimensions={() => setShowDimensions((v) => !v)}
+                onToggleColor={() => setShowColor((v) => !v)}
+                onClearLayers={() => {
+                  setShowDimensions(false);
+                  setShowColor(false);
+                }}
+              />
             ) : (
               <div
                 style={{
