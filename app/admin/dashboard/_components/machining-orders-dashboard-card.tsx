@@ -1463,22 +1463,6 @@ export function MachiningOrdersDashboardCard() {
                         </span>
                       )}
 
-                      {mo.paintShopRedirects && mo.paintShopRedirects.length > 0 && (
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontFamily: "var(--mono)",
-                            padding: "1px 6px",
-                            borderRadius: 4,
-                            background: "var(--bg-elevated)",
-                            border: "1px solid var(--border-default)",
-                            color: "var(--text-muted)",
-                          }}
-                        >
-                          do lakierni {mo.paintShopRedirects.map((p) => p.orderNumber).join(", ")}
-                        </span>
-                      )}
-
                       {mo.orderDate && (
                         <span
                           style={{

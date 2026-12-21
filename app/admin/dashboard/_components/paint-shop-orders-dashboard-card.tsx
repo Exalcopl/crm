@@ -686,22 +686,6 @@ export function PaintShopOrdersDashboardCard() {
                           <ArrowUpRight size={12} />
                         </Link>
                       )}
-                      {po.sourceType && (
-                        <span
-                          style={{
-                            fontSize: 10.5,
-                            fontFamily: "var(--mono)",
-                            padding: "1px 6px",
-                            borderRadius: 4,
-                            background: "var(--bg-elevated)",
-                            border: "1px solid var(--border-default)",
-                            color: "var(--text-muted)",
-                          }}
-                        >
-                          {po.sourceType === "machining" ? "z obróbki" : "z blach"}
-                          {po.sourceOrderNumber ? ` ${po.sourceOrderNumber}` : ""}
-                        </span>
-                      )}
                       <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
                         Pozycje: {po.items.length} ({po.receivedPieces}/{po.totalPieces} szt.)
                       </span>
