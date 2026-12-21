@@ -3,9 +3,12 @@ import {
   addItemCore,
   computeMaterialOrderReceiptSummary,
   createManualCore,
+  listBlachyForTabletCore,
   listForDashboardCore,
   removeCore,
   removeItemCore,
+  setBlachyItemPickedUpForTabletCore,
+  setBlachyOrderPickedUpForTabletCore,
   toggleItemPickedUpCore,
   toggleOrderPickedUpCore,
   updateExpectedPickupDateCore,
@@ -1194,6 +1197,93 @@ export const verifyOcrSupplierAndCategoryResolution = mutation({
       for (const a of acts) await ctx.db.delete(a._id);
 
       await ctx.db.delete(supplierId);
+      await ctx.db.delete(orderId);
+    }
+  },
+});
+
+export const verifyBlachyTabletFlow = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const orderId = await ctx.db.insert("orders", {
+      orderNumber: `TEST-BLACHY-${now}`,
+      status: "nowe",
+      projectType: ["Stolarka aluminiowa"],
+      valueNetto: 1000,
+      valueVat: 230,
+      valueBrutto: 1230,
+      vatRate: 23,
+      items: [],
+      clientName: "Klient Testowy Blachy Tablet",
+      createdAt: now,
+    });
+
+    try {
+      const blachyId = await createManualCore(
+        ctx,
+        {
+          orderId,
+          materialName: "Blachy",
+          supplierName: "Dostawca Blach Test",
+          expectedPickupDate: "2026-12-28",
+        },
+        null
+      );
+      await addItemCore(ctx, {
+        id: blachyId,
+        description: "Blacha aluminiowa 2mm",
+        quantity: 3,
+        priceTotal: 450,
+      });
+      await updateOrderStatusCore(ctx, { id: blachyId, status: "zamowione" });
+
+      const glassId = await createManualCore(
+        ctx,
+        {
+          orderId,
+          materialName: "Szkło",
+          supplierName: "Dostawca Szkła Test",
+        },
+        null
+      );
+      await updateOrderStatusCore(ctx, { id: glassId, status: "zamowione" });
+
+      const list1 = await listBlachyForTabletCore(ctx);
+      const foundBlachy = list1.find((x) => x._id === blachyId);
+      const foundGlass = list1.find((x) => x._id === glassId);
+      if (!foundBlachy || foundGlass) {
+        throw new Error("listBlachyForTabletCore powinno zwracać wyłącznie zamówienia kategorii Blachy.");
+      }
+
+      // Potwierdzenie odbioru pozycji z tabletu
+      await setBlachyItemPickedUpForTabletCore(ctx, { id: blachyId, lp: 1 });
+      const listAfter = await listBlachyForTabletCore(ctx);
+      if (listAfter.some((x) => x._id === blachyId)) {
+        throw new Error("Po odebraniu jedynej pozycji zamówienie Blachy powinno zniknąć z listy do odbioru.");
+      }
+
+      // Cofnięcie i potwierdzenie całości
+      await setBlachyOrderPickedUpForTabletCore(ctx, { id: blachyId, pickedUp: false });
+      const listReopened = await listBlachyForTabletCore(ctx);
+      if (!listReopened.some((x) => x._id === blachyId)) {
+        throw new Error("Po cofnięciu odbioru zamówienie Blachy powinno wrócić na listę tabletu.");
+      }
+
+      return { ok: true };
+    } finally {
+      const matOrders = await ctx.db
+        .query("orderMaterialOrders")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const mo of matOrders) await ctx.db.delete(mo._id);
+
+      const acts = await ctx.db
+        .query("orderActivity")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const a of acts) await ctx.db.delete(a._id);
+
       await ctx.db.delete(orderId);
     }
   },

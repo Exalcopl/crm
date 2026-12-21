@@ -9,6 +9,7 @@ import {
 } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { detachMaterialItemsFromStages } from "./orderProductionStages";
+import { isTabletTokenValid } from "./machiningOrders";
 
 export type MaterialOrderPrePickupStatus = "oczekuje" | "zamowione" | "potwierdzone";
 export type MaterialOrderPickupStatus =
@@ -1298,5 +1299,150 @@ export const listForDashboard = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
     return listForDashboardCore(ctx);
+  },
+});
+
+// --- Tablet: zamówienia materiałów kategorii "Blachy" ---
+
+const TABLET_BLACHY_VISIBLE_STATUSES: MaterialOrderPickupStatus[] = [
+  "zamowione",
+  "potwierdzone",
+  "czesciowo",
+];
+
+function isBlachyCategory(materialName: string): boolean {
+  return materialName.trim().toLowerCase() === "blachy";
+}
+
+export async function listBlachyForTabletCore(ctx: QueryCtx) {
+  const allMatOrders = await ctx.db.query("orderMaterialOrders").collect();
+  const candidates = allMatOrders.filter((mo) => isBlachyCategory(mo.materialName));
+  if (candidates.length === 0) return [];
+
+  const uniqueOrderIds = Array.from(new Set(candidates.map((mo) => mo.orderId)));
+  const orderDocs = await Promise.all(uniqueOrderIds.map((id) => ctx.db.get(id)));
+  const orderMap = new Map(
+    orderDocs
+      .filter((o): o is Doc<"orders"> => Boolean(o && o.archived !== true))
+      .map((o) => [String(o._id), o])
+  );
+
+  const visible = [];
+  for (const mo of candidates) {
+    const crmOrder = orderMap.get(String(mo.orderId));
+    if (!crmOrder) continue;
+
+    const summary = computeMaterialOrderReceiptSummary(mo);
+    if (!TABLET_BLACHY_VISIBLE_STATUSES.includes(summary.pickupStatus)) {
+      continue;
+    }
+
+    visible.push({
+      _id: mo._id,
+      orderNumber: mo.orderNumber,
+      materialName: mo.materialName,
+      supplierName: mo.supplierName,
+      expectedPickupDate: mo.expectedPickupDate,
+      pickupStatus: summary.pickupStatus,
+      pickedPieces: summary.pickedPieces,
+      totalPieces: summary.totalPieces,
+      pickedItemsCount: summary.pickedItemsCount,
+      totalItemsCount: summary.totalItemsCount,
+      pickedUp: mo.pickedUp,
+      createdAt: mo.createdAt,
+      crmOrder: {
+        _id: crmOrder._id,
+        orderNumber: crmOrder.orderNumber,
+        clientName: crmOrder.clientName,
+        customLabel: crmOrder.customLabel ?? null,
+      },
+      items: mo.items.map((it) => ({
+        lp: it.lp,
+        materialSku: it.materialSku,
+        description: it.description,
+        unit: it.unit,
+        widthMm: it.widthMm,
+        heightMm: it.heightMm,
+        quantity: it.quantity,
+        glassPosition: it.glassPosition,
+        pickedUp: mo.pickedUp || it.pickedUp,
+        pickedUpQuantity: it.pickedUpQuantity,
+      })),
+    });
+  }
+
+  return visible.sort((a, b) => {
+    if (a.expectedPickupDate && b.expectedPickupDate) {
+      return a.expectedPickupDate.localeCompare(b.expectedPickupDate);
+    }
+    if (a.expectedPickupDate) return -1;
+    if (b.expectedPickupDate) return 1;
+    return b.createdAt - a.createdAt;
+  });
+}
+
+export const listBlachyForTablet = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      return null;
+    }
+    return await listBlachyForTabletCore(ctx);
+  },
+});
+
+export async function setBlachyItemPickedUpForTabletCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderMaterialOrders">; lp: number }
+) {
+  const doc = await ctx.db.get(args.id);
+  if (!doc || !isBlachyCategory(doc.materialName)) {
+    throw new Error("Nie znaleziono zamówienia kategorii Blachy.");
+  }
+  return await toggleItemPickedUpCore(ctx, args);
+}
+
+export const setBlachyItemPickedUpForTablet = mutation({
+  args: {
+    token: v.string(),
+    id: v.id("orderMaterialOrders"),
+    lp: v.number(),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    return await setBlachyItemPickedUpForTabletCore(ctx, {
+      id: args.id,
+      lp: args.lp,
+    });
+  },
+});
+
+export async function setBlachyOrderPickedUpForTabletCore(
+  ctx: MutationCtx,
+  args: { id: Id<"orderMaterialOrders">; pickedUp: boolean }
+) {
+  const doc = await ctx.db.get(args.id);
+  if (!doc || !isBlachyCategory(doc.materialName)) {
+    throw new Error("Nie znaleziono zamówienia kategorii Blachy.");
+  }
+  return await toggleOrderPickedUpCore(ctx, args);
+}
+
+export const setBlachyOrderPickedUpForTablet = mutation({
+  args: {
+    token: v.string(),
+    id: v.id("orderMaterialOrders"),
+    pickedUp: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    return await setBlachyOrderPickedUpForTabletCore(ctx, {
+      id: args.id,
+      pickedUp: args.pickedUp,
+    });
   },
 });

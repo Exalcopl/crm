@@ -211,8 +211,13 @@ function SingleCadPanel({
 
 function TabletApp({ token }: { token: string }) {
   const orders = useQuery(api.machiningOrders.listForTablet, { token });
+  const blachyOrders = useQuery(api.orderMaterialOrders.listBlachyForTablet, { token });
   const setItemReceipt = useMutation(api.machiningOrders.setItemReceiptForTablet);
+  const setBlachyItemPickedUp = useMutation(api.orderMaterialOrders.setBlachyItemPickedUpForTablet);
+  const setBlachyOrderPickedUp = useMutation(api.orderMaterialOrders.setBlachyOrderPickedUpForTablet);
+  const [selectedKind, setSelectedKind] = useState<"machining" | "blachy">("machining");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedBlachyId, setSelectedBlachyId] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [showDimensions, setShowDimensions] = useState(true);
   const [showColor, setShowColor] = useState(false);
@@ -259,10 +264,70 @@ function TabletApp({ token }: { token: string }) {
     }
   }
 
-  if (orders === undefined) {
+  async function handleToggleBlachyItem(
+    matOrderId: Id<"orderMaterialOrders">,
+    lp: number,
+    currentlyPicked: boolean,
+    orderNumber: string,
+    isLastUnreceived: boolean
+  ) {
+    const busyKey = `${matOrderId}:${lp}`;
+    setBusyItemId(busyKey);
+    setFeedback(null);
+    try {
+      await setBlachyItemPickedUp({ token, id: matOrderId, lp });
+      if (!currentlyPicked && isLastUnreceived) {
+        setFeedback({
+          type: "ok",
+          text: `Odebrano wszystkie pozycje — zamówienie ${orderNumber} zakończone`,
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: currentlyPicked
+            ? `Cofnięto odbiór pozycji Lp. ${lp}`
+            : `Potwierdzono odbiór pozycji Lp. ${lp}`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Nie udało się zapisać odbioru.",
+      });
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function handleToggleBlachyOrder(
+    matOrderId: Id<"orderMaterialOrders">,
+    nextPickedUp: boolean,
+    orderNumber: string
+  ) {
+    setBusyItemId(matOrderId);
+    setFeedback(null);
+    try {
+      await setBlachyOrderPickedUp({ token, id: matOrderId, pickedUp: nextPickedUp });
+      setFeedback({
+        type: "ok",
+        text: nextPickedUp
+          ? `Potwierdzono odbiór całego zamówienia ${orderNumber}`
+          : `Cofnięto odbiór zamówienia ${orderNumber}`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Nie udało się zapisać odbioru.",
+      });
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  if (orders === undefined || blachyOrders === undefined) {
     return <CenteredMessage title="Ładowanie…" />;
   }
-  if (orders === null) {
+  if (orders === null || blachyOrders === null) {
     return (
       <CenteredMessage
         title="Brak dostępu"
@@ -270,18 +335,26 @@ function TabletApp({ token }: { token: string }) {
       />
     );
   }
-  if (orders.length === 0) {
+  if (orders.length === 0 && blachyOrders.length === 0) {
     return (
       <CenteredMessage
-        title="Brak zamówień na obróbkę"
-        text="Gdy zamówienie zostanie oznaczone jako zamówione, pojawi się tutaj."
+        title="Brak zamówień do odbioru"
+        text="Gdy zamówienie na obróbkę lub blachy zostanie oznaczone jako zamówione, pojawi się tutaj."
       />
     );
   }
 
-  const order = orders.find((o) => o._id === selectedOrderId) ?? orders[0]!;
-  const item = order.items.find((i) => i._id === selectedItemId) ?? order.items[0] ?? null;
+  const effectiveKind: "machining" | "blachy" =
+    selectedKind === "blachy" && blachyOrders.length > 0
+      ? "blachy"
+      : orders.length > 0
+        ? "machining"
+        : "blachy";
+
+  const order = orders.find((o) => o._id === selectedOrderId) ?? orders[0] ?? null;
+  const item = order ? (order.items.find((i) => i._id === selectedItemId) ?? order.items[0] ?? null) : null;
   const cad = item ? parseCadData(item.cadDataJson) : null;
+  const blachyOrder = blachyOrders.find((b) => b._id === selectedBlachyId) ?? blachyOrders[0] ?? null;
 
   return (
     <div
@@ -313,12 +386,13 @@ function TabletApp({ token }: { token: string }) {
         </div>
 
         {orders.map((o) => {
-          const isOpen = o._id === order._id;
+          const isOpen = effectiveKind === "machining" && order?._id === o._id;
           return (
             <div key={o._id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
               <button
                 type="button"
                 onClick={() => {
+                  setSelectedKind("machining");
                   setSelectedOrderId(o._id);
                   setSelectedItemId(null);
                 }}
@@ -465,9 +539,76 @@ function TabletApp({ token }: { token: string }) {
             </div>
           );
         })}
+
+        {/* SEKCJA 2: ZAMÓWIENIA BLACHY (BEZ CAD) */}
+        <div
+          style={{
+            padding: "14px 16px",
+            borderBottom: `1px solid ${COLORS.border}`,
+            borderTop: orders.length > 0 ? `2px solid ${COLORS.border}` : undefined,
+            background: "#f8fafc",
+          }}
+        >
+          <div style={{ fontSize: 18, fontWeight: 800 }}>Blachy</div>
+          <div style={{ fontSize: 12, color: COLORS.muted }}>
+            Zamówienia: {blachyOrders.length}
+          </div>
+        </div>
+
+        {blachyOrders.map((bo) => {
+          const isSelected = effectiveKind === "blachy" && blachyOrder?._id === bo._id;
+          return (
+            <button
+              key={bo._id}
+              type="button"
+              onClick={() => {
+                setSelectedKind("blachy");
+                setSelectedBlachyId(bo._id);
+              }}
+              style={{
+                width: "100%",
+                textAlign: "left",
+                padding: "14px 16px",
+                border: "none",
+                borderBottom: `1px solid ${COLORS.border}`,
+                background: isSelected ? COLORS.accentSoft : "transparent",
+                cursor: "pointer",
+                display: "block",
+                color: COLORS.text,
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 700 }}>
+                {bo.crmOrder.orderNumber}
+                {bo.crmOrder.customLabel ? ` (${bo.crmOrder.customLabel})` : ""}
+              </div>
+              <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
+                {bo.crmOrder.clientName}
+              </div>
+              <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>
+                {bo.supplierName} · {bo.orderNumber}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 4 }}>
+                <span style={{ fontSize: 12, color: COLORS.muted }}>
+                  Odbiór: {formatDatePl(bo.expectedPickupDate)}
+                </span>
+                {bo.totalItemsCount > 0 && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: bo.pickedItemsCount > 0 ? COLORS.successText : COLORS.muted,
+                    }}
+                  >
+                    {bo.pickedItemsCount}/{bo.totalItemsCount}
+                  </span>
+                )}
+              </div>
+            </button>
+          );
+        })}
       </aside>
 
-      {/* PRAWA CZĘŚĆ: DWA WIDOKI CAD + OPIS */}
+      {/* PRAWA CZĘŚĆ: WIDOK CAD (OBRÓBKA) LUB LISTA POZYCJI (BLACHY) */}
       <main
         style={{
           flex: 1,
@@ -478,7 +619,207 @@ function TabletApp({ token }: { token: string }) {
           gap: 12,
         }}
       >
-        {item ? (
+        {effectiveKind === "blachy" && blachyOrder ? (
+          <>
+            <div
+              style={{
+                background: COLORS.panel,
+                border: `1px solid ${COLORS.border}`,
+                borderRadius: 12,
+                padding: "14px 18px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 14,
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>
+                  {blachyOrder.crmOrder.orderNumber} · Blachy
+                </div>
+                <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 2 }}>
+                  {blachyOrder.crmOrder.clientName} · {blachyOrder.supplierName} · {blachyOrder.orderNumber}
+                </div>
+                {blachyOrder.expectedPickupDate && (
+                  <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
+                    Przewidywany odbiór: <strong>{formatDatePl(blachyOrder.expectedPickupDate)}</strong>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busyItemId === blachyOrder._id}
+                onClick={() =>
+                  void handleToggleBlachyOrder(
+                    blachyOrder._id,
+                    !blachyOrder.pickedUp,
+                    blachyOrder.orderNumber
+                  )
+                }
+                style={{
+                  padding: "14px 22px",
+                  borderRadius: 12,
+                  border: blachyOrder.pickedUp
+                    ? `2px solid ${COLORS.success}`
+                    : `2px solid ${COLORS.successDark}`,
+                  background: blachyOrder.pickedUp ? COLORS.successSoft : COLORS.success,
+                  color: blachyOrder.pickedUp ? COLORS.successText : "#ffffff",
+                  fontSize: 16,
+                  fontWeight: 800,
+                  cursor: busyItemId === blachyOrder._id ? "wait" : "pointer",
+                  boxShadow: blachyOrder.pickedUp
+                    ? "none"
+                    : "0 4px 14px rgba(22, 163, 74, 0.28)",
+                }}
+              >
+                {busyItemId === blachyOrder._id
+                  ? "Zapisywanie…"
+                  : blachyOrder.pickedUp
+                    ? "✓ Odebrano całość"
+                    : blachyOrder.items.length > 0
+                      ? "✓ Odbierz wszystko"
+                      : "✓ Potwierdź odbiór"}
+              </button>
+            </div>
+
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              {blachyOrder.items.length === 0 ? (
+                <div
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: COLORS.panel,
+                    border: `1px solid ${COLORS.border}`,
+                    borderRadius: 12,
+                    color: COLORS.muted,
+                    fontSize: 16,
+                    padding: 24,
+                    textAlign: "center",
+                  }}
+                >
+                  Zamówienie bez szczegółowych pozycji — użyj przycisku „Potwierdź odbiór” powyżej.
+                </div>
+              ) : (
+                blachyOrder.items.map((it) => {
+                  const busyKey = `${blachyOrder._id}:${it.lp}`;
+                  const isBusy = busyItemId === busyKey;
+                  const unreceivedCount = blachyOrder.items.filter((x) => !x.pickedUp).length;
+                  const isLastUnreceived = !it.pickedUp && unreceivedCount === 1;
+                  const title =
+                    it.description ||
+                    it.glassPosition ||
+                    (it.widthMm && it.heightMm
+                      ? `${it.widthMm} × ${it.heightMm} mm`
+                      : `Pozycja ${it.lp}`);
+
+                  return (
+                    <div
+                      key={it.lp}
+                      style={{
+                        background: it.pickedUp ? "#f0fdf4" : COLORS.panel,
+                        border: it.pickedUp
+                          ? `2px solid ${COLORS.success}`
+                          : `1px solid ${COLORS.border}`,
+                        borderRadius: 12,
+                        padding: "14px 18px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 10,
+                            background: it.pickedUp ? COLORS.successSoft : "#f1f5f9",
+                            color: it.pickedUp ? COLORS.successText : COLORS.text,
+                            display: "grid",
+                            placeItems: "center",
+                            fontWeight: 800,
+                            fontSize: 15,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {it.lp}
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 17, fontWeight: 700, color: COLORS.text }}>
+                            {title}
+                          </div>
+                          <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 3, display: "flex", gap: 12, flexWrap: "wrap" }}>
+                            <span>
+                              Ilość: <strong>{it.quantity} {it.unit || "szt."}</strong>
+                            </span>
+                            {it.description && it.widthMm && it.heightMm && (
+                              <span>
+                                Wymiary: <strong>{it.widthMm} × {it.heightMm} mm</strong>
+                              </span>
+                            )}
+                            {it.materialSku && (
+                              <span>
+                                Indeks: <strong>{it.materialSku}</strong>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void handleToggleBlachyItem(
+                            blachyOrder._id,
+                            it.lp,
+                            it.pickedUp,
+                            blachyOrder.orderNumber,
+                            isLastUnreceived
+                          )
+                        }
+                        style={{
+                          flexShrink: 0,
+                          minWidth: 170,
+                          padding: "12px 18px",
+                          borderRadius: 10,
+                          border: it.pickedUp
+                            ? `2px solid ${COLORS.success}`
+                            : `2px solid ${COLORS.successDark}`,
+                          background: it.pickedUp ? COLORS.successSoft : COLORS.success,
+                          color: it.pickedUp ? COLORS.successText : "#ffffff",
+                          fontSize: 15,
+                          fontWeight: 800,
+                          cursor: isBusy ? "wait" : "pointer",
+                        }}
+                      >
+                        {isBusy
+                          ? "Zapisywanie…"
+                          : it.pickedUp
+                            ? "✓ Odebrano"
+                            : "✓ Odbierz"}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
+        ) : order && item ? (
           <>
             <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
               <span style={{ fontSize: 20, fontWeight: 800 }}>
