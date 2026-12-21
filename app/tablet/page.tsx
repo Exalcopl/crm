@@ -9,6 +9,7 @@ import {
   PaintEditor,
   type PaintEditorCadData,
 } from "@/app/admin/produkty/_components/PaintEditor";
+import { CadMiniPreview } from "@/app/admin/produkty/_components/CadMiniPreview";
 
 const TOKENS = {
   bg: "#f3f4f6",
@@ -1561,7 +1562,7 @@ function TabletApp({ token }: { token: string }) {
                         >
                           {it.position}
                         </div>
-                        {it.drawingUrl && (
+                        {(it.drawingUrl || parsedCad) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1584,12 +1585,16 @@ function TabletApp({ token }: { token: string }) {
                               justifyContent: "center",
                             }}
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={it.drawingUrl}
-                              alt={it.name}
-                              style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                            />
+                            {it.drawingUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={it.drawingUrl}
+                                alt={it.name}
+                                style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                              />
+                            ) : (
+                              <CadMiniPreview cadDataJson={it.cadDataJson} />
+                            )}
                           </button>
                         )}
                         <div style={{ minWidth: 0, flex: 1 }}>
@@ -2254,12 +2259,17 @@ function TabletApp({ token }: { token: string }) {
               </button>
             </div>
             <div style={{ flex: 1, minHeight: 0, padding: 10, display: "flex" }}>
-              <PaintEditor
-                onApply={() => {}}
-                initialData={paintShopCadPreview.cad}
-                readOnly
-                minimal
-                exportFormat="png"
+              <SingleCadPanel
+                cad={paintShopCadPreview.cad}
+                itemKey={`paint:${paintShopCadPreview.name}`}
+                showDimensions={showDimensions}
+                showColor={showColor}
+                onToggleDimensions={() => setShowDimensions((v) => !v)}
+                onToggleColor={() => setShowColor((v) => !v)}
+                onClearLayers={() => {
+                  setShowDimensions(false);
+                  setShowColor(false);
+                }}
               />
             </div>
           </div>
