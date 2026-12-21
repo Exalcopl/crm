@@ -128,15 +128,11 @@ export const getComposePreview = query({
       matOrder.emailThreadToken
     );
 
-    const orderTag = order.customLabel
-      ? `${order.orderNumber} (${order.customLabel})`
-      : order.orderNumber;
-
     const defaultSubject = `${order.orderNumber} Zamówienie`;
 
     const defaultNote =
       `Dzień dobry,\n\n` +
-      `przesyłamy zamówienie materiałów do zlecenia ${orderTag} (${matOrder.materialName}).\n\n` +
+      `przesyłamy zamówienie materiałów do zlecenia ${order.orderNumber}.\n\n` +
       `Prosimy o odpowiedź bezpośrednio w tym wątku e-mail z:\n` +
       `1. Potwierdzeniem przyjęcia zamówienia do realizacji,\n` +
       `2. Wskazaniem planowanej daty odbioru / dostawy.`;

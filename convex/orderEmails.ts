@@ -80,9 +80,6 @@ function buildOrderEmailContent(params: {
   }>;
 }): { textBody: string; htmlBody: string } {
   const noteTrimmed = params.noteText.trim();
-  const orderLabel = params.customLabel
-    ? `${params.orderNumber} (${params.customLabel})`
-    : params.orderNumber;
 
   let textItemsBlock = "";
   let htmlItemsBlock = "";
@@ -104,7 +101,7 @@ function buildOrderEmailContent(params: {
     });
 
     textItemsBlock =
-      `\n\n--- Pozycje zamówienia (${params.materialName}) ---\n` +
+      `\n\n--- Pozycje zamówienia ---\n` +
       textLines.join("\n");
 
     const rowsHtml = params.items
@@ -137,7 +134,7 @@ function buildOrderEmailContent(params: {
     htmlItemsBlock = `
       <div style="margin-top:18px;">
         <div style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:8px;">
-          Zestawienie pozycji · Zlecenie ${escapeHtml(orderLabel)} (${escapeHtml(params.materialName)})
+          Zestawienie pozycji · Zlecenie ${escapeHtml(params.orderNumber)}
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;border-radius:6px;">
           <thead>
