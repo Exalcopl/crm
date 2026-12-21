@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery } from "convex/react";
+import { Check, Eye, Layers, Paintbrush, Ruler, X } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -9,19 +10,33 @@ import {
   type PaintEditorCadData,
 } from "@/app/admin/produkty/_components/PaintEditor";
 
-const COLORS = {
-  bg: "#eef1f5",
-  panel: "#ffffff",
-  border: "#d5dbe4",
+const TOKENS = {
+  bg: "#f3f4f6",
+  surface: "#ffffff",
+  surfaceSubtle: "#f8fafc",
+  surfaceMuted: "#f1f5f9",
+  border: "#e2e8f0",
+  borderStrong: "#cbd5e1",
   text: "#0f172a",
+  textSecondary: "#475569",
   muted: "#64748b",
-  accent: "#d41d3c",
-  accentSoft: "rgba(212, 29, 60, 0.08)",
-  success: "#16a34a",
-  successDark: "#15803d",
-  successSoft: "#dcfce7",
-  successText: "#166534",
+  brand: "#d41d3c",
+  brandSoft: "rgba(212, 29, 60, 0.08)",
+  success: "#15803d",
+  successDark: "#166534",
+  successSoft: "#f0fdf4",
+  successBadge: "#dcfce7",
+  successBorder: "#bbf7d0",
+  error: "#b91c1c",
+  paint: "#9a3412",
+  paintSoft: "#fff7ed",
+  paintBorder: "#fed7aa",
+  radiusControl: 8,
+  radiusPanel: 10,
+  radiusModal: 12,
 };
+
+const TABULAR_NUMS = { fontVariantNumeric: "tabular-nums" as const };
 
 function parseCadData(json?: string): PaintEditorCadData | null {
   if (!json) return null;
@@ -58,14 +73,14 @@ function CenteredMessage({ title, text }: { title: string; text?: string }) {
         alignItems: "center",
         justifyContent: "center",
         gap: 8,
-        background: COLORS.bg,
-        color: COLORS.text,
+        background: TOKENS.bg,
+        color: TOKENS.text,
         padding: 24,
         textAlign: "center",
       }}
     >
-      <div style={{ fontSize: 22, fontWeight: 700 }}>{title}</div>
-      {text && <div style={{ fontSize: 15, color: COLORS.muted, maxWidth: 480 }}>{text}</div>}
+      <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.01em" }}>{title}</div>
+      {text && <div style={{ fontSize: 15, color: TOKENS.muted, maxWidth: 460, lineHeight: 1.45 }}>{text}</div>}
     </div>
   );
 }
@@ -73,12 +88,14 @@ function CenteredMessage({ title, text }: { title: string; text?: string }) {
 function LayerToggleButton({
   active,
   label,
+  icon,
   accentColor,
   accentSoft,
   onClick,
 }: {
   active: boolean;
   label: string;
+  icon: React.ReactNode;
   accentColor: string;
   accentSoft: string;
   onClick: () => void;
@@ -88,20 +105,25 @@ function LayerToggleButton({
       type="button"
       onClick={onClick}
       style={{
-        padding: "9px 16px",
-        borderRadius: 10,
-        border: `2px solid ${active ? accentColor : COLORS.border}`,
-        background: active ? accentSoft : "#f8fafc",
-        color: active ? accentColor : COLORS.text,
-        fontSize: 15,
-        fontWeight: 700,
+        minHeight: 42,
+        padding: "8px 14px",
+        borderRadius: TOKENS.radiusControl,
+        border: `1.5px solid ${active ? accentColor : TOKENS.borderStrong}`,
+        background: active ? accentSoft : TOKENS.surface,
+        color: active ? accentColor : TOKENS.textSecondary,
+        fontSize: 14,
+        fontWeight: 600,
         cursor: "pointer",
-        lineHeight: 1.15,
+        lineHeight: 1.2,
         whiteSpace: "nowrap",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 7,
         transition: "background 0.15s, border-color 0.15s, color 0.15s",
       }}
     >
-      {label}
+      {icon}
+      <span>{label}</span>
     </button>
   );
 }
@@ -142,16 +164,17 @@ function SingleCadPanel({
         minHeight: 0,
         display: "flex",
         flexDirection: "column",
-        background: COLORS.panel,
-        border: `1px solid ${COLORS.border}`,
-        borderRadius: 12,
+        background: TOKENS.surface,
+        border: `1px solid ${TOKENS.border}`,
+        borderRadius: TOKENS.radiusPanel,
         overflow: "hidden",
       }}
     >
       <div
         style={{
           padding: "10px 14px",
-          borderBottom: `1px solid ${COLORS.border}`,
+          borderBottom: `1px solid ${TOKENS.border}`,
+          background: TOKENS.surfaceSubtle,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -162,34 +185,37 @@ function SingleCadPanel({
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <LayerToggleButton
             active={showDimensions}
-            label={showDimensions ? "✓ Wymiary" : "Wymiary"}
-            accentColor="#1d4ed8"
-            accentSoft="#dbeafe"
+            label="Wymiary"
+            icon={<Ruler size={16} strokeWidth={2} />}
+            accentColor={TOKENS.text}
+            accentSoft={TOKENS.surfaceMuted}
             onClick={onToggleDimensions}
           />
           <LayerToggleButton
             active={showColor}
-            label={showColor ? "✓ Strona koloru" : "Strona koloru"}
-            accentColor="#e11d48"
-            accentSoft="#ffe4e6"
+            label="Strona koloru"
+            icon={<Paintbrush size={16} strokeWidth={2} />}
+            accentColor={TOKENS.brand}
+            accentSoft={TOKENS.brandSoft}
             onClick={onToggleColor}
           />
           <LayerToggleButton
             active={isPlain}
-            label="Bez dodatków"
-            accentColor="#334155"
-            accentSoft="#e2e8f0"
+            label="Sam profil"
+            icon={<Layers size={16} strokeWidth={2} />}
+            accentColor={TOKENS.textSecondary}
+            accentSoft={TOKENS.surfaceMuted}
             onClick={onClearLayers}
           />
         </div>
-        <span style={{ fontSize: 12.5, color: COLORS.muted }}>
+        <span style={{ fontSize: 13, color: TOKENS.muted, fontWeight: 500 }}>
           {viewMode === "full"
-            ? "Wymiary + strona koloru"
+            ? "Wymiary i strona koloru"
             : viewMode === "dimensions"
               ? "Wymiary i kąty gięcia"
               : viewMode === "color"
                 ? "Strona lakierowana"
-                : "Sam profil"}
+                : "Bez oznaczeń"}
         </span>
       </div>
       <div style={{ flex: 1, minHeight: 0, padding: 8, display: "flex" }}>
@@ -542,334 +568,345 @@ function TabletApp({ token }: { token: string }) {
       style={{
         height: "100vh",
         display: "flex",
-        background: COLORS.bg,
-        color: COLORS.text,
+        background: TOKENS.bg,
+        color: TOKENS.text,
         fontFamily: "system-ui, -apple-system, Roboto, sans-serif",
       }}
     >
-      {/* LEWA KOLUMNA: ZLECENIA -> POZYCJE */}
+      {/* LEWA KOLUMNA: ZAKŁADKI + LISTA ZLECEŃ */}
       <aside
         style={{
-          width: 300,
+          width: 320,
           flexShrink: 0,
           display: "flex",
           flexDirection: "column",
-          background: COLORS.panel,
-          borderRight: `1px solid ${COLORS.border}`,
-          overflowY: "auto",
+          background: TOKENS.surface,
+          borderRight: `1px solid ${TOKENS.border}`,
+          minHeight: 0,
         }}
       >
-        <div style={{ padding: "14px 16px", borderBottom: `1px solid ${COLORS.border}` }}>
-          <div style={{ fontSize: 18, fontWeight: 800 }}>Obróbka</div>
-          <div style={{ fontSize: 12, color: COLORS.muted }}>
-            Zamówienia: {orders.length}
-          </div>
-        </div>
-
-        {orders.map((o) => {
-          const isOpen = effectiveKind === "machining" && order?._id === o._id;
-          return (
-            <div key={o._id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
+        <div
+          style={{
+            padding: "10px 10px",
+            borderBottom: `1px solid ${TOKENS.border}`,
+            background: TOKENS.surfaceSubtle,
+            display: "grid",
+            gridTemplateColumns: "repeat(3, 1fr)",
+            gap: 6,
+            flexShrink: 0,
+          }}
+        >
+          {(
+            [
+              { key: "machining", label: "Obróbka", count: orders.length },
+              { key: "blachy", label: "Blachy", count: blachyOrders.length },
+              { key: "paintShop", label: "Lakiernia", count: paintShopOrders.length },
+            ] as const
+          ).map((tab) => {
+            const active = effectiveKind === tab.key;
+            const disabled = tab.count === 0;
+            return (
               <button
+                key={tab.key}
                 type="button"
-                onClick={() => {
-                  setSelectedKind("machining");
-                  setSelectedOrderId(o._id);
-                  setSelectedItemId(null);
-                }}
+                disabled={disabled}
+                onClick={() => setSelectedKind(tab.key)}
                 style={{
-                  width: "100%",
-                  textAlign: "left",
-                  padding: "14px 16px",
-                  border: "none",
-                  background: isOpen ? COLORS.accentSoft : "transparent",
-                  cursor: "pointer",
-                  display: "block",
-                  color: COLORS.text,
-                }}
-              >
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{o.orderNumber}</div>
-                {o.crmOrder && (
-                  <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
-                    {o.crmOrder.orderNumber} · {o.crmOrder.clientName}
-                  </div>
-                )}
-                <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>
-                  Zamówiono: {formatDatePl(o.orderDate)} · Odbiór: {formatDatePl(o.pickupDate)}
-                </div>
-                {o.items.length > 0 && (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color:
-                        o.items.filter((i) => i.receivedQuantity >= i.quantity).length > 0
-                          ? COLORS.successText
-                          : COLORS.muted,
-                      marginTop: 4,
-                    }}
-                  >
-                    Odebrano: {o.items.filter((i) => i.receivedQuantity >= i.quantity).length}/
-                    {o.items.length}
-                  </div>
-                )}
-              </button>
-
-              {isOpen && (
-                <div style={{ padding: "4px 12px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
-                  {o.items.length === 0 && (
-                    <div style={{ fontSize: 13, color: COLORS.muted, padding: "6px 4px" }}>
-                      Brak pozycji.
-                    </div>
-                  )}
-                  {o.items.map((it) => {
-                    const active = item?._id === it._id;
-                    const received = it.receivedQuantity >= it.quantity;
-                    return (
-                      <button
-                        key={it._id}
-                        type="button"
-                        onClick={() => setSelectedItemId(it._id)}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 10,
-                          padding: 8,
-                          borderRadius: 10,
-                          border: `1px solid ${
-                            active
-                              ? COLORS.accent
-                              : received
-                                ? COLORS.success
-                                : COLORS.border
-                          }`,
-                          background: active
-                            ? COLORS.accentSoft
-                            : received
-                              ? "#f0fdf4"
-                              : "#f8fafc",
-                          cursor: "pointer",
-                          textAlign: "left",
-                          color: COLORS.text,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: 64,
-                            height: 48,
-                            flexShrink: 0,
-                            borderRadius: 6,
-                            border: `1px solid ${COLORS.border}`,
-                            background: "#ffffff",
-                            overflow: "hidden",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          {it.drawingUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={it.drawingUrl}
-                              alt={`Pozycja ${it.position}`}
-                              style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                            />
-                          ) : null}
-                        </div>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                            <span style={{ fontSize: 15, fontWeight: 700 }}>
-                              {it.name?.trim() || `Pozycja ${it.position}`}
-                            </span>
-                            {received && (
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 700,
-                                  color: COLORS.successText,
-                                  background: COLORS.successSoft,
-                                  padding: "2px 6px",
-                                  borderRadius: 999,
-                                  flexShrink: 0,
-                                }}
-                              >
-                                ✓
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: 12, color: COLORS.text, fontWeight: 600, marginTop: 2 }}>
-                            {it.quantity} szt.
-                            {it.lengthMm !== undefined ? ` · ${it.lengthMm} mm` : ""}
-                          </div>
-                          {it.notes && (
-                            <div
-                              style={{
-                                fontSize: 12,
-                                color: COLORS.muted,
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                                maxWidth: 170,
-                              }}
-                            >
-                              {it.notes}
-                            </div>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* SEKCJA 2: ZAMÓWIENIA BLACHY (BEZ CAD) */}
-        <div
-          style={{
-            padding: "14px 16px",
-            borderBottom: `1px solid ${COLORS.border}`,
-            borderTop: orders.length > 0 ? `2px solid ${COLORS.border}` : undefined,
-            background: "#f8fafc",
-          }}
-        >
-          <div style={{ fontSize: 18, fontWeight: 800 }}>Blachy</div>
-          <div style={{ fontSize: 12, color: COLORS.muted }}>
-            Zamówienia: {blachyOrders.length}
-          </div>
-        </div>
-
-        {blachyOrders.map((bo) => {
-          const isSelected = effectiveKind === "blachy" && blachyOrder?._id === bo._id;
-          return (
-            <button
-              key={bo._id}
-              type="button"
-              onClick={() => {
-                setSelectedKind("blachy");
-                setSelectedBlachyId(bo._id);
-              }}
-              style={{
-                width: "100%",
-                textAlign: "left",
-                padding: "14px 16px",
-                border: "none",
-                borderBottom: `1px solid ${COLORS.border}`,
-                background: isSelected ? COLORS.accentSoft : "transparent",
-                cursor: "pointer",
-                display: "block",
-                color: COLORS.text,
-              }}
-            >
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
-                {bo.crmOrder.orderNumber}
-                {bo.crmOrder.customLabel ? ` (${bo.crmOrder.customLabel})` : ""}
-              </div>
-              <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
-                {bo.crmOrder.clientName}
-              </div>
-              <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>
-                {bo.supplierName} · {bo.orderNumber}
-              </div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 4 }}>
-                <span style={{ fontSize: 12, color: COLORS.muted }}>
-                  Odbiór: {formatDatePl(bo.expectedPickupDate)}
-                </span>
-                {bo.totalItemsCount > 0 && (
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: bo.pickedItemsCount > 0 ? COLORS.successText : COLORS.muted,
-                    }}
-                  >
-                    {bo.pickedItemsCount}/{bo.totalItemsCount}
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-
-        {/* SEKCJA 3: ZAMÓWIENIA DO LAKIERNI */}
-        <div
-          style={{
-            padding: "14px 16px",
-            borderBottom: `1px solid ${COLORS.border}`,
-            borderTop:
-              orders.length > 0 || blachyOrders.length > 0
-                ? `2px solid ${COLORS.border}`
-                : undefined,
-            background: "#f8fafc",
-          }}
-        >
-          <div style={{ fontSize: 18, fontWeight: 800 }}>Lakiernia</div>
-          <div style={{ fontSize: 12, color: COLORS.muted }}>
-            Zamówienia: {paintShopOrders.length}
-          </div>
-        </div>
-
-        {paintShopOrders.map((po) => {
-          const isSelected = effectiveKind === "paintShop" && paintShopOrder?._id === po._id;
-          return (
-            <button
-              key={po._id}
-              type="button"
-              onClick={() => {
-                setSelectedKind("paintShop");
-                setSelectedPaintShopId(po._id);
-              }}
-              style={{
-                width: "100%",
-                textAlign: "left",
-                padding: "14px 16px",
-                border: "none",
-                borderBottom: `1px solid ${COLORS.border}`,
-                background: isSelected ? COLORS.accentSoft : "transparent",
-                cursor: "pointer",
-                display: "block",
-                color: COLORS.text,
-              }}
-            >
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{po.orderNumber}</div>
-              {po.crmOrder && (
-                <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
-                  {po.crmOrder.orderNumber} · {po.crmOrder.clientName}
-                </div>
-              )}
-              {po.supplierName && (
-                <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>
-                  {po.supplierName}
-                </div>
-              )}
-              <div
-                style={{
+                  minHeight: 42,
+                  padding: "6px 8px",
+                  borderRadius: TOKENS.radiusControl,
+                  border: active ? `1.5px solid ${TOKENS.brand}` : `1px solid ${TOKENS.border}`,
+                  background: active ? TOKENS.brandSoft : TOKENS.surface,
+                  color: active ? TOKENS.brand : disabled ? TOKENS.muted : TOKENS.text,
+                  opacity: disabled ? 0.5 : 1,
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 600,
+                  cursor: disabled ? "default" : "pointer",
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  marginTop: 4,
+                  justifyContent: "center",
+                  gap: 5,
+                  whiteSpace: "nowrap",
                 }}
               >
-                <span style={{ fontSize: 12, color: COLORS.muted }}>
-                  Odbiór: {formatDatePl(po.pickupDate)}
-                </span>
-                {po.totalPieces > 0 && (
-                  <span
+                <span>{tab.label}</span>
+                <span style={{ ...TABULAR_NUMS, fontSize: 12, opacity: 0.8 }}>({tab.count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
+          {effectiveKind === "machining" &&
+            orders.map((o) => {
+              const isOpen = order?._id === o._id;
+              const receivedCount = o.items.filter((i) => i.receivedQuantity >= i.quantity).length;
+              return (
+                <div key={o._id} style={{ borderBottom: `1px solid ${TOKENS.border}` }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedKind("machining");
+                      setSelectedOrderId(o._id);
+                      setSelectedItemId(null);
+                    }}
                     style={{
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: po.receivedPieces > 0 ? COLORS.successText : COLORS.muted,
+                      width: "100%",
+                      textAlign: "left",
+                      padding: "13px 16px",
+                      border: "none",
+                      borderLeft: isOpen ? `3px solid ${TOKENS.brand}` : "3px solid transparent",
+                      background: isOpen ? TOKENS.brandSoft : "transparent",
+                      cursor: "pointer",
+                      display: "block",
+                      color: TOKENS.text,
                     }}
                   >
-                    {po.receivedPieces}/{po.totalPieces} szt.
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
+                    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+                      <span style={{ ...TABULAR_NUMS, fontSize: 15.5, fontWeight: 700 }}>{o.orderNumber}</span>
+                      {o.items.length > 0 && (
+                        <span
+                          style={{
+                            ...TABULAR_NUMS,
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: receivedCount > 0 ? TOKENS.successDark : TOKENS.muted,
+                          }}
+                        >
+                          {receivedCount}/{o.items.length}
+                        </span>
+                      )}
+                    </div>
+                    {o.crmOrder && (
+                      <div style={{ fontSize: 13, color: TOKENS.textSecondary, marginTop: 2 }}>
+                        {o.crmOrder.orderNumber} · {o.crmOrder.clientName}
+                      </div>
+                    )}
+                    <div style={{ ...TABULAR_NUMS, fontSize: 12, color: TOKENS.muted, marginTop: 4 }}>
+                      Zam. {formatDatePl(o.orderDate)} · Odb. {formatDatePl(o.pickupDate)}
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div style={{ borderTop: `1px solid ${TOKENS.border}`, background: TOKENS.surfaceSubtle }}>
+                      {o.items.length === 0 && (
+                        <div style={{ fontSize: 13, color: TOKENS.muted, padding: "10px 16px" }}>
+                          Brak pozycji.
+                        </div>
+                      )}
+                      {o.items.map((it, idx) => {
+                        const active = item?._id === it._id;
+                        const received = it.receivedQuantity >= it.quantity;
+                        return (
+                          <button
+                            key={it._id}
+                            type="button"
+                            onClick={() => setSelectedItemId(it._id)}
+                            style={{
+                              width: "100%",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 10,
+                              padding: "10px 14px 10px 16px",
+                              border: "none",
+                              borderBottom: idx < o.items.length - 1 ? `1px solid ${TOKENS.border}` : "none",
+                              borderLeft: active ? `3px solid ${TOKENS.brand}` : "3px solid transparent",
+                              background: active
+                                ? "#fff1f2"
+                                : received
+                                  ? TOKENS.successSoft
+                                  : "transparent",
+                              cursor: "pointer",
+                              textAlign: "left",
+                              color: TOKENS.text,
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: 60,
+                                height: 44,
+                                flexShrink: 0,
+                                borderRadius: 6,
+                                border: `1px solid ${TOKENS.border}`,
+                                background: TOKENS.surface,
+                                overflow: "hidden",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              {it.drawingUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={it.drawingUrl}
+                                  alt={`Pozycja ${it.position}`}
+                                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                                />
+                              ) : null}
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                                <span style={{ fontSize: 14.5, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {it.name?.trim() || `Pozycja ${it.position}`}
+                                </span>
+                                {received && (
+                                  <span
+                                    aria-label="Odebrano"
+                                    style={{
+                                      width: 20,
+                                      height: 20,
+                                      borderRadius: 999,
+                                      background: TOKENS.successBadge,
+                                      color: TOKENS.successDark,
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    <Check size={12} strokeWidth={2.75} />
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ ...TABULAR_NUMS, fontSize: 12.5, color: TOKENS.textSecondary, fontWeight: 600, marginTop: 2 }}>
+                                {it.quantity} szt.
+                                {it.lengthMm !== undefined ? ` · ${it.lengthMm} mm` : ""}
+                              </div>
+                              {it.notes && (
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: TOKENS.muted,
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
+                                    marginTop: 1,
+                                  }}
+                                >
+                                  {it.notes}
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+          {effectiveKind === "blachy" &&
+            blachyOrders.map((bo) => {
+              const isSelected = blachyOrder?._id === bo._id;
+              return (
+                <button
+                  key={bo._id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedKind("blachy");
+                    setSelectedBlachyId(bo._id);
+                  }}
+                  style={{
+                    width: "100%",
+                    textAlign: "left",
+                    padding: "13px 16px",
+                    border: "none",
+                    borderBottom: `1px solid ${TOKENS.border}`,
+                    borderLeft: isSelected ? `3px solid ${TOKENS.brand}` : "3px solid transparent",
+                    background: isSelected ? TOKENS.brandSoft : "transparent",
+                    cursor: "pointer",
+                    display: "block",
+                    color: TOKENS.text,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ ...TABULAR_NUMS, fontSize: 15, fontWeight: 700 }}>
+                      {bo.crmOrder.orderNumber}
+                      {bo.crmOrder.customLabel ? ` (${bo.crmOrder.customLabel})` : ""}
+                    </span>
+                    {bo.totalItemsCount > 0 && (
+                      <span
+                        style={{
+                          ...TABULAR_NUMS,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: bo.pickedItemsCount > 0 ? TOKENS.successDark : TOKENS.muted,
+                        }}
+                      >
+                        {bo.pickedItemsCount}/{bo.totalItemsCount}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 13, color: TOKENS.textSecondary, marginTop: 2 }}>
+                    {bo.crmOrder.clientName}
+                  </div>
+                  <div style={{ fontSize: 12, color: TOKENS.muted, marginTop: 3 }}>
+                    {bo.supplierName} · <span style={TABULAR_NUMS}>{bo.orderNumber}</span>
+                  </div>
+                  <div style={{ ...TABULAR_NUMS, fontSize: 12, color: TOKENS.muted, marginTop: 3 }}>
+                    Odbiór: {formatDatePl(bo.expectedPickupDate)}
+                  </div>
+                </button>
+              );
+            })}
+
+          {effectiveKind === "paintShop" &&
+            paintShopOrders.map((po) => {
+              const isSelected = paintShopOrder?._id === po._id;
+              return (
+                <button
+                  key={po._id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedKind("paintShop");
+                    setSelectedPaintShopId(po._id);
+                  }}
+                  style={{
+                    width: "100%",
+                    textAlign: "left",
+                    padding: "13px 16px",
+                    border: "none",
+                    borderBottom: `1px solid ${TOKENS.border}`,
+                    borderLeft: isSelected ? `3px solid ${TOKENS.brand}` : "3px solid transparent",
+                    background: isSelected ? TOKENS.brandSoft : "transparent",
+                    cursor: "pointer",
+                    display: "block",
+                    color: TOKENS.text,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ ...TABULAR_NUMS, fontSize: 15, fontWeight: 700 }}>{po.orderNumber}</span>
+                    {po.totalPieces > 0 && (
+                      <span
+                        style={{
+                          ...TABULAR_NUMS,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: po.receivedPieces > 0 ? TOKENS.successDark : TOKENS.muted,
+                        }}
+                      >
+                        {po.receivedPieces}/{po.totalPieces} szt.
+                      </span>
+                    )}
+                  </div>
+                  {po.crmOrder && (
+                    <div style={{ fontSize: 13, color: TOKENS.textSecondary, marginTop: 2 }}>
+                      {po.crmOrder.orderNumber} · {po.crmOrder.clientName}
+                    </div>
+                  )}
+                  {po.supplierName && (
+                    <div style={{ fontSize: 12, color: TOKENS.muted, marginTop: 2 }}>
+                      {po.supplierName}
+                    </div>
+                  )}
+                  <div style={{ ...TABULAR_NUMS, fontSize: 12, color: TOKENS.muted, marginTop: 3 }}>
+                    Odbiór: {formatDatePl(po.pickupDate)}
+                  </div>
+                </button>
+              );
+            })}
+        </div>
       </aside>
 
       {/* PRAWA CZĘŚĆ: WIDOK CAD (OBRÓBKA) LUB LISTA POZYCJI (BLACHY / LAKIERNIA) */}
@@ -879,7 +916,7 @@ function TabletApp({ token }: { token: string }) {
           minWidth: 0,
           display: "flex",
           flexDirection: "column",
-          padding: 12,
+          padding: 14,
           gap: 12,
         }}
       >
@@ -887,9 +924,9 @@ function TabletApp({ token }: { token: string }) {
           <>
             <div
               style={{
-                background: COLORS.panel,
-                border: `1px solid ${COLORS.border}`,
-                borderRadius: 12,
+                background: TOKENS.surface,
+                border: `1px solid ${TOKENS.border}`,
+                borderRadius: TOKENS.radiusPanel,
                 padding: "14px 18px",
                 display: "flex",
                 alignItems: "center",
@@ -899,11 +936,11 @@ function TabletApp({ token }: { token: string }) {
               }}
             >
               <div>
-                <div style={{ fontSize: 20, fontWeight: 800 }}>
+                <div style={{ ...TABULAR_NUMS, fontSize: 19, fontWeight: 700, letterSpacing: "-0.01em" }}>
                   {paintShopOrder.orderNumber} · Lakiernia
                 </div>
                 {(paintShopOrder.crmOrder || paintShopOrder.supplierName) && (
-                  <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 2 }}>
+                  <div style={{ fontSize: 14, color: TOKENS.textSecondary, marginTop: 2 }}>
                     {paintShopOrder.crmOrder
                       ? `${paintShopOrder.crmOrder.orderNumber} · ${paintShopOrder.crmOrder.clientName}`
                       : ""}
@@ -911,9 +948,9 @@ function TabletApp({ token }: { token: string }) {
                     {paintShopOrder.supplierName ?? ""}
                   </div>
                 )}
-                <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
+                <div style={{ ...TABULAR_NUMS, fontSize: 13, color: TOKENS.muted, marginTop: 3 }}>
                   Zamówiono: {formatDatePl(paintShopOrder.orderDate)} · Odbiór:{" "}
-                  <strong>{formatDatePl(paintShopOrder.pickupDate)}</strong>
+                  <strong style={{ color: TOKENS.text }}>{formatDatePl(paintShopOrder.pickupDate)}</strong>
                 </div>
               </div>
 
@@ -928,20 +965,26 @@ function TabletApp({ token }: { token: string }) {
                     )
                   }
                   style={{
-                    padding: "14px 22px",
-                    borderRadius: 12,
-                    border: `2px solid ${COLORS.successDark}`,
-                    background: COLORS.success,
+                    minHeight: 46,
+                    padding: "10px 20px",
+                    borderRadius: TOKENS.radiusControl,
+                    border: `1px solid ${TOKENS.successDark}`,
+                    background: TOKENS.success,
                     color: "#ffffff",
-                    fontSize: 16,
-                    fontWeight: 800,
+                    fontSize: 15,
+                    fontWeight: 700,
                     cursor: busyItemId === paintShopOrder._id ? "wait" : "pointer",
-                    boxShadow: "0 4px 14px rgba(22, 163, 74, 0.28)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
                   }}
                 >
-                  {busyItemId === paintShopOrder._id
-                    ? "Zapisywanie…"
-                    : "✓ Odbierz wszystko"}
+                  <Check size={18} strokeWidth={2.5} />
+                  <span>
+                    {busyItemId === paintShopOrder._id
+                      ? "Zapisywanie…"
+                      : "Odbierz wszystko"}
+                  </span>
                 </button>
               )}
             </div>
@@ -951,23 +994,20 @@ function TabletApp({ token }: { token: string }) {
                 flex: 1,
                 minHeight: 0,
                 overflowY: "auto",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
+                background: TOKENS.surface,
+                border: `1px solid ${TOKENS.border}`,
+                borderRadius: TOKENS.radiusPanel,
               }}
             >
               {paintShopOrder.items.length === 0 ? (
                 <div
                   style={{
-                    flex: 1,
+                    height: "100%",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: COLORS.panel,
-                    border: `1px solid ${COLORS.border}`,
-                    borderRadius: 12,
-                    color: COLORS.muted,
-                    fontSize: 16,
+                    color: TOKENS.muted,
+                    fontSize: 15,
                     padding: 24,
                     textAlign: "center",
                   }}
@@ -975,7 +1015,7 @@ function TabletApp({ token }: { token: string }) {
                   Brak pozycji w tym zamówieniu do lakierni.
                 </div>
               ) : (
-                paintShopOrder.items.map((it) => {
+                paintShopOrder.items.map((it, idx) => {
                   const isReceived = it.receivedQuantity >= it.quantity;
                   const isBusy = busyItemId === it._id;
                   const unreceivedCount = paintShopOrder.items.filter(
@@ -988,12 +1028,12 @@ function TabletApp({ token }: { token: string }) {
                     <div
                       key={it._id}
                       style={{
-                        background: isReceived ? "#f0fdf4" : COLORS.panel,
-                        border: isReceived
-                          ? `2px solid ${COLORS.success}`
-                          : `1px solid ${COLORS.border}`,
-                        borderRadius: 12,
-                        padding: "14px 18px",
+                        background: isReceived ? TOKENS.successSoft : "transparent",
+                        borderBottom:
+                          idx < paintShopOrder.items.length - 1
+                            ? `1px solid ${TOKENS.border}`
+                            : "none",
+                        padding: "13px 18px",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
@@ -1003,15 +1043,16 @@ function TabletApp({ token }: { token: string }) {
                       <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, flex: 1 }}>
                         <div
                           style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 10,
-                            background: isReceived ? COLORS.successSoft : "#f1f5f9",
-                            color: isReceived ? COLORS.successText : COLORS.text,
+                            ...TABULAR_NUMS,
+                            width: 34,
+                            height: 34,
+                            borderRadius: TOKENS.radiusControl,
+                            background: isReceived ? TOKENS.successBadge : TOKENS.surfaceMuted,
+                            color: isReceived ? TOKENS.successDark : TOKENS.textSecondary,
                             display: "grid",
                             placeItems: "center",
-                            fontWeight: 800,
-                            fontSize: 15,
+                            fontWeight: 700,
+                            fontSize: 14,
                             flexShrink: 0,
                           }}
                         >
@@ -1026,11 +1067,11 @@ function TabletApp({ token }: { token: string }) {
                               }
                             }}
                             style={{
-                              width: 68,
-                              height: 50,
-                              borderRadius: 8,
-                              border: `1px solid ${COLORS.border}`,
-                              background: "#ffffff",
+                              width: 66,
+                              height: 48,
+                              borderRadius: 6,
+                              border: `1px solid ${TOKENS.border}`,
+                              background: TOKENS.surface,
                               padding: 0,
                               overflow: "hidden",
                               flexShrink: 0,
@@ -1049,33 +1090,33 @@ function TabletApp({ token }: { token: string }) {
                           </button>
                         )}
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                            <span style={{ fontSize: 17, fontWeight: 700, color: COLORS.text }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <span style={{ fontSize: 16, fontWeight: 700, color: TOKENS.text }}>
                               {it.name}
                             </span>
                             {it.colorCode && (
                               <span
                                 style={{
-                                  fontSize: 13,
-                                  fontWeight: 700,
+                                  fontSize: 12.5,
+                                  fontWeight: 600,
                                   padding: "2px 8px",
                                   borderRadius: 6,
-                                  background: "#fef3c7",
-                                  color: "#92400e",
-                                  border: "1px solid #fde68a",
+                                  background: TOKENS.surfaceMuted,
+                                  color: TOKENS.textSecondary,
+                                  border: `1px solid ${TOKENS.border}`,
                                 }}
                               >
                                 {it.colorCode}
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 3, display: "flex", gap: 12, flexWrap: "wrap" }}>
+                          <div style={{ ...TABULAR_NUMS, fontSize: 13.5, color: TOKENS.muted, marginTop: 3, display: "flex", gap: 12, flexWrap: "wrap" }}>
                             <span>
-                              Ilość: <strong>{it.quantity} szt.</strong>
+                              Ilość: <strong style={{ color: TOKENS.text }}>{it.quantity} szt.</strong>
                             </span>
                             {it.lengthMm !== undefined && (
                               <span>
-                                Długość: <strong>{it.lengthMm} mm</strong>
+                                Długość: <strong style={{ color: TOKENS.text }}>{it.lengthMm} mm</strong>
                               </span>
                             )}
                             {it.notes && <span>{it.notes}</span>}
@@ -1089,17 +1130,22 @@ function TabletApp({ token }: { token: string }) {
                             type="button"
                             onClick={() => setPaintShopCadPreview({ name: it.name, cad: parsedCad })}
                             style={{
-                              padding: "12px 14px",
-                              borderRadius: 10,
-                              border: `1px solid ${COLORS.border}`,
-                              background: "#f8fafc",
-                              color: COLORS.text,
+                              minHeight: 44,
+                              padding: "10px 14px",
+                              borderRadius: TOKENS.radiusControl,
+                              border: `1px solid ${TOKENS.borderStrong}`,
+                              background: TOKENS.surface,
+                              color: TOKENS.text,
                               fontSize: 14,
-                              fontWeight: 700,
+                              fontWeight: 600,
                               cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
                             }}
                           >
-                            Podgląd CAD
+                            <Eye size={16} strokeWidth={2} />
+                            <span>Podgląd CAD</span>
                           </button>
                         )}
                         <button
@@ -1115,24 +1161,32 @@ function TabletApp({ token }: { token: string }) {
                             )
                           }
                           style={{
-                            minWidth: 160,
-                            padding: "12px 18px",
-                            borderRadius: 10,
+                            minWidth: 148,
+                            minHeight: 44,
+                            padding: "10px 16px",
+                            borderRadius: TOKENS.radiusControl,
                             border: isReceived
-                              ? `2px solid ${COLORS.success}`
-                              : `2px solid ${COLORS.successDark}`,
-                            background: isReceived ? COLORS.successSoft : COLORS.success,
-                            color: isReceived ? COLORS.successText : "#ffffff",
-                            fontSize: 15,
-                            fontWeight: 800,
+                              ? `1px solid ${TOKENS.successBorder}`
+                              : `1px solid ${TOKENS.successDark}`,
+                            background: isReceived ? TOKENS.successBadge : TOKENS.success,
+                            color: isReceived ? TOKENS.successDark : "#ffffff",
+                            fontSize: 14.5,
+                            fontWeight: 700,
                             cursor: isBusy ? "wait" : "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 6,
                           }}
                         >
-                          {isBusy
-                            ? "Zapisywanie…"
-                            : isReceived
-                              ? "✓ Odebrano"
-                              : "✓ Odbierz"}
+                          <Check size={16} strokeWidth={2.5} />
+                          <span>
+                            {isBusy
+                              ? "Zapisywanie…"
+                              : isReceived
+                                ? "Odebrano"
+                                : "Odbierz"}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -1145,9 +1199,9 @@ function TabletApp({ token }: { token: string }) {
           <>
             <div
               style={{
-                background: COLORS.panel,
-                border: `1px solid ${COLORS.border}`,
-                borderRadius: 12,
+                background: TOKENS.surface,
+                border: `1px solid ${TOKENS.border}`,
+                borderRadius: TOKENS.radiusPanel,
                 padding: "14px 18px",
                 display: "flex",
                 alignItems: "center",
@@ -1157,15 +1211,17 @@ function TabletApp({ token }: { token: string }) {
               }}
             >
               <div>
-                <div style={{ fontSize: 20, fontWeight: 800 }}>
+                <div style={{ ...TABULAR_NUMS, fontSize: 19, fontWeight: 700, letterSpacing: "-0.01em" }}>
                   {blachyOrder.crmOrder.orderNumber} · Blachy
                 </div>
-                <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 2 }}>
-                  {blachyOrder.crmOrder.clientName} · {blachyOrder.supplierName} · {blachyOrder.orderNumber}
+                <div style={{ fontSize: 14, color: TOKENS.textSecondary, marginTop: 2 }}>
+                  {blachyOrder.crmOrder.clientName} · {blachyOrder.supplierName} ·{" "}
+                  <span style={TABULAR_NUMS}>{blachyOrder.orderNumber}</span>
                 </div>
                 {blachyOrder.expectedPickupDate && (
-                  <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
-                    Przewidywany odbiór: <strong>{formatDatePl(blachyOrder.expectedPickupDate)}</strong>
+                  <div style={{ ...TABULAR_NUMS, fontSize: 13, color: TOKENS.muted, marginTop: 3 }}>
+                    Przewidywany odbiór:{" "}
+                    <strong style={{ color: TOKENS.text }}>{formatDatePl(blachyOrder.expectedPickupDate)}</strong>
                   </div>
                 )}
               </div>
@@ -1189,17 +1245,22 @@ function TabletApp({ token }: { token: string }) {
                     })
                   }
                   style={{
-                    padding: "14px 18px",
-                    borderRadius: 12,
-                    border: "2px solid #d97706",
-                    background: "#fef3c7",
-                    color: "#92400e",
-                    fontSize: 15,
-                    fontWeight: 800,
+                    minHeight: 46,
+                    padding: "10px 16px",
+                    borderRadius: TOKENS.radiusControl,
+                    border: `1px solid ${TOKENS.paintBorder}`,
+                    background: TOKENS.paintSoft,
+                    color: TOKENS.paint,
+                    fontSize: 14.5,
+                    fontWeight: 700,
                     cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 7,
                   }}
                 >
-                  🎨 Do lakierni
+                  <Paintbrush size={16} strokeWidth={2} />
+                  <span>Do lakierni</span>
                 </button>
 
                 <button
@@ -1213,28 +1274,32 @@ function TabletApp({ token }: { token: string }) {
                     )
                   }
                   style={{
-                    padding: "14px 22px",
-                    borderRadius: 12,
+                    minHeight: 46,
+                    padding: "10px 20px",
+                    borderRadius: TOKENS.radiusControl,
                     border: blachyOrder.pickedUp
-                      ? `2px solid ${COLORS.success}`
-                      : `2px solid ${COLORS.successDark}`,
-                    background: blachyOrder.pickedUp ? COLORS.successSoft : COLORS.success,
-                    color: blachyOrder.pickedUp ? COLORS.successText : "#ffffff",
-                    fontSize: 16,
-                    fontWeight: 800,
+                      ? `1px solid ${TOKENS.successBorder}`
+                      : `1px solid ${TOKENS.successDark}`,
+                    background: blachyOrder.pickedUp ? TOKENS.successBadge : TOKENS.success,
+                    color: blachyOrder.pickedUp ? TOKENS.successDark : "#ffffff",
+                    fontSize: 15,
+                    fontWeight: 700,
                     cursor: busyItemId === blachyOrder._id ? "wait" : "pointer",
-                    boxShadow: blachyOrder.pickedUp
-                      ? "none"
-                      : "0 4px 14px rgba(22, 163, 74, 0.28)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
                   }}
                 >
-                  {busyItemId === blachyOrder._id
-                    ? "Zapisywanie…"
-                    : blachyOrder.pickedUp
-                      ? "✓ Odebrano całość"
-                      : blachyOrder.items.length > 0
-                        ? "✓ Odbierz wszystko"
-                        : "✓ Potwierdź odbiór"}
+                  <Check size={18} strokeWidth={2.5} />
+                  <span>
+                    {busyItemId === blachyOrder._id
+                      ? "Zapisywanie…"
+                      : blachyOrder.pickedUp
+                        ? "Odebrano całość"
+                        : blachyOrder.items.length > 0
+                          ? "Odbierz wszystko"
+                          : "Potwierdź odbiór"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1244,31 +1309,28 @@ function TabletApp({ token }: { token: string }) {
                 flex: 1,
                 minHeight: 0,
                 overflowY: "auto",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
+                background: TOKENS.surface,
+                border: `1px solid ${TOKENS.border}`,
+                borderRadius: TOKENS.radiusPanel,
               }}
             >
               {blachyOrder.items.length === 0 ? (
                 <div
                   style={{
-                    flex: 1,
+                    height: "100%",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: COLORS.panel,
-                    border: `1px solid ${COLORS.border}`,
-                    borderRadius: 12,
-                    color: COLORS.muted,
-                    fontSize: 16,
+                    color: TOKENS.muted,
+                    fontSize: 15,
                     padding: 24,
                     textAlign: "center",
                   }}
                 >
-                  Zamówienie bez szczegółowych pozycji — użyj przycisku „Potwierdź odbiór” powyżej.
+                  Brak szczegółowych pozycji. Użyj „Potwierdź odbiór” powyżej.
                 </div>
               ) : (
-                blachyOrder.items.map((it) => {
+                blachyOrder.items.map((it, idx) => {
                   const busyKey = `${blachyOrder._id}:${it.lp}`;
                   const isBusy = busyItemId === busyKey;
                   const unreceivedCount = blachyOrder.items.filter((x) => !x.pickedUp).length;
@@ -1287,12 +1349,12 @@ function TabletApp({ token }: { token: string }) {
                     <div
                       key={it.lp}
                       style={{
-                        background: it.pickedUp ? "#f0fdf4" : COLORS.panel,
-                        border: it.pickedUp
-                          ? `2px solid ${COLORS.success}`
-                          : `1px solid ${COLORS.border}`,
-                        borderRadius: 12,
-                        padding: "14px 18px",
+                        background: it.pickedUp ? TOKENS.successSoft : "transparent",
+                        borderBottom:
+                          idx < blachyOrder.items.length - 1
+                            ? `1px solid ${TOKENS.border}`
+                            : "none",
+                        padding: "13px 18px",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
@@ -1302,41 +1364,42 @@ function TabletApp({ token }: { token: string }) {
                       <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, flex: 1 }}>
                         <div
                           style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 10,
-                            background: it.pickedUp ? COLORS.successSoft : "#f1f5f9",
-                            color: it.pickedUp ? COLORS.successText : COLORS.text,
+                            ...TABULAR_NUMS,
+                            width: 34,
+                            height: 34,
+                            borderRadius: TOKENS.radiusControl,
+                            background: it.pickedUp ? TOKENS.successBadge : TOKENS.surfaceMuted,
+                            color: it.pickedUp ? TOKENS.successDark : TOKENS.textSecondary,
                             display: "grid",
                             placeItems: "center",
-                            fontWeight: 800,
-                            fontSize: 15,
+                            fontWeight: 700,
+                            fontSize: 14,
                             flexShrink: 0,
                           }}
                         >
                           {it.lp}
                         </div>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 17, fontWeight: 700, color: COLORS.text }}>
+                          <div style={{ ...TABULAR_NUMS, fontSize: 16, fontWeight: 700, color: TOKENS.text }}>
                             {title}
                           </div>
-                          <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 3, display: "flex", gap: 12, flexWrap: "wrap" }}>
+                          <div style={{ ...TABULAR_NUMS, fontSize: 13.5, color: TOKENS.muted, marginTop: 3, display: "flex", gap: 12, flexWrap: "wrap" }}>
                             <span>
-                              Ilość: <strong>{it.quantity} {it.unit || "szt."}</strong>
+                              Ilość: <strong style={{ color: TOKENS.text }}>{it.quantity} {it.unit || "szt."}</strong>
                             </span>
                             {dimsLabel && it.description && (
                               <span>
-                                Opis: <strong>{it.description}</strong>
+                                Opis: <strong style={{ color: TOKENS.text }}>{it.description}</strong>
                               </span>
                             )}
                             {it.materialSku && (
                               <span>
-                                Indeks: <strong>{it.materialSku}</strong>
+                                Indeks: <strong style={{ color: TOKENS.text }}>{it.materialSku}</strong>
                               </span>
                             )}
                             {it.glassPosition && (
                               <span>
-                                Ozn.: <strong>{it.glassPosition}</strong>
+                                Ozn.: <strong style={{ color: TOKENS.text }}>{it.glassPosition}</strong>
                               </span>
                             )}
                           </div>
@@ -1363,17 +1426,22 @@ function TabletApp({ token }: { token: string }) {
                               })
                             }
                             style={{
-                              padding: "12px 14px",
-                              borderRadius: 10,
-                              border: "2px solid #d97706",
-                              background: "#fef3c7",
-                              color: "#92400e",
+                              minHeight: 44,
+                              padding: "10px 14px",
+                              borderRadius: TOKENS.radiusControl,
+                              border: `1px solid ${TOKENS.paintBorder}`,
+                              background: TOKENS.paintSoft,
+                              color: TOKENS.paint,
                               fontSize: 14,
-                              fontWeight: 800,
+                              fontWeight: 700,
                               cursor: "pointer",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
                             }}
                           >
-                            🎨 Do lakierni
+                            <Paintbrush size={15} strokeWidth={2} />
+                            <span>Do lakierni</span>
                           </button>
                         )}
                         <button
@@ -1389,24 +1457,32 @@ function TabletApp({ token }: { token: string }) {
                             )
                           }
                           style={{
-                            minWidth: 150,
-                            padding: "12px 18px",
-                            borderRadius: 10,
+                            minWidth: 144,
+                            minHeight: 44,
+                            padding: "10px 16px",
+                            borderRadius: TOKENS.radiusControl,
                             border: it.pickedUp
-                              ? `2px solid ${COLORS.success}`
-                              : `2px solid ${COLORS.successDark}`,
-                            background: it.pickedUp ? COLORS.successSoft : COLORS.success,
-                            color: it.pickedUp ? COLORS.successText : "#ffffff",
-                            fontSize: 15,
-                            fontWeight: 800,
+                              ? `1px solid ${TOKENS.successBorder}`
+                              : `1px solid ${TOKENS.successDark}`,
+                            background: it.pickedUp ? TOKENS.successBadge : TOKENS.success,
+                            color: it.pickedUp ? TOKENS.successDark : "#ffffff",
+                            fontSize: 14.5,
+                            fontWeight: 700,
                             cursor: isBusy ? "wait" : "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 6,
                           }}
                         >
-                          {isBusy
-                            ? "Zapisywanie…"
-                            : it.pickedUp
-                              ? "✓ Odebrano"
-                              : "✓ Odbierz"}
+                          <Check size={16} strokeWidth={2.5} />
+                          <span>
+                            {isBusy
+                              ? "Zapisywanie…"
+                              : it.pickedUp
+                                ? "Odebrano"
+                                : "Odbierz"}
+                          </span>
                         </button>
                       </div>
                     </div>
@@ -1417,26 +1493,18 @@ function TabletApp({ token }: { token: string }) {
           </>
         ) : order && item ? (
           <>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 20, fontWeight: 800 }}>
-                {order.orderNumber} · {item.name?.trim() || `Pozycja ${item.position}`}
-              </span>
-              <span
-                style={{
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: COLORS.text,
-                  background: COLORS.panel,
-                  border: `1px solid ${COLORS.border}`,
-                  padding: "3px 10px",
-                  borderRadius: 8,
-                }}
-              >
-                {item.quantity} szt.
-                {item.lengthMm !== undefined ? ` · Długość: ${item.lengthMm} mm` : ""}
-              </span>
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+                <span style={{ ...TABULAR_NUMS, fontSize: 19, fontWeight: 700, letterSpacing: "-0.01em" }}>
+                  {order.orderNumber} · {item.name?.trim() || `Pozycja ${item.position}`}
+                </span>
+                <span style={{ ...TABULAR_NUMS, fontSize: 15, fontWeight: 600, color: TOKENS.textSecondary }}>
+                  {item.quantity} szt.
+                  {item.lengthMm !== undefined ? ` · ${item.lengthMm} mm` : ""}
+                </span>
+              </div>
               {order.crmOrder && (
-                <span style={{ fontSize: 14, color: COLORS.muted }}>
+                <span style={{ fontSize: 14, color: TOKENS.muted }}>
                   {order.crmOrder.orderNumber} · {order.crmOrder.clientName}
                 </span>
               )}
@@ -1463,11 +1531,11 @@ function TabletApp({ token }: { token: string }) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  background: COLORS.panel,
-                  border: `1px solid ${COLORS.border}`,
-                  borderRadius: 12,
-                  color: COLORS.muted,
-                  fontSize: 16,
+                  background: TOKENS.surface,
+                  border: `1px solid ${TOKENS.border}`,
+                  borderRadius: TOKENS.radiusPanel,
+                  color: TOKENS.muted,
+                  fontSize: 15,
                 }}
               >
                 Brak rysunku dla tej pozycji.
@@ -1479,18 +1547,18 @@ function TabletApp({ token }: { token: string }) {
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  background: COLORS.panel,
-                  border: `1px solid ${COLORS.border}`,
-                  borderRadius: 12,
+                  background: TOKENS.surface,
+                  border: `1px solid ${TOKENS.border}`,
+                  borderRadius: TOKENS.radiusPanel,
                   padding: "12px 16px",
-                  maxHeight: 160,
+                  maxHeight: 150,
                   overflowY: "auto",
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, marginBottom: 4 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: TOKENS.muted, letterSpacing: "0.04em", marginBottom: 4 }}>
                   OPIS POZYCJI
                 </div>
-                <div style={{ fontSize: 17, whiteSpace: "pre-wrap", lineHeight: 1.4 }}>
+                <div style={{ fontSize: 16, whiteSpace: "pre-wrap", lineHeight: 1.4, color: item.notes?.trim() ? TOKENS.text : TOKENS.muted }}>
                   {item.notes?.trim() ? item.notes : "Brak opisu."}
                 </div>
               </div>
@@ -1526,11 +1594,12 @@ function TabletApp({ token }: { token: string }) {
                           })
                         }
                         style={{
-                          padding: "14px 18px",
-                          borderRadius: 12,
-                          border: "2px solid #d97706",
-                          background: "#fef3c7",
-                          color: "#92400e",
+                          minHeight: 60,
+                          padding: "12px 18px",
+                          borderRadius: TOKENS.radiusPanel,
+                          border: `1px solid ${TOKENS.paintBorder}`,
+                          background: TOKENS.paintSoft,
+                          color: TOKENS.paint,
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
@@ -1539,10 +1608,11 @@ function TabletApp({ token }: { token: string }) {
                           cursor: "pointer",
                         }}
                       >
-                        <span style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.2 }}>
-                          🎨 Do lakierni
+                        <span style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.2, display: "inline-flex", alignItems: "center", gap: 7 }}>
+                          <Paintbrush size={16} strokeWidth={2} />
+                          <span>Do lakierni</span>
                         </span>
-                        <span style={{ fontSize: 12, fontWeight: 600 }}>
+                        <span style={{ fontSize: 12, fontWeight: 500, opacity: 0.85 }}>
                           Przekaż pozycję
                         </span>
                       </button>
@@ -1562,39 +1632,41 @@ function TabletApp({ token }: { token: string }) {
                       }
                       style={{
                         flexShrink: 0,
-                        minWidth: 210,
-                        padding: "14px 22px",
-                        borderRadius: 12,
+                        minWidth: 200,
+                        minHeight: 60,
+                        padding: "12px 20px",
+                        borderRadius: TOKENS.radiusPanel,
                         border: isReceived
-                          ? `2px solid ${COLORS.success}`
-                          : `2px solid ${COLORS.successDark}`,
-                        background: isReceived ? COLORS.successSoft : COLORS.success,
-                        color: isReceived ? COLORS.successText : "#ffffff",
+                          ? `1px solid ${TOKENS.successBorder}`
+                          : `1px solid ${TOKENS.successDark}`,
+                        background: isReceived ? TOKENS.successBadge : TOKENS.success,
+                        color: isReceived ? TOKENS.successDark : "#ffffff",
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
                         justifyContent: "center",
-                        gap: 4,
+                        gap: 3,
                         cursor: isBusy ? "wait" : "pointer",
                         opacity: isBusy ? 0.7 : 1,
-                        boxShadow: isReceived
-                          ? "none"
-                          : "0 4px 14px rgba(22, 163, 74, 0.28)",
                         transition: "background 0.15s, opacity 0.15s",
                       }}
                     >
-                      <span style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2 }}>
-                        {isBusy
-                          ? "Zapisywanie…"
-                          : isReceived
-                            ? "✓ Odebrano"
-                            : "✓ Potwierdź odbiór"}
+                      <span style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.2, display: "inline-flex", alignItems: "center", gap: 7 }}>
+                        <Check size={18} strokeWidth={2.5} />
+                        <span>
+                          {isBusy
+                            ? "Zapisywanie…"
+                            : isReceived
+                              ? "Odebrano"
+                              : "Potwierdź odbiór"}
+                        </span>
                       </span>
                       <span
                         style={{
+                          ...TABULAR_NUMS,
                           fontSize: 12.5,
-                          fontWeight: 600,
-                          opacity: isReceived ? 0.85 : 0.92,
+                          fontWeight: 500,
+                          opacity: 0.88,
                         }}
                       >
                         {isReceived
@@ -1624,8 +1696,7 @@ function TabletApp({ token }: { token: string }) {
             position: "fixed",
             inset: 0,
             zIndex: 120,
-            background: "rgba(15, 23, 42, 0.68)",
-            backdropFilter: "blur(3px)",
+            background: "rgba(15, 23, 42, 0.56)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1638,10 +1709,10 @@ function TabletApp({ token }: { token: string }) {
               width: "100%",
               maxWidth: 680,
               maxHeight: "90vh",
-              background: COLORS.panel,
-              borderRadius: 16,
-              border: `1px solid ${COLORS.border}`,
-              boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
+              background: TOKENS.surface,
+              borderRadius: TOKENS.radiusModal,
+              border: `1px solid ${TOKENS.border}`,
+              boxShadow: "0 12px 32px rgba(15, 23, 42, 0.18)",
               display: "flex",
               flexDirection: "column",
               overflow: "hidden",
@@ -1649,47 +1720,52 @@ function TabletApp({ token }: { token: string }) {
           >
             <div
               style={{
-                padding: "16px 20px",
-                borderBottom: `1px solid ${COLORS.border}`,
+                padding: "14px 18px",
+                borderBottom: `1px solid ${TOKENS.border}`,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                background: "#fffbeb",
+                gap: 12,
+                background: TOKENS.surfaceSubtle,
               }}
             >
               <div>
-                <div style={{ fontSize: 19, fontWeight: 800, color: "#92400e" }}>
-                  🎨 Przekaż do lakierni
+                <div style={{ fontSize: 18, fontWeight: 700, color: TOKENS.text, display: "flex", alignItems: "center", gap: 8 }}>
+                  <Paintbrush size={18} strokeWidth={2} color={TOKENS.paint} />
+                  <span>Przekaż do lakierni</span>
                 </div>
-                <div style={{ fontSize: 13, color: "#b45309", marginTop: 2 }}>
+                <div style={{ ...TABULAR_NUMS, fontSize: 13, color: TOKENS.muted, marginTop: 2 }}>
                   Źródło: {redirectDraft.orderNumber} · pozycje zostaną oznaczone jako odebrane i utworzą zamówienie LAK
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Zamknij"
                 disabled={redirectBusy}
                 onClick={() => setRedirectDraft(null)}
                 style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 8,
-                  border: `1px solid ${COLORS.border}`,
-                  background: "#ffffff",
-                  color: COLORS.text,
-                  fontSize: 18,
-                  fontWeight: 700,
+                  width: 44,
+                  height: 44,
+                  borderRadius: TOKENS.radiusControl,
+                  border: `1px solid ${TOKENS.border}`,
+                  background: TOKENS.surface,
+                  color: TOKENS.text,
                   cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
-                ×
+                <X size={20} strokeWidth={2} />
               </button>
             </div>
 
-            <div style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 18 }}>
               {/* 1. Wybór pozycji (jeśli więcej niż 1) */}
               {redirectDraft.allItems.length > 1 && (
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: COLORS.muted, marginBottom: 8, textTransform: "uppercase" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: TOKENS.muted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.04em" }}>
                     1. Pozycje do lakierowania
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -1713,17 +1789,25 @@ function TabletApp({ token }: { token: string }) {
                                 })
                               }
                               style={{
+                                ...TABULAR_NUMS,
+                                minHeight: 40,
                                 padding: "8px 12px",
-                                borderRadius: 10,
-                                border: checked ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
-                                background: checked ? "#fef3c7" : "#f8fafc",
-                                color: checked ? "#92400e" : COLORS.text,
-                                fontSize: 14,
-                                fontWeight: 700,
+                                borderRadius: TOKENS.radiusControl,
+                                border: checked ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
+                                background: checked ? TOKENS.paintSoft : TOKENS.surface,
+                                color: checked ? TOKENS.paint : TOKENS.text,
+                                fontSize: 13.5,
+                                fontWeight: 600,
                                 cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
                               }}
                             >
-                              {checked ? "✓ " : ""}{it.name} ({it.quantity} szt.{it.lengthMm ? ` · ${it.lengthMm} mm` : ""})
+                              {checked && <Check size={14} strokeWidth={2.5} />}
+                              <span>
+                                {it.name} ({it.quantity} szt.{it.lengthMm ? ` · ${it.lengthMm} mm` : ""})
+                              </span>
                             </button>
                           );
                         })
@@ -1746,17 +1830,25 @@ function TabletApp({ token }: { token: string }) {
                                 })
                               }
                               style={{
+                                ...TABULAR_NUMS,
+                                minHeight: 40,
                                 padding: "8px 12px",
-                                borderRadius: 10,
-                                border: checked ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
-                                background: checked ? "#fef3c7" : "#f8fafc",
-                                color: checked ? "#92400e" : COLORS.text,
-                                fontSize: 14,
-                                fontWeight: 700,
+                                borderRadius: TOKENS.radiusControl,
+                                border: checked ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
+                                background: checked ? TOKENS.paintSoft : TOKENS.surface,
+                                color: checked ? TOKENS.paint : TOKENS.text,
+                                fontSize: 13.5,
+                                fontWeight: 600,
                                 cursor: "pointer",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
                               }}
                             >
-                              {checked ? "✓ " : ""}Lp.{it.lp} {it.label} ({it.quantity} szt.)
+                              {checked && <Check size={14} strokeWidth={2.5} />}
+                              <span>
+                                Lp.{it.lp} {it.label} ({it.quantity} szt.)
+                              </span>
                             </button>
                           );
                         })}
@@ -1767,7 +1859,7 @@ function TabletApp({ token }: { token: string }) {
               {/* 2. Wybór dostawcy lakierni */}
               <div>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: COLORS.muted, textTransform: "uppercase" }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: TOKENS.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>
                     {redirectDraft.allItems.length > 1 ? "2. " : "1. "}Wybierz dostawcę lakierni *
                   </span>
                   {(tabletSuppliers ?? []).some((s) => s.isPaintShop) && (
@@ -1777,10 +1869,11 @@ function TabletApp({ token }: { token: string }) {
                       style={{
                         border: "none",
                         background: "transparent",
-                        color: "#2563eb",
+                        color: TOKENS.brand,
                         fontSize: 13,
-                        fontWeight: 700,
+                        fontWeight: 600,
                         cursor: "pointer",
+                        padding: "4px 6px",
                       }}
                     >
                       {showAllSuppliers ? "Tylko lakiernie" : "Pokaż wszystkich dostawców"}
@@ -1804,15 +1897,15 @@ function TabletApp({ token }: { token: string }) {
                           style={{
                             textAlign: "left",
                             padding: "10px 12px",
-                            borderRadius: 10,
-                            border: active ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
-                            background: active ? "#fef3c7" : "#f8fafc",
-                            color: active ? "#92400e" : COLORS.text,
+                            borderRadius: TOKENS.radiusControl,
+                            border: active ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.border}`,
+                            background: active ? TOKENS.paintSoft : TOKENS.surfaceSubtle,
+                            color: active ? TOKENS.paint : TOKENS.text,
                             cursor: "pointer",
                           }}
                         >
                           <div style={{ fontSize: 14.5, fontWeight: 700 }}>{s.name}</div>
-                          {s.city && <div style={{ fontSize: 12, color: COLORS.muted }}>{s.city}</div>}
+                          {s.city && <div style={{ fontSize: 12, color: TOKENS.muted }}>{s.city}</div>}
                         </button>
                       );
                     })}
@@ -1825,15 +1918,16 @@ function TabletApp({ token }: { token: string }) {
                     setRedirectSupplierId(null);
                     setRedirectSupplierName(e.target.value);
                   }}
-                  placeholder="Lub wpisz nazwę lakierni ręcznie..."
+                  placeholder="Lub wpisz nazwę lakierni ręcznie…"
                   style={{
                     width: "100%",
-                    padding: "11px 14px",
-                    borderRadius: 10,
-                    border: `1px solid ${COLORS.border}`,
+                    minHeight: 44,
+                    padding: "10px 14px",
+                    borderRadius: TOKENS.radiusControl,
+                    border: `1px solid ${TOKENS.borderStrong}`,
                     fontSize: 15,
-                    color: COLORS.text,
-                    background: "#ffffff",
+                    color: TOKENS.text,
+                    background: TOKENS.surface,
                     boxSizing: "border-box",
                   }}
                 />
@@ -1841,7 +1935,7 @@ function TabletApp({ token }: { token: string }) {
 
               {/* 3. Kolor / RAL, data odbioru i uwagi */}
               <div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: COLORS.muted, marginBottom: 8, textTransform: "uppercase" }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: TOKENS.muted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.04em" }}>
                   {redirectDraft.allItems.length > 1 ? "3. " : "2. "}Kolor / RAL i termin
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
@@ -1851,13 +1945,15 @@ function TabletApp({ token }: { token: string }) {
                       type="button"
                       onClick={() => setRedirectColorCode(ral)}
                       style={{
-                        padding: "6px 11px",
-                        borderRadius: 8,
-                        border: redirectColorCode === ral ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
-                        background: redirectColorCode === ral ? "#fef3c7" : "#f8fafc",
-                        color: redirectColorCode === ral ? "#92400e" : COLORS.text,
+                        ...TABULAR_NUMS,
+                        minHeight: 40,
+                        padding: "6px 12px",
+                        borderRadius: TOKENS.radiusControl,
+                        border: redirectColorCode === ral ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
+                        background: redirectColorCode === ral ? TOKENS.paintSoft : TOKENS.surface,
+                        color: redirectColorCode === ral ? TOKENS.paint : TOKENS.text,
                         fontSize: 13,
-                        fontWeight: 700,
+                        fontWeight: 600,
                         cursor: "pointer",
                       }}
                     >
@@ -1872,11 +1968,12 @@ function TabletApp({ token }: { token: string }) {
                     onChange={(e) => setRedirectColorCode(e.target.value)}
                     placeholder="Kolor / RAL (np. RAL 7016 MATT)"
                     style={{
-                      padding: "11px 14px",
-                      borderRadius: 10,
-                      border: `1px solid ${COLORS.border}`,
+                      minHeight: 44,
+                      padding: "10px 14px",
+                      borderRadius: TOKENS.radiusControl,
+                      border: `1px solid ${TOKENS.borderStrong}`,
                       fontSize: 15,
-                      color: COLORS.text,
+                      color: TOKENS.text,
                     }}
                   />
                   <input
@@ -1885,11 +1982,13 @@ function TabletApp({ token }: { token: string }) {
                     onChange={(e) => setRedirectPickupDate(e.target.value)}
                     title="Przewidywany termin odbioru z lakierni"
                     style={{
-                      padding: "11px 14px",
-                      borderRadius: 10,
-                      border: `1px solid ${COLORS.border}`,
+                      ...TABULAR_NUMS,
+                      minHeight: 44,
+                      padding: "10px 14px",
+                      borderRadius: TOKENS.radiusControl,
+                      border: `1px solid ${TOKENS.borderStrong}`,
                       fontSize: 15,
-                      color: COLORS.text,
+                      color: TOKENS.text,
                     }}
                   />
                 </div>
@@ -1897,15 +1996,16 @@ function TabletApp({ token }: { token: string }) {
                   type="text"
                   value={redirectNotes}
                   onChange={(e) => setRedirectNotes(e.target.value)}
-                  placeholder="Dodatkowe uwagi dla lakierni (opcjonalnie)..."
+                  placeholder="Dodatkowe uwagi dla lakierni (opcjonalnie)…"
                   style={{
                     width: "100%",
+                    minHeight: 44,
                     marginTop: 10,
-                    padding: "11px 14px",
-                    borderRadius: 10,
-                    border: `1px solid ${COLORS.border}`,
+                    padding: "10px 14px",
+                    borderRadius: TOKENS.radiusControl,
+                    border: `1px solid ${TOKENS.borderStrong}`,
                     fontSize: 15,
-                    color: COLORS.text,
+                    color: TOKENS.text,
                     boxSizing: "border-box",
                   }}
                 />
@@ -1914,12 +2014,12 @@ function TabletApp({ token }: { token: string }) {
 
             <div
               style={{
-                padding: "14px 20px",
-                borderTop: `1px solid ${COLORS.border}`,
+                padding: "14px 18px",
+                borderTop: `1px solid ${TOKENS.border}`,
                 display: "flex",
                 justifyContent: "flex-end",
                 gap: 10,
-                background: "#f8fafc",
+                background: TOKENS.surfaceSubtle,
               }}
             >
               <button
@@ -1927,13 +2027,14 @@ function TabletApp({ token }: { token: string }) {
                 disabled={redirectBusy}
                 onClick={() => setRedirectDraft(null)}
                 style={{
-                  padding: "12px 18px",
-                  borderRadius: 10,
-                  border: `1px solid ${COLORS.border}`,
-                  background: "#ffffff",
-                  color: COLORS.text,
+                  minHeight: 46,
+                  padding: "10px 18px",
+                  borderRadius: TOKENS.radiusControl,
+                  border: `1px solid ${TOKENS.borderStrong}`,
+                  background: TOKENS.surface,
+                  color: TOKENS.text,
                   fontSize: 15,
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: "pointer",
                 }}
               >
@@ -1944,17 +2045,22 @@ function TabletApp({ token }: { token: string }) {
                 disabled={redirectBusy || !redirectSupplierName.trim()}
                 onClick={() => void handleConfirmRedirect()}
                 style={{
-                  padding: "12px 22px",
-                  borderRadius: 10,
-                  border: "2px solid #b45309",
-                  background: redirectSupplierName.trim() ? "#d97706" : "#cbd5e1",
+                  minHeight: 46,
+                  padding: "10px 22px",
+                  borderRadius: TOKENS.radiusControl,
+                  border: `1px solid ${redirectSupplierName.trim() ? TOKENS.paint : TOKENS.borderStrong}`,
+                  background: redirectSupplierName.trim() ? TOKENS.paint : TOKENS.borderStrong,
                   color: "#ffffff",
-                  fontSize: 16,
-                  fontWeight: 800,
+                  fontSize: 15,
+                  fontWeight: 700,
                   cursor: redirectBusy || !redirectSupplierName.trim() ? "not-allowed" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 8,
                 }}
               >
-                {redirectBusy ? "Przekazywanie…" : "🎨 Wyślij do lakierni"}
+                <Paintbrush size={16} strokeWidth={2} />
+                <span>{redirectBusy ? "Przekazywanie…" : "Wyślij do lakierni"}</span>
               </button>
             </div>
           </div>
@@ -1968,7 +2074,7 @@ function TabletApp({ token }: { token: string }) {
             position: "fixed",
             inset: 0,
             zIndex: 130,
-            background: "rgba(15, 23, 42, 0.72)",
+            background: "rgba(15, 23, 42, 0.6)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1981,9 +2087,10 @@ function TabletApp({ token }: { token: string }) {
               width: "100%",
               maxWidth: 960,
               height: "84vh",
-              background: COLORS.panel,
-              borderRadius: 16,
-              border: `1px solid ${COLORS.border}`,
+              background: TOKENS.surface,
+              borderRadius: TOKENS.radiusModal,
+              border: `1px solid ${TOKENS.border}`,
+              boxShadow: "0 12px 32px rgba(15, 23, 42, 0.18)",
               display: "flex",
               flexDirection: "column",
               overflow: "hidden",
@@ -1991,32 +2098,37 @@ function TabletApp({ token }: { token: string }) {
           >
             <div
               style={{
-                padding: "12px 18px",
-                borderBottom: `1px solid ${COLORS.border}`,
+                padding: "10px 16px",
+                borderBottom: `1px solid ${TOKENS.border}`,
+                background: TOKENS.surfaceSubtle,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                gap: 12,
               }}
             >
-              <span style={{ fontSize: 17, fontWeight: 800, color: COLORS.text }}>
+              <span style={{ fontSize: 16, fontWeight: 700, color: TOKENS.text }}>
                 Podgląd CAD · {paintShopCadPreview.name}
               </span>
               <button
                 type="button"
+                aria-label="Zamknij"
                 onClick={() => setPaintShopCadPreview(null)}
                 style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 8,
-                  border: `1px solid ${COLORS.border}`,
-                  background: "#ffffff",
-                  color: COLORS.text,
-                  fontSize: 18,
-                  fontWeight: 700,
+                  width: 44,
+                  height: 44,
+                  borderRadius: TOKENS.radiusControl,
+                  border: `1px solid ${TOKENS.border}`,
+                  background: TOKENS.surface,
+                  color: TOKENS.text,
                   cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
-                ×
+                <X size={20} strokeWidth={2} />
               </button>
             </div>
             <div style={{ flex: 1, minHeight: 0, padding: 10, display: "flex" }}>
@@ -2041,12 +2153,12 @@ function TabletApp({ token }: { token: string }) {
             right: 16,
             zIndex: 100,
             padding: "12px 18px",
-            borderRadius: 10,
-            fontSize: 15,
-            fontWeight: 700,
-            background: feedback.type === "ok" ? "#166534" : "#b91c1c",
+            borderRadius: TOKENS.radiusControl,
+            fontSize: 14.5,
+            fontWeight: 600,
+            background: feedback.type === "ok" ? TOKENS.successDark : TOKENS.error,
             color: "#ffffff",
-            boxShadow: "0 8px 24px rgba(0,0,0,0.22)",
+            boxShadow: "0 6px 20px rgba(15, 23, 42, 0.16)",
           }}
         >
           {feedback.text}
