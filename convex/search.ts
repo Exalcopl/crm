@@ -21,6 +21,7 @@ export interface SearchResultItem {
   score: number;
   snippet?: string;
   sharepointWebUrl?: string;
+  archived?: boolean;
 }
 
 const POLISH_CHAR_MAP: Record<string, string> = {
@@ -192,12 +193,11 @@ export const querySearch = query({
     const results: SearchResultItem[] = [];
     let allQuotes: Doc<"quotes">[] | null = null;
 
-    // 1. Search Quotes
+    // 1. Search Quotes (including archived)
     if (searchTypes.includes("wyceny")) {
       allQuotes = await ctx.db.query("quotes").collect();
-      const activeQuotes = allQuotes.filter((q) => !q.archived);
 
-      for (const q of activeQuotes) {
+      for (const q of allQuotes) {
         const fields = [
           { text: q.code, weight: 10 },
           { text: q.customLabel ?? "", weight: 8 },
@@ -217,6 +217,7 @@ export const querySearch = query({
           const clientName = q.contact?.name ?? "Brak klienta";
           const cityOrAddr = q.contact?.postalCity || q.investment?.address || "";
           const valStr = formatCurrency(q.value);
+          const isArchived = Boolean(q.archived);
 
           results.push({
             id: q._id,
@@ -229,18 +230,18 @@ export const querySearch = query({
               variant: getQuoteStatusVariant(q.status),
             },
             url: `/admin/wyceny/${q.code}`,
-            score,
+            score: isArchived ? score * 0.85 : score,
             snippet,
             sharepointWebUrl: q.sharepoint?.webUrl,
+            archived: isArchived,
           });
         }
       }
     }
 
-    // 2. Search Orders
+    // 2. Search Orders (including archived)
     if (searchTypes.includes("zlecenia")) {
       const orders = await ctx.db.query("orders").collect();
-      const activeOrders = orders.filter((o) => !o.archived);
 
       // Orders inherit customLabel from their linked quote when o.customLabel is unset
       const quoteCustomLabelById = new Map<string, string>();
@@ -253,7 +254,7 @@ export const querySearch = query({
       } else {
         const missingQuoteIds = Array.from(
           new Set(
-            activeOrders
+            orders
               .filter((o) => !o.customLabel && o.quoteId)
               .map((o) => o.quoteId!)
           )
@@ -268,7 +269,7 @@ export const querySearch = query({
         }
       }
 
-      for (const o of activeOrders) {
+      for (const o of orders) {
         const effectiveCustomLabel =
           o.customLabel ||
           (o.quoteId ? quoteCustomLabelById.get(o.quoteId) : undefined) ||
@@ -295,6 +296,7 @@ export const querySearch = query({
           const clientName = o.clientName || "Brak klienta";
           const addr = o.investment?.address || "";
           const valStr = formatCurrency(o.valueBrutto);
+          const isArchived = Boolean(o.archived);
 
           results.push({
             id: o._id,
@@ -308,9 +310,10 @@ export const querySearch = query({
             },
             url: `/admin/zlecenia/${o._id}`,
 
-            score,
+            score: isArchived ? score * 0.85 : score,
             snippet,
             sharepointWebUrl: o.sharepoint?.webUrl,
+            archived: isArchived,
           });
         }
       }

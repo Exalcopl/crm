@@ -297,6 +297,11 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
                           {item.status.label}
                         </span>
                       )}
+                      {item.archived && (
+                        <span className="search-status-tag status-secondary">
+                          Archiwum
+                        </span>
+                      )}
                     </div>
 
                     {item.subtitle && (
