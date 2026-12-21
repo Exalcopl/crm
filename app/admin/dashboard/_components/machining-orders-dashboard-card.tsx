@@ -1391,36 +1391,62 @@ export function MachiningOrdersDashboardCard() {
                         flexWrap: "wrap",
                       }}
                     >
-                      <span
-                        style={{
-                          fontFamily: "var(--mono)",
-                          fontWeight: 700,
-                          fontSize: 13,
-                          color: "var(--text-primary)",
-                        }}
-                      >
-                        {mo.orderNumber}
-                      </span>
-
-                      {mo.crmOrder && (
-                        <Link
-                          href={`/admin/zlecenia/${mo.crmOrder._id}`}
-                          onClick={(e) => e.stopPropagation()}
+                      {mo.crmOrder ? (
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <Link
+                            href={`/admin/zlecenia/${mo.crmOrder._id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: "var(--text-primary)",
+                              textDecoration: "none",
+                            }}
+                          >
+                            <span style={{ fontFamily: "var(--mono)" }}>{mo.crmOrder.orderNumber}</span>
+                            <span>{mo.crmOrder.clientName}</span>
+                            <ArrowUpRight size={12} color="var(--tone-info, #3b82f6)" />
+                          </Link>
+                          {mo.crmOrder.customLabel && (
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontWeight: 500,
+                                padding: "1px 6px",
+                                borderRadius: 4,
+                                background: "var(--bg-elevated)",
+                                border: "1px solid var(--border-default)",
+                                color: "var(--text-secondary)",
+                              }}
+                            >
+                              {mo.crmOrder.customLabel}
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              fontFamily: "var(--mono)",
+                              fontWeight: 600,
+                              fontSize: 11.5,
+                              color: "var(--text-muted)",
+                            }}
+                          >
+                            {mo.orderNumber}
+                          </span>
+                        </div>
+                      ) : (
+                        <span
                           style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 3,
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            color: "var(--tone-info, #3b82f6)",
-                            textDecoration: "none",
+                            fontFamily: "var(--mono)",
+                            fontWeight: 700,
+                            fontSize: 13,
+                            color: "var(--text-primary)",
                           }}
                         >
-                          <span>
-                            {mo.crmOrder.orderNumber} · {mo.crmOrder.clientName}
-                          </span>
-                          <ArrowUpRight size={11} />
-                        </Link>
+                          {mo.orderNumber}
+                        </span>
                       )}
 
                       <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>

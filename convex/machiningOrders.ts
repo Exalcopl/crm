@@ -126,6 +126,7 @@ export async function listForDashboardCore(ctx: QueryCtx) {
               _id: crmOrder._id,
               orderNumber: crmOrder.orderNumber,
               clientName: crmOrder.clientName,
+              customLabel: crmOrder.customLabel ?? null,
             }
           : null,
         items,
