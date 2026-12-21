@@ -510,6 +510,7 @@ export async function listForTabletCore(ctx: QueryCtx) {
         _id: it._id,
         position: idx + 1,
         name: it.name,
+        lengthMm: it.lengthMm,
         notes: it.notes,
         drawingUrl: it.drawingUrl,
         cadDataJson: it.cadDataJson,

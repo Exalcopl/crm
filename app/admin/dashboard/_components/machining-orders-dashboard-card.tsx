@@ -399,6 +399,150 @@ function summarizeCadDimensions(cadDataJson?: string): string | null {
   return parts.join(" · ");
 }
 
+function ItemQuantityLengthFields({
+  initialQuantity,
+  initialLengthMm,
+  disabled,
+  onSaveQuantity,
+  onSaveLengthMm,
+}: {
+  initialQuantity: number;
+  initialLengthMm?: number;
+  disabled: boolean;
+  onSaveQuantity: (quantity: number) => Promise<void>;
+  onSaveLengthMm: (lengthMm: number | null) => Promise<void>;
+}) {
+  const [qtyStr, setQtyStr] = useState(String(initialQuantity));
+  const [lenStr, setLenStr] = useState(initialLengthMm !== undefined ? String(initialLengthMm) : "");
+
+  if (disabled) {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11.5, fontFamily: "var(--mono)", color: "var(--text-secondary)" }}>
+        <span>{initialQuantity} szt.</span>
+        {initialLengthMm !== undefined && <span>· L = {initialLengthMm} mm</span>}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <label
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          fontSize: 11,
+          color: "var(--text-muted)",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-default)",
+          borderRadius: 5,
+          padding: "2px 6px",
+        }}
+      >
+        <span>Ilość:</span>
+        <input
+          type="number"
+          min={0.01}
+          step="any"
+          value={qtyStr}
+          onChange={(e) => setQtyStr(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setQtyStr(String(initialQuantity));
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            const parsed = Number(qtyStr.replace(",", "."));
+            if (!Number.isFinite(parsed) || parsed <= 0) {
+              setQtyStr(String(initialQuantity));
+              return;
+            }
+            const rounded = Math.round(parsed * 100) / 100;
+            if (rounded !== initialQuantity) {
+              void onSaveQuantity(rounded);
+            }
+          }}
+          style={{
+            width: 52,
+            background: "transparent",
+            border: "none",
+            outline: "none",
+            color: "var(--text-primary)",
+            fontSize: 11.5,
+            fontFamily: "var(--mono)",
+            fontWeight: 600,
+            textAlign: "right",
+          }}
+        />
+        <span>szt.</span>
+      </label>
+
+      <label
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          fontSize: 11,
+          color: "var(--text-muted)",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-default)",
+          borderRadius: 5,
+          padding: "2px 6px",
+        }}
+      >
+        <span>Długość:</span>
+        <input
+          type="number"
+          min={0}
+          step="any"
+          placeholder="—"
+          value={lenStr}
+          onChange={(e) => setLenStr(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setLenStr(initialLengthMm !== undefined ? String(initialLengthMm) : "");
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => {
+            const trimmed = lenStr.trim();
+            if (!trimmed) {
+              if (initialLengthMm !== undefined) {
+                void onSaveLengthMm(null);
+              }
+              return;
+            }
+            const parsed = Number(trimmed.replace(",", "."));
+            if (!Number.isFinite(parsed) || parsed <= 0) {
+              setLenStr(initialLengthMm !== undefined ? String(initialLengthMm) : "");
+              return;
+            }
+            const rounded = Math.round(parsed * 10) / 10;
+            if (rounded !== initialLengthMm) {
+              void onSaveLengthMm(rounded);
+            }
+          }}
+          style={{
+            width: 64,
+            background: "transparent",
+            border: "none",
+            outline: "none",
+            color: "var(--text-primary)",
+            fontSize: 11.5,
+            fontFamily: "var(--mono)",
+            fontWeight: 600,
+            textAlign: "right",
+          }}
+        />
+        <span>mm</span>
+      </label>
+    </div>
+  );
+}
+
 function ItemDescriptionField({
   initialValue,
   disabled,
@@ -1916,6 +2060,40 @@ export function MachiningOrdersDashboardCard() {
                         )}
                       </div>
 
+                      {/* Ilość sztuk i długość (mm) */}
+                      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%" }}>
+                        <ItemQuantityLengthFields
+                          key={`${item._id}-params-${item.quantity}-${item.lengthMm ?? "none"}`}
+                          initialQuantity={item.quantity}
+                          initialLengthMm={item.lengthMm}
+                          disabled={isOrderLocked}
+                          onSaveQuantity={async (nextQty) => {
+                            try {
+                              await updateItem({ itemId: item._id, quantity: nextQty });
+                              toast.success(`Zapisano ilość (${positionLabel}): ${nextQty} szt.`);
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd zapisu ilości"
+                              );
+                            }
+                          }}
+                          onSaveLengthMm={async (nextLen) => {
+                            try {
+                              await updateItem({ itemId: item._id, lengthMm: nextLen });
+                              toast.success(
+                                nextLen !== null
+                                  ? `Zapisano długość (${positionLabel}): ${nextLen} mm`
+                                  : `Wyczyszczono długość (${positionLabel})`
+                              );
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd zapisu długości"
+                              );
+                            }
+                          }}
+                        />
+                      </div>
+
                       {/* Opis pozycji */}
                       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%" }}>
                         <ItemDescriptionField
@@ -1987,6 +2165,10 @@ export function MachiningOrdersDashboardCard() {
                     {isOrderLocked
                       ? `Podgląd (zamówione): ${selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`}`
                       : `Rysujesz: ${selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`}`}
+                    <span style={{ color: "var(--text-muted)", fontWeight: 500, marginLeft: 8, fontFamily: "var(--mono)", fontSize: 11.5 }}>
+                      · {selectedItem.quantity} szt.
+                      {selectedItem.lengthMm !== undefined ? ` · L = ${selectedItem.lengthMm} mm` : ""}
+                    </span>
                   </span>
                 ) : (
                   <span style={{ color: "var(--text-muted)" }}>

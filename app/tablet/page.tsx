@@ -516,6 +516,10 @@ function TabletApp({ token }: { token: string }) {
                               </span>
                             )}
                           </div>
+                          <div style={{ fontSize: 12, color: COLORS.text, fontWeight: 600, marginTop: 2 }}>
+                            {it.quantity} szt.
+                            {it.lengthMm !== undefined ? ` · ${it.lengthMm} mm` : ""}
+                          </div>
                           {it.notes && (
                             <div
                               style={{
@@ -829,9 +833,23 @@ function TabletApp({ token }: { token: string }) {
           </>
         ) : order && item ? (
           <>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
               <span style={{ fontSize: 20, fontWeight: 800 }}>
                 {order.orderNumber} · {item.name?.trim() || `Pozycja ${item.position}`}
+              </span>
+              <span
+                style={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: COLORS.text,
+                  background: COLORS.panel,
+                  border: `1px solid ${COLORS.border}`,
+                  padding: "3px 10px",
+                  borderRadius: 8,
+                }}
+              >
+                {item.quantity} szt.
+                {item.lengthMm !== undefined ? ` · Długość: ${item.lengthMm} mm` : ""}
               </span>
               {order.crmOrder && (
                 <span style={{ fontSize: 14, color: COLORS.muted }}>
