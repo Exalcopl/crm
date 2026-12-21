@@ -406,6 +406,11 @@ export function PaintShopOrdersDashboardCard() {
             >
               {activeOrder ? `Lakiernia: ${activeOrder.orderNumber}` : "Zamówienia do lakierni"}
             </span>
+            {activeOrder?.supplierName && (
+              <span style={{ fontSize: 12, color: "var(--text-secondary)", fontWeight: 500 }}>
+                · {activeOrder.supplierName}
+              </span>
+            )}
             {!activeOrder && (
               <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
                 {filteredOrders.length}
@@ -680,11 +685,6 @@ export function PaintShopOrdersDashboardCard() {
                           <span>{po.crmOrder.orderNumber} · {po.crmOrder.clientName}</span>
                           <ArrowUpRight size={12} />
                         </Link>
-                      )}
-                      {po.supplierName && (
-                        <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                          · {po.supplierName}
-                        </span>
                       )}
                       {po.sourceType && (
                         <span
