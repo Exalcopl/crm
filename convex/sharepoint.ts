@@ -2237,10 +2237,12 @@ export const runMaterialOrderOcrForFile = action({
     fileItemId: v.string(),
     fileName: v.string(),
     sourceType: v.union(v.literal("quote"), v.literal("order")),
+    materialName: v.optional(v.string()),
+    supplierName: v.optional(v.string()),
   },
   handler: async (
     ctx,
-    { orderId, fileItemId, fileName, sourceType },
+    { orderId, fileItemId, fileName, sourceType, materialName: overrideMaterialName, supplierName: overrideSupplierName },
   ): Promise<{
     id: string;
     orderNumber: string;
@@ -2531,9 +2533,11 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
           ? parsed.data_dokumentu.trim()
           : undefined,
       supplierName:
-        typeof supplier.nazwa === "string" && supplier.nazwa.trim()
-          ? supplier.nazwa.trim()
-          : "Nieznany dostawca",
+        overrideSupplierName?.trim()
+          ? overrideSupplierName.trim()
+          : typeof supplier.nazwa === "string" && supplier.nazwa.trim()
+            ? supplier.nazwa.trim()
+            : "Nieznany dostawca",
       supplierPhone:
         typeof supplier.telefon === "string" && supplier.telefon.trim()
           ? supplier.telefon.trim()
@@ -2551,9 +2555,11 @@ Zwróć TYLKO czysty JSON (bez markdown, bez \`\`\`json, bez komentarzy), dokła
           ? recipient.adres.trim()
           : undefined,
       materialName:
-        typeof material.nazwa === "string" && material.nazwa.trim()
-          ? material.nazwa.trim()
-          : fileName.replace(/\.pdf$/i, ""),
+        overrideMaterialName?.trim()
+          ? overrideMaterialName.trim()
+          : typeof material.nazwa === "string" && material.nazwa.trim()
+            ? material.nazwa.trim()
+            : fileName.replace(/\.pdf$/i, ""),
       materialVariant:
         typeof material.wariant === "string" && material.wariant.trim()
           ? material.wariant.trim()

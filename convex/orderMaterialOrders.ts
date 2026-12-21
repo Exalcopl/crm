@@ -239,6 +239,17 @@ export async function upsertFromOcrCore(ctx: MutationCtx, args: UpsertFromOcrArg
   const allPickedUp =
     normalizedItems.length > 0 && normalizedItems.every((it) => it.pickedUp === true);
 
+  const resolvedSupplierName = args.supplierName.trim() || "Nieznany dostawca";
+  let resolvedSupplierId: Id<"suppliers"> | undefined;
+  if (resolvedSupplierName !== "Nieznany dostawca") {
+    const allSuppliers = await ctx.db.query("suppliers").collect();
+    const targetLower = resolvedSupplierName.toLowerCase();
+    const matched = allSuppliers.find(
+      (s) => s.name.trim().toLowerCase() === targetLower
+    );
+    if (matched) resolvedSupplierId = matched._id;
+  }
+
   const payload = {
     orderId: args.orderId,
     sourceType: "ocr" as const,
@@ -246,7 +257,8 @@ export async function upsertFromOcrCore(ctx: MutationCtx, args: UpsertFromOcrArg
     ...(args.fileName ? { fileName: args.fileName } : {}),
     orderNumber: args.orderNumber.trim() || args.fileName || "Zamówienie",
     ...(args.documentDate ? { documentDate: args.documentDate.trim() } : {}),
-    supplierName: args.supplierName.trim() || "Nieznany dostawca",
+    ...(resolvedSupplierId ? { supplierId: resolvedSupplierId } : {}),
+    supplierName: resolvedSupplierName,
     ...(args.supplierPhone ? { supplierPhone: args.supplierPhone.trim() } : {}),
     ...(args.supplierEmail ? { supplierEmail: args.supplierEmail.trim() } : {}),
     ...(args.recipientName ? { recipientName: args.recipientName.trim() } : {}),

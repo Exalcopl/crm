@@ -1129,3 +1129,72 @@ export const verifyOrderMaterialOrderStatuses = mutation({
     }
   },
 });
+
+export const verifyOcrSupplierAndCategoryResolution = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const orderId = await ctx.db.insert("orders", {
+      orderNumber: `TEST-OCR-SUPP-${now}`,
+      status: "nowe",
+      projectType: ["Stolarka aluminiowa"],
+      valueNetto: 1000,
+      valueVat: 230,
+      valueBrutto: 1230,
+      vatRate: 23,
+      items: [],
+      clientName: "Klient Testowy OCR Supplier",
+      createdAt: now,
+    });
+
+    const supplierName = `TEST_Dostawca_OCR_${now}`;
+    const supplierId = await ctx.db.insert("suppliers", {
+      nip: "5260250995",
+      nipNormalized: `testocr${now}`,
+      name: supplierName,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    try {
+      const saved = await upsertFromOcrCore(ctx, {
+        orderId,
+        fileItemId: `sp-ocr-supp-${now}`,
+        fileName: "test_order.pdf",
+        orderNumber: "ZM_TEST_001",
+        supplierName: `  ${supplierName.toLowerCase()}  `,
+        materialName: "Szkło fasadowe",
+        items: [{ lp: 1, quantity: 2, priceTotal: 500 }],
+      });
+
+      const doc = await ctx.db.get(saved.id);
+      if (!doc) {
+        throw new Error("Brak zapisanego zamówienia OCR.");
+      }
+      if (doc.supplierId !== supplierId) {
+        throw new Error("upsertFromOcrCore nie powiązał supplierId po nazwie dostawcy.");
+      }
+      if (doc.materialName !== "Szkło fasadowe") {
+        throw new Error("upsertFromOcrCore nie zapisał wybranej kategorii/materiału.");
+      }
+
+      return { ok: true, id: saved.id, supplierId: doc.supplierId };
+    } finally {
+      const matOrders = await ctx.db
+        .query("orderMaterialOrders")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const mo of matOrders) await ctx.db.delete(mo._id);
+
+      const acts = await ctx.db
+        .query("orderActivity")
+        .withIndex("by_order", (q) => q.eq("orderId", orderId))
+        .collect();
+      for (const a of acts) await ctx.db.delete(a._id);
+
+      await ctx.db.delete(supplierId);
+      await ctx.db.delete(orderId);
+    }
+  },
+});

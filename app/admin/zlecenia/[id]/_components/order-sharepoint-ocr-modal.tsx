@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useAction } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { OrderCategoryCombobox } from "@/components/ui/order-category-combobox";
+import { SupplierCombobox } from "@/components/ui/supplier-combobox";
 import { toast } from "sonner";
 import {
   Check,
@@ -86,6 +88,7 @@ export function OrderSharePointOcrModal({
   const listQuoteFolder = useAction(api.sharepoint.listFolderContents);
   const listOrderFolder = useAction(api.sharepoint.listOrderFolderContents);
   const runMaterialOrderOcr = useAction(api.sharepoint.runMaterialOrderOcrForFile);
+  const activeSuppliers = useQuery(api.suppliers.list, { onlyActive: true });
 
   const hasQuoteSp = Boolean(quote?.sharepoint?.subfolderItemId && quote?.sharepoint?.driveId);
   const hasOrderSp = Boolean(order.sharepoint?.subfolderItemId && order.sharepoint?.driveId);
@@ -107,6 +110,9 @@ export function OrderSharePointOcrModal({
   const [folderError, setFolderError] = useState<string | null>(null);
   const didAutoEnterOrdersFolderRef = useRef(false);
   const [selectedMap, setSelectedMap] = useState<Map<string, SelectedFile>>(() => new Map());
+  const [categoryId, setCategoryId] = useState<Id<"orderCategories"> | null>(null);
+  const [materialName, setMaterialName] = useState("");
+  const [supplierName, setSupplierName] = useState("");
   const [fileStatuses, setFileStatuses] = useState<FileOcrStatus[]>([]);
   const [processing, setProcessing] = useState(false);
 
@@ -238,6 +244,8 @@ export function OrderSharePointOcrModal({
           fileItemId: file.id,
           fileName: file.name,
           sourceType,
+          ...(materialName.trim() ? { materialName: materialName.trim() } : {}),
+          ...(supplierName.trim() ? { supplierName: supplierName.trim() } : {}),
         });
         successCount += 1;
         setFileStatuses((prev) =>
@@ -365,6 +373,55 @@ export function OrderSharePointOcrModal({
               </div>
             ) : (
               <>
+                {/* Category & Supplier Selection (same as manual order creation) */}
+                <div
+                  style={{
+                    padding: "10px 18px",
+                    borderBottom: "1px solid var(--overlay-border)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                    background: "rgba(255, 255, 255, 0.02)",
+                  }}
+                >
+                  <OrderCategoryCombobox
+                    value={materialName}
+                    selectedCategoryId={categoryId}
+                    onSelect={(sel) => {
+                      const prevCategoryId = categoryId;
+                      setMaterialName(sel.name);
+                      setCategoryId(sel.id);
+
+                      if (sel.id && sel.id !== prevCategoryId) {
+                        const matching = (activeSuppliers ?? []).filter((s) =>
+                          (s.orderCategoryIds ?? []).includes(sel.id!)
+                        );
+                        const currentStillValid = matching.some(
+                          (s) => s.name.trim().toLowerCase() === supplierName.trim().toLowerCase()
+                        );
+                        if (!currentStillValid) {
+                          setSupplierName(matching.length === 1 ? matching[0]!.name : "");
+                        }
+                      }
+                    }}
+                    placeholder="Wybierz kategorię zamówienia..."
+                    style={{ flex: "1 1 220px" }}
+                  />
+                  <SupplierCombobox
+                    value={supplierName}
+                    onChange={setSupplierName}
+                    orderCategoryId={categoryId}
+                    orderCategoryName={materialName}
+                    placeholder={
+                      categoryId
+                        ? "Wybierz dostawcę z tej kategorii..."
+                        : "Szukaj lub wybierz dostawcę..."
+                    }
+                    style={{ flex: "1 1 220px" }}
+                  />
+                </div>
+
                 {/* Breadcrumbs & Refresh */}
                 <div
                   style={{
@@ -434,7 +491,7 @@ export function OrderSharePointOcrModal({
                 </div>
 
                 {/* Folder Entries */}
-                <div style={{ flex: 1, overflowY: "auto", padding: "8px 12px" }}>
+                <div style={{ flex: 1, minHeight: 280, overflowY: "auto", padding: "8px 12px" }}>
                   {loadingFolder ? (
                     <div
                       style={{
