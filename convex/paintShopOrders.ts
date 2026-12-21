@@ -73,35 +73,45 @@ export async function listForDashboardCore(ctx: QueryCtx) {
       .map((o) => [String(o._id), o])
   );
 
-  return orders.map((po) => {
-    const items = (itemsByOrder.get(String(po._id)) ?? []).sort(
-      (a, b) => a.order - b.order || a.createdAt - b.createdAt
-    );
-    const crmOrder = po.orderId ? crmOrderMap.get(String(po.orderId)) ?? null : null;
+  return await Promise.all(
+    orders.map(async (po) => {
+      const rawItems = (itemsByOrder.get(String(po._id)) ?? []).sort(
+        (a, b) => a.order - b.order || a.createdAt - b.createdAt
+      );
+      const items = await Promise.all(
+        rawItems.map(async (item) => ({
+          ...item,
+          drawingUrl: item.drawingStorageId
+            ? await ctx.storage.getUrl(item.drawingStorageId)
+            : null,
+        }))
+      );
+      const crmOrder = po.orderId ? crmOrderMap.get(String(po.orderId)) ?? null : null;
 
-    let totalPieces = 0;
-    let receivedPieces = 0;
-    for (const it of items) {
-      const qty = it.quantity > 0 ? it.quantity : 1;
-      const rec = Math.min(qty, Math.max(0, it.receivedQuantity ?? 0));
-      totalPieces += qty;
-      receivedPieces += rec;
-    }
+      let totalPieces = 0;
+      let receivedPieces = 0;
+      for (const it of items) {
+        const qty = it.quantity > 0 ? it.quantity : 1;
+        const rec = Math.min(qty, Math.max(0, it.receivedQuantity ?? 0));
+        totalPieces += qty;
+        receivedPieces += rec;
+      }
 
-    return {
-      ...po,
-      crmOrder: crmOrder
-        ? {
-            _id: crmOrder._id,
-            orderNumber: crmOrder.orderNumber,
-            clientName: crmOrder.clientName,
-          }
-        : null,
-      items,
-      totalPieces,
-      receivedPieces,
-    };
-  });
+      return {
+        ...po,
+        crmOrder: crmOrder
+          ? {
+              _id: crmOrder._id,
+              orderNumber: crmOrder.orderNumber,
+              clientName: crmOrder.clientName,
+            }
+          : null,
+        items,
+        totalPieces,
+        receivedPieces,
+      };
+    })
+  );
 }
 
 export async function createOrderCore(
@@ -215,6 +225,8 @@ export async function addItemCore(
     quantity: number;
     lengthMm?: number;
     notes?: string;
+    drawingStorageId?: Id<"_storage">;
+    cadDataJson?: string;
   }
 ) {
   const parent = await ctx.db.get(args.paintShopOrderId);
@@ -248,6 +260,8 @@ export async function addItemCore(
         ? Math.round(args.lengthMm * 10) / 10
         : undefined,
     notes: args.notes?.trim() || undefined,
+    drawingStorageId: args.drawingStorageId,
+    cadDataJson: args.cadDataJson,
     createdAt: now,
     updatedAt: now,
   });
@@ -526,6 +540,8 @@ export async function listForTabletCore(ctx: QueryCtx) {
         receivedQuantity: it.receivedQuantity ?? 0,
         lengthMm: it.lengthMm,
         notes: it.notes,
+        drawingUrl: it.drawingUrl,
+        cadDataJson: it.cadDataJson,
       })),
     }));
 }
@@ -704,6 +720,8 @@ export async function redirectFromMachiningForTabletCore(
       quantity: it.quantity,
       lengthMm: it.lengthMm,
       notes: combinedNotes,
+      drawingStorageId: it.drawingStorageId,
+      cadDataJson: it.cadDataJson,
     });
   }
 

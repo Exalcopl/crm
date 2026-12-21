@@ -6,6 +6,10 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { PaintShopOrderStatus } from "@/convex/paintShopOrders";
+import {
+  PaintEditor,
+  type PaintEditorCadData,
+} from "@/app/admin/produkty/_components/PaintEditor";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -15,10 +19,30 @@ import {
   CheckCheck,
   ChevronRight,
   Circle,
+  Eye,
   Lock,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
+
+function parseCadData(json?: string): PaintEditorCadData | null {
+  if (!json) return null;
+  try {
+    const parsed = JSON.parse(json) as Partial<PaintEditorCadData>;
+    if (!Array.isArray(parsed.nodes) || parsed.nodes.length === 0) return null;
+    return {
+      nodes: parsed.nodes,
+      segmentCustoms: parsed.segmentCustoms ?? {},
+      angleCustoms: parsed.angleCustoms ?? {},
+      scaleFactor: typeof parsed.scaleFactor === "number" ? parsed.scaleFactor : 1.0,
+      profileColor: typeof parsed.profileColor === "string" ? parsed.profileColor : "#dc2626",
+      showLegend: typeof parsed.showLegend === "boolean" ? parsed.showLegend : true,
+    };
+  } catch {
+    return null;
+  }
+}
 
 type VisiblePaintShopStatus = Exclude<PaintShopOrderStatus, "utworzono">;
 type StatusFilter = "active" | "odebrane";
@@ -269,6 +293,10 @@ export function PaintShopOrdersDashboardCard() {
   const [activeOrderId, setActiveOrderId] = useState<Id<"paintShopOrders"> | null>(null);
   const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
   const [addingItem, setAddingItem] = useState(false);
+  const [cadPreview, setCadPreview] = useState<{
+    name: string;
+    cad: PaintEditorCadData;
+  } | null>(null);
 
   const counts = useMemo(() => {
     const list = orders ?? [];
@@ -855,6 +883,7 @@ export function PaintShopOrdersDashboardCard() {
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {activeOrder.items.map((item) => {
                 const isReceived = (item.receivedQuantity ?? 0) >= item.quantity;
+                const parsedCad = parseCadData(item.cadDataJson);
                 return (
                   <div
                     key={item._id}
@@ -869,6 +898,38 @@ export function PaintShopOrdersDashboardCard() {
                     }}
                   >
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                      {item.drawingUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (parsedCad) {
+                              setCadPreview({ name: item.name, cad: parsedCad });
+                            }
+                          }}
+                          title={parsedCad ? "Otwórz podgląd CAD" : item.name}
+                          style={{
+                            width: 64,
+                            height: 46,
+                            borderRadius: 6,
+                            border: "1px solid var(--border-default)",
+                            background: "#ffffff",
+                            padding: 0,
+                            overflow: "hidden",
+                            flexShrink: 0,
+                            cursor: parsedCad ? "pointer" : "default",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.drawingUrl}
+                            alt={item.name}
+                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                          />
+                        </button>
+                      )}
                       <div style={{ flex: "1.6 1 200px", minWidth: 0 }}>
                         <InlineTextField
                           key={`${item._id}-name-${item.name}`}
@@ -925,6 +986,28 @@ export function PaintShopOrdersDashboardCard() {
                       />
 
                       <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                        {parsedCad && (
+                          <button
+                            type="button"
+                            onClick={() => setCadPreview({ name: item.name, cad: parsedCad })}
+                            title="Podgląd rysunku CAD"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              padding: "4px 9px",
+                              borderRadius: 6,
+                              border: "1px solid var(--border-default)",
+                              background: "var(--bg-surface)",
+                              color: "var(--text-primary)",
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            <Eye size={12} /> Podgląd CAD
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={async () => {
@@ -998,6 +1081,79 @@ export function PaintShopOrdersDashboardCard() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {cadPreview && (
+        <div
+          onClick={() => setCadPreview(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            background: "rgba(0, 0, 0, 0.72)",
+            backdropFilter: "blur(3px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 18,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 1040,
+              height: "82vh",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-default)",
+              borderRadius: 12,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.6)",
+            }}
+          >
+            <div
+              style={{
+                padding: "12px 18px",
+                borderBottom: "1px solid var(--border-default)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <span style={{ fontSize: 14.5, fontWeight: 700, color: "var(--text-primary)" }}>
+                Podgląd CAD · {cadPreview.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCadPreview(null)}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 6,
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--text-muted)",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, padding: 12, display: "flex", flexDirection: "column" }}>
+              <PaintEditor
+                onApply={() => {}}
+                initialData={cadPreview.cad}
+                readOnly
+                exportFormat="png"
+              />
+            </div>
+          </div>
         </div>
       )}
     </section>

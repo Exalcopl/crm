@@ -262,6 +262,10 @@ function TabletApp({ token }: { token: string }) {
   const [redirectPickupDate, setRedirectPickupDate] = useState("");
   const [redirectNotes, setRedirectNotes] = useState("");
   const [redirectBusy, setRedirectBusy] = useState(false);
+  const [paintShopCadPreview, setPaintShopCadPreview] = useState<{
+    name: string;
+    cad: PaintEditorCadData;
+  } | null>(null);
 
   function openRedirectModal(draft: RedirectDraft) {
     setRedirectDraft(draft);
@@ -978,6 +982,7 @@ function TabletApp({ token }: { token: string }) {
                     (x) => x.receivedQuantity < x.quantity
                   ).length;
                   const isLastUnreceived = !isReceived && unreceivedCount === 1;
+                  const parsedCad = parseCadData(it.cadDataJson);
 
                   return (
                     <div
@@ -1012,6 +1017,37 @@ function TabletApp({ token }: { token: string }) {
                         >
                           {it.position}
                         </div>
+                        {it.drawingUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (parsedCad) {
+                                setPaintShopCadPreview({ name: it.name, cad: parsedCad });
+                              }
+                            }}
+                            style={{
+                              width: 68,
+                              height: 50,
+                              borderRadius: 8,
+                              border: `1px solid ${COLORS.border}`,
+                              background: "#ffffff",
+                              padding: 0,
+                              overflow: "hidden",
+                              flexShrink: 0,
+                              cursor: parsedCad ? "pointer" : "default",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                            }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={it.drawingUrl}
+                              alt={it.name}
+                              style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                            />
+                          </button>
+                        )}
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                             <span style={{ fontSize: 17, fontWeight: 700, color: COLORS.text }}>
@@ -1047,39 +1083,58 @@ function TabletApp({ token }: { token: string }) {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          void handleTogglePaintShopItem(
-                            it._id,
-                            it.name,
-                            paintShopOrder.orderNumber,
-                            isLastUnreceived,
-                            !isReceived
-                          )
-                        }
-                        style={{
-                          flexShrink: 0,
-                          minWidth: 170,
-                          padding: "12px 18px",
-                          borderRadius: 10,
-                          border: isReceived
-                            ? `2px solid ${COLORS.success}`
-                            : `2px solid ${COLORS.successDark}`,
-                          background: isReceived ? COLORS.successSoft : COLORS.success,
-                          color: isReceived ? COLORS.successText : "#ffffff",
-                          fontSize: 15,
-                          fontWeight: 800,
-                          cursor: isBusy ? "wait" : "pointer",
-                        }}
-                      >
-                        {isBusy
-                          ? "Zapisywanie…"
-                          : isReceived
-                            ? "✓ Odebrano"
-                            : "✓ Odbierz"}
-                      </button>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                        {parsedCad && (
+                          <button
+                            type="button"
+                            onClick={() => setPaintShopCadPreview({ name: it.name, cad: parsedCad })}
+                            style={{
+                              padding: "12px 14px",
+                              borderRadius: 10,
+                              border: `1px solid ${COLORS.border}`,
+                              background: "#f8fafc",
+                              color: COLORS.text,
+                              fontSize: 14,
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Podgląd CAD
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleTogglePaintShopItem(
+                              it._id,
+                              it.name,
+                              paintShopOrder.orderNumber,
+                              isLastUnreceived,
+                              !isReceived
+                            )
+                          }
+                          style={{
+                            minWidth: 160,
+                            padding: "12px 18px",
+                            borderRadius: 10,
+                            border: isReceived
+                              ? `2px solid ${COLORS.success}`
+                              : `2px solid ${COLORS.successDark}`,
+                            background: isReceived ? COLORS.successSoft : COLORS.success,
+                            color: isReceived ? COLORS.successText : "#ffffff",
+                            fontSize: 15,
+                            fontWeight: 800,
+                            cursor: isBusy ? "wait" : "pointer",
+                          }}
+                        >
+                          {isBusy
+                            ? "Zapisywanie…"
+                            : isReceived
+                              ? "✓ Odebrano"
+                              : "✓ Odbierz"}
+                        </button>
+                      </div>
                     </div>
                   );
                 })
@@ -1901,6 +1956,77 @@ function TabletApp({ token }: { token: string }) {
               >
                 {redirectBusy ? "Przekazywanie…" : "🎨 Wyślij do lakierni"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {paintShopCadPreview && (
+        <div
+          onClick={() => setPaintShopCadPreview(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 130,
+            background: "rgba(15, 23, 42, 0.72)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 960,
+              height: "84vh",
+              background: COLORS.panel,
+              borderRadius: 16,
+              border: `1px solid ${COLORS.border}`,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                padding: "12px 18px",
+                borderBottom: `1px solid ${COLORS.border}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <span style={{ fontSize: 17, fontWeight: 800, color: COLORS.text }}>
+                Podgląd CAD · {paintShopCadPreview.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPaintShopCadPreview(null)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  border: `1px solid ${COLORS.border}`,
+                  background: "#ffffff",
+                  color: COLORS.text,
+                  fontSize: 18,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, padding: 10, display: "flex" }}>
+              <PaintEditor
+                onApply={() => {}}
+                initialData={paintShopCadPreview.cad}
+                readOnly
+                minimal
+                exportFormat="png"
+              />
             </div>
           </div>
         </div>

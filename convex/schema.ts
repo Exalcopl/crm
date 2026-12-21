@@ -1643,6 +1643,8 @@ export default defineSchema({
     receivedQuantity: v.optional(v.number()),
     lengthMm: v.optional(v.number()),
     notes: v.optional(v.string()),
+    drawingStorageId: v.optional(v.id("_storage")),
+    cadDataJson: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_paintShopOrder", ["paintShopOrderId"]),
