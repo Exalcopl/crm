@@ -223,8 +223,18 @@ export function OrderSharePointOcrModal({
     setBreadcrumbs((prev) => prev.slice(0, idx + 1));
   }
 
+  const canStartOcr =
+    selectedFiles.length > 0 &&
+    Boolean(sourceType) &&
+    Boolean(materialName.trim()) &&
+    Boolean(supplierName.trim());
+
   async function handleStartOcr() {
     if (selectedFiles.length === 0 || !sourceType) return;
+    if (!materialName.trim() || !supplierName.trim()) {
+      toast.error("Wybierz kategorię zamówienia i dostawcę.");
+      return;
+    }
 
     setStep("results");
     setProcessing(true);
@@ -406,6 +416,7 @@ export function OrderSharePointOcrModal({
                       }
                     }}
                     placeholder="Wybierz kategorię zamówienia..."
+                    required
                     style={{ flex: "1 1 220px" }}
                   />
                   <SupplierCombobox
@@ -418,6 +429,7 @@ export function OrderSharePointOcrModal({
                         ? "Wybierz dostawcę z tej kategorii..."
                         : "Szukaj lub wybierz dostawcę..."
                     }
+                    required
                     style={{ flex: "1 1 220px" }}
                   />
                 </div>
@@ -722,6 +734,11 @@ export function OrderSharePointOcrModal({
         >
           {step === "select" ? (
             <>
+              {selectedFiles.length > 0 && (!materialName.trim() || !supplierName.trim()) && (
+                <span style={{ fontSize: 11.5, color: "var(--text-muted)", marginRight: "auto" }}>
+                  Wybierz kategorię i dostawcę, aby uruchomić OCR.
+                </span>
+              )}
               <button
                 type="button"
                 onClick={onClose}
@@ -739,17 +756,17 @@ export function OrderSharePointOcrModal({
               </button>
               <button
                 type="button"
-                disabled={selectedFiles.length === 0 || !sourceType}
+                disabled={!canStartOcr}
                 onClick={() => void handleStartOcr()}
                 style={{
                   padding: "6px 14px",
                   borderRadius: 6,
                   border: "none",
-                  background: selectedFiles.length > 0 ? "var(--text-primary)" : "var(--overlay-hover)",
-                  color: selectedFiles.length > 0 ? "var(--bg-base)" : "var(--text-dim)",
+                  background: canStartOcr ? "var(--text-primary)" : "var(--overlay-hover)",
+                  color: canStartOcr ? "var(--bg-base)" : "var(--text-dim)",
                   fontSize: 12.5,
                   fontWeight: 600,
-                  cursor: selectedFiles.length > 0 ? "pointer" : "not-allowed",
+                  cursor: canStartOcr ? "pointer" : "not-allowed",
                 }}
               >
                 Odczytaj wybrane ({selectedFiles.length})
