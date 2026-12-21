@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { Check, Eye, Layers, Paintbrush, Ruler, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, Layers, Paintbrush, Ruler, X } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -281,9 +281,9 @@ function TabletApp({ token }: { token: string }) {
       };
 
   const [redirectDraft, setRedirectDraft] = useState<RedirectDraft | null>(null);
+  const [redirectStep, setRedirectStep] = useState<1 | 2>(1);
   const [redirectSupplierId, setRedirectSupplierId] = useState<Id<"suppliers"> | null>(null);
   const [redirectSupplierName, setRedirectSupplierName] = useState("");
-  const [showAllSuppliers, setShowAllSuppliers] = useState(false);
   const [redirectColorCode, setRedirectColorCode] = useState("");
   const [redirectPickupDate, setRedirectPickupDate] = useState("");
   const [redirectNotes, setRedirectNotes] = useState("");
@@ -295,16 +295,17 @@ function TabletApp({ token }: { token: string }) {
 
   function openRedirectModal(draft: RedirectDraft) {
     setRedirectDraft(draft);
+    setRedirectStep(draft.allItems.length > 1 ? 1 : 2);
     const list = tabletSuppliers ?? [];
     const paintShopList = list.filter((s) => s.isPaintShop);
-    if (paintShopList.length === 1) {
-      setRedirectSupplierId(paintShopList[0]!._id);
-      setRedirectSupplierName(paintShopList[0]!.name);
+    const defaultSupplier = paintShopList[0] ?? list[0] ?? null;
+    if (defaultSupplier) {
+      setRedirectSupplierId(defaultSupplier._id);
+      setRedirectSupplierName(defaultSupplier.name);
     } else {
       setRedirectSupplierId(null);
-      setRedirectSupplierName("");
+      setRedirectSupplierName("Lakiernia");
     }
-    setShowAllSuppliers(paintShopList.length === 0);
     setRedirectColorCode("");
     setRedirectPickupDate("");
     setRedirectNotes("");
@@ -909,7 +910,7 @@ function TabletApp({ token }: { token: string }) {
         </div>
       </aside>
 
-      {/* PRAWA CZĘŚĆ: WIDOK CAD (OBRÓBKA) LUB LISTA POZYCJI (BLACHY / LAKIERNIA) */}
+      {/* PRAWA CZĘŚĆ: PROCES PRZEKAZANIA DO LAKIERNI LUB WIDOK ZLECENIA */}
       <main
         style={{
           flex: 1,
@@ -920,7 +921,509 @@ function TabletApp({ token }: { token: string }) {
           gap: 12,
         }}
       >
-        {effectiveKind === "paintShop" && paintShopOrder ? (
+        {redirectDraft ? (
+          (() => {
+            const hasMultipleItems = redirectDraft.allItems.length > 1;
+            const selectedCount =
+              redirectDraft.kind === "machining"
+                ? redirectDraft.selectedIds.length
+                : redirectDraft.selectedLps.length;
+            const paintShops = (tabletSuppliers ?? []).filter((s) => s.isPaintShop);
+            const supplierChoices = paintShops.length > 0 ? paintShops : (tabletSuppliers ?? []);
+
+            return (
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  background: TOKENS.surface,
+                  border: `1px solid ${TOKENS.border}`,
+                  borderRadius: TOKENS.radiusPanel,
+                  overflow: "hidden",
+                }}
+              >
+                {/* Nagłówek procesu */}
+                <div
+                  style={{
+                    padding: "12px 18px",
+                    borderBottom: `1px solid ${TOKENS.border}`,
+                    background: TOKENS.surfaceSubtle,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <button
+                      type="button"
+                      disabled={redirectBusy}
+                      onClick={() => {
+                        if (redirectStep === 2 && hasMultipleItems) {
+                          setRedirectStep(1);
+                        } else {
+                          setRedirectDraft(null);
+                        }
+                      }}
+                      style={{
+                        minHeight: 44,
+                        padding: "8px 14px",
+                        borderRadius: TOKENS.radiusControl,
+                        border: `1px solid ${TOKENS.borderStrong}`,
+                        background: TOKENS.surface,
+                        color: TOKENS.text,
+                        fontSize: 14,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      <ArrowLeft size={16} strokeWidth={2} />
+                      <span>{redirectStep === 2 && hasMultipleItems ? "Wstecz" : "Wróć"}</span>
+                    </button>
+                    <div>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: TOKENS.text, display: "flex", alignItems: "center", gap: 8 }}>
+                        <Paintbrush size={17} strokeWidth={2} color={TOKENS.paint} />
+                        <span>Przekaż do lakierni</span>
+                      </div>
+                      <div style={{ ...TABULAR_NUMS, fontSize: 13, color: TOKENS.muted, marginTop: 1 }}>
+                        {redirectDraft.orderNumber}
+                        {hasMultipleItems ? ` · Krok ${redirectStep} z 2` : ""}
+                        {selectedCount > 0 ? ` · Wybrano: ${selectedCount} poz.` : ""}
+                      </div>
+                    </div>
+                  </div>
+
+                  {hasMultipleItems && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      {[
+                        { step: 1 as const, label: "1. Pozycje" },
+                        { step: 2 as const, label: "2. Kolor i wysyłka" },
+                      ].map((s) => {
+                        const active = redirectStep === s.step;
+                        return (
+                          <span
+                            key={s.step}
+                            style={{
+                              padding: "6px 12px",
+                              borderRadius: TOKENS.radiusControl,
+                              fontSize: 13,
+                              fontWeight: active ? 700 : 500,
+                              background: active ? TOKENS.paintSoft : TOKENS.surface,
+                              color: active ? TOKENS.paint : TOKENS.muted,
+                              border: `1px solid ${active ? TOKENS.paintBorder : TOKENS.border}`,
+                            }}
+                          >
+                            {s.label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Treść kroku */}
+                <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 20 }}>
+                  {redirectStep === 1 && hasMultipleItems ? (
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                        <span style={{ fontSize: 14, fontWeight: 700, color: TOKENS.text }}>
+                          Zaznacz pozycje do lakierowania
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRedirectDraft((prev) => {
+                              if (!prev) return prev;
+                              if (prev.kind === "machining") {
+                                const allSelected = prev.selectedIds.length === prev.allItems.length;
+                                return {
+                                  ...prev,
+                                  selectedIds: allSelected ? [] : prev.allItems.map((x) => x._id),
+                                };
+                              }
+                              const allSelected = prev.selectedLps.length === prev.allItems.length;
+                              return {
+                                ...prev,
+                                selectedLps: allSelected ? [] : prev.allItems.map((x) => x.lp),
+                              };
+                            })
+                          }
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: TOKENS.brand,
+                            fontSize: 13.5,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            padding: "6px 8px",
+                          }}
+                        >
+                          {selectedCount === redirectDraft.allItems.length ? "Odznacz wszystko" : "Zaznacz wszystko"}
+                        </button>
+                      </div>
+
+                      <div
+                        style={{
+                          border: `1px solid ${TOKENS.border}`,
+                          borderRadius: TOKENS.radiusPanel,
+                          overflow: "hidden",
+                        }}
+                      >
+                        {redirectDraft.kind === "machining"
+                          ? redirectDraft.allItems.map((it, idx) => {
+                              const checked = redirectDraft.selectedIds.includes(it._id);
+                              return (
+                                <button
+                                  key={it._id}
+                                  type="button"
+                                  onClick={() =>
+                                    setRedirectDraft((prev) => {
+                                      if (!prev || prev.kind !== "machining") return prev;
+                                      const exists = prev.selectedIds.includes(it._id);
+                                      return {
+                                        ...prev,
+                                        selectedIds: exists
+                                          ? prev.selectedIds.filter((id) => id !== it._id)
+                                          : [...prev.selectedIds, it._id],
+                                      };
+                                    })
+                                  }
+                                  style={{
+                                    width: "100%",
+                                    minHeight: 54,
+                                    padding: "12px 16px",
+                                    border: "none",
+                                    borderBottom:
+                                      idx < redirectDraft.allItems.length - 1
+                                        ? `1px solid ${TOKENS.border}`
+                                        : "none",
+                                    background: checked ? TOKENS.paintSoft : TOKENS.surface,
+                                    color: TOKENS.text,
+                                    cursor: "pointer",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 12,
+                                    textAlign: "left",
+                                  }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                    <span
+                                      style={{
+                                        width: 24,
+                                        height: 24,
+                                        borderRadius: 6,
+                                        border: checked ? `1.5px solid ${TOKENS.paint}` : `1.5px solid ${TOKENS.borderStrong}`,
+                                        background: checked ? TOKENS.paint : TOKENS.surface,
+                                        color: "#ffffff",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      {checked && <Check size={14} strokeWidth={2.75} />}
+                                    </span>
+                                    <span style={{ fontSize: 15.5, fontWeight: 600 }}>{it.name}</span>
+                                  </div>
+                                  <span style={{ ...TABULAR_NUMS, fontSize: 14, color: TOKENS.muted, fontWeight: 600 }}>
+                                    {it.quantity} szt.{it.lengthMm ? ` · ${it.lengthMm} mm` : ""}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          : redirectDraft.allItems.map((it, idx) => {
+                              const checked = redirectDraft.selectedLps.includes(it.lp);
+                              return (
+                                <button
+                                  key={it.lp}
+                                  type="button"
+                                  onClick={() =>
+                                    setRedirectDraft((prev) => {
+                                      if (!prev || prev.kind !== "blachy") return prev;
+                                      const exists = prev.selectedLps.includes(it.lp);
+                                      return {
+                                        ...prev,
+                                        selectedLps: exists
+                                          ? prev.selectedLps.filter((lp) => lp !== it.lp)
+                                          : [...prev.selectedLps, it.lp],
+                                      };
+                                    })
+                                  }
+                                  style={{
+                                    width: "100%",
+                                    minHeight: 54,
+                                    padding: "12px 16px",
+                                    border: "none",
+                                    borderBottom:
+                                      idx < redirectDraft.allItems.length - 1
+                                        ? `1px solid ${TOKENS.border}`
+                                        : "none",
+                                    background: checked ? TOKENS.paintSoft : TOKENS.surface,
+                                    color: TOKENS.text,
+                                    cursor: "pointer",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 12,
+                                    textAlign: "left",
+                                  }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                    <span
+                                      style={{
+                                        width: 24,
+                                        height: 24,
+                                        borderRadius: 6,
+                                        border: checked ? `1.5px solid ${TOKENS.paint}` : `1.5px solid ${TOKENS.borderStrong}`,
+                                        background: checked ? TOKENS.paint : TOKENS.surface,
+                                        color: "#ffffff",
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      {checked && <Check size={14} strokeWidth={2.75} />}
+                                    </span>
+                                    <span style={{ ...TABULAR_NUMS, fontSize: 15.5, fontWeight: 600 }}>
+                                      Lp.{it.lp} {it.label}
+                                    </span>
+                                  </div>
+                                  <span style={{ ...TABULAR_NUMS, fontSize: 14, color: TOKENS.muted, fontWeight: 600 }}>
+                                    {it.quantity} szt.
+                                  </span>
+                                </button>
+                              );
+                            })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ maxWidth: 680, display: "flex", flexDirection: "column", gap: 20 }}>
+                      {/* Kolor / RAL */}
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: TOKENS.muted, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 10 }}>
+                          Kolor / RAL
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                          {["RAL 7016", "RAL 9005", "RAL 9016", "RAL 8019", "RAL 7021"].map((ral) => {
+                            const active = redirectColorCode === ral;
+                            return (
+                              <button
+                                key={ral}
+                                type="button"
+                                onClick={() => setRedirectColorCode(active ? "" : ral)}
+                                style={{
+                                  ...TABULAR_NUMS,
+                                  minHeight: 44,
+                                  padding: "8px 14px",
+                                  borderRadius: TOKENS.radiusControl,
+                                  border: active ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
+                                  background: active ? TOKENS.paintSoft : TOKENS.surface,
+                                  color: active ? TOKENS.paint : TOKENS.text,
+                                  fontSize: 14,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {ral}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <input
+                          type="text"
+                          value={redirectColorCode}
+                          onChange={(e) => setRedirectColorCode(e.target.value)}
+                          placeholder="Inny kolor / RAL (opcjonalnie)"
+                          style={{
+                            width: "100%",
+                            minHeight: 44,
+                            padding: "10px 14px",
+                            borderRadius: TOKENS.radiusControl,
+                            border: `1px solid ${TOKENS.borderStrong}`,
+                            fontSize: 15,
+                            color: TOKENS.text,
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </div>
+
+                      {/* Termin i uwagi */}
+                      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 12 }}>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: TOKENS.muted, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>
+                            Termin odbioru
+                          </div>
+                          <input
+                            type="date"
+                            value={redirectPickupDate}
+                            onChange={(e) => setRedirectPickupDate(e.target.value)}
+                            style={{
+                              ...TABULAR_NUMS,
+                              width: "100%",
+                              minHeight: 44,
+                              padding: "10px 14px",
+                              borderRadius: TOKENS.radiusControl,
+                              border: `1px solid ${TOKENS.borderStrong}`,
+                              fontSize: 15,
+                              color: TOKENS.text,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: TOKENS.muted, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>
+                            Uwagi
+                          </div>
+                          <input
+                            type="text"
+                            value={redirectNotes}
+                            onChange={(e) => setRedirectNotes(e.target.value)}
+                            placeholder="Uwagi dla lakierni (opcjonalnie)"
+                            style={{
+                              width: "100%",
+                              minHeight: 44,
+                              padding: "10px 14px",
+                              borderRadius: TOKENS.radiusControl,
+                              border: `1px solid ${TOKENS.borderStrong}`,
+                              fontSize: 15,
+                              color: TOKENS.text,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Lakiernia (kompaktowe chipy tylko jeśli więcej niż 1) */}
+                      {supplierChoices.length > 1 && (
+                        <div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: TOKENS.muted, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>
+                            Lakiernia
+                          </div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                            {supplierChoices.map((s) => {
+                              const active = redirectSupplierId === s._id;
+                              return (
+                                <button
+                                  key={s._id}
+                                  type="button"
+                                  onClick={() => {
+                                    setRedirectSupplierId(s._id);
+                                    setRedirectSupplierName(s.name);
+                                  }}
+                                  style={{
+                                    minHeight: 42,
+                                    padding: "8px 14px",
+                                    borderRadius: TOKENS.radiusControl,
+                                    border: active ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
+                                    background: active ? TOKENS.paintSoft : TOKENS.surface,
+                                    color: active ? TOKENS.paint : TOKENS.text,
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  {s.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Dolny pasek akcji procesu */}
+                <div
+                  style={{
+                    padding: "12px 18px",
+                    borderTop: `1px solid ${TOKENS.border}`,
+                    background: TOKENS.surfaceSubtle,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <button
+                    type="button"
+                    disabled={redirectBusy}
+                    onClick={() => setRedirectDraft(null)}
+                    style={{
+                      minHeight: 46,
+                      padding: "10px 18px",
+                      borderRadius: TOKENS.radiusControl,
+                      border: `1px solid ${TOKENS.borderStrong}`,
+                      background: TOKENS.surface,
+                      color: TOKENS.text,
+                      fontSize: 15,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Anuluj
+                  </button>
+
+                  {redirectStep === 1 && hasMultipleItems ? (
+                    <button
+                      type="button"
+                      disabled={selectedCount === 0}
+                      onClick={() => setRedirectStep(2)}
+                      style={{
+                        minHeight: 46,
+                        padding: "10px 22px",
+                        borderRadius: TOKENS.radiusControl,
+                        border: `1px solid ${selectedCount > 0 ? TOKENS.paint : TOKENS.borderStrong}`,
+                        background: selectedCount > 0 ? TOKENS.paint : TOKENS.borderStrong,
+                        color: "#ffffff",
+                        fontSize: 15,
+                        fontWeight: 700,
+                        cursor: selectedCount === 0 ? "not-allowed" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <span>Dalej ({selectedCount})</span>
+                      <ArrowRight size={17} strokeWidth={2} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={redirectBusy}
+                      onClick={() => void handleConfirmRedirect()}
+                      style={{
+                        minHeight: 46,
+                        padding: "10px 22px",
+                        borderRadius: TOKENS.radiusControl,
+                        border: `1px solid ${TOKENS.paint}`,
+                        background: TOKENS.paint,
+                        color: "#ffffff",
+                        fontSize: 15,
+                        fontWeight: 700,
+                        cursor: redirectBusy ? "wait" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <Paintbrush size={16} strokeWidth={2} />
+                      <span>{redirectBusy ? "Przekazywanie…" : "Wyślij do lakierni"}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()
+        ) : effectiveKind === "paintShop" && paintShopOrder ? (
           <>
             <div
               style={{
@@ -1685,387 +2188,6 @@ function TabletApp({ token }: { token: string }) {
           <CenteredMessage title="Brak pozycji w tym zamówieniu" />
         )}
       </main>
-
-      {/* MODAL: PRZEKAŻ DO LAKIERNI */}
-      {redirectDraft && (
-        <div
-          onClick={() => {
-            if (!redirectBusy) setRedirectDraft(null);
-          }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 120,
-            background: "rgba(15, 23, 42, 0.56)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 680,
-              maxHeight: "90vh",
-              background: TOKENS.surface,
-              borderRadius: TOKENS.radiusModal,
-              border: `1px solid ${TOKENS.border}`,
-              boxShadow: "0 12px 32px rgba(15, 23, 42, 0.18)",
-              display: "flex",
-              flexDirection: "column",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                padding: "14px 18px",
-                borderBottom: `1px solid ${TOKENS.border}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                background: TOKENS.surfaceSubtle,
-              }}
-            >
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 700, color: TOKENS.text, display: "flex", alignItems: "center", gap: 8 }}>
-                  <Paintbrush size={18} strokeWidth={2} color={TOKENS.paint} />
-                  <span>Przekaż do lakierni</span>
-                </div>
-                <div style={{ ...TABULAR_NUMS, fontSize: 13, color: TOKENS.muted, marginTop: 2 }}>
-                  Źródło: {redirectDraft.orderNumber} · pozycje zostaną oznaczone jako odebrane i utworzą zamówienie LAK
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Zamknij"
-                disabled={redirectBusy}
-                onClick={() => setRedirectDraft(null)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: TOKENS.radiusControl,
-                  border: `1px solid ${TOKENS.border}`,
-                  background: TOKENS.surface,
-                  color: TOKENS.text,
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                <X size={20} strokeWidth={2} />
-              </button>
-            </div>
-
-            <div style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 18 }}>
-              {/* 1. Wybór pozycji (jeśli więcej niż 1) */}
-              {redirectDraft.allItems.length > 1 && (
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: TOKENS.muted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    1. Pozycje do lakierowania
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {redirectDraft.kind === "machining"
-                      ? redirectDraft.allItems.map((it) => {
-                          const checked = redirectDraft.selectedIds.includes(it._id);
-                          return (
-                            <button
-                              key={it._id}
-                              type="button"
-                              onClick={() =>
-                                setRedirectDraft((prev) => {
-                                  if (!prev || prev.kind !== "machining") return prev;
-                                  const exists = prev.selectedIds.includes(it._id);
-                                  return {
-                                    ...prev,
-                                    selectedIds: exists
-                                      ? prev.selectedIds.filter((id) => id !== it._id)
-                                      : [...prev.selectedIds, it._id],
-                                  };
-                                })
-                              }
-                              style={{
-                                ...TABULAR_NUMS,
-                                minHeight: 40,
-                                padding: "8px 12px",
-                                borderRadius: TOKENS.radiusControl,
-                                border: checked ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
-                                background: checked ? TOKENS.paintSoft : TOKENS.surface,
-                                color: checked ? TOKENS.paint : TOKENS.text,
-                                fontSize: 13.5,
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 6,
-                              }}
-                            >
-                              {checked && <Check size={14} strokeWidth={2.5} />}
-                              <span>
-                                {it.name} ({it.quantity} szt.{it.lengthMm ? ` · ${it.lengthMm} mm` : ""})
-                              </span>
-                            </button>
-                          );
-                        })
-                      : redirectDraft.allItems.map((it) => {
-                          const checked = redirectDraft.selectedLps.includes(it.lp);
-                          return (
-                            <button
-                              key={it.lp}
-                              type="button"
-                              onClick={() =>
-                                setRedirectDraft((prev) => {
-                                  if (!prev || prev.kind !== "blachy") return prev;
-                                  const exists = prev.selectedLps.includes(it.lp);
-                                  return {
-                                    ...prev,
-                                    selectedLps: exists
-                                      ? prev.selectedLps.filter((lp) => lp !== it.lp)
-                                      : [...prev.selectedLps, it.lp],
-                                  };
-                                })
-                              }
-                              style={{
-                                ...TABULAR_NUMS,
-                                minHeight: 40,
-                                padding: "8px 12px",
-                                borderRadius: TOKENS.radiusControl,
-                                border: checked ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
-                                background: checked ? TOKENS.paintSoft : TOKENS.surface,
-                                color: checked ? TOKENS.paint : TOKENS.text,
-                                fontSize: 13.5,
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 6,
-                              }}
-                            >
-                              {checked && <Check size={14} strokeWidth={2.5} />}
-                              <span>
-                                Lp.{it.lp} {it.label} ({it.quantity} szt.)
-                              </span>
-                            </button>
-                          );
-                        })}
-                  </div>
-                </div>
-              )}
-
-              {/* 2. Wybór dostawcy lakierni */}
-              <div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: TOKENS.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    {redirectDraft.allItems.length > 1 ? "2. " : "1. "}Wybierz dostawcę lakierni *
-                  </span>
-                  {(tabletSuppliers ?? []).some((s) => s.isPaintShop) && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllSuppliers((v) => !v)}
-                      style={{
-                        border: "none",
-                        background: "transparent",
-                        color: TOKENS.brand,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        padding: "4px 6px",
-                      }}
-                    >
-                      {showAllSuppliers ? "Tylko lakiernie" : "Pokaż wszystkich dostawców"}
-                    </button>
-                  )}
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 8, marginBottom: 10 }}>
-                  {(tabletSuppliers ?? [])
-                    .filter((s) => showAllSuppliers || s.isPaintShop)
-                    .map((s) => {
-                      const active = redirectSupplierId === s._id;
-                      return (
-                        <button
-                          key={s._id}
-                          type="button"
-                          onClick={() => {
-                            setRedirectSupplierId(s._id);
-                            setRedirectSupplierName(s.name);
-                          }}
-                          style={{
-                            textAlign: "left",
-                            padding: "10px 12px",
-                            borderRadius: TOKENS.radiusControl,
-                            border: active ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.border}`,
-                            background: active ? TOKENS.paintSoft : TOKENS.surfaceSubtle,
-                            color: active ? TOKENS.paint : TOKENS.text,
-                            cursor: "pointer",
-                          }}
-                        >
-                          <div style={{ fontSize: 14.5, fontWeight: 700 }}>{s.name}</div>
-                          {s.city && <div style={{ fontSize: 12, color: TOKENS.muted }}>{s.city}</div>}
-                        </button>
-                      );
-                    })}
-                </div>
-
-                <input
-                  type="text"
-                  value={redirectSupplierName}
-                  onChange={(e) => {
-                    setRedirectSupplierId(null);
-                    setRedirectSupplierName(e.target.value);
-                  }}
-                  placeholder="Lub wpisz nazwę lakierni ręcznie…"
-                  style={{
-                    width: "100%",
-                    minHeight: 44,
-                    padding: "10px 14px",
-                    borderRadius: TOKENS.radiusControl,
-                    border: `1px solid ${TOKENS.borderStrong}`,
-                    fontSize: 15,
-                    color: TOKENS.text,
-                    background: TOKENS.surface,
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-
-              {/* 3. Kolor / RAL, data odbioru i uwagi */}
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: TOKENS.muted, marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                  {redirectDraft.allItems.length > 1 ? "3. " : "2. "}Kolor / RAL i termin
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-                  {["RAL 7016", "RAL 9005", "RAL 9016", "RAL 8019", "RAL 7021"].map((ral) => (
-                    <button
-                      key={ral}
-                      type="button"
-                      onClick={() => setRedirectColorCode(ral)}
-                      style={{
-                        ...TABULAR_NUMS,
-                        minHeight: 40,
-                        padding: "6px 12px",
-                        borderRadius: TOKENS.radiusControl,
-                        border: redirectColorCode === ral ? `1.5px solid ${TOKENS.paint}` : `1px solid ${TOKENS.borderStrong}`,
-                        background: redirectColorCode === ral ? TOKENS.paintSoft : TOKENS.surface,
-                        color: redirectColorCode === ral ? TOKENS.paint : TOKENS.text,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {ral}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                  <input
-                    type="text"
-                    value={redirectColorCode}
-                    onChange={(e) => setRedirectColorCode(e.target.value)}
-                    placeholder="Kolor / RAL (np. RAL 7016 MATT)"
-                    style={{
-                      minHeight: 44,
-                      padding: "10px 14px",
-                      borderRadius: TOKENS.radiusControl,
-                      border: `1px solid ${TOKENS.borderStrong}`,
-                      fontSize: 15,
-                      color: TOKENS.text,
-                    }}
-                  />
-                  <input
-                    type="date"
-                    value={redirectPickupDate}
-                    onChange={(e) => setRedirectPickupDate(e.target.value)}
-                    title="Przewidywany termin odbioru z lakierni"
-                    style={{
-                      ...TABULAR_NUMS,
-                      minHeight: 44,
-                      padding: "10px 14px",
-                      borderRadius: TOKENS.radiusControl,
-                      border: `1px solid ${TOKENS.borderStrong}`,
-                      fontSize: 15,
-                      color: TOKENS.text,
-                    }}
-                  />
-                </div>
-                <input
-                  type="text"
-                  value={redirectNotes}
-                  onChange={(e) => setRedirectNotes(e.target.value)}
-                  placeholder="Dodatkowe uwagi dla lakierni (opcjonalnie)…"
-                  style={{
-                    width: "100%",
-                    minHeight: 44,
-                    marginTop: 10,
-                    padding: "10px 14px",
-                    borderRadius: TOKENS.radiusControl,
-                    border: `1px solid ${TOKENS.borderStrong}`,
-                    fontSize: 15,
-                    color: TOKENS.text,
-                    boxSizing: "border-box",
-                  }}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                padding: "14px 18px",
-                borderTop: `1px solid ${TOKENS.border}`,
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 10,
-                background: TOKENS.surfaceSubtle,
-              }}
-            >
-              <button
-                type="button"
-                disabled={redirectBusy}
-                onClick={() => setRedirectDraft(null)}
-                style={{
-                  minHeight: 46,
-                  padding: "10px 18px",
-                  borderRadius: TOKENS.radiusControl,
-                  border: `1px solid ${TOKENS.borderStrong}`,
-                  background: TOKENS.surface,
-                  color: TOKENS.text,
-                  fontSize: 15,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Anuluj
-              </button>
-              <button
-                type="button"
-                disabled={redirectBusy || !redirectSupplierName.trim()}
-                onClick={() => void handleConfirmRedirect()}
-                style={{
-                  minHeight: 46,
-                  padding: "10px 22px",
-                  borderRadius: TOKENS.radiusControl,
-                  border: `1px solid ${redirectSupplierName.trim() ? TOKENS.paint : TOKENS.borderStrong}`,
-                  background: redirectSupplierName.trim() ? TOKENS.paint : TOKENS.borderStrong,
-                  color: "#ffffff",
-                  fontSize: 15,
-                  fontWeight: 700,
-                  cursor: redirectBusy || !redirectSupplierName.trim() ? "not-allowed" : "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <Paintbrush size={16} strokeWidth={2} />
-                <span>{redirectBusy ? "Przekazywanie…" : "Wyślij do lakierni"}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {paintShopCadPreview && (
         <div
