@@ -42,10 +42,23 @@ async function nextMachiningOrderNumber(ctx: MutationCtx): Promise<string> {
 // ─── Core helpers (testowalne bez sesji auth) ───────────────────────────────
 
 export async function listForDashboardCore(ctx: QueryCtx) {
-  const [orders, allItems] = await Promise.all([
+  const [orders, allItems, allPaintShopOrders] = await Promise.all([
     ctx.db.query("machiningOrders").withIndex("by_createdAt").order("desc").collect(),
     ctx.db.query("machiningOrderItems").collect(),
+    ctx.db.query("paintShopOrders").collect(),
   ]);
+
+  const paintShopByMachiningId = new Map<
+    string,
+    Array<{ _id: Id<"paintShopOrders">; orderNumber: string; status: string }>
+  >();
+  for (const po of allPaintShopOrders) {
+    if (!po.sourceMachiningOrderId) continue;
+    const key = String(po.sourceMachiningOrderId);
+    const list = paintShopByMachiningId.get(key) ?? [];
+    list.push({ _id: po._id, orderNumber: po.orderNumber, status: po.status });
+    paintShopByMachiningId.set(key, list);
+  }
 
   const itemsByOrder = new Map<string, typeof allItems>();
   for (const item of allItems) {
@@ -118,6 +131,7 @@ export async function listForDashboardCore(ctx: QueryCtx) {
         items,
         totalPieces,
         receivedPieces,
+        paintShopRedirects: paintShopByMachiningId.get(String(mo._id)) ?? [],
       };
     })
   );
