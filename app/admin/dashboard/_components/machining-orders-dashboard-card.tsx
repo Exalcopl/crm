@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 
 type VisibleMachiningStatus = Exclude<MachiningOrderStatus, "utworzono">;
-type StatusFilter = "active" | VisibleMachiningStatus | "all";
+type StatusFilter = "active" | "odebrane";
 
 function normalizeStatus(status: MachiningOrderStatus): VisibleMachiningStatus {
   return status === "utworzono" ? "do_zamowienia" : status;
@@ -525,9 +525,8 @@ export function MachiningOrdersDashboardCard() {
 
   const filteredOrders = useMemo(() => {
     const list = orders ?? [];
-    if (statusFilter === "all") return list;
     if (statusFilter === "active") return list.filter((o) => normalizeStatus(o.status) !== "odebrane");
-    return list.filter((o) => normalizeStatus(o.status) === statusFilter);
+    return list.filter((o) => normalizeStatus(o.status) === "odebrane");
   }, [orders, statusFilter]);
 
   const activeOrder =
@@ -795,14 +794,18 @@ export function MachiningOrdersDashboardCard() {
             >
               {(
                 [
-                  { id: "active", label: "Aktywne", count: counts.active },
-                  ...STATUS_LIST.map((s) => ({
-                    id: s,
-                    label: STATUS_META[s].label,
-                    count: counts[s],
-                    dotColor: STATUS_META[s].color,
-                  })),
-                  { id: "all", label: "Wszystkie", count: counts.total, dividerBefore: true },
+                  {
+                    id: "active",
+                    label: "Zamówione",
+                    count: counts.active,
+                    dotColor: STATUS_META.zamowiono.color,
+                  },
+                  {
+                    id: "odebrane",
+                    label: STATUS_META.odebrane.label,
+                    count: counts.odebrane,
+                    dotColor: STATUS_META.odebrane.color,
+                  },
                 ] as Array<{
                   id: StatusFilter;
                   label: string;
