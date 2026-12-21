@@ -854,60 +854,126 @@ function TabletApp({ token }: { token: string }) {
             })}
 
           {effectiveKind === "paintShop" &&
-            paintShopOrders.map((po) => {
-              const isSelected = paintShopOrder?._id === po._id;
-              return (
-                <button
-                  key={po._id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedKind("paintShop");
-                    setSelectedPaintShopId(po._id);
-                  }}
-                  style={{
-                    width: "100%",
-                    textAlign: "left",
-                    padding: "13px 16px",
-                    border: "none",
-                    borderBottom: `1px solid ${TOKENS.border}`,
-                    borderLeft: isSelected ? `3px solid ${TOKENS.brand}` : "3px solid transparent",
-                    background: isSelected ? TOKENS.brandSoft : "transparent",
-                    cursor: "pointer",
-                    display: "block",
-                    color: TOKENS.text,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ ...TABULAR_NUMS, fontSize: 15, fontWeight: 700 }}>{po.orderNumber}</span>
-                    {po.totalPieces > 0 && (
-                      <span
+            (() => {
+              const groups = new Map<
+                string,
+                {
+                  key: string;
+                  orderNumber: string | null;
+                  clientName: string | null;
+                  orders: typeof paintShopOrders;
+                }
+              >();
+              for (const po of paintShopOrders) {
+                const key = po.crmOrder ? po.crmOrder.orderNumber : "__none__";
+                const existing = groups.get(key);
+                if (existing) {
+                  existing.orders.push(po);
+                } else {
+                  groups.set(key, {
+                    key,
+                    orderNumber: po.crmOrder?.orderNumber ?? null,
+                    clientName: po.crmOrder?.clientName ?? null,
+                    orders: [po],
+                  });
+                }
+              }
+              const orderedGroups = [...groups.values()].sort((a, b) => {
+                if (a.key === "__none__") return 1;
+                if (b.key === "__none__") return -1;
+                return 0;
+              });
+
+              return orderedGroups.map((group) => (
+                <div key={group.key} style={{ borderBottom: `1px solid ${TOKENS.border}` }}>
+                  <div
+                    style={{
+                      padding: "10px 16px",
+                      background: TOKENS.surfaceSubtle,
+                      borderBottom: `1px solid ${TOKENS.border}`,
+                      display: "flex",
+                      alignItems: "baseline",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ ...TABULAR_NUMS, fontSize: 13.5, fontWeight: 700, color: TOKENS.text }}>
+                        {group.orderNumber ?? "Bez zlecenia CRM"}
+                      </div>
+                      {group.clientName && (
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: TOKENS.textSecondary,
+                            marginTop: 1,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {group.clientName}
+                        </div>
+                      )}
+                    </div>
+                    <span style={{ ...TABULAR_NUMS, fontSize: 11.5, fontWeight: 600, color: TOKENS.muted, flexShrink: 0 }}>
+                      {group.orders.length} zam.
+                    </span>
+                  </div>
+
+                  {group.orders.map((po, idx) => {
+                    const isSelected = paintShopOrder?._id === po._id;
+                    return (
+                      <button
+                        key={po._id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedKind("paintShop");
+                          setSelectedPaintShopId(po._id);
+                        }}
                         style={{
-                          ...TABULAR_NUMS,
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: po.receivedPieces > 0 ? TOKENS.successDark : TOKENS.muted,
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "11px 16px 11px 22px",
+                          border: "none",
+                          borderBottom:
+                            idx < group.orders.length - 1 ? `1px solid ${TOKENS.border}` : "none",
+                          borderLeft: isSelected ? `3px solid ${TOKENS.brand}` : "3px solid transparent",
+                          background: isSelected ? TOKENS.brandSoft : "transparent",
+                          cursor: "pointer",
+                          display: "block",
+                          color: TOKENS.text,
                         }}
                       >
-                        {po.receivedPieces}/{po.totalPieces} szt.
-                      </span>
-                    )}
-                  </div>
-                  {po.crmOrder && (
-                    <div style={{ fontSize: 13, color: TOKENS.textSecondary, marginTop: 2 }}>
-                      {po.crmOrder.orderNumber} · {po.crmOrder.clientName}
-                    </div>
-                  )}
-                  {po.supplierName && (
-                    <div style={{ fontSize: 12, color: TOKENS.muted, marginTop: 2 }}>
-                      {po.supplierName}
-                    </div>
-                  )}
-                  <div style={{ ...TABULAR_NUMS, fontSize: 12, color: TOKENS.muted, marginTop: 3 }}>
-                    Odbiór: {formatDatePl(po.pickupDate)}
-                  </div>
-                </button>
-              );
-            })}
+                        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+                          <span style={{ ...TABULAR_NUMS, fontSize: 14.5, fontWeight: 700 }}>{po.orderNumber}</span>
+                          {po.totalPieces > 0 && (
+                            <span
+                              style={{
+                                ...TABULAR_NUMS,
+                                fontSize: 12,
+                                fontWeight: 600,
+                                color: po.receivedPieces > 0 ? TOKENS.successDark : TOKENS.muted,
+                              }}
+                            >
+                              {po.receivedPieces}/{po.totalPieces} szt.
+                            </span>
+                          )}
+                        </div>
+                        {po.supplierName && (
+                          <div style={{ fontSize: 12, color: TOKENS.muted, marginTop: 2 }}>
+                            {po.supplierName}
+                          </div>
+                        )}
+                        <div style={{ ...TABULAR_NUMS, fontSize: 12, color: TOKENS.muted, marginTop: 2 }}>
+                          Odbiór: {formatDatePl(po.pickupDate)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ));
+            })()}
         </div>
       </aside>
 
