@@ -1193,7 +1193,7 @@ function TabletApp({ token }: { token: string }) {
                                       {checked && <Check size={14} strokeWidth={2.75} />}
                                     </span>
                                     <span style={{ ...TABULAR_NUMS, fontSize: 15.5, fontWeight: 600 }}>
-                                      Lp.{it.lp} {it.label}
+                                      {it.label}
                                     </span>
                                   </div>
                                   <span style={{ ...TABULAR_NUMS, fontSize: 14, color: TOKENS.muted, fontWeight: 600 }}>
