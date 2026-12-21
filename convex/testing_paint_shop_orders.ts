@@ -17,6 +17,7 @@ import {
   addItemCore as addMachiningItemCore,
   createOrderCore as createMachiningOrderCore,
   deleteOrderCore as deleteMachiningOrderCore,
+  updateItemReceiptCore as updateMachiningItemReceiptCore,
 } from "./machiningOrders";
 import {
   addItemCore as addMaterialItemCore,
@@ -192,6 +193,22 @@ export const verifyTabletRedirectToPaintShop = mutation({
         found2.items[0]?.name !== "1000 × 500 mm"
       ) {
         throw new Error("Dane przekierowanych pozycji do lakierni są niepoprawne.");
+      }
+
+      // Cofnięcie odbioru na obróbce -> powiązane LAK1 powinno automatycznie zniknąć
+      await updateMachiningItemReceiptCore(ctx, { itemId: machItemId, receivedQuantity: 0 });
+      const lak1AfterUndo = await ctx.db.get(lak1Id);
+      if (lak1AfterUndo !== null) {
+        throw new Error("Cofnięcie odbioru obróbki powinno usunąć powiązane zamówienie do lakierni.");
+      }
+      lak1Id = null;
+
+      // Usunięcie LAK2 -> źródłowa pozycja Blachy powinna wrócić na nieodebraną
+      await deleteOrderCore(ctx, lak2Id);
+      lak2Id = null;
+      const blachyReverted = await ctx.db.get(blachyId);
+      if (!blachyReverted || blachyReverted.pickedUp) {
+        throw new Error("Usunięcie zamówienia do lakierni powinno cofnąć odbiór źródłowej pozycji Blachy.");
       }
 
       return { ok: true, lak1: r1.orderNumber, lak2: r2.orderNumber };

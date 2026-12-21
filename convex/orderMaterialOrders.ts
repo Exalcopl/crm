@@ -338,6 +338,44 @@ export const _upsertFromOcr = internalMutation({
   },
 });
 
+async function cancelLinkedPaintShopOrdersForBlachy(
+  ctx: MutationCtx,
+  materialOrderId: Id<"orderMaterialOrders">,
+  lp?: number
+) {
+  const paintOrders = await ctx.db
+    .query("paintShopOrders")
+    .filter((q) => q.eq(q.field("sourceMaterialOrderId"), materialOrderId))
+    .collect();
+
+  for (const po of paintOrders) {
+    if (po.status === "odebrane") continue;
+    if (lp === undefined) {
+      const poItems = await ctx.db
+        .query("paintShopOrderItems")
+        .withIndex("by_paintShopOrder", (q) => q.eq("paintShopOrderId", po._id))
+        .collect();
+      for (const pi of poItems) await ctx.db.delete(pi._id);
+      await ctx.db.delete(po._id);
+      continue;
+    }
+
+    if (po.sourceMaterialLps?.includes(lp)) {
+      const remainingLps = po.sourceMaterialLps.filter((x) => x !== lp);
+      if (remainingLps.length === 0) {
+        const poItems = await ctx.db
+          .query("paintShopOrderItems")
+          .withIndex("by_paintShopOrder", (q) => q.eq("paintShopOrderId", po._id))
+          .collect();
+        for (const pi of poItems) await ctx.db.delete(pi._id);
+        await ctx.db.delete(po._id);
+      } else {
+        await ctx.db.patch(po._id, { sourceMaterialLps: remainingLps, updatedAt: Date.now() });
+      }
+    }
+  }
+}
+
 export async function toggleOrderPickedUpCore(
   ctx: MutationCtx,
   args: { id: Id<"orderMaterialOrders">; pickedUp: boolean }
@@ -358,6 +396,10 @@ export async function toggleOrderPickedUpCore(
     items: nextItems,
     updatedAt: now,
   });
+
+  if (!args.pickedUp) {
+    await cancelLinkedPaintShopOrdersForBlachy(ctx, args.id);
+  }
 }
 
 export const toggleOrderPickedUp = mutation({
@@ -407,6 +449,7 @@ export async function updateOrderStatusCore(
     items: nextItems,
     updatedAt: now,
   });
+  await cancelLinkedPaintShopOrdersForBlachy(ctx, args.id);
 }
 
 export const updateStatus = mutation({
@@ -456,6 +499,11 @@ export async function toggleItemPickedUpCore(
     items: nextItems,
     updatedAt: now,
   });
+
+  const toggledItem = nextItems.find((it) => it.lp === args.lp);
+  if (toggledItem && !toggledItem.pickedUp) {
+    await cancelLinkedPaintShopOrdersForBlachy(ctx, args.id, args.lp);
+  }
 }
 
 export const toggleItemPickedUp = mutation({

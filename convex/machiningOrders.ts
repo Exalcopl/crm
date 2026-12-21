@@ -409,6 +409,29 @@ export async function updateItemReceiptCore(
     }
   }
 
+  if (clamped === 0) {
+    const paintOrders = await ctx.db
+      .query("paintShopOrders")
+      .filter((q) => q.eq(q.field("sourceMachiningOrderId"), existing.machiningOrderId))
+      .collect();
+    for (const po of paintOrders) {
+      if (po.status === "odebrane") continue;
+      if (po.sourceMachiningItemIds?.includes(args.itemId)) {
+        const remainingIds = po.sourceMachiningItemIds.filter((id) => id !== args.itemId);
+        if (remainingIds.length === 0) {
+          const poItems = await ctx.db
+            .query("paintShopOrderItems")
+            .withIndex("by_paintShopOrder", (q) => q.eq("paintShopOrderId", po._id))
+            .collect();
+          for (const pi of poItems) await ctx.db.delete(pi._id);
+          await ctx.db.delete(po._id);
+        } else {
+          await ctx.db.patch(po._id, { sourceMachiningItemIds: remainingIds, updatedAt: now });
+        }
+      }
+    }
+  }
+
   return clamped;
 }
 
@@ -444,6 +467,22 @@ export async function receiveAllItemsCore(
       await ctx.db.patch(parent._id, { status: "do_odbioru", updatedAt: now });
     } else {
       await ctx.db.patch(parent._id, { updatedAt: now });
+    }
+  }
+
+  if (!args.received) {
+    const paintOrders = await ctx.db
+      .query("paintShopOrders")
+      .filter((q) => q.eq(q.field("sourceMachiningOrderId"), args.machiningOrderId))
+      .collect();
+    for (const po of paintOrders) {
+      if (po.status === "odebrane") continue;
+      const poItems = await ctx.db
+        .query("paintShopOrderItems")
+        .withIndex("by_paintShopOrder", (q) => q.eq("paintShopOrderId", po._id))
+        .collect();
+      for (const pi of poItems) await ctx.db.delete(pi._id);
+      await ctx.db.delete(po._id);
     }
   }
 

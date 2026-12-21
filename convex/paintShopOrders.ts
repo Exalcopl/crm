@@ -126,6 +126,10 @@ export async function createOrderCore(
     status?: PaintShopOrderStatus;
     sourceType?: "machining" | "blachy";
     sourceOrderNumber?: string;
+    sourceMachiningOrderId?: Id<"machiningOrders">;
+    sourceMachiningItemIds?: Id<"machiningOrderItems">[];
+    sourceMaterialOrderId?: Id<"orderMaterialOrders">;
+    sourceMaterialLps?: number[];
     createdBy?: Id<"users">;
   }
 ) {
@@ -148,6 +152,10 @@ export async function createOrderCore(
     notes: args.notes?.trim() || undefined,
     sourceType: args.sourceType,
     sourceOrderNumber: args.sourceOrderNumber?.trim() || undefined,
+    sourceMachiningOrderId: args.sourceMachiningOrderId,
+    sourceMachiningItemIds: args.sourceMachiningItemIds,
+    sourceMaterialOrderId: args.sourceMaterialOrderId,
+    sourceMaterialLps: args.sourceMaterialLps,
     createdBy: args.createdBy,
     createdAt: now,
     updatedAt: now,
@@ -205,6 +213,43 @@ export async function deleteOrderCore(ctx: MutationCtx, id: Id<"paintShopOrders"
   const existing = await ctx.db.get(id);
   if (!existing) return;
 
+  // Jeśli zamówienie w lakierni nie zostało jeszcze odebrane, cofnij odbiór na pozycjach źródłowych
+  if (existing.status !== "odebrane") {
+    if (existing.sourceType === "machining" && existing.sourceMachiningItemIds?.length) {
+      for (const machItemId of existing.sourceMachiningItemIds) {
+        const machItem = await ctx.db.get(machItemId);
+        if (machItem && (machItem.receivedQuantity ?? 0) > 0) {
+          await updateMachiningItemReceiptCore(ctx, {
+            itemId: machItemId,
+            receivedQuantity: 0,
+          });
+        }
+      }
+    } else if (existing.sourceType === "blachy" && existing.sourceMaterialOrderId) {
+      const matOrder = await ctx.db.get(existing.sourceMaterialOrderId);
+      if (matOrder) {
+        if (!existing.sourceMaterialLps || existing.sourceMaterialLps.length === 0) {
+          if (matOrder.pickedUp) {
+            await toggleMaterialOrderPickedUpCore(ctx, {
+              id: matOrder._id,
+              pickedUp: false,
+            });
+          }
+        } else {
+          for (const lp of existing.sourceMaterialLps) {
+            const it = matOrder.items.find((x) => x.lp === lp);
+            if (it && (matOrder.pickedUp || it.pickedUp)) {
+              await toggleMaterialItemPickedUpCore(ctx, {
+                id: matOrder._id,
+                lp,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
   const items = await ctx.db
     .query("paintShopOrderItems")
     .withIndex("by_paintShopOrder", (q) => q.eq("paintShopOrderId", id))
@@ -213,7 +258,10 @@ export async function deleteOrderCore(ctx: MutationCtx, id: Id<"paintShopOrders"
   for (const item of items) {
     await ctx.db.delete(item._id);
   }
-  await ctx.db.delete(id);
+  const stillExists = await ctx.db.get(id);
+  if (stillExists) {
+    await ctx.db.delete(id);
+  }
 }
 
 export async function addItemCore(
@@ -702,6 +750,8 @@ export async function redirectFromMachiningForTabletCore(
     status: "zamowiono",
     sourceType: "machining",
     sourceOrderNumber: machiningOrder.orderNumber,
+    sourceMachiningOrderId: args.machiningOrderId,
+    sourceMachiningItemIds: args.itemIds,
   });
 
   const colorCode = args.colorCode?.trim() || undefined;
@@ -775,6 +825,8 @@ export async function redirectFromBlachyForTabletCore(
     status: "zamowiono",
     sourceType: "blachy",
     sourceOrderNumber: matOrder.orderNumber,
+    sourceMaterialOrderId: args.materialOrderId,
+    sourceMaterialLps: args.lps,
   });
 
   const colorCode = args.colorCode?.trim() || undefined;
