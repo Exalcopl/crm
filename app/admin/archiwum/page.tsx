@@ -178,9 +178,41 @@ export default function ArchiwumPage() {
                         return (
                           <tr key={order._id} className="qvm-tr">
                             <td className="qvm-td" style={{ fontWeight: 600 }}>
-                              <Link href={`/admin/zlecenia/${order._id}`} style={{ color: "#58a6ff", textDecoration: "none" }}>
-                                {order.orderNumber}
-                              </Link>
+                              {order.customLabel ? (
+                                <Link
+                                  href={`/admin/zlecenia/${order._id}`}
+                                  style={{ textDecoration: "none", display: "block" }}
+                                >
+                                  <div
+                                    style={{
+                                      fontSize: "13.5px",
+                                      fontWeight: 700,
+                                      color: "var(--text-primary)",
+                                      borderLeft: "2.5px solid var(--accent-primary)",
+                                      paddingLeft: "7px",
+                                      lineHeight: 1.3,
+                                    }}
+                                  >
+                                    {order.customLabel}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontFamily: "var(--mono)",
+                                      fontSize: "11px",
+                                      fontWeight: 500,
+                                      color: "var(--text-muted)",
+                                      marginTop: 2,
+                                      paddingLeft: "9.5px",
+                                    }}
+                                  >
+                                    {order.orderNumber}
+                                  </div>
+                                </Link>
+                              ) : (
+                                <Link href={`/admin/zlecenia/${order._id}`} style={{ color: "#58a6ff", textDecoration: "none" }}>
+                                  {order.orderNumber}
+                                </Link>
+                              )}
                             </td>
                             <td className="qvm-td">
                               <div>{order.clientName}</div>

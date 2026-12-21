@@ -896,11 +896,37 @@ export const listArchived = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
 
-    return await ctx.db
+    const orders = await ctx.db
       .query("orders")
       .withIndex("by_archived", (q) => q.eq("archived", true))
       .order("desc")
       .collect();
+
+    const missingQuoteIds = Array.from(
+      new Set(
+        orders
+          .filter((o) => !o.customLabel && o.quoteId)
+          .map((o) => o.quoteId!),
+      ),
+    );
+    const quoteCustomLabelById = new Map<string, string>();
+    if (missingQuoteIds.length > 0) {
+      const linkedQuotes = await Promise.all(
+        missingQuoteIds.map((id) => ctx.db.get(id)),
+      );
+      for (const q of linkedQuotes) {
+        if (q?.customLabel) {
+          quoteCustomLabelById.set(q._id, q.customLabel);
+        }
+      }
+    }
+
+    return orders.map((o) => ({
+      ...o,
+      customLabel:
+        o.customLabel ||
+        (o.quoteId ? quoteCustomLabelById.get(o.quoteId) : undefined),
+    }));
   },
 });
 

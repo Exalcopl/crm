@@ -364,7 +364,7 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
           {!query.trim() && recentItems.length === 0 && (
             <div className="search-state-message hint">
               <p>Zacznij pisać, aby wyszukać</p>
-              <span>Szukaj po numerze wyceny/zlecenia, nazwie klienta, telefonie, NIP lub notatkach</span>
+              <span>Szukaj po numerze wyceny/zlecenia, tekście własnym, nazwie klienta, telefonie, NIP lub notatkach</span>
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { hasPermission } from "./permissions";
 
@@ -57,6 +58,7 @@ function calculateScore(
 ): { score: number; snippet?: string } {
   let totalScore = 0;
   let bestSnippet: string | undefined = undefined;
+  const queryTokens = queryNorm.split(/\s+/).filter(Boolean);
 
   for (const field of fields) {
     if (!field.text) continue;
@@ -75,6 +77,14 @@ function calculateScore(
     // Includes match
     else if (fieldNorm.includes(queryNorm)) {
       totalScore += field.weight * 2;
+      if (!bestSnippet) bestSnippet = field.text;
+    }
+    // Multi-word token match (e.g. words in different order or extra whitespace)
+    else if (
+      queryTokens.length > 1 &&
+      queryTokens.every((token) => fieldNorm.includes(token))
+    ) {
+      totalScore += field.weight * 1.5;
       if (!bestSnippet) bestSnippet = field.text;
     }
 
@@ -180,11 +190,12 @@ export const querySearch = query({
     const maxLimit = args.limit ?? 20;
 
     const results: SearchResultItem[] = [];
+    let allQuotes: Doc<"quotes">[] | null = null;
 
     // 1. Search Quotes
     if (searchTypes.includes("wyceny")) {
-      const quotes = await ctx.db.query("quotes").collect();
-      const activeQuotes = quotes.filter((q) => !q.archived);
+      allQuotes = await ctx.db.query("quotes").collect();
+      const activeQuotes = allQuotes.filter((q) => !q.archived);
 
       for (const q of activeQuotes) {
         const fields = [
@@ -231,14 +242,45 @@ export const querySearch = query({
       const orders = await ctx.db.query("orders").collect();
       const activeOrders = orders.filter((o) => !o.archived);
 
+      // Orders inherit customLabel from their linked quote when o.customLabel is unset
+      const quoteCustomLabelById = new Map<string, string>();
+      if (allQuotes) {
+        for (const q of allQuotes) {
+          if (q.customLabel) {
+            quoteCustomLabelById.set(q._id, q.customLabel);
+          }
+        }
+      } else {
+        const missingQuoteIds = Array.from(
+          new Set(
+            activeOrders
+              .filter((o) => !o.customLabel && o.quoteId)
+              .map((o) => o.quoteId!)
+          )
+        );
+        const linkedQuotes = await Promise.all(
+          missingQuoteIds.map((id) => ctx.db.get(id))
+        );
+        for (const q of linkedQuotes) {
+          if (q?.customLabel) {
+            quoteCustomLabelById.set(q._id, q.customLabel);
+          }
+        }
+      }
+
       for (const o of activeOrders) {
+        const effectiveCustomLabel =
+          o.customLabel ||
+          (o.quoteId ? quoteCustomLabelById.get(o.quoteId) : undefined) ||
+          "";
+
         const itemsText = (o.items || [])
           .map((item) => item.description)
           .join(" ");
 
         const fields = [
           { text: o.orderNumber, weight: 10 },
-          { text: o.customLabel ?? "", weight: 8 },
+          { text: effectiveCustomLabel, weight: 8 },
           { text: o.clientName ?? "", weight: 9 },
           { text: o.clientPhone ?? "", weight: 7, isDigits: true },
           { text: o.clientEmail ?? "", weight: 7 },
@@ -257,7 +299,7 @@ export const querySearch = query({
           results.push({
             id: o._id,
             type: "zlecenia",
-            title: o.orderNumber + (o.customLabel ? ` (${o.customLabel})` : ""),
+            title: o.orderNumber + (effectiveCustomLabel ? ` (${effectiveCustomLabel})` : ""),
             subtitle: clientName + (addr ? ` • ${addr}` : ""),
             details: valStr ? `Wartość: ${valStr} brutto` : undefined,
             status: {
