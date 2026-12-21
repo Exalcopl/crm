@@ -647,7 +647,7 @@ export const generateUploadUrl = mutation({
 
 export const createOrder = mutation({
   args: {
-    orderId: v.optional(v.id("orders")),
+    orderId: v.id("orders"),
     supplierId: v.optional(v.id("suppliers")),
     supplierName: v.optional(v.string()),
     externalOrderNumber: v.optional(v.string()),

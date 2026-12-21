@@ -726,10 +726,14 @@ export function MachiningOrdersDashboardCard() {
 
   async function handleCreateOrder(e: React.FormEvent) {
     e.preventDefault();
+    if (!newCrmOrderId) {
+      toast.error("Wybierz zlecenie CRM.");
+      return;
+    }
     setCreatingOrder(true);
     try {
       const res = await createOrder({
-        orderId: newCrmOrderId ? (newCrmOrderId as Id<"orders">) : undefined,
+        orderId: newCrmOrderId as Id<"orders">,
         orderDate: newOrderDate || undefined,
         pickupDate: newPickupDate || undefined,
         status: newStatus,
@@ -1228,7 +1232,9 @@ export function MachiningOrdersDashboardCard() {
                     color: "var(--text-muted)",
                   }}
                 >
-                  <span>Zlecenie CRM</span>
+                  <span>
+                    Zlecenie CRM <span style={{ color: "#d41d3c" }}>*</span>
+                  </span>
                   <CrmOrderAutocomplete
                     orders={crmOrders}
                     value={newCrmOrderId}
@@ -1313,7 +1319,7 @@ export function MachiningOrdersDashboardCard() {
                 </button>
                 <button
                   type="submit"
-                  disabled={creatingOrder}
+                  disabled={creatingOrder || !newCrmOrderId}
                   style={{
                     padding: "6px 14px",
                     borderRadius: 6,
@@ -1322,7 +1328,8 @@ export function MachiningOrdersDashboardCard() {
                     color: "#ffffff",
                     fontSize: 12,
                     fontWeight: 600,
-                    cursor: creatingOrder ? "wait" : "pointer",
+                    opacity: !newCrmOrderId ? 0.55 : 1,
+                    cursor: creatingOrder ? "wait" : !newCrmOrderId ? "not-allowed" : "pointer",
                   }}
                 >
                   {creatingOrder ? "Tworzenie…" : "Utwórz i przejdź do rysowania pozycji →"}
