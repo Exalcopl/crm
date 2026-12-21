@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { OrdersMaterialDashboardCard } from "./_components/orders-material-dashboard-card";
 import { MachiningOrdersDashboardCard } from "./_components/machining-orders-dashboard-card";
+import { PaintShopOrdersDashboardCard } from "./_components/paint-shop-orders-dashboard-card";
 
 type StatusFilter = "pending" | "picked_up" | "all";
 
@@ -1076,6 +1077,8 @@ export default function DashboardPage() {
         <OrdersMaterialDashboardCard />
 
         <MachiningOrdersDashboardCard />
+
+        <PaintShopOrdersDashboardCard />
 
         {SHOW_PAINT_SHOP_CARD && (
           <DashboardExpandableCard

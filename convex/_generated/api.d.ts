@@ -49,6 +49,7 @@ import type * as orderRw from "../orderRw.js";
 import type * as orderStageAssemblyChecklist from "../orderStageAssemblyChecklist.js";
 import type * as orderStageKompletacja from "../orderStageKompletacja.js";
 import type * as orders from "../orders.js";
+import type * as paintShopOrders from "../paintShopOrders.js";
 import type * as partners from "../partners.js";
 import type * as permissions from "../permissions.js";
 import type * as products from "../products.js";
@@ -95,6 +96,7 @@ import type * as testing_order_stage_dates from "../testing_order_stage_dates.js
 import type * as testing_order_stage_kompletacja from "../testing_order_stage_kompletacja.js";
 import type * as testing_orders from "../testing_orders.js";
 import type * as testing_paint_shop_ocr from "../testing_paint_shop_ocr.js";
+import type * as testing_paint_shop_orders from "../testing_paint_shop_orders.js";
 import type * as testing_partner_note_sender from "../testing_partner_note_sender.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_perf_projections from "../testing_perf_projections.js";
@@ -163,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   orderStageAssemblyChecklist: typeof orderStageAssemblyChecklist;
   orderStageKompletacja: typeof orderStageKompletacja;
   orders: typeof orders;
+  paintShopOrders: typeof paintShopOrders;
   partners: typeof partners;
   permissions: typeof permissions;
   products: typeof products;
@@ -209,6 +212,7 @@ declare const fullApi: ApiFromModules<{
   testing_order_stage_kompletacja: typeof testing_order_stage_kompletacja;
   testing_orders: typeof testing_orders;
   testing_paint_shop_ocr: typeof testing_paint_shop_ocr;
+  testing_paint_shop_orders: typeof testing_paint_shop_orders;
   testing_partner_note_sender: typeof testing_partner_note_sender;
   testing_partners: typeof testing_partners;
   testing_perf_projections: typeof testing_perf_projections;

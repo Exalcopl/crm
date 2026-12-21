@@ -1606,6 +1606,44 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_updatedAt", ["updatedAt"]),
+
+  // Dedykowane zamówienia do lakierni (wzorowane na zamówieniach na obróbkę, bez maili i CAD)
+  paintShopOrders: defineTable({
+    orderNumber: v.string(), // np. LAK/2026/001
+    orderId: v.optional(v.id("orders")),
+    supplierId: v.optional(v.id("suppliers")),
+    supplierName: v.optional(v.string()),
+    status: v.union(
+      v.literal("utworzono"),
+      v.literal("do_zamowienia"),
+      v.literal("zamowiono"),
+      v.literal("do_odbioru"),
+      v.literal("odebrane")
+    ),
+    orderDate: v.optional(v.string()), // YYYY-MM-DD
+    pickupDate: v.optional(v.string()), // YYYY-MM-DD
+    notes: v.optional(v.string()),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_order", ["orderId"])
+    .index("by_createdAt", ["createdAt"]),
+
+  // Pozycje w zamówieniach do lakierni
+  paintShopOrderItems: defineTable({
+    paintShopOrderId: v.id("paintShopOrders"),
+    order: v.number(),
+    name: v.string(),
+    colorCode: v.optional(v.string()),
+    quantity: v.number(),
+    receivedQuantity: v.optional(v.number()),
+    lengthMm: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_paintShopOrder", ["paintShopOrderId"]),
 });
 
 

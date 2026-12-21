@@ -857,12 +857,18 @@ function resolveDashboardTimingTarget(opts: {
   return undefined;
 }
 
+function isPaintShopMaterialCategory(materialName: string): boolean {
+  const norm = materialName.trim().toLowerCase();
+  return norm === "lakiernia" || norm === "lakierowanie";
+}
+
 export async function listForDashboardCore(ctx: QueryCtx) {
   const allMatOrders = await ctx.db.query("orderMaterialOrders").collect();
   if (allMatOrders.length === 0) return [];
 
   const byOrderId = new Map<Id<"orders">, Doc<"orderMaterialOrders">[]>();
   for (const mo of allMatOrders) {
+    if (isPaintShopMaterialCategory(mo.materialName)) continue;
     let list = byOrderId.get(mo.orderId);
     if (!list) {
       list = [];
