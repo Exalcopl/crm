@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 
 export const DEFAULT_ENABLED_TYPES = ["partner_note_reply"];
 
@@ -17,9 +18,12 @@ export const list = query({
       .order("desc")
       .take(50);
 
-    // Filter by targetUserId if set
+    // Filter by targetUserId and dismissedBy
     const userNotifications = allNotifications.filter((n) => {
       if (n.targetUserId && userId && n.targetUserId !== userId) {
+        return false;
+      }
+      if (userId && n.dismissedBy?.includes(userId)) {
         return false;
       }
       return true;
@@ -152,6 +156,71 @@ export const markAllAsRead = mutation({
         });
       }
     }
+  },
+});
+
+export async function removeNotificationCore(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  notificationId: Id<"notifications">
+) {
+  const notification = await ctx.db.get(notificationId);
+  if (!notification) return { deleted: false, dismissed: false };
+
+  if (notification.targetUserId) {
+    if (notification.targetUserId !== userId) {
+      throw new Error("Brak uprawnień do usunięcia tego powiadomienia.");
+    }
+    await ctx.db.delete(notificationId);
+    return { deleted: true, dismissed: false };
+  }
+
+  const dismissedBy = notification.dismissedBy ?? [];
+  if (!dismissedBy.includes(userId)) {
+    await ctx.db.patch(notificationId, {
+      dismissedBy: [...dismissedBy, userId],
+    });
+  }
+  return { deleted: false, dismissed: true };
+}
+
+export const remove = mutation({
+  args: {
+    notificationId: v.id("notifications"),
+  },
+  handler: async (ctx, { notificationId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Brak autoryzacji");
+    return await removeNotificationCore(ctx, userId, notificationId);
+  },
+});
+
+export async function removeAllNotificationsCore(
+  ctx: MutationCtx,
+  userId: Id<"users">
+) {
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const notifications = await ctx.db
+    .query("notifications")
+    .withIndex("by_createdAt", (q) => q.gte("createdAt", thirtyDaysAgo))
+    .collect();
+
+  let count = 0;
+  for (const n of notifications) {
+    if (n.targetUserId && n.targetUserId !== userId) continue;
+    if (n.dismissedBy?.includes(userId)) continue;
+    await removeNotificationCore(ctx, userId, n._id);
+    count += 1;
+  }
+  return { removedCount: count };
+}
+
+export const removeAll = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Brak autoryzacji");
+    return await removeAllNotificationsCore(ctx, userId);
   },
 });
 

@@ -1,7 +1,11 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { v } from "convex/values";
-import { triggerNotification } from "./notifications";
+import {
+  removeAllNotificationsCore,
+  removeNotificationCore,
+  triggerNotification,
+} from "./notifications";
 
 export const testNotificationsSystem = mutation({
   args: {},
@@ -196,6 +200,75 @@ export const verifyAdkOnlyNotifications = internalMutation({
     logs.push("PASS: Posprzątano testowe powiadomienie (remaining = 0).");
 
     return { success: true, logs };
+  },
+});
+
+export const verifyNotificationDismissAndDelete = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const user1 = await ctx.db.insert("users", {
+      email: `notif-u1-${now}@test.local`,
+      name: "Test User 1",
+    });
+    const user2 = await ctx.db.insert("users", {
+      email: `notif-u2-${now}@test.local`,
+      name: "Test User 2",
+    });
+
+    const personalId = await ctx.db.insert("notifications", {
+      type: "partner_note_reply",
+      title: "Personal Test",
+      message: "Personal msg",
+      link: "/admin/zlecenia",
+      targetUserId: user1,
+      readBy: [],
+      createdAt: now,
+    });
+
+    const sharedId = await ctx.db.insert("notifications", {
+      type: "partner_note_reply",
+      title: "Shared Test",
+      message: "Shared msg",
+      link: "/admin/zlecenia",
+      readBy: [],
+      createdAt: now,
+    });
+
+    try {
+      // 1. User 1 deletes personal notification -> hard deleted
+      const res1 = await removeNotificationCore(ctx, user1, personalId);
+      if (!res1.deleted) throw new Error("Personal notification should be deleted");
+      const personalDoc = await ctx.db.get(personalId);
+      if (personalDoc !== null) throw new Error("Personal notification still exists in DB");
+
+      // 2. User 1 removes shared notification -> dismissed for user 1 only
+      const res2 = await removeNotificationCore(ctx, user1, sharedId);
+      if (!res2.dismissed) throw new Error("Shared notification should be dismissed");
+      const sharedDoc = await ctx.db.get(sharedId);
+      if (!sharedDoc || !sharedDoc.dismissedBy?.includes(user1)) {
+        throw new Error("Shared notification missing user1 in dismissedBy");
+      }
+      if (sharedDoc.dismissedBy?.includes(user2)) {
+        throw new Error("Shared notification should not be dismissed for user2");
+      }
+
+      // 3. User 2 calls removeAllNotificationsCore -> dismissed for user 2 too
+      await removeAllNotificationsCore(ctx, user2);
+      const sharedAfter = await ctx.db.get(sharedId);
+      if (!sharedAfter?.dismissedBy?.includes(user2)) {
+        throw new Error("removeAllNotificationsCore did not dismiss shared notification for user2");
+      }
+
+      return { ok: true };
+    } finally {
+      const p = await ctx.db.get(personalId);
+      if (p) await ctx.db.delete(personalId);
+      const s = await ctx.db.get(sharedId);
+      if (s) await ctx.db.delete(sharedId);
+      await ctx.db.delete(user1);
+      await ctx.db.delete(user2);
+    }
   },
 });
 

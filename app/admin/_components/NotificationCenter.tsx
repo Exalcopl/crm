@@ -5,6 +5,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { X } from "lucide-react";
 import { I } from "../_lib/icons";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -63,6 +64,8 @@ export function NotificationCenter() {
   const settings = useQuery(api.notifications.getSettings);
   const markAsRead = useMutation(api.notifications.markAsRead);
   const markAllAsRead = useMutation(api.notifications.markAllAsRead);
+  const removeNotification = useMutation(api.notifications.remove);
+  const removeAllNotifications = useMutation(api.notifications.removeAll);
 
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -119,6 +122,18 @@ export function NotificationCenter() {
     await markAllAsRead();
   };
 
+  const handleRemoveNotification = async (
+    e: React.MouseEvent,
+    id: Id<"notifications">
+  ) => {
+    e.stopPropagation();
+    await removeNotification({ notificationId: id });
+  };
+
+  const handleRemoveAll = async () => {
+    await removeAllNotifications();
+  };
+
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "12px", position: "relative" }} ref={popoverRef}>
       {/* Bell Button with Badge */}
@@ -148,15 +163,27 @@ export function NotificationCenter() {
                 <span className="popover-unread-pill">{unreadCount} nieprzeczytane</span>
               )}
             </div>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                className="popover-action-btn"
-                onClick={handleMarkAllRead}
-              >
-                Oznacz wszystkie jako przeczytane
-              </button>
-            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  className="popover-action-btn"
+                  onClick={handleMarkAllRead}
+                >
+                  Oznacz wszystkie jako przeczytane
+                </button>
+              )}
+              {notifications.length > 0 && (
+                <button
+                  type="button"
+                  className="popover-action-btn popover-clear-btn"
+                  onClick={handleRemoveAll}
+                  title="Usuń wszystkie powiadomienia"
+                >
+                  Wyczyść
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="popover-body">
@@ -188,7 +215,18 @@ export function NotificationCenter() {
                     </div>
                     <div className="item-message">{item.message}</div>
                   </div>
-                  {!item.isRead && <span className="item-unread-dot" />}
+                  <div className="item-actions">
+                    {!item.isRead && <span className="item-unread-dot" />}
+                    <button
+                      type="button"
+                      className="item-delete-btn"
+                      title="Usuń powiadomienie"
+                      aria-label="Usuń powiadomienie"
+                      onClick={(e) => void handleRemoveNotification(e, item._id)}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
                 </div>
               ))
             )}

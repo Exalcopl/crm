@@ -492,7 +492,7 @@ function TabletApp({ token }: { token: string }) {
             {cad ? (
               <SingleCadPanel
                 cad={cad}
-                itemKey={item._id}
+                itemKey={`${item._id}:${item.cadDataJson ?? ""}`}
                 showDimensions={showDimensions}
                 showColor={showColor}
                 onToggleDimensions={() => setShowDimensions((v) => !v)}

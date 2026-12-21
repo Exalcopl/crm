@@ -939,6 +939,7 @@ export default defineSchema({
     link: v.string(),
     targetUserId: v.optional(v.id("users")),
     readBy: v.array(v.id("users")),
+    dismissedBy: v.optional(v.array(v.id("users"))),
     entityId: v.optional(v.string()),
     createdAt: v.number(),
     metadata: v.optional(v.any()),

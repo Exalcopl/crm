@@ -421,6 +421,14 @@
   line-height: 1.4;
 }
 
+.fluent-notification-popover .item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  flex-shrink: 0;
+}
+
 .fluent-notification-popover .item-unread-dot {
   width: 8px;
   height: 8px;
@@ -428,6 +436,35 @@
   background: #d41d3c;
   align-self: center;
   flex-shrink: 0;
+}
+
+.fluent-notification-popover .item-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.fluent-notification-popover .notification-item:hover .item-delete-btn {
+  opacity: 1;
+}
+
+.fluent-notification-popover .item-delete-btn:hover {
+  opacity: 1;
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+}
+
+.fluent-notification-popover .popover-clear-btn:hover {
+  color: #ef4444;
 }
 
 .fluent-titlebar .divider {
