@@ -213,11 +213,15 @@ function TabletApp({ token }: { token: string }) {
   const orders = useQuery(api.machiningOrders.listForTablet, { token });
   const blachyOrders = useQuery(api.orderMaterialOrders.listBlachyForTablet, { token });
   const paintShopOrders = useQuery(api.paintShopOrders.listForTablet, { token });
+  const tabletSuppliers = useQuery(api.paintShopOrders.listSuppliersForTablet, { token });
   const setItemReceipt = useMutation(api.machiningOrders.setItemReceiptForTablet);
   const setBlachyItemPickedUp = useMutation(api.orderMaterialOrders.setBlachyItemPickedUpForTablet);
   const setBlachyOrderPickedUp = useMutation(api.orderMaterialOrders.setBlachyOrderPickedUpForTablet);
   const setPaintShopItemReceipt = useMutation(api.paintShopOrders.setItemReceiptForTablet);
   const receiveAllPaintShop = useMutation(api.paintShopOrders.receiveAllForTablet);
+  const redirectFromMachining = useMutation(api.paintShopOrders.redirectFromMachiningForTablet);
+  const redirectFromBlachy = useMutation(api.paintShopOrders.redirectFromBlachyForTablet);
+
   const [selectedKind, setSelectedKind] = useState<"machining" | "blachy" | "paintShop">("machining");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedBlachyId, setSelectedBlachyId] = useState<string | null>(null);
@@ -227,6 +231,115 @@ function TabletApp({ token }: { token: string }) {
   const [showColor, setShowColor] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+
+  type RedirectDraft =
+    | {
+        kind: "machining";
+        machiningOrderId: Id<"machiningOrders">;
+        orderNumber: string;
+        allItems: Array<{
+          _id: Id<"machiningOrderItems">;
+          position: number;
+          name: string;
+          quantity: number;
+          lengthMm?: number;
+        }>;
+        selectedIds: Id<"machiningOrderItems">[];
+      }
+    | {
+        kind: "blachy";
+        materialOrderId: Id<"orderMaterialOrders">;
+        orderNumber: string;
+        allItems: Array<{ lp: number; label: string; quantity: number }>;
+        selectedLps: number[];
+      };
+
+  const [redirectDraft, setRedirectDraft] = useState<RedirectDraft | null>(null);
+  const [redirectSupplierId, setRedirectSupplierId] = useState<Id<"suppliers"> | null>(null);
+  const [redirectSupplierName, setRedirectSupplierName] = useState("");
+  const [showAllSuppliers, setShowAllSuppliers] = useState(false);
+  const [redirectColorCode, setRedirectColorCode] = useState("");
+  const [redirectPickupDate, setRedirectPickupDate] = useState("");
+  const [redirectNotes, setRedirectNotes] = useState("");
+  const [redirectBusy, setRedirectBusy] = useState(false);
+
+  function openRedirectModal(draft: RedirectDraft) {
+    setRedirectDraft(draft);
+    const list = tabletSuppliers ?? [];
+    const paintShopList = list.filter((s) => s.isPaintShop);
+    if (paintShopList.length === 1) {
+      setRedirectSupplierId(paintShopList[0]!._id);
+      setRedirectSupplierName(paintShopList[0]!.name);
+    } else {
+      setRedirectSupplierId(null);
+      setRedirectSupplierName("");
+    }
+    setShowAllSuppliers(paintShopList.length === 0);
+    setRedirectColorCode("");
+    setRedirectPickupDate("");
+    setRedirectNotes("");
+  }
+
+  async function handleConfirmRedirect() {
+    if (!redirectDraft || redirectBusy) return;
+    const suppName = redirectSupplierName.trim();
+    if (!suppName) {
+      setFeedback({ type: "error", text: "Wybierz lub wpisz dostawcę lakierni." });
+      return;
+    }
+
+    setRedirectBusy(true);
+    setFeedback(null);
+    try {
+      let res: { orderNumber: string };
+      if (redirectDraft.kind === "machining") {
+        if (redirectDraft.selectedIds.length === 0) {
+          setFeedback({ type: "error", text: "Zaznacz przynajmniej jedną pozycję." });
+          setRedirectBusy(false);
+          return;
+        }
+        res = await redirectFromMachining({
+          token,
+          machiningOrderId: redirectDraft.machiningOrderId,
+          itemIds: redirectDraft.selectedIds,
+          supplierId: redirectSupplierId ?? undefined,
+          supplierName: suppName,
+          colorCode: redirectColorCode.trim() || undefined,
+          pickupDate: redirectPickupDate || undefined,
+          notes: redirectNotes.trim() || undefined,
+        });
+      } else {
+        if (redirectDraft.allItems.length > 0 && redirectDraft.selectedLps.length === 0) {
+          setFeedback({ type: "error", text: "Zaznacz przynajmniej jedną pozycję." });
+          setRedirectBusy(false);
+          return;
+        }
+        res = await redirectFromBlachy({
+          token,
+          materialOrderId: redirectDraft.materialOrderId,
+          lps: redirectDraft.selectedLps,
+          supplierId: redirectSupplierId ?? undefined,
+          supplierName: suppName,
+          colorCode: redirectColorCode.trim() || undefined,
+          pickupDate: redirectPickupDate || undefined,
+          notes: redirectNotes.trim() || undefined,
+        });
+      }
+
+      setRedirectDraft(null);
+      setFeedback({
+        type: "ok",
+        text: `Przekazano do lakierni (${suppName}) — utworzono ${res.orderNumber}`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Nie udało się przekazać do lakierni.",
+      });
+    } finally {
+      setRedirectBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!feedback) return;
@@ -1002,40 +1115,73 @@ function TabletApp({ token }: { token: string }) {
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={busyItemId === blachyOrder._id}
-                onClick={() =>
-                  void handleToggleBlachyOrder(
-                    blachyOrder._id,
-                    !blachyOrder.pickedUp,
-                    blachyOrder.orderNumber
-                  )
-                }
-                style={{
-                  padding: "14px 22px",
-                  borderRadius: 12,
-                  border: blachyOrder.pickedUp
-                    ? `2px solid ${COLORS.success}`
-                    : `2px solid ${COLORS.successDark}`,
-                  background: blachyOrder.pickedUp ? COLORS.successSoft : COLORS.success,
-                  color: blachyOrder.pickedUp ? COLORS.successText : "#ffffff",
-                  fontSize: 16,
-                  fontWeight: 800,
-                  cursor: busyItemId === blachyOrder._id ? "wait" : "pointer",
-                  boxShadow: blachyOrder.pickedUp
-                    ? "none"
-                    : "0 4px 14px rgba(22, 163, 74, 0.28)",
-                }}
-              >
-                {busyItemId === blachyOrder._id
-                  ? "Zapisywanie…"
-                  : blachyOrder.pickedUp
-                    ? "✓ Odebrano całość"
-                    : blachyOrder.items.length > 0
-                      ? "✓ Odbierz wszystko"
-                      : "✓ Potwierdź odbiór"}
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openRedirectModal({
+                      kind: "blachy",
+                      materialOrderId: blachyOrder._id,
+                      orderNumber: blachyOrder.orderNumber,
+                      allItems: blachyOrder.items.map((x) => ({
+                        lp: x.lp,
+                        label:
+                          (x.widthMm && x.heightMm ? `${x.widthMm} × ${x.heightMm} mm` : x.description) ||
+                          `Pozycja ${x.lp}`,
+                        quantity: x.quantity,
+                      })),
+                      selectedLps: blachyOrder.items.filter((x) => !x.pickedUp).map((x) => x.lp),
+                    })
+                  }
+                  style={{
+                    padding: "14px 18px",
+                    borderRadius: 12,
+                    border: "2px solid #d97706",
+                    background: "#fef3c7",
+                    color: "#92400e",
+                    fontSize: 15,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  🎨 Do lakierni
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyItemId === blachyOrder._id}
+                  onClick={() =>
+                    void handleToggleBlachyOrder(
+                      blachyOrder._id,
+                      !blachyOrder.pickedUp,
+                      blachyOrder.orderNumber
+                    )
+                  }
+                  style={{
+                    padding: "14px 22px",
+                    borderRadius: 12,
+                    border: blachyOrder.pickedUp
+                      ? `2px solid ${COLORS.success}`
+                      : `2px solid ${COLORS.successDark}`,
+                    background: blachyOrder.pickedUp ? COLORS.successSoft : COLORS.success,
+                    color: blachyOrder.pickedUp ? COLORS.successText : "#ffffff",
+                    fontSize: 16,
+                    fontWeight: 800,
+                    cursor: busyItemId === blachyOrder._id ? "wait" : "pointer",
+                    boxShadow: blachyOrder.pickedUp
+                      ? "none"
+                      : "0 4px 14px rgba(22, 163, 74, 0.28)",
+                  }}
+                >
+                  {busyItemId === blachyOrder._id
+                    ? "Zapisywanie…"
+                    : blachyOrder.pickedUp
+                      ? "✓ Odebrano całość"
+                      : blachyOrder.items.length > 0
+                        ? "✓ Odbierz wszystko"
+                        : "✓ Potwierdź odbiór"}
+                </button>
+              </div>
             </div>
 
             <div
@@ -1142,39 +1288,72 @@ function TabletApp({ token }: { token: string }) {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() =>
-                          void handleToggleBlachyItem(
-                            blachyOrder._id,
-                            it.lp,
-                            it.pickedUp,
-                            blachyOrder.orderNumber,
-                            isLastUnreceived
-                          )
-                        }
-                        style={{
-                          flexShrink: 0,
-                          minWidth: 170,
-                          padding: "12px 18px",
-                          borderRadius: 10,
-                          border: it.pickedUp
-                            ? `2px solid ${COLORS.success}`
-                            : `2px solid ${COLORS.successDark}`,
-                          background: it.pickedUp ? COLORS.successSoft : COLORS.success,
-                          color: it.pickedUp ? COLORS.successText : "#ffffff",
-                          fontSize: 15,
-                          fontWeight: 800,
-                          cursor: isBusy ? "wait" : "pointer",
-                        }}
-                      >
-                        {isBusy
-                          ? "Zapisywanie…"
-                          : it.pickedUp
-                            ? "✓ Odebrano"
-                            : "✓ Odbierz"}
-                      </button>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                        {!it.pickedUp && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openRedirectModal({
+                                kind: "blachy",
+                                materialOrderId: blachyOrder._id,
+                                orderNumber: blachyOrder.orderNumber,
+                                allItems: blachyOrder.items.map((x) => ({
+                                  lp: x.lp,
+                                  label:
+                                    (x.widthMm && x.heightMm ? `${x.widthMm} × ${x.heightMm} mm` : x.description) ||
+                                    `Pozycja ${x.lp}`,
+                                  quantity: x.quantity,
+                                })),
+                                selectedLps: [it.lp],
+                              })
+                            }
+                            style={{
+                              padding: "12px 14px",
+                              borderRadius: 10,
+                              border: "2px solid #d97706",
+                              background: "#fef3c7",
+                              color: "#92400e",
+                              fontSize: 14,
+                              fontWeight: 800,
+                              cursor: "pointer",
+                            }}
+                          >
+                            🎨 Do lakierni
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleToggleBlachyItem(
+                              blachyOrder._id,
+                              it.lp,
+                              it.pickedUp,
+                              blachyOrder.orderNumber,
+                              isLastUnreceived
+                            )
+                          }
+                          style={{
+                            minWidth: 150,
+                            padding: "12px 18px",
+                            borderRadius: 10,
+                            border: it.pickedUp
+                              ? `2px solid ${COLORS.success}`
+                              : `2px solid ${COLORS.successDark}`,
+                            background: it.pickedUp ? COLORS.successSoft : COLORS.success,
+                            color: it.pickedUp ? COLORS.successText : "#ffffff",
+                            fontSize: 15,
+                            fontWeight: 800,
+                            cursor: isBusy ? "wait" : "pointer",
+                          }}
+                        >
+                          {isBusy
+                            ? "Zapisywanie…"
+                            : it.pickedUp
+                              ? "✓ Odebrano"
+                              : "✓ Odbierz"}
+                        </button>
+                      </div>
                     </div>
                   );
                 })
@@ -1270,62 +1449,107 @@ function TabletApp({ token }: { token: string }) {
                 const isLastUnreceived = !isReceived && unreceivedCount === 1;
 
                 return (
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() =>
-                      void handleToggleReceipt(
-                        item._id,
-                        item.position,
-                        order.orderNumber,
-                        isLastUnreceived,
-                        !isReceived
-                      )
-                    }
-                    style={{
-                      flexShrink: 0,
-                      minWidth: 230,
-                      padding: "14px 24px",
-                      borderRadius: 12,
-                      border: isReceived
-                        ? `2px solid ${COLORS.success}`
-                        : `2px solid ${COLORS.successDark}`,
-                      background: isReceived ? COLORS.successSoft : COLORS.success,
-                      color: isReceived ? COLORS.successText : "#ffffff",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 4,
-                      cursor: isBusy ? "wait" : "pointer",
-                      opacity: isBusy ? 0.7 : 1,
-                      boxShadow: isReceived
-                        ? "none"
-                        : "0 4px 14px rgba(22, 163, 74, 0.28)",
-                      transition: "background 0.15s, opacity 0.15s",
-                    }}
-                  >
-                    <span style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2 }}>
-                      {isBusy
-                        ? "Zapisywanie…"
-                        : isReceived
-                          ? "✓ Odebrano"
-                          : "✓ Potwierdź odbiór"}
-                    </span>
-                    <span
+                  <div style={{ display: "flex", gap: 10, flexShrink: 0 }}>
+                    {!isReceived && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openRedirectModal({
+                            kind: "machining",
+                            machiningOrderId: order._id,
+                            orderNumber: order.orderNumber,
+                            allItems: order.items
+                              .filter((x) => x.receivedQuantity < x.quantity)
+                              .map((x) => ({
+                                _id: x._id,
+                                position: x.position,
+                                name: x.name?.trim() || `Pozycja ${x.position}`,
+                                quantity: x.quantity,
+                                lengthMm: x.lengthMm,
+                              })),
+                            selectedIds: [item._id],
+                          })
+                        }
+                        style={{
+                          padding: "14px 18px",
+                          borderRadius: 12,
+                          border: "2px solid #d97706",
+                          background: "#fef3c7",
+                          color: "#92400e",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 3,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <span style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.2 }}>
+                          🎨 Do lakierni
+                        </span>
+                        <span style={{ fontSize: 12, fontWeight: 600 }}>
+                          Przekaż pozycję
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void handleToggleReceipt(
+                          item._id,
+                          item.position,
+                          order.orderNumber,
+                          isLastUnreceived,
+                          !isReceived
+                        )
+                      }
                       style={{
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        opacity: isReceived ? 0.85 : 0.92,
+                        flexShrink: 0,
+                        minWidth: 210,
+                        padding: "14px 22px",
+                        borderRadius: 12,
+                        border: isReceived
+                          ? `2px solid ${COLORS.success}`
+                          : `2px solid ${COLORS.successDark}`,
+                        background: isReceived ? COLORS.successSoft : COLORS.success,
+                        color: isReceived ? COLORS.successText : "#ffffff",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 4,
+                        cursor: isBusy ? "wait" : "pointer",
+                        opacity: isBusy ? 0.7 : 1,
+                        boxShadow: isReceived
+                          ? "none"
+                          : "0 4px 14px rgba(22, 163, 74, 0.28)",
+                        transition: "background 0.15s, opacity 0.15s",
                       }}
                     >
-                      {isReceived
-                        ? "Dotknij, aby cofnąć"
-                        : isLastUnreceived
-                          ? `Pozycja ${item.position} (ostatnia)`
-                          : `Pozycja ${item.position}`}
-                    </span>
-                  </button>
+                      <span style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2 }}>
+                        {isBusy
+                          ? "Zapisywanie…"
+                          : isReceived
+                            ? "✓ Odebrano"
+                            : "✓ Potwierdź odbiór"}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 600,
+                          opacity: isReceived ? 0.85 : 0.92,
+                        }}
+                      >
+                        {isReceived
+                          ? "Dotknij, aby cofnąć"
+                          : isLastUnreceived
+                            ? `Pozycja ${item.position} (ostatnia)`
+                            : `Pozycja ${item.position}`}
+                      </span>
+                    </button>
+                  </div>
                 );
               })()}
             </div>
@@ -1334,6 +1558,353 @@ function TabletApp({ token }: { token: string }) {
           <CenteredMessage title="Brak pozycji w tym zamówieniu" />
         )}
       </main>
+
+      {/* MODAL: PRZEKAŻ DO LAKIERNI */}
+      {redirectDraft && (
+        <div
+          onClick={() => {
+            if (!redirectBusy) setRedirectDraft(null);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 120,
+            background: "rgba(15, 23, 42, 0.68)",
+            backdropFilter: "blur(3px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 680,
+              maxHeight: "90vh",
+              background: COLORS.panel,
+              borderRadius: 16,
+              border: `1px solid ${COLORS.border}`,
+              boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                padding: "16px 20px",
+                borderBottom: `1px solid ${COLORS.border}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                background: "#fffbeb",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 19, fontWeight: 800, color: "#92400e" }}>
+                  🎨 Przekaż do lakierni
+                </div>
+                <div style={{ fontSize: 13, color: "#b45309", marginTop: 2 }}>
+                  Źródło: {redirectDraft.orderNumber} · pozycje zostaną oznaczone jako odebrane i utworzą zamówienie LAK
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={redirectBusy}
+                onClick={() => setRedirectDraft(null)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  border: `1px solid ${COLORS.border}`,
+                  background: "#ffffff",
+                  color: COLORS.text,
+                  fontSize: 18,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: 18, display: "flex", flexDirection: "column", gap: 16 }}>
+              {/* 1. Wybór pozycji (jeśli więcej niż 1) */}
+              {redirectDraft.allItems.length > 1 && (
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: COLORS.muted, marginBottom: 8, textTransform: "uppercase" }}>
+                    1. Pozycje do lakierowania
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {redirectDraft.kind === "machining"
+                      ? redirectDraft.allItems.map((it) => {
+                          const checked = redirectDraft.selectedIds.includes(it._id);
+                          return (
+                            <button
+                              key={it._id}
+                              type="button"
+                              onClick={() =>
+                                setRedirectDraft((prev) => {
+                                  if (!prev || prev.kind !== "machining") return prev;
+                                  const exists = prev.selectedIds.includes(it._id);
+                                  return {
+                                    ...prev,
+                                    selectedIds: exists
+                                      ? prev.selectedIds.filter((id) => id !== it._id)
+                                      : [...prev.selectedIds, it._id],
+                                  };
+                                })
+                              }
+                              style={{
+                                padding: "8px 12px",
+                                borderRadius: 10,
+                                border: checked ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
+                                background: checked ? "#fef3c7" : "#f8fafc",
+                                color: checked ? "#92400e" : COLORS.text,
+                                fontSize: 14,
+                                fontWeight: 700,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {checked ? "✓ " : ""}{it.name} ({it.quantity} szt.{it.lengthMm ? ` · ${it.lengthMm} mm` : ""})
+                            </button>
+                          );
+                        })
+                      : redirectDraft.allItems.map((it) => {
+                          const checked = redirectDraft.selectedLps.includes(it.lp);
+                          return (
+                            <button
+                              key={it.lp}
+                              type="button"
+                              onClick={() =>
+                                setRedirectDraft((prev) => {
+                                  if (!prev || prev.kind !== "blachy") return prev;
+                                  const exists = prev.selectedLps.includes(it.lp);
+                                  return {
+                                    ...prev,
+                                    selectedLps: exists
+                                      ? prev.selectedLps.filter((lp) => lp !== it.lp)
+                                      : [...prev.selectedLps, it.lp],
+                                  };
+                                })
+                              }
+                              style={{
+                                padding: "8px 12px",
+                                borderRadius: 10,
+                                border: checked ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
+                                background: checked ? "#fef3c7" : "#f8fafc",
+                                color: checked ? "#92400e" : COLORS.text,
+                                fontSize: 14,
+                                fontWeight: 700,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {checked ? "✓ " : ""}Lp.{it.lp} {it.label} ({it.quantity} szt.)
+                            </button>
+                          );
+                        })}
+                  </div>
+                </div>
+              )}
+
+              {/* 2. Wybór dostawcy lakierni */}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: COLORS.muted, textTransform: "uppercase" }}>
+                    {redirectDraft.allItems.length > 1 ? "2. " : "1. "}Wybierz dostawcę lakierni *
+                  </span>
+                  {(tabletSuppliers ?? []).some((s) => s.isPaintShop) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllSuppliers((v) => !v)}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        color: "#2563eb",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {showAllSuppliers ? "Tylko lakiernie" : "Pokaż wszystkich dostawców"}
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 8, marginBottom: 10 }}>
+                  {(tabletSuppliers ?? [])
+                    .filter((s) => showAllSuppliers || s.isPaintShop)
+                    .map((s) => {
+                      const active = redirectSupplierId === s._id;
+                      return (
+                        <button
+                          key={s._id}
+                          type="button"
+                          onClick={() => {
+                            setRedirectSupplierId(s._id);
+                            setRedirectSupplierName(s.name);
+                          }}
+                          style={{
+                            textAlign: "left",
+                            padding: "10px 12px",
+                            borderRadius: 10,
+                            border: active ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
+                            background: active ? "#fef3c7" : "#f8fafc",
+                            color: active ? "#92400e" : COLORS.text,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <div style={{ fontSize: 14.5, fontWeight: 700 }}>{s.name}</div>
+                          {s.city && <div style={{ fontSize: 12, color: COLORS.muted }}>{s.city}</div>}
+                        </button>
+                      );
+                    })}
+                </div>
+
+                <input
+                  type="text"
+                  value={redirectSupplierName}
+                  onChange={(e) => {
+                    setRedirectSupplierId(null);
+                    setRedirectSupplierName(e.target.value);
+                  }}
+                  placeholder="Lub wpisz nazwę lakierni ręcznie..."
+                  style={{
+                    width: "100%",
+                    padding: "11px 14px",
+                    borderRadius: 10,
+                    border: `1px solid ${COLORS.border}`,
+                    fontSize: 15,
+                    color: COLORS.text,
+                    background: "#ffffff",
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+
+              {/* 3. Kolor / RAL, data odbioru i uwagi */}
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: COLORS.muted, marginBottom: 8, textTransform: "uppercase" }}>
+                  {redirectDraft.allItems.length > 1 ? "3. " : "2. "}Kolor / RAL i termin
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                  {["RAL 7016", "RAL 9005", "RAL 9016", "RAL 8019", "RAL 7021"].map((ral) => (
+                    <button
+                      key={ral}
+                      type="button"
+                      onClick={() => setRedirectColorCode(ral)}
+                      style={{
+                        padding: "6px 11px",
+                        borderRadius: 8,
+                        border: redirectColorCode === ral ? "2px solid #d97706" : `1px solid ${COLORS.border}`,
+                        background: redirectColorCode === ral ? "#fef3c7" : "#f8fafc",
+                        color: redirectColorCode === ral ? "#92400e" : COLORS.text,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {ral}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <input
+                    type="text"
+                    value={redirectColorCode}
+                    onChange={(e) => setRedirectColorCode(e.target.value)}
+                    placeholder="Kolor / RAL (np. RAL 7016 MATT)"
+                    style={{
+                      padding: "11px 14px",
+                      borderRadius: 10,
+                      border: `1px solid ${COLORS.border}`,
+                      fontSize: 15,
+                      color: COLORS.text,
+                    }}
+                  />
+                  <input
+                    type="date"
+                    value={redirectPickupDate}
+                    onChange={(e) => setRedirectPickupDate(e.target.value)}
+                    title="Przewidywany termin odbioru z lakierni"
+                    style={{
+                      padding: "11px 14px",
+                      borderRadius: 10,
+                      border: `1px solid ${COLORS.border}`,
+                      fontSize: 15,
+                      color: COLORS.text,
+                    }}
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={redirectNotes}
+                  onChange={(e) => setRedirectNotes(e.target.value)}
+                  placeholder="Dodatkowe uwagi dla lakierni (opcjonalnie)..."
+                  style={{
+                    width: "100%",
+                    marginTop: 10,
+                    padding: "11px 14px",
+                    borderRadius: 10,
+                    border: `1px solid ${COLORS.border}`,
+                    fontSize: 15,
+                    color: COLORS.text,
+                    boxSizing: "border-box",
+                  }}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: "14px 20px",
+                borderTop: `1px solid ${COLORS.border}`,
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                background: "#f8fafc",
+              }}
+            >
+              <button
+                type="button"
+                disabled={redirectBusy}
+                onClick={() => setRedirectDraft(null)}
+                style={{
+                  padding: "12px 18px",
+                  borderRadius: 10,
+                  border: `1px solid ${COLORS.border}`,
+                  background: "#ffffff",
+                  color: COLORS.text,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                Anuluj
+              </button>
+              <button
+                type="button"
+                disabled={redirectBusy || !redirectSupplierName.trim()}
+                onClick={() => void handleConfirmRedirect()}
+                style={{
+                  padding: "12px 22px",
+                  borderRadius: 10,
+                  border: "2px solid #b45309",
+                  background: redirectSupplierName.trim() ? "#d97706" : "#cbd5e1",
+                  color: "#ffffff",
+                  fontSize: 16,
+                  fontWeight: 800,
+                  cursor: redirectBusy || !redirectSupplierName.trim() ? "not-allowed" : "pointer",
+                }}
+              >
+                {redirectBusy ? "Przekazywanie…" : "🎨 Wyślij do lakierni"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {feedback && (
         <div

@@ -1623,6 +1623,8 @@ export default defineSchema({
     orderDate: v.optional(v.string()), // YYYY-MM-DD
     pickupDate: v.optional(v.string()), // YYYY-MM-DD
     notes: v.optional(v.string()),
+    sourceType: v.optional(v.union(v.literal("machining"), v.literal("blachy"))),
+    sourceOrderNumber: v.optional(v.string()),
     createdBy: v.optional(v.id("users")),
     createdAt: v.number(),
     updatedAt: v.number(),

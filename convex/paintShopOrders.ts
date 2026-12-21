@@ -3,7 +3,14 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { isTabletTokenValid } from "./machiningOrders";
+import {
+  isTabletTokenValid,
+  updateItemReceiptCore as updateMachiningItemReceiptCore,
+} from "./machiningOrders";
+import {
+  toggleItemPickedUpCore as toggleMaterialItemPickedUpCore,
+  toggleOrderPickedUpCore as toggleMaterialOrderPickedUpCore,
+} from "./orderMaterialOrders";
 
 export const PAINT_SHOP_ORDER_STATUS_VALIDATOR = v.union(
   v.literal("utworzono"),
@@ -101,11 +108,14 @@ export async function createOrderCore(
   ctx: MutationCtx,
   args: {
     orderId?: Id<"orders">;
+    supplierId?: Id<"suppliers">;
     supplierName?: string;
     orderDate?: string;
     pickupDate?: string;
     notes?: string;
     status?: PaintShopOrderStatus;
+    sourceType?: "machining" | "blachy";
+    sourceOrderNumber?: string;
     createdBy?: Id<"users">;
   }
 ) {
@@ -120,11 +130,14 @@ export async function createOrderCore(
   const id = await ctx.db.insert("paintShopOrders", {
     orderNumber,
     orderId: args.orderId,
+    supplierId: args.supplierId,
     supplierName: args.supplierName?.trim() || undefined,
     status: args.status ?? "do_zamowienia",
     orderDate: args.orderDate?.trim() || undefined,
     pickupDate: args.pickupDate?.trim() || undefined,
     notes: args.notes?.trim() || undefined,
+    sourceType: args.sourceType,
+    sourceOrderNumber: args.sourceOrderNumber?.trim() || undefined,
     createdBy: args.createdBy,
     createdAt: now,
     updatedAt: now,
@@ -580,5 +593,244 @@ export const receiveAllForTablet = mutation({
       paintShopOrderId: args.paintShopOrderId,
       received: args.received,
     });
+  },
+});
+
+function todayIsoDate(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export async function listSuppliersForTabletCore(ctx: QueryCtx) {
+  const [suppliers, categories] = await Promise.all([
+    ctx.db
+      .query("suppliers")
+      .withIndex("by_active", (q) => q.eq("isActive", true))
+      .collect(),
+    ctx.db.query("orderCategories").collect(),
+  ]);
+
+  const paintShopCatIds = new Set(
+    categories
+      .filter((c) => c.name.toLowerCase().includes("lakier"))
+      .map((c) => c._id)
+  );
+
+  return suppliers
+    .map((s) => {
+      const hasCat = (s.orderCategoryIds ?? []).some((id) => paintShopCatIds.has(id));
+      const hasLegacyCat = (s.category ?? "").toLowerCase().includes("lakier");
+      return {
+        _id: s._id,
+        name: s.name,
+        city: s.city,
+        isPaintShop: hasCat || hasLegacyCat,
+      };
+    })
+    .sort((a, b) => {
+      if (a.isPaintShop !== b.isPaintShop) return a.isPaintShop ? -1 : 1;
+      return a.name.localeCompare(b.name, "pl");
+    });
+}
+
+export const listSuppliersForTablet = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      return null;
+    }
+    return await listSuppliersForTabletCore(ctx);
+  },
+});
+
+export async function redirectFromMachiningForTabletCore(
+  ctx: MutationCtx,
+  args: {
+    machiningOrderId: Id<"machiningOrders">;
+    itemIds: Id<"machiningOrderItems">[];
+    supplierId?: Id<"suppliers">;
+    supplierName: string;
+    colorCode?: string;
+    pickupDate?: string;
+    notes?: string;
+  }
+) {
+  const supplierName = args.supplierName.trim();
+  if (!supplierName) throw new Error("Wybierz lub wpisz dostawcę lakierni.");
+  if (args.itemIds.length === 0) {
+    throw new Error("Wybierz przynajmniej jedną pozycję do przekazania.");
+  }
+
+  const machiningOrder = await ctx.db.get(args.machiningOrderId);
+  if (!machiningOrder) throw new Error("Nie znaleziono zamówienia na obróbkę.");
+
+  const itemsToRedirect = [];
+  for (const itemId of args.itemIds) {
+    const it = await ctx.db.get(itemId);
+    if (!it || it.machiningOrderId !== args.machiningOrderId) {
+      throw new Error("Nieprawidłowa pozycja obróbki.");
+    }
+    itemsToRedirect.push(it);
+  }
+
+  const created = await createOrderCore(ctx, {
+    orderId: machiningOrder.orderId,
+    supplierId: args.supplierId,
+    supplierName,
+    orderDate: todayIsoDate(),
+    pickupDate: args.pickupDate,
+    notes: args.notes,
+    status: "zamowiono",
+    sourceType: "machining",
+    sourceOrderNumber: machiningOrder.orderNumber,
+  });
+
+  const colorCode = args.colorCode?.trim() || undefined;
+  const extraNotes = args.notes?.trim() || undefined;
+
+  for (const it of itemsToRedirect) {
+    await updateMachiningItemReceiptCore(ctx, {
+      itemId: it._id,
+      receivedQuantity: it.quantity,
+    });
+    const combinedNotes = [it.notes, extraNotes].filter(Boolean).join(" · ") || undefined;
+    await addItemCore(ctx, {
+      paintShopOrderId: created.id,
+      name: it.name,
+      colorCode: colorCode ?? it.colorCode,
+      quantity: it.quantity,
+      lengthMm: it.lengthMm,
+      notes: combinedNotes,
+    });
+  }
+
+  return created;
+}
+
+export const redirectFromMachiningForTablet = mutation({
+  args: {
+    token: v.string(),
+    machiningOrderId: v.id("machiningOrders"),
+    itemIds: v.array(v.id("machiningOrderItems")),
+    supplierId: v.optional(v.id("suppliers")),
+    supplierName: v.string(),
+    colorCode: v.optional(v.string()),
+    pickupDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    return await redirectFromMachiningForTabletCore(ctx, args);
+  },
+});
+
+export async function redirectFromBlachyForTabletCore(
+  ctx: MutationCtx,
+  args: {
+    materialOrderId: Id<"orderMaterialOrders">;
+    lps: number[];
+    supplierId?: Id<"suppliers">;
+    supplierName: string;
+    colorCode?: string;
+    pickupDate?: string;
+    notes?: string;
+  }
+) {
+  const supplierName = args.supplierName.trim();
+  if (!supplierName) throw new Error("Wybierz lub wpisz dostawcę lakierni.");
+
+  const matOrder = await ctx.db.get(args.materialOrderId);
+  if (!matOrder) throw new Error("Nie znaleziono zamówienia Blachy.");
+
+  const created = await createOrderCore(ctx, {
+    orderId: matOrder.orderId,
+    supplierId: args.supplierId,
+    supplierName,
+    orderDate: todayIsoDate(),
+    pickupDate: args.pickupDate,
+    notes: args.notes,
+    status: "zamowiono",
+    sourceType: "blachy",
+    sourceOrderNumber: matOrder.orderNumber,
+  });
+
+  const colorCode = args.colorCode?.trim() || undefined;
+  const extraNotes = args.notes?.trim() || undefined;
+
+  if (matOrder.items.length === 0) {
+    await toggleMaterialOrderPickedUpCore(ctx, {
+      id: args.materialOrderId,
+      pickedUp: true,
+    });
+    await addItemCore(ctx, {
+      paintShopOrderId: created.id,
+      name: `${matOrder.materialName} (${matOrder.orderNumber})`,
+      colorCode,
+      quantity: 1,
+      notes: extraNotes,
+    });
+    return created;
+  }
+
+  const lpSet = new Set(args.lps);
+  const selectedItems = matOrder.items.filter((it) => lpSet.has(it.lp));
+  if (selectedItems.length === 0) {
+    throw new Error("Wybierz przynajmniej jedną pozycję do przekazania.");
+  }
+
+  for (const it of selectedItems) {
+    if (!it.pickedUp) {
+      await toggleMaterialItemPickedUpCore(ctx, {
+        id: args.materialOrderId,
+        lp: it.lp,
+      });
+    }
+    const dims =
+      it.widthMm && it.heightMm
+        ? `${it.widthMm} × ${it.heightMm} mm`
+        : it.widthMm
+          ? `${it.widthMm} mm`
+          : it.heightMm
+            ? `${it.heightMm} mm`
+            : null;
+    const itemName = dims || it.description || `Pozycja ${it.lp}`;
+    const itemNotes =
+      [dims && it.description ? it.description : null, it.glassPosition, extraNotes]
+        .filter(Boolean)
+        .join(" · ") || undefined;
+
+    await addItemCore(ctx, {
+      paintShopOrderId: created.id,
+      name: itemName,
+      colorCode,
+      quantity: it.quantity > 0 ? it.quantity : 1,
+      notes: itemNotes,
+    });
+  }
+
+  return created;
+}
+
+export const redirectFromBlachyForTablet = mutation({
+  args: {
+    token: v.string(),
+    materialOrderId: v.id("orderMaterialOrders"),
+    lps: v.array(v.number()),
+    supplierId: v.optional(v.id("suppliers")),
+    supplierName: v.string(),
+    colorCode: v.optional(v.string()),
+    pickupDate: v.optional(v.string()),
+    notes: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    return await redirectFromBlachyForTabletCore(ctx, args);
   },
 });

@@ -256,18 +256,7 @@ function InlineNumberField({
 
 export function PaintShopOrdersDashboardCard() {
   const orders = useQuery(api.paintShopOrders.listForDashboard);
-  const crmOrdersRaw = useQuery(api.orders.list, {});
-  const crmOrders = useMemo(
-    () =>
-      (crmOrdersRaw ?? []).map((o) => ({
-        _id: o._id,
-        orderNumber: o.orderNumber,
-        clientName: o.clientName,
-      })),
-    [crmOrdersRaw]
-  );
 
-  const createOrder = useMutation(api.paintShopOrders.createOrder);
   const updateOrder = useMutation(api.paintShopOrders.updateOrder);
   const deleteOrder = useMutation(api.paintShopOrders.deleteOrder);
   const addItem = useMutation(api.paintShopOrders.addItem);
@@ -279,14 +268,6 @@ export function PaintShopOrdersDashboardCard() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [activeOrderId, setActiveOrderId] = useState<Id<"paintShopOrders"> | null>(null);
   const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
-
-  const [showNewOrderForm, setShowNewOrderForm] = useState(false);
-  const [newCrmOrderId, setNewCrmOrderId] = useState("");
-  const [newSupplierName, setNewSupplierName] = useState("");
-  const [newOrderDate, setNewOrderDate] = useState(() => todayIso());
-  const [newPickupDate, setNewPickupDate] = useState("");
-  const [newStatus, setNewStatus] = useState<VisiblePaintShopStatus>("do_zamowienia");
-  const [creatingOrder, setCreatingOrder] = useState(false);
   const [addingItem, setAddingItem] = useState(false);
 
   const counts = useMemo(() => {
@@ -313,37 +294,6 @@ export function PaintShopOrdersDashboardCard() {
   const isOrderLocked = activeOrder
     ? ["zamowiono", "do_odbioru", "odebrane"].includes(activeOrder.status)
     : false;
-
-  async function handleCreateOrder(e: React.FormEvent) {
-    e.preventDefault();
-    setCreatingOrder(true);
-    try {
-      const res = await createOrder({
-        orderId: newCrmOrderId ? (newCrmOrderId as Id<"orders">) : undefined,
-        supplierName: newSupplierName.trim() || undefined,
-        orderDate: newOrderDate || undefined,
-        pickupDate: newPickupDate || undefined,
-        status: newStatus,
-      });
-      await addItem({
-        paintShopOrderId: res.id,
-        name: "Pozycja 1",
-        quantity: 1,
-      });
-      toast.success(`Utworzono zamówienie do lakierni ${res.orderNumber}`);
-      setShowNewOrderForm(false);
-      setNewCrmOrderId("");
-      setNewSupplierName("");
-      setNewOrderDate(todayIso());
-      setNewPickupDate("");
-      setNewStatus("do_zamowienia");
-      setActiveOrderId(res.id);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Błąd tworzenia zamówienia");
-    } finally {
-      setCreatingOrder(false);
-    }
-  }
 
   async function handleAddPosition() {
     if (!activeOrder || addingItem) return;
@@ -506,27 +456,7 @@ export function PaintShopOrdersDashboardCard() {
           )}
         </div>
 
-        {!activeOrder ? (
-          <button
-            type="button"
-            onClick={() => setShowNewOrderForm((v) => !v)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "6px 12px",
-              borderRadius: 7,
-              border: "none",
-              background: "#d41d3c",
-              color: "#ffffff",
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
-            <Plus size={14} /> Nowe zamówienie
-          </button>
-        ) : (
+        {activeOrder && (
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {activeOrder.status === "do_zamowienia" && (
               <button
@@ -673,126 +603,6 @@ export function PaintShopOrdersDashboardCard() {
       {/* Lista zamówień */}
       {!activeOrder ? (
         <div>
-          {showNewOrderForm && (
-            <form
-              onSubmit={handleCreateOrder}
-              style={{
-                padding: "14px 16px",
-                borderBottom: "1px solid var(--overlay-border)",
-                background: "var(--bg-elevated)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-              }}
-            >
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>
-                Nowe zamówienie do lakierni
-              </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "minmax(200px, 1.4fr) 1fr 1fr 1fr 1fr",
-                  gap: 10,
-                }}
-              >
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                  <span>Zlecenie CRM (opcjonalnie)</span>
-                  <select
-                    style={fieldInputStyle}
-                    value={newCrmOrderId}
-                    onChange={(e) => setNewCrmOrderId(e.target.value)}
-                  >
-                    <option value="">— brak powiązania —</option>
-                    {crmOrders.map((o) => (
-                      <option key={o._id} value={o._id}>
-                        {o.orderNumber} · {o.clientName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                  <span>Lakiernia (opcjonalnie)</span>
-                  <input
-                    type="text"
-                    style={fieldInputStyle}
-                    placeholder="np. Lakiernia X"
-                    value={newSupplierName}
-                    onChange={(e) => setNewSupplierName(e.target.value)}
-                  />
-                </label>
-
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                  <span>Termin zamówienia</span>
-                  <input
-                    type="date"
-                    style={fieldInputStyle}
-                    value={newOrderDate}
-                    onChange={(e) => setNewOrderDate(e.target.value)}
-                  />
-                </label>
-
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                  <span>Termin odbioru</span>
-                  <input
-                    type="date"
-                    style={fieldInputStyle}
-                    value={newPickupDate}
-                    onChange={(e) => setNewPickupDate(e.target.value)}
-                  />
-                </label>
-
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
-                  <span>Status</span>
-                  <select
-                    style={fieldInputStyle}
-                    value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value as VisiblePaintShopStatus)}
-                  >
-                    {STATUS_LIST.map((st) => (
-                      <option key={st} value={st}>
-                        {STATUS_META[st].label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => setShowNewOrderForm(false)}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: 6,
-                    border: "1px solid var(--border-default)",
-                    background: "transparent",
-                    color: "var(--text-secondary)",
-                    fontSize: 12,
-                    cursor: "pointer",
-                  }}
-                >
-                  Anuluj
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingOrder}
-                  style={{
-                    padding: "6px 14px",
-                    borderRadius: 6,
-                    border: "none",
-                    background: "#238636",
-                    color: "#ffffff",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: creatingOrder ? "wait" : "pointer",
-                  }}
-                >
-                  {creatingOrder ? "Tworzenie…" : "Utwórz i dodaj pozycje →"}
-                </button>
-              </div>
-            </form>
-          )}
-
           {orders === undefined ? (
             <div style={{ padding: "28px 16px", textAlign: "center", fontSize: 12.5, color: "var(--text-dim)" }}>
               Ładowanie zamówień do lakierni…
@@ -800,7 +610,7 @@ export function PaintShopOrdersDashboardCard() {
           ) : filteredOrders.length === 0 ? (
             <div style={{ padding: "28px 16px", textAlign: "center", color: "var(--text-dim)", fontSize: 12.5 }}>
               {orders.length === 0
-                ? "Brak zamówień do lakierni. Kliknij „+ Nowe zamówienie”, aby utworzyć pierwsze."
+                ? "Brak zamówień do lakierni. Przekaż obróbkę lub blachy do lakierni z poziomu tabletu."
                 : "Brak zamówień spełniających wybrany filtr."}
             </div>
           ) : (
@@ -846,6 +656,22 @@ export function PaintShopOrdersDashboardCard() {
                       {po.supplierName && (
                         <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                           · {po.supplierName}
+                        </span>
+                      )}
+                      {po.sourceType && (
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontFamily: "var(--mono)",
+                            padding: "1px 6px",
+                            borderRadius: 4,
+                            background: "var(--bg-elevated)",
+                            border: "1px solid var(--border-default)",
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          {po.sourceType === "machining" ? "z obróbki" : "z blach"}
+                          {po.sourceOrderNumber ? ` ${po.sourceOrderNumber}` : ""}
                         </span>
                       )}
                       <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
