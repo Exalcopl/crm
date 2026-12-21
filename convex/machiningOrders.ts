@@ -509,6 +509,7 @@ export async function listForTabletCore(ctx: QueryCtx) {
       items: o.items.map((it, idx) => ({
         _id: it._id,
         position: idx + 1,
+        name: it.name,
         notes: it.notes,
         drawingUrl: it.drawingUrl,
         cadDataJson: it.cadDataJson,

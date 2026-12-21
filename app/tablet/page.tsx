@@ -423,7 +423,9 @@ function TabletApp({ token }: { token: string }) {
                         </div>
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                            <span style={{ fontSize: 15, fontWeight: 700 }}>Pozycja {it.position}</span>
+                            <span style={{ fontSize: 15, fontWeight: 700 }}>
+                              {it.name?.trim() || `Pozycja ${it.position}`}
+                            </span>
                             {received && (
                               <span
                                 style={{
@@ -480,7 +482,7 @@ function TabletApp({ token }: { token: string }) {
           <>
             <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
               <span style={{ fontSize: 20, fontWeight: 800 }}>
-                {order.orderNumber} · Pozycja {item.position}
+                {order.orderNumber} · {item.name?.trim() || `Pozycja ${item.position}`}
               </span>
               {order.crmOrder && (
                 <span style={{ fontSize: 14, color: COLORS.muted }}>

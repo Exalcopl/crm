@@ -303,6 +303,102 @@ function CrmOrderAutocomplete({
   );
 }
 
+function ItemNameField({
+  initialValue,
+  disabled,
+  onSave,
+}: {
+  initialValue: string;
+  disabled: boolean;
+  onSave: (value: string) => Promise<void>;
+}) {
+  const [value, setValue] = useState(initialValue);
+
+  if (disabled) {
+    return (
+      <div
+        style={{
+          fontSize: 13,
+          fontWeight: 700,
+          color: "var(--text-primary)",
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {initialValue}
+      </div>
+    );
+  }
+
+  return (
+    <input
+      type="text"
+      value={value}
+      placeholder="Nazwa pozycji…"
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.currentTarget.blur();
+        } else if (e.key === "Escape") {
+          setValue(initialValue);
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        const trimmed = value.trim();
+        if (!trimmed) {
+          setValue(initialValue);
+          return;
+        }
+        if (trimmed !== initialValue.trim()) {
+          void onSave(trimmed);
+        }
+      }}
+      style={{
+        width: "100%",
+        background: "transparent",
+        border: "1px solid transparent",
+        borderRadius: 5,
+        padding: "2px 5px",
+        marginLeft: -5,
+        fontSize: 13,
+        fontWeight: 700,
+        color: "var(--text-primary)",
+        outline: "none",
+        fontFamily: "inherit",
+      }}
+      onFocus={(e) => {
+        e.currentTarget.style.background = "var(--bg-surface)";
+        e.currentTarget.style.borderColor = "var(--border-default)";
+      }}
+      onBlurCapture={(e) => {
+        e.currentTarget.style.background = "transparent";
+        e.currentTarget.style.borderColor = "transparent";
+      }}
+    />
+  );
+}
+
+function summarizeCadDimensions(cadDataJson?: string): string | null {
+  const cad = parseCadData(cadDataJson);
+  if (!cad || cad.nodes.length < 2) return null;
+  const labels = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"];
+  const parts: string[] = [];
+  for (let i = 0; i < cad.nodes.length - 1; i++) {
+    const p1 = cad.nodes[i]!;
+    const p2 = cad.nodes[i + 1]!;
+    const custom = cad.segmentCustoms?.[i];
+    const lenMm =
+      custom?.lengthMm !== undefined
+        ? custom.lengthMm
+        : Math.round(Math.hypot(p2.x - p1.x, p2.y - p1.y) * (cad.scaleFactor || 1));
+    const lbl = custom?.label || labels[i] || `L${i + 1}`;
+    parts.push(`${lbl}: ${lenMm} mm`);
+  }
+  return parts.join(" · ");
+}
+
 function ItemDescriptionField({
   initialValue,
   disabled,
@@ -382,7 +478,31 @@ export function MachiningOrdersDashboardCard() {
   // Aktywna pozycja wybrana do edycji w CAD po prawej
   const [selectedItemId, setSelectedItemId] = useState<Id<"machiningOrderItems"> | null>(null);
   const [addingItem, setAddingItem] = useState(false);
+  const [showLibraryModal, setShowLibraryModal] = useState(false);
+  const [addingFromLibraryId, setAddingFromLibraryId] = useState<string | null>(null);
   const [cadSaving, setCadSaving] = useState(false);
+
+  const libraryItems = useMemo(() => {
+    const list = orders ?? [];
+    const collected: Array<{
+      item: NonNullable<typeof orders>[number]["items"][number];
+      sourceOrderNumber: string;
+      sourceCrmOrderNumber?: string;
+      dimsSummary: string | null;
+    }> = [];
+    for (const o of list) {
+      for (const it of o.items) {
+        if (!it.cadDataJson && !it.drawingStorageId) continue;
+        collected.push({
+          item: it,
+          sourceOrderNumber: o.orderNumber,
+          sourceCrmOrderNumber: o.crmOrder?.orderNumber,
+          dimsSummary: summarizeCadDimensions(it.cadDataJson),
+        });
+      }
+    }
+    return collected.sort((a, b) => b.item.updatedAt - a.item.updatedAt);
+  }, [orders]);
 
   // Liczniki do pigułek statusu
   const counts = useMemo(() => {
@@ -503,6 +623,33 @@ export function MachiningOrdersDashboardCard() {
     }
   }
 
+  async function handleAddFromLibrary(
+    template: NonNullable<typeof orders>[number]["items"][number]
+  ) {
+    if (!activeOrder || addingFromLibraryId) return;
+    setAddingFromLibraryId(String(template._id));
+    try {
+      const newItemId = await addItem({
+        machiningOrderId: activeOrder._id,
+        name: template.name,
+        quantity: 1,
+        ...(template.lengthMm !== undefined ? { lengthMm: template.lengthMm } : {}),
+        ...(template.materialThickness ? { materialThickness: template.materialThickness } : {}),
+        ...(template.colorCode ? { colorCode: template.colorCode } : {}),
+        ...(template.notes ? { notes: template.notes } : {}),
+        ...(template.drawingStorageId ? { drawingStorageId: template.drawingStorageId } : {}),
+        ...(template.cadDataJson ? { cadDataJson: template.cadDataJson } : {}),
+      });
+      setSelectedItemId(newItemId);
+      setShowLibraryModal(false);
+      toast.success(`Dodano „${template.name}” z bazy — możesz teraz dopasować wymiary`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Błąd dodawania pozycji z bazy");
+    } finally {
+      setAddingFromLibraryId(null);
+    }
+  }
+
   async function handleCadApply(file: File, cadData?: PaintEditorCadData) {
     if (!activeOrder) return;
 
@@ -515,7 +662,8 @@ export function MachiningOrdersDashboardCard() {
           drawingStorageId: storageId,
           cadDataJson: cadData ? JSON.stringify(cadData) : undefined,
         });
-        toast.success(`Zapisano rysunek dla: Pozycja ${selectedItemIndex + 1}`);
+        const label = selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`;
+        toast.success(`Zapisano rysunek dla: ${label}`);
       } else {
         // Jeśli nie była zaznaczona żadna pozycja, utwórz automatycznie kolejną i zapisz szkic
         const nextNum = activeOrder.items.length + 1;
@@ -1481,26 +1629,48 @@ export function MachiningOrdersDashboardCard() {
                     </button>
                   )}
                 {!isOrderLocked && (
-                  <button
-                    type="button"
-                    disabled={addingItem}
-                    onClick={() => void handleAddNumberedPosition()}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      padding: "5px 10px",
-                      borderRadius: 6,
-                      border: "none",
-                      background: "#d41d3c",
-                      color: "#ffffff",
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      cursor: addingItem ? "wait" : "pointer",
-                    }}
-                  >
-                    <Plus size={13} /> {addingItem ? "Dodawanie…" : "Dodaj pozycję"}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowLibraryModal(true)}
+                      title="Dodaj zapisaną wcześniej pozycję z bazy i dostosuj wymiary"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "5px 9px",
+                        borderRadius: 6,
+                        border: "1px solid var(--border-default)",
+                        background: "var(--bg-surface)",
+                        color: "var(--text-primary)",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Layers size={12} /> Z bazy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={addingItem}
+                      onClick={() => void handleAddNumberedPosition()}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "5px 10px",
+                        borderRadius: 6,
+                        border: "none",
+                        background: "#d41d3c",
+                        color: "#ffffff",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: addingItem ? "wait" : "pointer",
+                      }}
+                    >
+                      <Plus size={13} /> {addingItem ? "Dodawanie…" : "Dodaj pozycję"}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -1520,7 +1690,7 @@ export function MachiningOrdersDashboardCard() {
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {activeOrder.items.map((item, idx) => {
                   const isSelected = selectedItemId === item._id;
-                  const positionLabel = `Pozycja ${idx + 1}`;
+                  const positionLabel = item.name?.trim() || `Pozycja ${idx + 1}`;
                   const isReceived = (item.receivedQuantity ?? 0) >= item.quantity;
 
                   return (
@@ -1575,16 +1745,27 @@ export function MachiningOrdersDashboardCard() {
                         )}
                       </div>
 
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: "var(--text-primary)",
+                      <div
+                        style={{ flex: 1, minWidth: 0 }}
+                        onClick={(e) => {
+                          if (!isOrderLocked) e.stopPropagation();
+                        }}
+                      >
+                        <ItemNameField
+                          key={`${item._id}-name-${positionLabel}`}
+                          initialValue={positionLabel}
+                          disabled={isOrderLocked}
+                          onSave={async (nextName) => {
+                            try {
+                              await updateItem({ itemId: item._id, name: nextName });
+                              toast.success(`Zmieniono nazwę na: ${nextName}`);
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Błąd zapisu nazwy pozycji"
+                              );
+                            }
                           }}
-                        >
-                          {positionLabel}
-                        </div>
+                        />
                         <div
                           style={{
                             fontSize: 11,
@@ -1765,8 +1946,8 @@ export function MachiningOrdersDashboardCard() {
                 {selectedItem ? (
                   <span style={{ color: "var(--text-primary)", fontWeight: 600 }}>
                     {isOrderLocked
-                      ? `Podgląd (zamówione): Pozycja ${selectedItemIndex + 1}`
-                      : `Rysujesz: Pozycja ${selectedItemIndex + 1}`}
+                      ? `Podgląd (zamówione): ${selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`}`
+                      : `Rysujesz: ${selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`}`}
                   </span>
                 ) : (
                   <span style={{ color: "var(--text-muted)" }}>
@@ -1808,10 +1989,196 @@ export function MachiningOrdersDashboardCard() {
                 cadSaving
                   ? "Zapisywanie…"
                   : selectedItem
-                    ? `Zapisz rysunek (Pozycja ${selectedItemIndex + 1})`
+                    ? `Zapisz rysunek (${selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`})`
                     : `Zapisz jako Pozycja ${activeOrder.items.length + 1}`
               }
             />
+          </div>
+        </div>
+      )}
+
+      {/* ─── MODAL WYBORU ZAPISANEJ POZYCJI Z BAZY ──────────────────────── */}
+      {showLibraryModal && activeOrder && (
+        <div
+          onClick={() => setShowLibraryModal(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            background: "rgba(0, 0, 0, 0.72)",
+            backdropFilter: "blur(3px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 680,
+              maxHeight: "82vh",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-default)",
+              borderRadius: 12,
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
+            }}
+          >
+            <div
+              style={{
+                padding: "14px 18px",
+                borderBottom: "1px solid var(--border-default)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
+                  Dodaj pozycję z bazy
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                  Wybierz zapisany profil, aby skopiować go do tego zamówienia i dopasować wymiary.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLibraryModal(false)}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 6,
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--text-muted)",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
+              {libraryItems.length === 0 ? (
+                <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
+                  Brak zapisanych pozycji z rysunkiem CAD w bazie.
+                </div>
+              ) : (
+                libraryItems.map(({ item: tpl, sourceOrderNumber, sourceCrmOrderNumber, dimsSummary }) => {
+                  const busy = addingFromLibraryId === String(tpl._id);
+                  return (
+                    <button
+                      key={tpl._id}
+                      type="button"
+                      disabled={Boolean(addingFromLibraryId)}
+                      onClick={() => void handleAddFromLibrary(tpl)}
+                      style={{
+                        width: "100%",
+                        textAlign: "left",
+                        padding: "10px 12px",
+                        borderRadius: 8,
+                        border: "1px solid var(--border-default)",
+                        background: "var(--bg-base)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                        cursor: addingFromLibraryId ? "wait" : "pointer",
+                        opacity: busy ? 0.65 : 1,
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 72,
+                          height: 52,
+                          borderRadius: 6,
+                          border: "1px solid var(--border-default)",
+                          background: "#ffffff",
+                          flexShrink: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          overflow: "hidden",
+                        }}
+                      >
+                        {tpl.drawingUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={tpl.drawingUrl}
+                            alt={tpl.name}
+                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                          />
+                        ) : (
+                          <ImageIcon size={18} color="#94a3b8" />
+                        )}
+                      </div>
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text-primary)" }}>
+                            {tpl.name}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontFamily: "var(--mono)",
+                              color: "var(--text-muted)",
+                              padding: "1px 6px",
+                              borderRadius: 4,
+                              background: "var(--bg-surface)",
+                              border: "1px solid var(--border-default)",
+                            }}
+                          >
+                            {sourceOrderNumber}
+                            {sourceCrmOrderNumber ? ` · ${sourceCrmOrderNumber}` : ""}
+                          </span>
+                        </div>
+                        {dimsSummary && (
+                          <div style={{ fontSize: 11.5, fontFamily: "var(--mono)", color: "var(--tone-info, #3b82f6)", marginTop: 3 }}>
+                            {dimsSummary}
+                          </div>
+                        )}
+                        {tpl.notes && (
+                          <div
+                            style={{
+                              fontSize: 11.5,
+                              color: "var(--text-muted)",
+                              marginTop: 2,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {tpl.notes}
+                          </div>
+                        )}
+                      </div>
+
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          padding: "5px 10px",
+                          borderRadius: 6,
+                          background: "rgba(212, 29, 60, 0.12)",
+                          color: "#d41d3c",
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                        }}
+                      >
+                        {busy ? "Dodawanie…" : "Użyj"}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       )}
