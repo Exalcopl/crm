@@ -10,6 +10,7 @@ import {
   PaintEditor,
   type PaintEditorCadData,
 } from "@/app/admin/produkty/_components/PaintEditor";
+import { CadMiniPreview } from "@/app/admin/produkty/_components/CadMiniPreview";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -2358,6 +2359,8 @@ export function MachiningOrdersDashboardCard() {
                             alt={tpl.name}
                             style={{ width: "100%", height: "100%", objectFit: "contain" }}
                           />
+                        ) : tpl.cadDataJson ? (
+                          <CadMiniPreview cadDataJson={tpl.cadDataJson} />
                         ) : (
                           <ImageIcon size={18} color="#94a3b8" />
                         )}
