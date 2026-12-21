@@ -814,9 +814,9 @@ export function PaintEditor({
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Etykieta "ZAKL." obok zaklepania
-      const labelX = (pTurnX + pTipX) / 2 + sx * 10;
-      const labelY = (pTurnY + pTipY) / 2 + sy * 10;
+      // Etykieta "ZAKL." odsunięta od numeru wierzchołka
+      const labelX = pTipX + ux * 6 + sx * 10;
+      const labelY = pTipY + uy * 6 + sy * 10;
       ctx.font = "bold 9px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
