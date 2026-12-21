@@ -24,7 +24,6 @@ import {
   Image as ImageIcon,
   Layers,
   Lock,
-  Paintbrush,
   Plus,
   Search,
   Trash2,
@@ -1466,23 +1465,17 @@ export function MachiningOrdersDashboardCard() {
 
                       {mo.paintShopRedirects && mo.paintShopRedirects.length > 0 && (
                         <span
-                          title={`Przekazano do lakierni: ${mo.paintShopRedirects.map((p) => p.orderNumber).join(", ")}`}
                           style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
                             fontSize: 11,
-                            fontWeight: 600,
-                            padding: "1px 7px",
-                            borderRadius: 999,
-                            background: "rgba(217, 119, 6, 0.12)",
-                            border: "1px solid rgba(217, 119, 6, 0.35)",
-                            color: "#b45309",
                             fontFamily: "var(--mono)",
+                            padding: "1px 6px",
+                            borderRadius: 4,
+                            background: "var(--bg-elevated)",
+                            border: "1px solid var(--border-default)",
+                            color: "var(--text-muted)",
                           }}
                         >
-                          <Paintbrush size={11} />
-                          Lakiernia: {mo.paintShopRedirects.map((p) => p.orderNumber).join(", ")}
+                          do lakierni {mo.paintShopRedirects.map((p) => p.orderNumber).join(", ")}
                         </span>
                       )}
 
