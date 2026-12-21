@@ -483,6 +483,7 @@ export function MachiningOrdersDashboardCard() {
   const [showLibraryModal, setShowLibraryModal] = useState(false);
   const [addingFromLibraryId, setAddingFromLibraryId] = useState<string | null>(null);
   const [cadSaving, setCadSaving] = useState(false);
+  const [saveAlsoToLibrary, setSaveAlsoToLibrary] = useState(false);
 
   const libraryItems = useMemo(() => {
     return (libraryTemplates ?? []).map((tpl) => ({
@@ -641,26 +642,42 @@ export function MachiningOrdersDashboardCard() {
     setCadSaving(true);
     try {
       const storageId = await uploadDrawingFile(file);
+      const cadJson = cadData ? JSON.stringify(cadData) : undefined;
+      let savedLabel: string;
       if (selectedItem) {
         await updateItem({
           itemId: selectedItem._id,
           drawingStorageId: storageId,
-          cadDataJson: cadData ? JSON.stringify(cadData) : undefined,
+          cadDataJson: cadJson,
         });
-        const label = selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`;
-        toast.success(`Zapisano rysunek dla: ${label}`);
+        savedLabel = selectedItem.name?.trim() || `Pozycja ${selectedItemIndex + 1}`;
       } else {
         // Jeśli nie była zaznaczona żadna pozycja, utwórz automatycznie kolejną i zapisz szkic
         const nextNum = activeOrder.items.length + 1;
+        savedLabel = `Pozycja ${nextNum}`;
         const newItemId = await addItem({
           machiningOrderId: activeOrder._id,
-          name: `Pozycja ${nextNum}`,
+          name: savedLabel,
           quantity: 1,
           drawingStorageId: storageId,
-          cadDataJson: cadData ? JSON.stringify(cadData) : undefined,
+          cadDataJson: cadJson,
         });
         setSelectedItemId(newItemId);
-        toast.success(`Zapisano jako: Pozycja ${nextNum}`);
+      }
+
+      if (saveAlsoToLibrary) {
+        await createTemplateMut({
+          name: savedLabel,
+          materialThickness: selectedItem?.materialThickness,
+          colorCode: selectedItem?.colorCode,
+          notes: selectedItem?.notes,
+          drawingStorageId: storageId,
+          cadDataJson: cadJson,
+        });
+        setSaveAlsoToLibrary(false);
+        toast.success(`Zapisano „${savedLabel}” oraz dodano do bazy (Konfiguracje)`);
+      } else {
+        toast.success(`Zapisano rysunek dla: ${savedLabel}`);
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd zapisu rysunku CAD");
@@ -1980,25 +1997,51 @@ export function MachiningOrdersDashboardCard() {
                 )}
               </div>
 
-              {selectedItem?.drawingUrl && (
-                <a
-                  href={selectedItem.drawingUrl}
-                  download={`${activeOrder.orderNumber.replace(/\//g, "-")}_Pozycja_${selectedItemIndex + 1}.png`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "var(--tone-info, #3b82f6)",
-                    textDecoration: "none",
-                  }}
-                >
-                  <Download size={13} /> Pobierz zapisany PNG
-                </a>
-              )}
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                {!isOrderLocked && (
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: saveAlsoToLibrary ? "var(--text-primary)" : "var(--text-muted)",
+                      cursor: "pointer",
+                      userSelect: "none",
+                    }}
+                    title="Po kliknięciu „Zapisz rysunek” zapisze tę konstrukcję również jako niezależny szablon w Konfiguracjach"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={saveAlsoToLibrary}
+                      onChange={(e) => setSaveAlsoToLibrary(e.target.checked)}
+                      style={{ accentColor: "#d41d3c", cursor: "pointer" }}
+                    />
+                    <span>Dodaj też do bazy (Konfiguracje)</span>
+                  </label>
+                )}
+
+                {selectedItem?.drawingUrl && (
+                  <a
+                    href={selectedItem.drawingUrl}
+                    download={`${activeOrder.orderNumber.replace(/\//g, "-")}_Pozycja_${selectedItemIndex + 1}.png`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      color: "var(--tone-info, #3b82f6)",
+                      textDecoration: "none",
+                    }}
+                  >
+                    <Download size={13} /> Pobierz zapisany PNG
+                  </a>
+                )}
+              </div>
             </div>
 
             <PaintEditor
