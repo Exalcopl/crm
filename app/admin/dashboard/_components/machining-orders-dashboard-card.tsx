@@ -26,7 +26,6 @@ import {
   Plus,
   Search,
   Trash2,
-  Wrench,
   X,
 } from "lucide-react";
 
@@ -835,28 +834,24 @@ export function MachiningOrdersDashboardCard() {
       style={{
         width: "100%",
         background: "var(--bg-surface)",
-        border: "1px solid var(--border-default)",
-        borderRadius: 12,
+        border: "1px solid var(--overlay-border)",
+        borderRadius: 10,
         overflow: "visible",
-        boxShadow: "var(--shadow-card, 0 1px 3px rgba(0,0,0,0.08))",
       }}
     >
       {/* ─── NAGŁÓWEK KONTENERA ─────────────────────────────────────────── */}
       <div
         style={{
-          padding: "14px 18px",
-          borderBottom: "1px solid var(--border-default)",
-          borderTopLeftRadius: 12,
-          borderTopRightRadius: 12,
+          padding: "12px 16px",
+          borderBottom: "1px solid var(--overlay-border)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           gap: 12,
           flexWrap: "wrap",
-          background: "var(--bg-elevated)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
           {activeOrder ? (
             <button
               type="button"
@@ -880,47 +875,28 @@ export function MachiningOrdersDashboardCard() {
             </button>
           ) : null}
 
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <span
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 7,
-                background: "rgba(212, 29, 60, 0.14)",
-                border: "1px solid rgba(212, 29, 60, 0.3)",
-                color: "var(--accent-primary, #d41d3c)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                background: "#d41d3c",
               }}
-            >
-              <Wrench size={14} />
-            </span>
-            <h2
+            />
+            <span
               style={{
-                margin: 0,
-                fontSize: 14.5,
-                fontWeight: 700,
+                fontSize: 13.5,
+                fontWeight: 600,
                 color: "var(--text-primary)",
                 letterSpacing: "-0.01em",
               }}
             >
               {activeOrder ? `Obróbka: ${activeOrder.orderNumber}` : "Zamówienia na obróbkę"}
-            </h2>
+            </span>
             {!activeOrder && (
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  fontFamily: "var(--mono)",
-                  padding: "2px 7px",
-                  borderRadius: 999,
-                  background: "var(--overlay-subtle)",
-                  border: "1px solid var(--overlay-border)",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                {counts.active}
+              <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
+                {filteredOrders.length}
               </span>
             )}
           </div>
@@ -931,12 +907,12 @@ export function MachiningOrdersDashboardCard() {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 3,
+                flexWrap: "wrap",
+                gap: 2,
                 padding: 3,
                 borderRadius: 8,
-                background: "var(--bg-base)",
+                background: "var(--bg-elevated)",
                 border: "1px solid var(--border-default)",
-                flexWrap: "wrap",
               }}
             >
               {(
@@ -1367,22 +1343,15 @@ export function MachiningOrdersDashboardCard() {
           ) : filteredOrders.length === 0 ? (
             <div
               style={{
-                padding: "32px 20px",
+                padding: "28px 16px",
                 textAlign: "center",
-                color: "var(--text-muted)",
+                color: "var(--text-dim)",
                 fontSize: 12.5,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 8,
               }}
             >
-              <Layers size={24} style={{ opacity: 0.4 }} />
-              <div>
-                {orders.length === 0
-                  ? "Brak zamówień na obróbkę. Kliknij „+ Nowe zamówienie”, aby utworzyć pierwsze zamówienie i narysować pozycje."
-                  : "Brak zamówień w wybranym filtrze statusu."}
-              </div>
+              {orders.length === 0
+                ? "Brak zamówień na obróbkę. Kliknij „+ Nowe zamówienie”, aby utworzyć pierwsze zamówienie i narysować pozycje."
+                : "Brak zamówień spełniających wybrany filtr."}
             </div>
           ) : (
             <div>
@@ -1394,8 +1363,8 @@ export function MachiningOrdersDashboardCard() {
                     key={mo._id}
                     onClick={() => openOrderWorkspace(mo)}
                     style={{
-                      padding: "11px 18px",
-                      borderBottom: "1px solid var(--border-default)",
+                      padding: "10px 16px",
+                      borderBottom: "1px solid var(--overlay-border)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
