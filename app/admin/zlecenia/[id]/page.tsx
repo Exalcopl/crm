@@ -2779,32 +2779,9 @@ export default function OrderDetailPage({
             <OrderItemsManager orderId={orderId} order={order} quote={quote} />
           </div>
 
-          {/* Kolumna prawa: Finanse nad Terminy i Historia i Aktywność */}
+          {/* Kolumna prawa: Finanse */}
           <div className="quote-widget-item order-detail-right-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
-
-            <OrderDeadlines orderId={orderId} order={order} />
-
-            <CollapsibleSection title="Historia i Aktywność" icon={<I.clock s={14} />} defaultOpen={false}>
-              <div className="order-activities-list">
-                {activities.length === 0 ? (
-                  <div style={{ color: "var(--text-muted)", fontSize: 12, textAlign: "center", padding: "12px 0" }}>
-                    Brak wpisów w historii
-                  </div>
-                ) : (
-                activities.map((act: any) => (
-                  <div key={act._id} className="order-activity-item">
-                    <div className="order-activity-header">
-                      <span className="order-activity-author">{act.authorName}</span>
-                      <span className="order-activity-time">{formatDate(act.createdAt)}</span>
-                    </div>
-                    <div className="order-activity-title">{act.title}</div>
-                    {act.detail && <div className="order-activity-detail">{act.detail}</div>}
-                  </div>
-                ))
-                )}
-              </div>
-            </CollapsibleSection>
           </div>
         </div>
       </main>
