@@ -7,21 +7,23 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { SingleTemplateEditorModal } from "./_components/SingleTemplateEditorModal";
 import { type CustomList } from "../_components/CustomChecklistsHeader";
-import { CheckSquare, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle, Package } from "lucide-react";
+import { CheckSquare, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle, Package, Wrench } from "lucide-react";
 import { SuppliersTab } from "./_components/SuppliersTab";
 import { QuestionListsTab } from "./_components/QuestionListsTab";
 import { ProductsTab } from "./_components/ProductsTab";
+import { MachiningTemplatesTab } from "./_components/MachiningTemplatesTab";
 import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
 import { I } from "../_lib/icons";
 import { toast } from "sonner";
 
-type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy" | "produkty";
+type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy" | "produkty" | "szablony-obrobek";
 
 export default function KonfiguracjePage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<MainTab>("szablony-checklist");
   const [searchQuery, setSearchQuery] = useState("");
   const [createQuestionListTrigger, setCreateQuestionListTrigger] = useState(false);
+  const [createMachiningTemplateTrigger, setCreateMachiningTemplateTrigger] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -30,7 +32,8 @@ export default function KonfiguracjePage() {
       tab === "listy-pytan" ||
       tab === "dostawcy" ||
       tab === "szablony-checklist" ||
-      tab === "produkty"
+      tab === "produkty" ||
+      tab === "szablony-obrobek"
     ) {
       setActiveTab(tab);
     }
@@ -58,6 +61,7 @@ export default function KonfiguracjePage() {
 
   const templates = useQuery(api.checklistTemplates.list) ?? [];
   const questionLists = useQuery(api.questionLists.list) ?? [];
+  const machiningTemplates = useQuery(api.machiningTemplates.list) ?? [];
   const removeTemplateMut = useMutation(api.checklistTemplates.removeTemplate);
 
   const singleTemplates = templates.filter((t) => t.scope === "single");
@@ -105,6 +109,12 @@ export default function KonfiguracjePage() {
             active={activeTab === "produkty"}
             onClick={() => handleTabChange("produkty")}
           />
+          <RibbonBtn
+            icon={<Wrench size={22} />}
+            label={`Szablony obróbek (${machiningTemplates.length})`}
+            active={activeTab === "szablony-obrobek"}
+            onClick={() => handleTabChange("szablony-obrobek")}
+          />
         </RibbonGroup>
 
         {activeTab === "szablony-checklist" && (
@@ -142,6 +152,17 @@ export default function KonfiguracjePage() {
             />
           </RibbonGroup>
         )}
+
+        {activeTab === "szablony-obrobek" && (
+          <RibbonGroup label="Akcje">
+            <RibbonBtn
+              icon={<I.plus s={22} />}
+              label="Nowy szablon"
+              primary
+              onClick={() => setCreateMachiningTemplateTrigger(true)}
+            />
+          </RibbonGroup>
+        )}
       </div>
 
       <main className="fluent-content">
@@ -155,6 +176,7 @@ export default function KonfiguracjePage() {
                 {activeTab === "listy-pytan" && "Konfiguracje — Listy pytań"}
                 {activeTab === "dostawcy" && "Konfiguracje — Dostawcy"}
                 {activeTab === "produkty" && "Konfiguracje — Katalog produktów"}
+                {activeTab === "szablony-obrobek" && "Konfiguracje — Szablony obróbek"}
               </span>
             </h1>
           </div>
@@ -433,6 +455,12 @@ export default function KonfiguracjePage() {
       )}
 
       {activeTab === "produkty" && <ProductsTab />}
+      {activeTab === "szablony-obrobek" && (
+        <MachiningTemplatesTab
+          createTrigger={createMachiningTemplateTrigger}
+          onCreateTriggerConsumed={() => setCreateMachiningTemplateTrigger(false)}
+        />
+      )}
         </div>
       </main>
     </>

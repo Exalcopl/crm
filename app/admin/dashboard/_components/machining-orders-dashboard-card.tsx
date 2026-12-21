@@ -462,6 +462,8 @@ export function MachiningOrdersDashboardCard() {
   const updateItemReceipt = useMutation(api.machiningOrders.updateItemReceipt);
   const receiveAllItems = useMutation(api.machiningOrders.receiveAllItems);
   const removeItem = useMutation(api.machiningOrders.removeItem);
+  const libraryTemplates = useQuery(api.machiningTemplates.list);
+  const createTemplateMut = useMutation(api.machiningTemplates.create);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [activeOrderId, setActiveOrderId] = useState<Id<"machiningOrders"> | null>(null);
@@ -483,26 +485,11 @@ export function MachiningOrdersDashboardCard() {
   const [cadSaving, setCadSaving] = useState(false);
 
   const libraryItems = useMemo(() => {
-    const list = orders ?? [];
-    const collected: Array<{
-      item: NonNullable<typeof orders>[number]["items"][number];
-      sourceOrderNumber: string;
-      sourceCrmOrderNumber?: string;
-      dimsSummary: string | null;
-    }> = [];
-    for (const o of list) {
-      for (const it of o.items) {
-        if (!it.cadDataJson && !it.drawingStorageId) continue;
-        collected.push({
-          item: it,
-          sourceOrderNumber: o.orderNumber,
-          sourceCrmOrderNumber: o.crmOrder?.orderNumber,
-          dimsSummary: summarizeCadDimensions(it.cadDataJson),
-        });
-      }
-    }
-    return collected.sort((a, b) => b.item.updatedAt - a.item.updatedAt);
-  }, [orders]);
+    return (libraryTemplates ?? []).map((tpl) => ({
+      template: tpl,
+      dimsSummary: summarizeCadDimensions(tpl.cadDataJson),
+    }));
+  }, [libraryTemplates]);
 
   // Liczniki do pigułek statusu
   const counts = useMemo(() => {
@@ -623,7 +610,7 @@ export function MachiningOrdersDashboardCard() {
   }
 
   async function handleAddFromLibrary(
-    template: NonNullable<typeof orders>[number]["items"][number]
+    template: NonNullable<typeof libraryTemplates>[number]
   ) {
     if (!activeOrder || addingFromLibraryId) return;
     setAddingFromLibraryId(String(template._id));
@@ -632,7 +619,6 @@ export function MachiningOrdersDashboardCard() {
         machiningOrderId: activeOrder._id,
         name: template.name,
         quantity: 1,
-        ...(template.lengthMm !== undefined ? { lengthMm: template.lengthMm } : {}),
         ...(template.materialThickness ? { materialThickness: template.materialThickness } : {}),
         ...(template.colorCode ? { colorCode: template.colorCode } : {}),
         ...(template.notes ? { notes: template.notes } : {}),
@@ -641,7 +627,7 @@ export function MachiningOrdersDashboardCard() {
       });
       setSelectedItemId(newItemId);
       setShowLibraryModal(false);
-      toast.success(`Dodano „${template.name}” z bazy — możesz teraz dopasować wymiary`);
+      toast.success(`Dodano „${template.name}” z Konfiguracji — możesz teraz dopasować wymiary`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd dodawania pozycji z bazy");
     } finally {
@@ -1830,6 +1816,39 @@ export function MachiningOrdersDashboardCard() {
                           {isReceived ? <Check size={12} /> : <Circle size={12} />}
                           <span>{isReceived ? "Odebrane" : "Odbierz"}</span>
                         </button>
+                        {(item.cadDataJson || item.drawingStorageId) && (
+                          <button
+                            type="button"
+                            title="Zapisz jako szablon w Konfiguracjach"
+                            onClick={async () => {
+                              try {
+                                await createTemplateMut({
+                                  name: positionLabel,
+                                  materialThickness: item.materialThickness,
+                                  colorCode: item.colorCode,
+                                  notes: item.notes,
+                                  drawingStorageId: item.drawingStorageId,
+                                  cadDataJson: item.cadDataJson,
+                                });
+                                toast.success(`Zapisano „${positionLabel}” w Konfiguracjach → Szablony obróbek`);
+                              } catch (err) {
+                                toast.error(
+                                  err instanceof Error ? err.message : "Błąd zapisu szablonu"
+                                );
+                              }
+                            }}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "var(--text-muted)",
+                              padding: 4,
+                              cursor: "pointer",
+                              display: "inline-flex",
+                            }}
+                          >
+                            <Layers size={14} />
+                          </button>
+                        )}
                         {item.drawingUrl && (
                           <a
                             href={item.drawingUrl}
@@ -2043,10 +2062,16 @@ export function MachiningOrdersDashboardCard() {
             >
               <div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
-                  Dodaj pozycję z bazy
+                  Dodaj pozycję z bazy (Konfiguracje)
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
-                  Wybierz zapisany profil, aby skopiować go do tego zamówienia i dopasować wymiary.
+                  Wybierz szablon z Konfiguracji, aby skopiować go do tego zamówienia i dopasować wymiary.{" "}
+                  <Link
+                    href="/admin/konfiguracje?tab=szablony-obrobek"
+                    style={{ color: "var(--tone-info, #3b82f6)", fontWeight: 600, textDecoration: "none" }}
+                  >
+                    Zarządzaj szablonami →
+                  </Link>
                 </div>
               </div>
               <button
@@ -2070,12 +2095,33 @@ export function MachiningOrdersDashboardCard() {
             </div>
 
             <div style={{ flex: 1, overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-              {libraryItems.length === 0 ? (
+              {libraryTemplates === undefined ? (
                 <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: 13 }}>
-                  Brak zapisanych pozycji z rysunkiem CAD w bazie.
+                  Ładowanie szablonów z Konfiguracji…
+                </div>
+              ) : libraryItems.length === 0 ? (
+                <div style={{ padding: "32px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: 13, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+                  <span>Brak zapisanych szablonów obróbek w Konfiguracjach.</span>
+                  <Link
+                    href="/admin/konfiguracje?tab=szablony-obrobek"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "6px 12px",
+                      borderRadius: 6,
+                      background: "rgba(59, 130, 246, 0.12)",
+                      color: "var(--tone-info, #3b82f6)",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      textDecoration: "none",
+                    }}
+                  >
+                    Przejdź do Konfiguracje → Szablony obróbek
+                  </Link>
                 </div>
               ) : (
-                libraryItems.map(({ item: tpl, sourceOrderNumber, sourceCrmOrderNumber, dimsSummary }) => {
+                libraryItems.map(({ template: tpl, dimsSummary }) => {
                   const busy = addingFromLibraryId === String(tpl._id);
                   return (
                     <button
@@ -2127,20 +2173,6 @@ export function MachiningOrdersDashboardCard() {
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--text-primary)" }}>
                             {tpl.name}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 11,
-                              fontFamily: "var(--mono)",
-                              color: "var(--text-muted)",
-                              padding: "1px 6px",
-                              borderRadius: 4,
-                              background: "var(--bg-surface)",
-                              border: "1px solid var(--border-default)",
-                            }}
-                          >
-                            {sourceOrderNumber}
-                            {sourceCrmOrderNumber ? ` · ${sourceCrmOrderNumber}` : ""}
                           </span>
                         </div>
                         {dimsSummary && (

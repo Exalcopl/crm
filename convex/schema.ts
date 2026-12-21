@@ -1593,6 +1593,19 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_machiningOrder", ["machiningOrderId"]),
+
+  // Niezależna biblioteka szablonów obróbek blacharskich w Konfiguracjach
+  machiningTemplates: defineTable({
+    name: v.string(),
+    materialThickness: v.optional(v.string()),
+    colorCode: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    drawingStorageId: v.optional(v.id("_storage")),
+    cadDataJson: v.optional(v.string()),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_updatedAt", ["updatedAt"]),
 });
 
 
