@@ -222,10 +222,7 @@ export const sendOrderEmail = action({
 
     const rawSubject = args.subject.trim();
     if (!rawSubject) throw new Error("Podaj temat wiadomości.");
-    const tokenTag = `[${ctxData.threadToken}]`;
-    const finalSubject = rawSubject.includes(tokenTag)
-      ? rawSubject
-      : `${rawSubject} ${tokenTag}`;
+    const finalSubject = rawSubject;
 
     const noteText = args.noteText.trim();
     if (!noteText) throw new Error("Podaj treść wiadomości.");

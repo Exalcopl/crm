@@ -132,7 +132,7 @@ export const getComposePreview = query({
       ? `${order.orderNumber} (${order.customLabel})`
       : order.orderNumber;
 
-    const defaultSubject = `Zamówienie ${orderTag} – ${matOrder.materialName} [${threadToken}]`;
+    const defaultSubject = `${order.orderNumber} Zamówienie`;
 
     const defaultNote =
       `Dzień dobry,\n\n` +
