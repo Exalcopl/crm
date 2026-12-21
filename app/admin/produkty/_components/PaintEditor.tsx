@@ -29,6 +29,7 @@ export interface ProfileNode {
   id: string;
   x: number;
   y: number;
+  hemSide?: "above" | "below"; // Zaklepanie na krańcu końcowym + strona zaklepania
 }
 
 export interface SegmentCustomization {
@@ -64,7 +65,7 @@ interface PaintEditorProps {
   minimal?: boolean;
 }
 
-type Mode = "profile_add" | "profile_select" | "pan" | "profile_color" | "freehand";
+type Mode = "profile_add" | "profile_select" | "pan" | "profile_color" | "profile_hem" | "freehand";
 
 // Obliczenie odległości punktu (px, py) do odcinka (x1, y1) - (x2, y2)
 function distToSegment(
@@ -649,7 +650,7 @@ export function PaintEditor({
     }
 
     // Pomocnicza lista wszystkich punktów (łącznie z rubberband cursor w trybie add)
-    let effectiveNodes = [...nodes];
+    const effectiveNodes = [...nodes];
     if (mode === "profile_add" && mousePos && nodes.length > 0) {
       let nextPos = mousePos;
       if (isShiftPressed) {
@@ -759,6 +760,113 @@ export function PaintEditor({
         if (!alreadySame) {
           drawColorSideIndicator(nodes[bestIdx], nodes[bestIdx + 1], bestOrientation, true);
         }
+      }
+    }
+
+    // Helper do rysowania "Zaklepania" na krańcach końcowych (pierwszy i ostatni punkt)
+    const drawEndHemIndicator = (
+      endNode: ProfileNode,
+      adjNode: ProfileNode,
+      side: "above" | "below",
+      isPreview: boolean
+    ) => {
+      const dx = adjNode.x - endNode.x;
+      const dy = adjNode.y - endNode.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 2) return;
+
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const sign = side === "below" ? -1 : 1;
+      const sx = nx * sign;
+      const sy = ny * sign;
+
+      const gap = 7;
+      const hemLen = 18;
+      const curveOut = 5;
+
+      const pTurnX = endNode.x + sx * gap;
+      const pTurnY = endNode.y + sy * gap;
+      const pTipX = pTurnX + ux * hemLen;
+      const pTipY = pTurnY + uy * hemLen;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(endNode.x, endNode.y);
+      ctx.bezierCurveTo(
+        endNode.x - ux * curveOut,
+        endNode.y - uy * curveOut,
+        pTurnX - ux * curveOut,
+        pTurnY - uy * curveOut,
+        pTurnX,
+        pTurnY
+      );
+      ctx.lineTo(pTipX, pTipY);
+      ctx.strokeStyle = isPreview ? "rgba(220, 38, 38, 0.55)" : profileColor;
+      ctx.lineWidth = isPreview ? 2.5 : 3.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (isPreview) {
+        ctx.setLineDash([4, 3]);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Etykieta "ZAKL." obok zaklepania
+      const labelX = (pTurnX + pTipX) / 2 + sx * 10;
+      const labelY = (pTurnY + pTipY) / 2 + sy * 10;
+      ctx.font = "bold 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.strokeText("ZAKL.", labelX, labelY);
+      ctx.fillStyle = isPreview ? "rgba(185, 28, 28, 0.75)" : "#b91c1c";
+      ctx.fillText("ZAKL.", labelX, labelY);
+      ctx.restore();
+    };
+
+    if (nodes.length >= 2) {
+      const startNode = nodes[0];
+      const endNode = nodes[nodes.length - 1];
+      if (startNode.hemSide) {
+        drawEndHemIndicator(startNode, nodes[1], startNode.hemSide, false);
+      }
+      if (endNode.hemSide) {
+        drawEndHemIndicator(endNode, nodes[nodes.length - 2], endNode.hemSide, false);
+      }
+    }
+
+    // Podgląd na żywo "Zaklepania" pod kursorem (w trybie profile_hem)
+    if (!readOnly && mode === "profile_hem" && mousePos && nodes.length >= 2) {
+      const endpoints: Array<{ end: ProfileNode; adj: ProfileNode }> = [
+        { end: nodes[0], adj: nodes[1] },
+        { end: nodes[nodes.length - 1], adj: nodes[nodes.length - 2] },
+      ];
+      let bestEndpoint: { end: ProfileNode; adj: ProfileNode } | null = null;
+      let bestDist = 38 / zoom;
+      let bestSide: "above" | "below" = "above";
+
+      for (const ep of endpoints) {
+        const d = Math.hypot(mousePos.x - ep.end.x, mousePos.y - ep.end.y);
+        if (d < bestDist) {
+          const dx = ep.adj.x - ep.end.x;
+          const dy = ep.adj.y - ep.end.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 2) continue;
+          const nx = -dy / len;
+          const ny = dx / len;
+          const signedDist = (mousePos.x - ep.end.x) * nx + (mousePos.y - ep.end.y) * ny;
+          bestDist = d;
+          bestEndpoint = ep;
+          bestSide = signedDist < 0 ? "below" : "above";
+        }
+      }
+
+      if (bestEndpoint && bestEndpoint.end.hemSide !== bestSide) {
+        drawEndHemIndicator(bestEndpoint.end, bestEndpoint.adj, bestSide, true);
       }
     }
 
@@ -1180,6 +1288,52 @@ export function PaintEditor({
       return;
     }
 
+    if (mode === "profile_hem" && nodes.length >= 2) {
+      const endpointIndices = [0, nodes.length - 1];
+      let bestEndIdx = -1;
+      let bestDist = 38 / zoom;
+      let bestSignedDist = 0;
+
+      for (const endIdx of endpointIndices) {
+        const endNode = nodes[endIdx];
+        const adjNode = nodes[endIdx === 0 ? 1 : nodes.length - 2];
+        const d = Math.hypot(x - endNode.x, y - endNode.y);
+        if (d < bestDist) {
+          const dx = adjNode.x - endNode.x;
+          const dy = adjNode.y - endNode.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 2) continue;
+          const nx = -dy / len;
+          const ny = dx / len;
+          bestDist = d;
+          bestEndIdx = endIdx;
+          bestSignedDist = (x - endNode.x) * nx + (y - endNode.y) * ny;
+        }
+      }
+
+      if (bestEndIdx !== -1) {
+        const curSide = nodes[bestEndIdx].hemSide;
+        const onAxis = Math.abs(bestSignedDist) <= 4 / zoom;
+        let nextSide: "above" | "below" | undefined;
+
+        if (onAxis) {
+          if (!curSide) nextSide = "above";
+          else if (curSide === "above") nextSide = "below";
+          else nextSide = undefined;
+        } else {
+          const clickedSide: "above" | "below" = bestSignedDist < 0 ? "below" : "above";
+          nextSide = curSide === clickedSide ? undefined : clickedSide;
+        }
+
+        const updatedNodes = nodes.map((n, idx) =>
+          idx === bestEndIdx ? { ...n, hemSide: nextSide } : n
+        );
+        setNodes(updatedNodes);
+        pushHistory(updatedNodes);
+      }
+      return;
+    }
+
     if (clickedNodeIndex !== -1) {
       setActiveNodeId(nodes[clickedNodeIndex].id);
       setIsDraggingNode(true);
@@ -1412,7 +1566,7 @@ export function PaintEditor({
         : isHoveringProfile
         ? "move"
         : "default"
-      : mode === "profile_color"
+      : mode === "profile_color" || mode === "profile_hem"
       ? "cell"
       : "crosshair";
 
@@ -1499,6 +1653,25 @@ export function PaintEditor({
     setNodes(updated);
     setActiveNodeId(null);
     pushHistory(updated);
+  };
+
+  // USTAWIENIE ZAKLEPANIA NA AKTYWNYM KRAŃCU KOŃCOWYM
+  const activeEndpointIndex =
+    nodes.length >= 2 && activeNodeId
+      ? nodes[0]?.id === activeNodeId
+        ? 0
+        : nodes[nodes.length - 1]?.id === activeNodeId
+          ? nodes.length - 1
+          : -1
+      : -1;
+
+  const setActiveEndpointHem = (side: "above" | "below" | undefined) => {
+    if (activeEndpointIndex === -1) return;
+    const updatedNodes = nodes.map((n, idx) =>
+      idx === activeEndpointIndex ? { ...n, hemSide: side } : n
+    );
+    setNodes(updatedNodes);
+    pushHistory(updatedNodes);
   };
 
   // WYCZYSZCZENIE CAŁEGO EDYTORA
@@ -1826,6 +1999,15 @@ export function PaintEditor({
 
             <button
               type="button"
+              onClick={() => setMode("profile_hem")}
+              style={btnStyle(mode === "profile_hem", "red")}
+              title="Kliknij przy pierwszym lub ostatnim punkcie profilu, aby zaznaczyć Zaklepanie oraz jego stronę"
+            >
+              <CornerDownRight size={14} /> ↩️ Zaklepanie
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMode("freehand")}
               style={btnStyle(mode === "freehand")}
               title="Dowolny ołówek do dodawania odręcznych notatek"
@@ -2048,13 +2230,64 @@ export function PaintEditor({
         </button>
 
         {!readOnly && activeNodeId && (
-          <button
-            type="button"
-            onClick={removeActiveNode}
-            style={{ ...btnStyle(false, "red"), marginLeft: "auto" }}
-          >
-            <Trash2 size={14} /> Usuń Punkt
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto", flexWrap: "wrap" }}>
+            {activeEndpointIndex !== -1 && (
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2px 6px",
+                  borderRadius: 6,
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--bg-base)",
+                  fontSize: 11,
+                }}
+              >
+                <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>Zaklepanie:</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveEndpointHem(undefined)}
+                  style={{
+                    ...btnStyle(!nodes[activeEndpointIndex]?.hemSide),
+                    padding: "2px 7px",
+                    fontSize: 11,
+                  }}
+                >
+                  Brak
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveEndpointHem("above")}
+                  style={{
+                    ...btnStyle(nodes[activeEndpointIndex]?.hemSide === "above", "red"),
+                    padding: "2px 7px",
+                    fontSize: 11,
+                  }}
+                >
+                  Strona A
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveEndpointHem("below")}
+                  style={{
+                    ...btnStyle(nodes[activeEndpointIndex]?.hemSide === "below", "red"),
+                    padding: "2px 7px",
+                    fontSize: 11,
+                  }}
+                >
+                  Strona B
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={removeActiveNode}
+              style={btnStyle(false, "red")}
+            >
+              <Trash2 size={14} /> Usuń Punkt
+            </button>
+          </div>
         )}
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: !readOnly && activeNodeId ? 0 : readOnly ? 0 : "auto", flexWrap: "wrap" }}>
@@ -2260,7 +2493,7 @@ export function PaintEditor({
                 ? isDraggingProfile || isDraggingNode
                   ? "grabbing"
                   : "default"
-                : mode === "profile_color"
+                : mode === "profile_color" || mode === "profile_hem"
                 ? "cell"
                 : "crosshair",
             background: "#ffffff",
