@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import { isTabletTokenValid } from "./machiningOrders";
 
 export const PAINT_SHOP_ORDER_STATUS_VALIDATOR = v.union(
   v.literal("utworzono"),
@@ -480,5 +481,104 @@ export const removeItem = mutation({
   handler: async (ctx, args) => {
     await requireAuth(ctx);
     await removeItemCore(ctx, args.itemId);
+  },
+});
+
+// --- Tablet (dostęp przez token) ---
+
+const TABLET_VISIBLE_STATUSES: PaintShopOrderStatus[] = ["zamowiono", "do_odbioru"];
+
+export async function listForTabletCore(ctx: QueryCtx) {
+  const all = await listForDashboardCore(ctx);
+  return all
+    .filter((o) => TABLET_VISIBLE_STATUSES.includes(o.status))
+    .map((o) => ({
+      _id: o._id,
+      orderNumber: o.orderNumber,
+      supplierName: o.supplierName,
+      status: o.status,
+      orderDate: o.orderDate,
+      pickupDate: o.pickupDate,
+      totalPieces: o.totalPieces,
+      receivedPieces: o.receivedPieces,
+      crmOrder: o.crmOrder
+        ? { orderNumber: o.crmOrder.orderNumber, clientName: o.crmOrder.clientName }
+        : null,
+      items: o.items.map((it, idx) => ({
+        _id: it._id,
+        position: idx + 1,
+        name: it.name,
+        colorCode: it.colorCode,
+        quantity: it.quantity,
+        receivedQuantity: it.receivedQuantity ?? 0,
+        lengthMm: it.lengthMm,
+        notes: it.notes,
+      })),
+    }));
+}
+
+export const listForTablet = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      return null;
+    }
+    return await listForTabletCore(ctx);
+  },
+});
+
+export async function setItemReceiptForTabletCore(
+  ctx: MutationCtx,
+  args: { itemId: Id<"paintShopOrderItems">; received: boolean }
+) {
+  const existing = await ctx.db.get(args.itemId);
+  if (!existing) throw new Error("Nie znaleziono pozycji lakierni.");
+
+  const parent = await ctx.db.get(existing.paintShopOrderId);
+  if (!parent || !TABLET_VISIBLE_STATUSES.includes(parent.status)) {
+    throw new Error("To zamówienie nie jest dostępne na tablecie.");
+  }
+
+  return await updateItemReceiptCore(ctx, {
+    itemId: args.itemId,
+    receivedQuantity: args.received ? existing.quantity : 0,
+  });
+}
+
+export const setItemReceiptForTablet = mutation({
+  args: {
+    token: v.string(),
+    itemId: v.id("paintShopOrderItems"),
+    received: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    return await setItemReceiptForTabletCore(ctx, {
+      itemId: args.itemId,
+      received: args.received,
+    });
+  },
+});
+
+export const receiveAllForTablet = mutation({
+  args: {
+    token: v.string(),
+    paintShopOrderId: v.id("paintShopOrders"),
+    received: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    if (!isTabletTokenValid(args.token, process.env.TABLET_ACCESS_TOKEN)) {
+      throw new Error("Brak dostępu.");
+    }
+    const parent = await ctx.db.get(args.paintShopOrderId);
+    if (!parent || !TABLET_VISIBLE_STATUSES.includes(parent.status)) {
+      throw new Error("To zamówienie nie jest dostępne na tablecie.");
+    }
+    return await receiveAllItemsCore(ctx, {
+      paintShopOrderId: args.paintShopOrderId,
+      received: args.received,
+    });
   },
 });

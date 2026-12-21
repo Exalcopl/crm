@@ -212,12 +212,16 @@ function SingleCadPanel({
 function TabletApp({ token }: { token: string }) {
   const orders = useQuery(api.machiningOrders.listForTablet, { token });
   const blachyOrders = useQuery(api.orderMaterialOrders.listBlachyForTablet, { token });
+  const paintShopOrders = useQuery(api.paintShopOrders.listForTablet, { token });
   const setItemReceipt = useMutation(api.machiningOrders.setItemReceiptForTablet);
   const setBlachyItemPickedUp = useMutation(api.orderMaterialOrders.setBlachyItemPickedUpForTablet);
   const setBlachyOrderPickedUp = useMutation(api.orderMaterialOrders.setBlachyOrderPickedUpForTablet);
-  const [selectedKind, setSelectedKind] = useState<"machining" | "blachy">("machining");
+  const setPaintShopItemReceipt = useMutation(api.paintShopOrders.setItemReceiptForTablet);
+  const receiveAllPaintShop = useMutation(api.paintShopOrders.receiveAllForTablet);
+  const [selectedKind, setSelectedKind] = useState<"machining" | "blachy" | "paintShop">("machining");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedBlachyId, setSelectedBlachyId] = useState<string | null>(null);
+  const [selectedPaintShopId, setSelectedPaintShopId] = useState<string | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [showDimensions, setShowDimensions] = useState(true);
   const [showColor, setShowColor] = useState(false);
@@ -324,10 +328,64 @@ function TabletApp({ token }: { token: string }) {
     }
   }
 
-  if (orders === undefined || blachyOrders === undefined) {
+  async function handleTogglePaintShopItem(
+    itemId: Id<"paintShopOrderItems">,
+    name: string,
+    orderNumber: string,
+    isLastUnreceived: boolean,
+    nextReceived: boolean
+  ) {
+    setBusyItemId(itemId);
+    setFeedback(null);
+    try {
+      await setPaintShopItemReceipt({ token, itemId, received: nextReceived });
+      if (nextReceived && isLastUnreceived) {
+        setFeedback({
+          type: "ok",
+          text: `Odebrano wszystkie pozycje — zamówienie ${orderNumber} zakończone`,
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: nextReceived ? `Potwierdzono odbiór: ${name}` : `Cofnięto odbiór: ${name}`,
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Nie udało się zapisać odbioru.",
+      });
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function handleReceiveAllPaintShop(
+    paintShopOrderId: Id<"paintShopOrders">,
+    orderNumber: string
+  ) {
+    setBusyItemId(paintShopOrderId);
+    setFeedback(null);
+    try {
+      await receiveAllPaintShop({ token, paintShopOrderId, received: true });
+      setFeedback({
+        type: "ok",
+        text: `Odebrano wszystkie pozycje — zamówienie ${orderNumber} zakończone`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Nie udało się zapisać odbioru.",
+      });
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  if (orders === undefined || blachyOrders === undefined || paintShopOrders === undefined) {
     return <CenteredMessage title="Ładowanie…" />;
   }
-  if (orders === null || blachyOrders === null) {
+  if (orders === null || blachyOrders === null || paintShopOrders === null) {
     return (
       <CenteredMessage
         title="Brak dostępu"
@@ -335,26 +393,32 @@ function TabletApp({ token }: { token: string }) {
       />
     );
   }
-  if (orders.length === 0 && blachyOrders.length === 0) {
+  if (orders.length === 0 && blachyOrders.length === 0 && paintShopOrders.length === 0) {
     return (
       <CenteredMessage
         title="Brak zamówień do odbioru"
-        text="Gdy zamówienie na obróbkę lub blachy zostanie oznaczone jako zamówione, pojawi się tutaj."
+        text="Gdy zamówienie na obróbkę, blachy lub lakiernię zostanie oznaczone jako zamówione, pojawi się tutaj."
       />
     );
   }
 
-  const effectiveKind: "machining" | "blachy" =
+  const effectiveKind: "machining" | "blachy" | "paintShop" =
     selectedKind === "blachy" && blachyOrders.length > 0
       ? "blachy"
-      : orders.length > 0
-        ? "machining"
-        : "blachy";
+      : selectedKind === "paintShop" && paintShopOrders.length > 0
+        ? "paintShop"
+        : orders.length > 0
+          ? "machining"
+          : blachyOrders.length > 0
+            ? "blachy"
+            : "paintShop";
 
   const order = orders.find((o) => o._id === selectedOrderId) ?? orders[0] ?? null;
   const item = order ? (order.items.find((i) => i._id === selectedItemId) ?? order.items[0] ?? null) : null;
   const cad = item ? parseCadData(item.cadDataJson) : null;
   const blachyOrder = blachyOrders.find((b) => b._id === selectedBlachyId) ?? blachyOrders[0] ?? null;
+  const paintShopOrder =
+    paintShopOrders.find((p) => p._id === selectedPaintShopId) ?? paintShopOrders[0] ?? null;
 
   return (
     <div
@@ -610,9 +674,88 @@ function TabletApp({ token }: { token: string }) {
             </button>
           );
         })}
+
+        {/* SEKCJA 3: ZAMÓWIENIA DO LAKIERNI */}
+        <div
+          style={{
+            padding: "14px 16px",
+            borderBottom: `1px solid ${COLORS.border}`,
+            borderTop:
+              orders.length > 0 || blachyOrders.length > 0
+                ? `2px solid ${COLORS.border}`
+                : undefined,
+            background: "#f8fafc",
+          }}
+        >
+          <div style={{ fontSize: 18, fontWeight: 800 }}>Lakiernia</div>
+          <div style={{ fontSize: 12, color: COLORS.muted }}>
+            Zamówienia: {paintShopOrders.length}
+          </div>
+        </div>
+
+        {paintShopOrders.map((po) => {
+          const isSelected = effectiveKind === "paintShop" && paintShopOrder?._id === po._id;
+          return (
+            <button
+              key={po._id}
+              type="button"
+              onClick={() => {
+                setSelectedKind("paintShop");
+                setSelectedPaintShopId(po._id);
+              }}
+              style={{
+                width: "100%",
+                textAlign: "left",
+                padding: "14px 16px",
+                border: "none",
+                borderBottom: `1px solid ${COLORS.border}`,
+                background: isSelected ? COLORS.accentSoft : "transparent",
+                cursor: "pointer",
+                display: "block",
+                color: COLORS.text,
+              }}
+            >
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{po.orderNumber}</div>
+              {po.crmOrder && (
+                <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
+                  {po.crmOrder.orderNumber} · {po.crmOrder.clientName}
+                </div>
+              )}
+              {po.supplierName && (
+                <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>
+                  {po.supplierName}
+                </div>
+              )}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  marginTop: 4,
+                }}
+              >
+                <span style={{ fontSize: 12, color: COLORS.muted }}>
+                  Odbiór: {formatDatePl(po.pickupDate)}
+                </span>
+                {po.totalPieces > 0 && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: po.receivedPieces > 0 ? COLORS.successText : COLORS.muted,
+                    }}
+                  >
+                    {po.receivedPieces}/{po.totalPieces} szt.
+                  </span>
+                )}
+              </div>
+            </button>
+          );
+        })}
       </aside>
 
-      {/* PRAWA CZĘŚĆ: WIDOK CAD (OBRÓBKA) LUB LISTA POZYCJI (BLACHY) */}
+      {/* PRAWA CZĘŚĆ: WIDOK CAD (OBRÓBKA) LUB LISTA POZYCJI (BLACHY / LAKIERNIA) */}
       <main
         style={{
           flex: 1,
@@ -623,7 +766,214 @@ function TabletApp({ token }: { token: string }) {
           gap: 12,
         }}
       >
-        {effectiveKind === "blachy" && blachyOrder ? (
+        {effectiveKind === "paintShop" && paintShopOrder ? (
+          <>
+            <div
+              style={{
+                background: COLORS.panel,
+                border: `1px solid ${COLORS.border}`,
+                borderRadius: 12,
+                padding: "14px 18px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 14,
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 800 }}>
+                  {paintShopOrder.orderNumber} · Lakiernia
+                </div>
+                {(paintShopOrder.crmOrder || paintShopOrder.supplierName) && (
+                  <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 2 }}>
+                    {paintShopOrder.crmOrder
+                      ? `${paintShopOrder.crmOrder.orderNumber} · ${paintShopOrder.crmOrder.clientName}`
+                      : ""}
+                    {paintShopOrder.crmOrder && paintShopOrder.supplierName ? " · " : ""}
+                    {paintShopOrder.supplierName ?? ""}
+                  </div>
+                )}
+                <div style={{ fontSize: 13, color: COLORS.muted, marginTop: 2 }}>
+                  Zamówiono: {formatDatePl(paintShopOrder.orderDate)} · Odbiór:{" "}
+                  <strong>{formatDatePl(paintShopOrder.pickupDate)}</strong>
+                </div>
+              </div>
+
+              {paintShopOrder.items.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busyItemId === paintShopOrder._id}
+                  onClick={() =>
+                    void handleReceiveAllPaintShop(
+                      paintShopOrder._id,
+                      paintShopOrder.orderNumber
+                    )
+                  }
+                  style={{
+                    padding: "14px 22px",
+                    borderRadius: 12,
+                    border: `2px solid ${COLORS.successDark}`,
+                    background: COLORS.success,
+                    color: "#ffffff",
+                    fontSize: 16,
+                    fontWeight: 800,
+                    cursor: busyItemId === paintShopOrder._id ? "wait" : "pointer",
+                    boxShadow: "0 4px 14px rgba(22, 163, 74, 0.28)",
+                  }}
+                >
+                  {busyItemId === paintShopOrder._id
+                    ? "Zapisywanie…"
+                    : "✓ Odbierz wszystko"}
+                </button>
+              )}
+            </div>
+
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflowY: "auto",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              {paintShopOrder.items.length === 0 ? (
+                <div
+                  style={{
+                    flex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: COLORS.panel,
+                    border: `1px solid ${COLORS.border}`,
+                    borderRadius: 12,
+                    color: COLORS.muted,
+                    fontSize: 16,
+                    padding: 24,
+                    textAlign: "center",
+                  }}
+                >
+                  Brak pozycji w tym zamówieniu do lakierni.
+                </div>
+              ) : (
+                paintShopOrder.items.map((it) => {
+                  const isReceived = it.receivedQuantity >= it.quantity;
+                  const isBusy = busyItemId === it._id;
+                  const unreceivedCount = paintShopOrder.items.filter(
+                    (x) => x.receivedQuantity < x.quantity
+                  ).length;
+                  const isLastUnreceived = !isReceived && unreceivedCount === 1;
+
+                  return (
+                    <div
+                      key={it._id}
+                      style={{
+                        background: isReceived ? "#f0fdf4" : COLORS.panel,
+                        border: isReceived
+                          ? `2px solid ${COLORS.success}`
+                          : `1px solid ${COLORS.border}`,
+                        borderRadius: 12,
+                        padding: "14px 18px",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 16,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 10,
+                            background: isReceived ? COLORS.successSoft : "#f1f5f9",
+                            color: isReceived ? COLORS.successText : COLORS.text,
+                            display: "grid",
+                            placeItems: "center",
+                            fontWeight: 800,
+                            fontSize: 15,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {it.position}
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                            <span style={{ fontSize: 17, fontWeight: 700, color: COLORS.text }}>
+                              {it.name}
+                            </span>
+                            {it.colorCode && (
+                              <span
+                                style={{
+                                  fontSize: 13,
+                                  fontWeight: 700,
+                                  padding: "2px 8px",
+                                  borderRadius: 6,
+                                  background: "#fef3c7",
+                                  color: "#92400e",
+                                  border: "1px solid #fde68a",
+                                }}
+                              >
+                                {it.colorCode}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: 14, color: COLORS.muted, marginTop: 3, display: "flex", gap: 12, flexWrap: "wrap" }}>
+                            <span>
+                              Ilość: <strong>{it.quantity} szt.</strong>
+                            </span>
+                            {it.lengthMm !== undefined && (
+                              <span>
+                                Długość: <strong>{it.lengthMm} mm</strong>
+                              </span>
+                            )}
+                            {it.notes && <span>{it.notes}</span>}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void handleTogglePaintShopItem(
+                            it._id,
+                            it.name,
+                            paintShopOrder.orderNumber,
+                            isLastUnreceived,
+                            !isReceived
+                          )
+                        }
+                        style={{
+                          flexShrink: 0,
+                          minWidth: 170,
+                          padding: "12px 18px",
+                          borderRadius: 10,
+                          border: isReceived
+                            ? `2px solid ${COLORS.success}`
+                            : `2px solid ${COLORS.successDark}`,
+                          background: isReceived ? COLORS.successSoft : COLORS.success,
+                          color: isReceived ? COLORS.successText : "#ffffff",
+                          fontSize: 15,
+                          fontWeight: 800,
+                          cursor: isBusy ? "wait" : "pointer",
+                        }}
+                      >
+                        {isBusy
+                          ? "Zapisywanie…"
+                          : isReceived
+                            ? "✓ Odebrano"
+                            : "✓ Odbierz"}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
+        ) : effectiveKind === "blachy" && blachyOrder ? (
           <>
             <div
               style={{

@@ -4,9 +4,12 @@ import {
   createOrderCore,
   deleteOrderCore,
   listForDashboardCore,
+  listForTabletCore,
   receiveAllItemsCore,
+  setItemReceiptForTabletCore,
   updateItemCore,
   updateItemReceiptCore,
+  updateOrderCore,
 } from "./paintShopOrders";
 
 /**
@@ -68,6 +71,18 @@ export const verifyPaintShopOrders = mutation({
       const found3 = list3.find((o) => o._id === orderId);
       if (!found3 || found3.status !== "do_odbioru" || found3.receivedPieces !== 0) {
         throw new Error("Cofnięcie odbioru całości nie zaktualizowało statusu zamówienia.");
+      }
+
+      // Widok tabletu: zamówienie widoczne w statusie 'do_odbioru', odbiór z tabletu zamyka je na 'odebrane'
+      await updateOrderCore(ctx, { id: orderId, status: "zamowiono" });
+      const tabletList1 = await listForTabletCore(ctx);
+      if (!tabletList1.some((o) => o._id === orderId)) {
+        throw new Error("Zamówienie do lakierni ze statusem zamowiono powinno być widoczne na tablecie.");
+      }
+      await setItemReceiptForTabletCore(ctx, { itemId, received: true });
+      const tabletList2 = await listForTabletCore(ctx);
+      if (tabletList2.some((o) => o._id === orderId)) {
+        throw new Error("Po odebraniu wszystkich pozycji z tabletu zamówienie powinno zniknąć z listy do odbioru.");
       }
 
       return { ok: true, orderNumber: created.orderNumber };
