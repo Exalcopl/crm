@@ -718,12 +718,15 @@ function TabletApp({ token }: { token: string }) {
                   const isBusy = busyItemId === busyKey;
                   const unreceivedCount = blachyOrder.items.filter((x) => !x.pickedUp).length;
                   const isLastUnreceived = !it.pickedUp && unreceivedCount === 1;
-                  const title =
-                    it.description ||
-                    it.glassPosition ||
-                    (it.widthMm && it.heightMm
+                  const dimsLabel =
+                    it.widthMm && it.heightMm
                       ? `${it.widthMm} × ${it.heightMm} mm`
-                      : `Pozycja ${it.lp}`);
+                      : it.widthMm
+                        ? `${it.widthMm} mm`
+                        : it.heightMm
+                          ? `${it.heightMm} mm`
+                          : null;
+                  const title = dimsLabel || it.description || `Pozycja ${it.lp}`;
 
                   return (
                     <div
@@ -766,14 +769,19 @@ function TabletApp({ token }: { token: string }) {
                             <span>
                               Ilość: <strong>{it.quantity} {it.unit || "szt."}</strong>
                             </span>
-                            {it.description && it.widthMm && it.heightMm && (
+                            {dimsLabel && it.description && (
                               <span>
-                                Wymiary: <strong>{it.widthMm} × {it.heightMm} mm</strong>
+                                Opis: <strong>{it.description}</strong>
                               </span>
                             )}
                             {it.materialSku && (
                               <span>
                                 Indeks: <strong>{it.materialSku}</strong>
+                              </span>
+                            )}
+                            {it.glassPosition && (
+                              <span>
+                                Ozn.: <strong>{it.glassPosition}</strong>
                               </span>
                             )}
                           </div>
