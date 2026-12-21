@@ -35,7 +35,7 @@ import {
   X,
 } from "lucide-react";
 
-type PickupFilter = "pending" | MaterialOrderPickupStatus | "all";
+type PickupFilter = "pending" | "odebrane";
 
 export function computeClientReceiptSummary(doc: {
   pickedUp: boolean;
@@ -470,9 +470,8 @@ export function OrdersMaterialDashboardCard() {
     return groupsList
       .map((g) => {
         const visibleOrders = g.materialOrders.filter((mo) => {
-          if (pickupFilter === "all") return true;
           if (pickupFilter === "pending") return mo.pickupStatus !== "odebrane";
-          return mo.pickupStatus === pickupFilter;
+          return mo.pickupStatus === "odebrane";
         });
         return {
           ...g,
@@ -660,43 +659,17 @@ export function OrdersMaterialDashboardCard() {
           >
             {(
               [
-                { id: "pending", label: "Do odbioru", count: pickupCounts.pending },
                 {
-                  id: "oczekuje",
-                  label: MATERIAL_ORDER_PICKUP_STATUS_META.oczekuje.label,
-                  count: pickupCounts.oczekuje,
-                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.oczekuje.color,
-                  dividerBefore: true,
-                },
-                {
-                  id: "zamowione",
-                  label: MATERIAL_ORDER_PICKUP_STATUS_META.zamowione.label,
-                  count: pickupCounts.zamowione,
+                  id: "pending",
+                  label: "Zamówione",
+                  count: pickupCounts.pending,
                   dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.zamowione.color,
-                },
-                {
-                  id: "potwierdzone",
-                  label: MATERIAL_ORDER_PICKUP_STATUS_META.potwierdzone.label,
-                  count: pickupCounts.potwierdzone,
-                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.potwierdzone.color,
-                },
-                {
-                  id: "czesciowo",
-                  label: MATERIAL_ORDER_PICKUP_STATUS_META.czesciowo.label,
-                  count: pickupCounts.czesciowo,
-                  dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.czesciowo.color,
                 },
                 {
                   id: "odebrane",
                   label: MATERIAL_ORDER_PICKUP_STATUS_META.odebrane.label,
                   count: pickupCounts.odebrane,
                   dotColor: MATERIAL_ORDER_PICKUP_STATUS_META.odebrane.color,
-                },
-                {
-                  id: "all",
-                  label: "Wszystkie",
-                  count: pickupCounts.total,
-                  dividerBefore: true,
                 },
               ] as Array<{
                 id: PickupFilter;
