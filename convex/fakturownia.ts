@@ -155,47 +155,61 @@ export const createOrderInFakturownia = action({
       uniqueVatRates.length === 1 ? uniqueVatRates[0]! : "różne";
 
     // Pobierz domyślny dział (sprzedawcę) z Fakturowni, aby uniknąć błędu "seller_name - pole nie może być puste"
-    let departmentId: number | undefined;
-    let sellerName: string | undefined;
+    let departmentId: number | undefined = process.env.FAKTUROWNIA_DEPARTMENT_ID
+      ? Number(process.env.FAKTUROWNIA_DEPARTMENT_ID)
+      : undefined;
+    if (departmentId !== undefined && !Number.isFinite(departmentId)) {
+      departmentId = undefined;
+    }
+    let sellerName: string | undefined = process.env.FAKTUROWNIA_SELLER_NAME?.trim() || undefined;
     let sellerTaxNo: string | undefined;
     let sellerStreet: string | undefined;
     let sellerPostCode: string | undefined;
     let sellerCity: string | undefined;
-    try {
-      const deptRes = await fetch(
-        `https://${subdomain}.fakturownia.pl/departments.json?api_token=${encodeURIComponent(apiToken)}`,
-        { headers: { Accept: "application/json" } }
-      );
-      if (deptRes.ok) {
-        const depts = (await deptRes.json()) as Array<{
-          id?: number;
-          name?: string | null;
-          company_name?: string | null;
-          tax_no?: string | null;
-          street?: string | null;
-          post_code?: string | null;
-          city?: string | null;
-          main?: boolean;
-          default?: boolean;
-        }>;
-        if (Array.isArray(depts) && depts.length > 0) {
-          const chosen =
-            depts.find((d) => (d.main || d.default) && (d.company_name?.trim() || d.name?.trim())) ??
-            depts.find((d) => Boolean(d.company_name?.trim() || d.name?.trim())) ??
-            depts[0];
-          if (chosen && typeof chosen.id === "number") {
-            departmentId = chosen.id;
+    let deptDebug = "skipped";
+    let invDebug = "skipped";
+
+    if (!sellerName) {
+      try {
+        const deptRes = await fetch(
+          `https://${subdomain}.fakturownia.pl/departments.json?api_token=${encodeURIComponent(apiToken)}`,
+          { headers: { Accept: "application/json" } }
+        );
+        if (deptRes.ok) {
+          const depts = (await deptRes.json()) as Array<{
+            id?: number;
+            name?: string | null;
+            company_name?: string | null;
+            tax_no?: string | null;
+            street?: string | null;
+            post_code?: string | null;
+            city?: string | null;
+            main?: boolean;
+            default?: boolean;
+          }>;
+          deptDebug = `ok(count=${Array.isArray(depts) ? depts.length : "non-array"})`;
+          if (Array.isArray(depts) && depts.length > 0) {
+            const chosen =
+              depts.find((d) => (d.main || d.default) && (d.company_name?.trim() || d.name?.trim())) ??
+              depts.find((d) => Boolean(d.company_name?.trim() || d.name?.trim())) ??
+              depts[0];
+            if (!departmentId && chosen && typeof chosen.id === "number") {
+              departmentId = chosen.id;
+            }
+            const resolvedName = chosen?.company_name?.trim() || chosen?.name?.trim();
+            if (resolvedName) sellerName = resolvedName;
+            if (chosen?.tax_no?.trim()) sellerTaxNo = chosen.tax_no.trim();
+            if (chosen?.street?.trim()) sellerStreet = chosen.street.trim();
+            if (chosen?.post_code?.trim()) sellerPostCode = chosen.post_code.trim();
+            if (chosen?.city?.trim()) sellerCity = chosen.city.trim();
+            deptDebug += ` keys=${Object.keys(chosen ?? {}).join(",")}`;
           }
-          const resolvedName = chosen?.company_name?.trim() || chosen?.name?.trim();
-          if (resolvedName) sellerName = resolvedName;
-          if (chosen?.tax_no?.trim()) sellerTaxNo = chosen.tax_no.trim();
-          if (chosen?.street?.trim()) sellerStreet = chosen.street.trim();
-          if (chosen?.post_code?.trim()) sellerPostCode = chosen.post_code.trim();
-          if (chosen?.city?.trim()) sellerCity = chosen.city.trim();
+        } else {
+          deptDebug = `http_${deptRes.status}`;
         }
+      } catch (e) {
+        deptDebug = `err:${e instanceof Error ? e.message : "unknown"}`;
       }
-    } catch {
-      // Jeśli nie uda się pobrać działów, spróbujemy fallbacku poniżej
     }
 
     // Fallback: jeśli /departments.json nie zwróciło seller_name, pobierz dane sprzedawcy z ostatniego dokumentu w Fakturowni
@@ -214,6 +228,7 @@ export const createOrderInFakturownia = action({
             seller_post_code?: string | null;
             seller_city?: string | null;
           }>;
+          invDebug = `ok(count=${Array.isArray(invs) ? invs.length : "non-array"})`;
           const last = Array.isArray(invs) ? invs[0] : undefined;
           if (last) {
             if (!departmentId && typeof last.department_id === "number") {
@@ -225,9 +240,11 @@ export const createOrderInFakturownia = action({
             if (!sellerPostCode && last.seller_post_code?.trim()) sellerPostCode = last.seller_post_code.trim();
             if (!sellerCity && last.seller_city?.trim()) sellerCity = last.seller_city.trim();
           }
+        } else {
+          invDebug = `http_${invRes.status}`;
         }
-      } catch {
-        // Ignorujemy błąd fallbacku
+      } catch (e) {
+        invDebug = `err:${e instanceof Error ? e.message : "unknown"}`;
       }
     }
 
@@ -286,7 +303,7 @@ export const createOrderInFakturownia = action({
       if (typeof parsed.message === "string" && parsed.message.trim()) {
         errMsg = parsed.message;
       } else if (parsed.message && typeof parsed.message === "object") {
-        errMsg = `Błąd walidacji Fakturowni: ${JSON.stringify(parsed.message)}`;
+        errMsg = `Błąd walidacji Fakturowni: ${JSON.stringify(parsed.message)} [dept=${deptDebug}, inv=${invDebug}, sellerName=${Boolean(sellerName)}, deptId=${departmentId ?? "none"}]`;
       } else if (typeof parsed.error === "string" && parsed.error.trim()) {
         errMsg = parsed.error;
       }
