@@ -16,7 +16,6 @@ import {
 import { LinkOrderModal } from "./_components/LinkOrderModal";
 import {
   Building2,
-  Calendar,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -32,8 +31,6 @@ import {
 type ViewTab = "invoices" | "bank";
 type FilterStatus = "all" | "needs_review" | "unpaid" | "overdue" | "verified";
 type KindFilter = "all" | "vat" | "advance" | "final" | "proforma";
-type DateField = "issueDate" | "paymentTo";
-type DatePreset = "all" | "this_month" | "prev_month" | "last_30" | "this_year" | "custom";
 
 function formatPLN(value: number, currency = "PLN"): string {
   const formatted = value.toLocaleString("pl-PL", {
@@ -58,40 +55,6 @@ function getKindLabel(kind: string): string {
     default:
       return kind.toUpperCase();
   }
-}
-
-function getPresetDates(preset: DatePreset): { from: string; to: string } {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-
-  if (preset === "this_month") {
-    const from = `${y}-${String(m + 1).padStart(2, "0")}-01`;
-    const lastDay = new Date(y, m + 1, 0).getDate();
-    const to = `${y}-${String(m + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-    return { from, to };
-  }
-  if (preset === "prev_month") {
-    const prev = new Date(y, m - 1, 1);
-    const py = prev.getFullYear();
-    const pm = prev.getMonth();
-    const from = `${py}-${String(pm + 1).padStart(2, "0")}-01`;
-    const lastDay = new Date(py, pm + 1, 0).getDate();
-    const to = `${py}-${String(pm + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-    return { from, to };
-  }
-  if (preset === "last_30") {
-    const fromDate = new Date(now);
-    fromDate.setDate(fromDate.getDate() - 30);
-    return {
-      from: fromDate.toISOString().slice(0, 10),
-      to: now.toISOString().slice(0, 10),
-    };
-  }
-  if (preset === "this_year") {
-    return { from: `${y}-01-01`, to: `${y}-12-31` };
-  }
-  return { from: "", to: "" };
 }
 
 function daysOverdue(paymentTo?: string): number {
@@ -176,18 +139,6 @@ function StatusPill({ status, isOverdue }: { status: string; isOverdue: boolean 
   );
 }
 
-const pillBtn = (active: boolean): React.CSSProperties => ({
-  padding: "4px 10px",
-  borderRadius: 6,
-  fontSize: 11.5,
-  fontWeight: active ? 700 : 600,
-  cursor: "pointer",
-  border: active ? "1px solid var(--accent-primary)" : "1px solid var(--border-default)",
-  background: active ? "var(--accent-primary)" : "var(--bg-input)",
-  color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
-  whiteSpace: "nowrap",
-});
-
 function FinanseContent() {
   const dashboard = useQuery(api.finance.getFinanceDashboardData);
   const connections = useQuery(api.enableBankingDb.listConnections);
@@ -225,8 +176,6 @@ function FinanseContent() {
 
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
-  const [dateField, setDateField] = useState<DateField>("issueDate");
-  const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
@@ -245,12 +194,15 @@ function FinanseContent() {
     [connections]
   );
 
-  function applyDatePreset(preset: DatePreset) {
-    setDatePreset(preset);
-    if (preset === "custom") return;
-    const { from, to } = getPresetDates(preset);
-    setDateFrom(from);
-    setDateTo(to);
+  const hasActiveFilters =
+    statusFilter !== "all" || kindFilter !== "all" || dateFrom !== "" || dateTo !== "" || search.trim() !== "";
+
+  function resetFilters() {
+    setStatusFilter("all");
+    setKindFilter("all");
+    setDateFrom("");
+    setDateTo("");
+    setSearch("");
   }
 
   const filteredRows = useMemo(() => {
@@ -271,9 +223,8 @@ function FinanseContent() {
 
       if (kindFilter !== "all" && r.kind.toLowerCase() !== kindFilter) return false;
 
-      const targetDate = dateField === "issueDate" ? r.issueDate : r.paymentTo;
-      if (dateFrom && (!targetDate || targetDate < dateFrom)) return false;
-      if (dateTo && (!targetDate || targetDate > dateTo)) return false;
+      if (dateFrom && (!r.issueDate || r.issueDate < dateFrom)) return false;
+      if (dateTo && (!r.issueDate || r.issueDate > dateTo)) return false;
 
       if (q) {
         const hay = `${r.number} ${r.buyerName} ${r.buyerTaxNo ?? ""} ${r.orderNumber ?? ""}`.toLowerCase();
@@ -281,43 +232,7 @@ function FinanseContent() {
       }
       return true;
     });
-  }, [dashboard?.rows, statusFilter, kindFilter, dateField, dateFrom, dateTo, search]);
-
-  const filteredKpi = useMemo(() => {
-    let totalAmount = 0;
-    let paidAmount = 0;
-    let paidCount = 0;
-    let unpaidAmount = 0;
-    let unpaidCount = 0;
-    let overdueAmount = 0;
-    let overdueCount = 0;
-
-    for (const r of filteredRows) {
-      totalAmount += r.totalBrutto;
-      if (r.verificationStatus === "verified") {
-        paidAmount += r.totalBrutto;
-        paidCount += 1;
-      } else {
-        unpaidAmount += r.totalBrutto;
-        unpaidCount += 1;
-        if (r.isOverdue) {
-          overdueAmount += r.totalBrutto;
-          overdueCount += 1;
-        }
-      }
-    }
-
-    return {
-      count: filteredRows.length,
-      totalAmount: Math.round(totalAmount * 100) / 100,
-      paidAmount: Math.round(paidAmount * 100) / 100,
-      paidCount,
-      unpaidAmount: Math.round(unpaidAmount * 100) / 100,
-      unpaidCount,
-      overdueAmount: Math.round(overdueAmount * 100) / 100,
-      overdueCount,
-    };
-  }, [filteredRows]);
+  }, [dashboard?.rows, statusFilter, kindFilter, dateFrom, dateTo, search]);
 
   async function handleSyncBank() {
     try {
@@ -453,10 +368,10 @@ function FinanseContent() {
             <div>
               <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: 8 }}>
                 <FileText size={19} style={{ color: "var(--text-accent)" }} />
-                <span>Finanse — Zestawienie faktur i płatności</span>
+                <span>Finanse — Faktury i płatności</span>
               </h1>
               <div style={{ fontSize: 12, color: "var(--text-dim)", marginTop: 2 }}>
-                Wszystkie faktury z Fakturowni i zleceń CRM z powiązaniem ze zleceniami oraz filtracją po datach.
+                Wszystkie faktury z Fakturowni i zleceń CRM.
               </div>
             </div>
 
@@ -495,273 +410,114 @@ function FinanseContent() {
 
           {viewTab === "invoices" ? (
             <>
-              {/* Karty KPI dla przefiltrowanego zakresu */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))",
-                  gap: 10,
-                }}
-              >
-                <div
-                  style={{
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 8,
-                    padding: "12px 14px",
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)" }}>
-                    Wartość faktur ({filteredKpi.count})
-                  </div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: 20, fontWeight: 700, color: "var(--text-primary)", marginTop: 4 }}>
-                    {formatPLN(filteredKpi.totalAmount)}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 8,
-                    padding: "12px 14px",
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--tone-success)" }}>
-                    Opłacone ({filteredKpi.paidCount})
-                  </div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: 20, fontWeight: 700, color: "var(--tone-success)", marginTop: 4 }}>
-                    {formatPLN(filteredKpi.paidAmount)}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 8,
-                    padding: "12px 14px",
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)" }}>
-                    Do zapłaty / weryfikacji ({filteredKpi.unpaidCount})
-                  </div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: 20, fontWeight: 700, color: "var(--text-primary)", marginTop: 4 }}>
-                    {formatPLN(filteredKpi.unpaidAmount)}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 8,
-                    padding: "12px 14px",
-                  }}
-                >
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-accent)" }}>
-                    Po terminie ({filteredKpi.overdueCount})
-                  </div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: 20, fontWeight: 700, color: "var(--text-accent)", marginTop: 4 }}>
-                    {formatPLN(filteredKpi.overdueAmount)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Panel filtrów dat, typu, statusu i wyszukiwania */}
+              {/* Uproszczony pasek filtrów */}
               <div
                 style={{
                   background: "var(--bg-surface)",
                   border: "1px solid var(--border-default)",
                   borderRadius: 9,
-                  padding: "12px 14px",
+                  padding: "10px 12px",
                   display: "flex",
-                  flexDirection: "column",
-                  gap: 10,
+                  alignItems: "center",
+                  gap: 8,
+                  flexWrap: "wrap",
                 }}
               >
-                {/* Rząd 1: Filtry po datach */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                      <Calendar size={13} style={{ color: "var(--text-accent)" }} />
-                      Zakres dat:
-                    </span>
-
-                    <div style={{ display: "inline-flex", padding: 2, borderRadius: 6, background: "var(--bg-nested)", border: "1px solid var(--border-subtle)", gap: 2 }}>
-                      {(
-                        [
-                          ["issueDate", "Wystawienie"],
-                          ["paymentTo", "Termin płatności"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setDateField(key)}
-                          style={{
-                            padding: "3px 8px",
-                            borderRadius: 4,
-                            border: "none",
-                            fontSize: 11,
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            background: dateField === key ? "var(--accent-primary)" : "transparent",
-                            color: dateField === key ? "var(--text-on-primary)" : "var(--text-dim)",
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
-                      {(
-                        [
-                          ["all", "Wszystkie"],
-                          ["this_month", "Ten miesiąc"],
-                          ["prev_month", "Poprzedni"],
-                          ["last_30", "30 dni"],
-                          ["this_year", "Ten rok"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => applyDatePreset(key)}
-                          style={pillBtn(datePreset === key)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Od:</span>
-                    <input
-                      type="date"
-                      value={dateFrom}
-                      onChange={(e) => {
-                        setDatePreset("custom");
-                        setDateFrom(e.target.value);
-                      }}
-                      className="fluent-input"
-                      style={{ padding: "4px 8px", fontSize: 12, width: 135 }}
-                    />
-                    <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Do:</span>
-                    <input
-                      type="date"
-                      value={dateTo}
-                      onChange={(e) => {
-                        setDatePreset("custom");
-                        setDateTo(e.target.value);
-                      }}
-                      className="fluent-input"
-                      style={{ padding: "4px 8px", fontSize: 12, width: 135 }}
-                    />
-                    {(dateFrom || dateTo) && (
-                      <button
-                        type="button"
-                        onClick={() => applyDatePreset("all")}
-                        title="Wyczyść daty"
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 3,
-                          padding: "4px 8px",
-                          borderRadius: 6,
-                          border: "1px solid var(--border-default)",
-                          background: "var(--bg-nested)",
-                          color: "var(--text-secondary)",
-                          fontSize: 11,
-                          cursor: "pointer",
-                        }}
-                      >
-                        <X size={11} /> Wyczyść
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Rząd 2: Typ dokumentu, Status i Wyszukiwarka */}
                 <div
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    flexWrap: "wrap",
-                    paddingTop: 8,
-                    borderTop: "1px solid var(--border-subtle)",
+                    gap: 7,
+                    padding: "5px 10px",
+                    borderRadius: 6,
+                    background: "var(--bg-input)",
+                    border: "1px solid var(--border-default)",
+                    minWidth: 220,
+                    flex: "1 1 240px",
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                    <div style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
-                      {(
-                        [
-                          ["all", "Wszystkie statusy"],
-                          ["unpaid", "Nieopłacone"],
-                          ["overdue", "Po terminie"],
-                          ["needs_review", "Do potwierdzenia"],
-                          ["verified", "Opłacone"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setStatusFilter(key)}
-                          style={pillBtn(statusFilter === key)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <select
-                      value={kindFilter}
-                      onChange={(e) => setKindFilter(e.target.value as KindFilter)}
-                      className="fluent-input"
-                      style={{ padding: "4px 8px", fontSize: 11.5 }}
-                    >
-                      <option value="all">Wszystkie typy faktur</option>
-                      <option value="vat">Faktura VAT</option>
-                      <option value="advance">Zaliczka</option>
-                      <option value="final">Faktura końcowa</option>
-                      <option value="proforma">Proforma</option>
-                    </select>
-                  </div>
-
-                  <div
+                  <Search size={13.5} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Szukaj faktury, klienta, NIP, zlecenia..."
                     style={{
-                      display: "flex",
+                      width: "100%",
+                      border: "none",
+                      outline: "none",
+                      background: "transparent",
+                      color: "var(--text-primary)",
+                      fontSize: 12,
+                    }}
+                  />
+                </div>
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as FilterStatus)}
+                  className="fluent-input"
+                  style={{ padding: "5px 8px", fontSize: 12 }}
+                >
+                  <option value="all">Wszystkie statusy</option>
+                  <option value="unpaid">Nieopłacone</option>
+                  <option value="overdue">Po terminie</option>
+                  <option value="needs_review">Do potwierdzenia</option>
+                  <option value="verified">Opłacone</option>
+                </select>
+
+                <select
+                  value={kindFilter}
+                  onChange={(e) => setKindFilter(e.target.value as KindFilter)}
+                  className="fluent-input"
+                  style={{ padding: "5px 8px", fontSize: 12 }}
+                >
+                  <option value="all">Wszystkie typy</option>
+                  <option value="vat">Faktura VAT</option>
+                  <option value="advance">Zaliczka</option>
+                  <option value="final">Faktura końcowa</option>
+                  <option value="proforma">Proforma</option>
+                </select>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Od:</span>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className="fluent-input"
+                    style={{ padding: "4px 8px", fontSize: 12, width: 132 }}
+                  />
+                  <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Do:</span>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="fluent-input"
+                    style={{ padding: "4px 8px", fontSize: 12, width: 132 }}
+                  />
+                </div>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    style={{
+                      display: "inline-flex",
                       alignItems: "center",
-                      gap: 7,
-                      padding: "5px 10px",
+                      gap: 4,
+                      padding: "5px 9px",
                       borderRadius: 6,
-                      background: "var(--bg-input)",
                       border: "1px solid var(--border-default)",
-                      minWidth: 250,
-                      flex: "0 1 320px",
+                      background: "var(--bg-nested)",
+                      color: "var(--text-secondary)",
+                      fontSize: 11.5,
+                      cursor: "pointer",
                     }}
                   >
-                    <Search size={13.5} style={{ color: "var(--text-muted)" }} />
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Szukaj faktury, klienta, NIP, zlecenia..."
-                      style={{
-                        width: "100%",
-                        border: "none",
-                        outline: "none",
-                        background: "transparent",
-                        color: "var(--text-primary)",
-                        fontSize: 12,
-                      }}
-                    />
-                  </div>
-                </div>
+                    <X size={12} /> Wyczyść
+                  </button>
+                )}
               </div>
 
               {/* Tabela faktur */}
