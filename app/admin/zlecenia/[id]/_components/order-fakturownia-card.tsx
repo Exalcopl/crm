@@ -419,10 +419,6 @@ export function OrderFakturowniaCard({
       });
       toast.success(`Utworzono zamówienie w Fakturowni: ${res.number}`);
       setCreatedOrderResult({ number: res.number, viewUrl: res.viewUrl });
-      setTimeout(() => {
-        setOrderModalOpen(false);
-        setCreatedOrderResult(null);
-      }, 2200);
     } catch (err) {
       const convexData = (err as { data?: unknown })?.data;
       const message =
@@ -494,10 +490,6 @@ export function OrderFakturowniaCard({
       });
       toast.success(`Wystawiono w Fakturowni: ${res.number}`);
       setCreatedInvoiceResult({ number: res.number, viewUrl: res.viewUrl });
-      setTimeout(() => {
-        setInvoiceSourceDoc(null);
-        setCreatedInvoiceResult(null);
-      }, 2200);
     } catch (err) {
       const convexData = (err as { data?: unknown })?.data;
       const message =
