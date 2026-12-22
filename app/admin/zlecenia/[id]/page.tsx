@@ -2781,7 +2781,7 @@ export default function OrderDetailPage({
           </div>
 
           {/* Kolumna prawa: Finanse */}
-          <div className="quote-widget-item order-detail-right-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="quote-widget-item order-detail-right-col" style={{ display: "flex", flexDirection: "column", gap: 14, paddingBottom: 84 }}>
             <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
             <OrderFakturowniaCard order={order} />
           </div>
