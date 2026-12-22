@@ -228,11 +228,27 @@ export function OrderFakturowniaCard({
         d.kind === "advance" &&
         (d.parentFakturowniaId === sourceDoc.fakturowniaId || !d.parentFakturowniaId)
     );
+    const remainingPctForInit =
+      sourceDoc.totalBrutto > 0
+        ? Math.max(
+            0,
+            Math.round(
+              ((sourceDoc.totalBrutto -
+                existingAdvances.reduce((acc, a) => acc + a.totalBrutto, 0)) /
+                sourceDoc.totalBrutto) *
+                1000
+            ) / 10
+          )
+        : 0;
     setInvoiceSourceDoc(sourceDoc);
     setInvoiceKind(initialKind);
     setInvoiceStep(1);
     setAdvanceMode("percent");
-    setAdvanceValue("30");
+    setAdvanceValue(
+      remainingPctForInit > 0
+        ? String(Math.min(30, remainingPctForInit))
+        : "0"
+    );
     setSelectedAdvanceIds(existingAdvances.map((a) => a.fakturowniaId));
     setPaymentType("transfer");
     setPaymentDuePreset("14");
@@ -791,7 +807,13 @@ export function OrderFakturowniaCard({
                   <div style={{ display: "inline-flex", gap: 4 }}>
                     <button
                       type="button"
+                      disabled={remainingBrutto <= 0}
                       onClick={() => openInvoiceWizard(primaryOrderDoc, "advance")}
+                      title={
+                        remainingBrutto <= 0
+                          ? "Wykorzystano już 100% wartości zamówienia"
+                          : "Wystaw fakturę zaliczkową"
+                      }
                       style={{
                         padding: "3px 8px",
                         borderRadius: 5,
@@ -800,7 +822,8 @@ export function OrderFakturowniaCard({
                         color: "var(--text-primary)",
                         fontSize: 11,
                         fontWeight: 600,
-                        cursor: "pointer",
+                        cursor: remainingBrutto <= 0 ? "not-allowed" : "pointer",
+                        opacity: remainingBrutto <= 0 ? 0.5 : 1,
                       }}
                     >
                       + Zaliczka
@@ -1402,11 +1425,35 @@ export function OrderFakturowniaCard({
             d.kind === "advance" &&
             (d.parentFakturowniaId === invoiceSourceDoc.fakturowniaId || !d.parentFakturowniaId)
         );
+        const existingAdvBrutto =
+          Math.round(availableAdvances.reduce((acc, a) => acc + a.totalBrutto, 0) * 100) / 100;
+        const maxRemainingBrutto = Math.max(
+          0,
+          Math.round((invoiceSourceDoc.totalBrutto - existingAdvBrutto) * 100) / 100
+        );
+        const maxRemainingPct =
+          invoiceSourceDoc.totalBrutto > 0
+            ? Math.max(0, Math.round((maxRemainingBrutto / invoiceSourceDoc.totalBrutto) * 1000) / 10)
+            : 0;
+
         const parsedAdv = Number(advanceValue.replace(/\s/g, "").replace(",", ".")) || 0;
         const estimatedAdvanceBrutto =
           advanceMode === "percent"
             ? Math.round(invoiceSourceDoc.totalBrutto * (parsedAdv / 100) * 100) / 100
             : Math.round(parsedAdv * 100) / 100;
+
+        const advanceValidationError =
+          invoiceKind === "advance"
+            ? maxRemainingBrutto <= 0
+              ? "Wykorzystano już 100% wartości zamówienia na zaliczki. Wystaw fakturę końcową."
+              : !Number.isFinite(parsedAdv) || parsedAdv <= 0
+                ? "Podaj wartość zaliczki większą od 0."
+                : advanceMode === "percent" && parsedAdv > 100
+                  ? "Procent zaliczki nie może przekraczać 100%."
+                  : estimatedAdvanceBrutto > maxRemainingBrutto + 0.01
+                    ? `Przekroczono 100% zamówienia — maksymalna pozostała zaliczka to ${maxRemainingPct}% (${formatPLN(maxRemainingBrutto)}).`
+                    : null
+            : null;
 
         return (
           <div
@@ -1586,17 +1633,36 @@ export function OrderFakturowniaCard({
                         </div>
 
                         {advanceMode === "percent" && (
-                          <div style={{ display: "inline-flex", gap: 4 }}>
-                            {["20", "30", "40", "50"].map((pct) => (
+                          <div style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+                            {["20", "30", "40", "50"].map((pct) => {
+                              const pctNum = Number(pct);
+                              const disabled = pctNum > maxRemainingPct + 0.01;
+                              return (
+                                <button
+                                  key={pct}
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => setAdvanceValue(pct)}
+                                  style={{
+                                    ...pillBaseStyle(advanceValue === pct),
+                                    opacity: disabled ? 0.4 : 1,
+                                    cursor: disabled ? "not-allowed" : "pointer",
+                                  }}
+                                >
+                                  {pct}%
+                                </button>
+                              );
+                            })}
+                            {maxRemainingPct > 0 && (
                               <button
-                                key={pct}
                                 type="button"
-                                onClick={() => setAdvanceValue(pct)}
-                                style={pillBaseStyle(advanceValue === pct)}
+                                onClick={() => setAdvanceValue(String(maxRemainingPct))}
+                                style={pillBaseStyle(advanceValue === String(maxRemainingPct))}
+                                title="Wypełnij pozostałą dostępną kwotę"
                               >
-                                {pct}%
+                                Max ({maxRemainingPct}%)
                               </button>
-                            ))}
+                            )}
                           </div>
                         )}
                       </div>
@@ -1607,11 +1673,23 @@ export function OrderFakturowniaCard({
                           value={advanceValue}
                           onChange={(e) => setAdvanceValue(e.target.value)}
                           className="fluent-input"
-                          style={{ padding: "6px 9px", fontSize: 13, fontFamily: "var(--mono)", width: 140 }}
+                          style={{
+                            padding: "6px 9px",
+                            fontSize: 13,
+                            fontFamily: "var(--mono)",
+                            width: 140,
+                            borderColor: advanceValidationError ? "var(--text-accent)" : undefined,
+                          }}
                         />
                         <div style={{ fontSize: 12, color: "var(--text-secondary)", fontFamily: "var(--mono)" }}>
                           Zaliczka: <strong style={{ color: "var(--text-accent)" }}>{formatPLN(estimatedAdvanceBrutto)}</strong> brutto
                         </div>
+                      </div>
+
+                      <div style={{ fontSize: 11, color: advanceValidationError ? "var(--text-accent)" : "var(--text-dim)", fontWeight: advanceValidationError ? 600 : 400 }}>
+                        {advanceValidationError
+                          ? advanceValidationError
+                          : `Pozostało do rozliczenia na zaliczki: ${maxRemainingPct}% (${formatPLN(maxRemainingBrutto)} brutto)`}
                       </div>
                     </div>
                   )}
@@ -1834,6 +1912,7 @@ export function OrderFakturowniaCard({
                 {invoiceStep === 1 ? (
                   <button
                     type="button"
+                    disabled={Boolean(advanceValidationError)}
                     onClick={() => setInvoiceStep(2)}
                     style={{
                       display: "inline-flex",
@@ -1846,7 +1925,8 @@ export function OrderFakturowniaCard({
                       fontSize: 12,
                       fontWeight: 700,
                       padding: "7px 16px",
-                      cursor: "pointer",
+                      cursor: advanceValidationError ? "not-allowed" : "pointer",
+                      opacity: advanceValidationError ? 0.5 : 1,
                     }}
                   >
                     Dalej: Płatność <ArrowRight size={13} />
@@ -1854,7 +1934,7 @@ export function OrderFakturowniaCard({
                 ) : (
                   <button
                     type="submit"
-                    disabled={submittingInvoice}
+                    disabled={submittingInvoice || Boolean(advanceValidationError)}
                     style={{
                       background: "#a6142e",
                       border: "none",
@@ -1863,8 +1943,8 @@ export function OrderFakturowniaCard({
                       fontSize: 12,
                       fontWeight: 700,
                       padding: "7px 16px",
-                      cursor: submittingInvoice ? "not-allowed" : "pointer",
-                      opacity: submittingInvoice ? 0.7 : 1,
+                      cursor: submittingInvoice || advanceValidationError ? "not-allowed" : "pointer",
+                      opacity: submittingInvoice || advanceValidationError ? 0.7 : 1,
                     }}
                   >
                     {submittingInvoice ? "Wystawianie..." : "Wystaw w Fakturowni"}

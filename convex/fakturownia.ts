@@ -569,6 +569,37 @@ export const createInvoiceFromOrderInFakturownia = action({
       if (mode === "percent" && val > 100) {
         throw new ConvexError("Procent zaliczki nie może przekraczać 100%.");
       }
+
+      const advSummary = await ctx.runQuery(
+        internal.fakturowniaDocuments.getAdvanceSummaryForSourceOrder,
+        {
+          orderId: args.orderId,
+          sourceOrderFakturowniaId: args.sourceOrderFakturowniaId,
+        }
+      );
+      const remainingBrutto = Math.max(
+        0,
+        Math.round((args.sourceTotalBrutto - advSummary.existingAdvanceBrutto) * 100) / 100
+      );
+      const requestedBrutto =
+        mode === "percent"
+          ? Math.round(args.sourceTotalBrutto * (val / 100) * 100) / 100
+          : Math.round(val * 100) / 100;
+
+      if (remainingBrutto <= 0) {
+        throw new ConvexError(
+          "Wykorzystano już 100% wartości zamówienia na zaliczki. Wystaw fakturę końcową."
+        );
+      }
+      if (requestedBrutto > remainingBrutto + 0.01) {
+        const remainingPct =
+          args.sourceTotalBrutto > 0
+            ? Math.round((remainingBrutto / args.sourceTotalBrutto) * 1000) / 10
+            : 0;
+        throw new ConvexError(
+          `Suma zaliczek nie może przekroczyć 100% wartości zamówienia. Maksymalna pozostała zaliczka to ${remainingPct}% (${remainingBrutto.toFixed(2)} zł brutto).`
+        );
+      }
     }
 
     const sellerInfo = await resolveSellerInfo(apiToken, subdomain);

@@ -114,6 +114,31 @@ export const getOrderCreateContext = internalQuery({
   },
 });
 
+export const getAdvanceSummaryForSourceOrder = internalQuery({
+  args: {
+    orderId: v.id("orders"),
+    sourceOrderFakturowniaId: v.number(),
+  },
+  handler: async (ctx, { orderId, sourceOrderFakturowniaId }) => {
+    const docs = await ctx.db
+      .query("fakturowniaDocuments")
+      .withIndex("by_order", (q) => q.eq("orderId", orderId))
+      .collect();
+
+    const advances = docs.filter(
+      (d) =>
+        d.kind === "advance" &&
+        (d.parentFakturowniaId === sourceOrderFakturowniaId ||
+          d.parentFakturowniaId === undefined)
+    );
+    const existingAdvanceBrutto =
+      Math.round(advances.reduce((acc, d) => acc + d.totalBrutto, 0) * 100) /
+      100;
+
+    return { existingAdvanceBrutto, advanceCount: advances.length };
+  },
+});
+
 export const recordCreatedDocument = internalMutation({
   args: {
     orderId: v.id("orders"),
