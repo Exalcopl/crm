@@ -477,7 +477,7 @@ export function OrderFakturowniaCard({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: "100%",
-              maxWidth: 600,
+              maxWidth: 650,
               maxHeight: "90vh",
               overflowY: "auto",
               background: "var(--bg-surface)",
@@ -925,17 +925,34 @@ export function OrderFakturowniaCard({
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 12,
-                paddingTop: 12,
+                paddingTop: 10,
                 borderTop: "1px solid var(--border-subtle)",
+                flexWrap: "wrap",
               }}
             >
-              <div style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
-                Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(totals.netto)}</strong>
-                {" · "}VAT: <strong>{formatPLN(totals.vat)}</strong>
-                {" · "}Brutto: <strong style={{ color: "var(--tone-info)" }}>{formatPLN(totals.brutto)}</strong>
+              <div
+                style={{
+                  fontFamily: "var(--mono)",
+                  fontSize: 11.5,
+                  color: "var(--text-secondary)",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "2px 10px",
+                  minWidth: 0,
+                }}
+              >
+                <span style={{ whiteSpace: "nowrap" }}>
+                  Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(totals.netto)}</strong>
+                </span>
+                <span style={{ whiteSpace: "nowrap" }}>
+                  VAT: <strong>{formatPLN(totals.vat)}</strong>
+                </span>
+                <span style={{ whiteSpace: "nowrap" }}>
+                  Brutto: <strong style={{ color: "var(--tone-info)" }}>{formatPLN(totals.brutto)}</strong>
+                </span>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: "auto" }}>
                 <button
                   type="button"
                   disabled={submitting}
