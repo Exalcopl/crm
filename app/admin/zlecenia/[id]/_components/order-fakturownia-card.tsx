@@ -750,12 +750,12 @@ export function OrderFakturowniaCard({
                                   fontWeight: 700,
                                   cursor: "pointer",
                                   border: active
-                                    ? "1px solid rgba(56, 189, 248, 0.7)"
+                                    ? "1px solid #0284c7"
                                     : "1px solid var(--border-subtle)",
                                   background: active
-                                    ? "rgba(56, 189, 248, 0.16)"
+                                    ? "#0284c7"
                                     : "var(--bg-surface)",
-                                  color: active ? "var(--tone-info)" : "var(--text-secondary)",
+                                  color: active ? "#ffffff" : "var(--text-secondary)",
                                 }}
                               >
                                 {opt.label}
@@ -855,12 +855,12 @@ export function OrderFakturowniaCard({
                                   fontWeight: selected ? 700 : 500,
                                   cursor: "pointer",
                                   border: selected
-                                    ? "1px solid rgba(52, 211, 153, 0.6)"
+                                    ? "1px solid #059669"
                                     : "1px solid var(--border-subtle)",
                                   background: selected
-                                    ? "rgba(52, 211, 153, 0.14)"
+                                    ? "#059669"
                                     : "var(--bg-surface)",
-                                  color: selected ? "#34d399" : "var(--text-secondary)",
+                                  color: selected ? "#ffffff" : "var(--text-secondary)",
                                 }}
                               >
                                 {selected && <Check size={11} />}
