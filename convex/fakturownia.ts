@@ -34,7 +34,9 @@ function computeLineBrutto(priceNetto: number, quantity: number, vatRate: string
 export const createOrderInFakturownia = action({
   args: {
     orderId: v.id("orders"),
-    kind: v.optional(v.union(v.literal("client_order"), v.literal("proforma"))),
+    kind: v.optional(
+      v.union(v.literal("estimate"), v.literal("client_order"), v.literal("proforma"))
+    ),
     buyerName: v.optional(v.string()),
     buyerNip: v.optional(v.string()),
     buyerEmail: v.optional(v.string()),
@@ -111,7 +113,7 @@ export const createOrderInFakturownia = action({
     );
 
     const today = new Date().toISOString().slice(0, 10);
-    const kind = args.kind ?? "client_order";
+    const kind = args.kind ?? "estimate";
 
     const normalizedPositions = args.positions.map((pos) => {
       const cleanName = pos.name.trim();

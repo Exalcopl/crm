@@ -75,7 +75,7 @@ export function OrderFakturowniaCard({
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [savingPresetKey, setSavingPresetKey] = useState<string | null>(null);
-  const [kind, setKind] = useState<"client_order" | "proforma">("client_order");
+  const [kind, setKind] = useState<"estimate" | "proforma">("estimate");
   const [notes, setNotes] = useState("");
   const [editingBuyer, setEditingBuyer] = useState(false);
 
@@ -104,7 +104,7 @@ export function OrderFakturowniaCard({
     const firstPreset = matchingPresets[0];
 
     const resolvedName = client?.name || order.clientName || "";
-    setKind("client_order");
+    setKind("estimate");
     setNotes("");
     setBuyerName(resolvedName);
     setBuyerNip(client?.nip || "");
@@ -517,7 +517,7 @@ export function OrderFakturowniaCard({
                 >
                   {(
                     [
-                      { value: "client_order", label: "Zamówienie" },
+                      { value: "estimate", label: "Zamówienie" },
                       { value: "proforma", label: "Proforma" },
                     ] as const
                   ).map((opt) => {
