@@ -1667,13 +1667,17 @@ export default defineSchema({
     .index("by_name", ["name"])
     .index("by_name_normalized", ["nameNormalized"]),
 
-  // Dokumenty (zamówienia / proformy) utworzone w Fakturowni ze zleceń CRM
+  // Dokumenty (zamówienia / faktury / zaliczki / końcowe) utworzone w Fakturowni ze zleceń CRM
   fakturowniaDocuments: defineTable({
     orderId: v.id("orders"),
     fakturowniaId: v.number(),
     number: v.string(),
-    kind: v.string(), // np. "client_order"
+    kind: v.string(), // np. "estimate", "vat", "advance", "final"
     viewUrl: v.optional(v.string()),
+    parentFakturowniaId: v.optional(v.number()),
+    relatedAdvanceIds: v.optional(v.array(v.number())),
+    paymentType: v.optional(v.string()),
+    paymentToLabel: v.optional(v.string()),
     vatRate: v.string(),
     totalNetto: v.number(),
     totalBrutto: v.number(),
@@ -1691,6 +1695,93 @@ export default defineSchema({
     createdBy: v.optional(v.id("users")),
     createdAt: v.number(),
   }).index("by_order", ["orderId", "createdAt"]),
+
+  // Stany autoryzacji Enable Banking (ochrona CSRF state przed utworzeniem sesji)
+  enableBankingAuthStates: defineTable({
+    state: v.string(),
+    aspspName: v.string(),
+    aspspCountry: v.string(),
+    redirectUrl: v.string(),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  }).index("by_state", ["state"]),
+
+  // Aktywne połączenia bankowe Enable Banking (sesje + konta)
+  enableBankingConnections: defineTable({
+    sessionId: v.string(),
+    aspspName: v.string(),
+    aspspCountry: v.string(),
+    validUntil: v.string(),
+    status: v.string(), // "active" | "expired" | "revoked"
+    accounts: v.array(
+      v.object({
+        uid: v.string(),
+        iban: v.optional(v.string()),
+        currency: v.optional(v.string()),
+        name: v.optional(v.string()),
+      })
+    ),
+    lastSyncedAt: v.optional(v.number()),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+  }).index("by_session", ["sessionId"]),
+
+  // Zsynchronizowane transakcje bankowe z Enable Banking
+  bankTransactions: defineTable({
+    connectionId: v.id("enableBankingConnections"),
+    accountUid: v.string(),
+    externalId: v.string(),
+    bookingDate: v.string(),
+    valueDate: v.optional(v.string()),
+    amount: v.number(),
+    currency: v.string(),
+    creditDebitIndicator: v.string(), // "CRDT" | "DBIT"
+    status: v.string(), // "BOOK" | "PDNG"
+    debtorName: v.optional(v.string()),
+    debtorIban: v.optional(v.string()),
+    remittanceInformation: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_external_id", ["externalId"])
+    .index("by_connection", ["connectionId", "bookingDate"])
+    .index("by_credit_debit", ["creditDebitIndicator", "bookingDate"]),
+
+  // Zsynchronizowane faktury z Fakturowni (powiązane opcjonalnie z fakturowniaDocuments / orders)
+  financeInvoices: defineTable({
+    fakturowniaId: v.number(),
+    number: v.string(),
+    kind: v.string(), // "vat", "advance", "final", itp. (bez "estimate")
+    orderId: v.optional(v.id("orders")),
+    fakturowniaDocumentId: v.optional(v.id("fakturowniaDocuments")),
+    buyerName: v.string(),
+    buyerTaxNo: v.optional(v.string()),
+    issueDate: v.string(),
+    paymentTo: v.optional(v.string()),
+    currency: v.string(),
+    totalBrutto: v.number(),
+    paidAmount: v.number(),
+    fakturowniaStatus: v.string(), // "issued" | "sent" | "partial" | "paid"
+    viewUrl: v.optional(v.string()),
+    syncedAt: v.number(),
+  })
+    .index("by_fakturownia_id", ["fakturowniaId"])
+    .index("by_issue_date", ["issueDate"]),
+
+  // Wyniki weryfikacji płatności faktur na podstawie wpływów bankowych
+  invoicePaymentVerifications: defineTable({
+    financeInvoiceId: v.id("financeInvoices"),
+    bankTransactionId: v.optional(v.id("bankTransactions")),
+    verificationStatus: v.string(), // "verified" | "suggested" | "unpaid" | "discrepancy"
+    matchMethod: v.string(), // "auto_number_and_amount" | "auto_amount_and_debtor" | "manual" | "fakturownia_only"
+    matchedAmount: v.number(),
+    note: v.optional(v.string()),
+    verifiedBy: v.optional(v.id("users")),
+    verifiedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_invoice", ["financeInvoiceId"])
+    .index("by_transaction", ["bankTransactionId"]),
 });
 
 

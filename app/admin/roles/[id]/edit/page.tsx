@@ -16,6 +16,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   klienci: "Klienci",
   users: "Użytkownicy",
   roles: "Role",
+  finanse: "Finanse",
 };
 const ACTION_LABELS: Record<string, string> = {
   read: "Odczyt",

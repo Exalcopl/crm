@@ -47,6 +47,10 @@ export async function recordCreatedFakturowniaDocumentCore(
     number: string;
     kind: string;
     viewUrl?: string;
+    parentFakturowniaId?: number;
+    relatedAdvanceIds?: number[];
+    paymentType?: string;
+    paymentToLabel?: string;
     vatRate: string;
     totalNetto: number;
     totalBrutto: number;
@@ -73,6 +77,10 @@ export async function recordCreatedFakturowniaDocumentCore(
     number: args.number,
     kind: args.kind,
     viewUrl: args.viewUrl,
+    parentFakturowniaId: args.parentFakturowniaId,
+    relatedAdvanceIds: args.relatedAdvanceIds,
+    paymentType: args.paymentType,
+    paymentToLabel: args.paymentToLabel,
     vatRate: args.vatRate,
     totalNetto: args.totalNetto,
     totalBrutto: args.totalBrutto,
@@ -113,6 +121,10 @@ export const recordCreatedDocument = internalMutation({
     number: v.string(),
     kind: v.string(),
     viewUrl: v.optional(v.string()),
+    parentFakturowniaId: v.optional(v.number()),
+    relatedAdvanceIds: v.optional(v.array(v.number())),
+    paymentType: v.optional(v.string()),
+    paymentToLabel: v.optional(v.string()),
     vatRate: v.string(),
     totalNetto: v.number(),
     totalBrutto: v.number(),

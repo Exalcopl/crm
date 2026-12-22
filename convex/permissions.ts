@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { query, type QueryCtx, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 
-export const RESOURCES = ["wyceny", "klienci", "users", "roles"] as const;
+export const RESOURCES = ["wyceny", "klienci", "users", "roles", "finanse"] as const;
 export const ACTIONS = ["read", "create", "update", "delete"] as const;
 export const SCOPES = ["own", "team", "all"] as const;
 
@@ -60,6 +60,10 @@ export async function hasPermission(
   const user = await ctx.db.get(userId);
   if (!user || user.isActive === false) return false;
   if (!user.roleId) return false;
+  if (resource === "finanse") {
+    const role = await ctx.db.get(user.roleId);
+    if (role?.name === "super_admin") return true;
+  }
   const perms = await loadPermissionsForRole(ctx, user.roleId);
   return perms.has(`${resource}:${action}`);
 }

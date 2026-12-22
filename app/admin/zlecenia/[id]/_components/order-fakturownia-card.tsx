@@ -8,8 +8,10 @@ import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   BookmarkPlus,
   Building2,
+  Calendar,
   Check,
   ExternalLink,
+  FileCheck2,
   FilePlus2,
   Pencil,
   Plus,
@@ -45,6 +47,39 @@ function formatPLN(value: number): string {
   })} zł`;
 }
 
+const PAYMENT_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "transfer", label: "Przelew" },
+  { value: "cash", label: "Gotówka" },
+  { value: "card", label: "Karta" },
+  { value: "cash_on_delivery", label: "Pobranie" },
+];
+
+function getDocumentKindLabel(kind: string): string {
+  switch (kind) {
+    case "vat":
+      return "Faktura VAT";
+    case "advance":
+      return "Zaliczka";
+    case "final":
+      return "Faktura końcowa";
+    case "proforma":
+      return "Proforma";
+    default:
+      return "Zamówienie";
+  }
+}
+
+function getPaymentTypeLabel(paymentType?: string): string | null {
+  if (!paymentType) return null;
+  const found = PAYMENT_TYPE_OPTIONS.find((p) => p.value === paymentType);
+  return found ? found.label : paymentType;
+}
+
+function defaultDatePlusDays(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 function formatVatBadge(vatRate: string): string {
   if (/^\d+$/.test(vatRate)) return `${vatRate}%`;
   return vatRate;
@@ -73,6 +108,7 @@ export function OrderFakturowniaCard({
   const documents = useQuery(api.fakturowniaDocuments.listByOrder, { orderId: order._id });
   const presets = useQuery(api.invoiceItemPresets.list, { onlyActive: true });
   const createInFakturownia = useAction(api.fakturownia.createOrderInFakturownia);
+  const createInvoiceInFakturownia = useAction(api.fakturownia.createInvoiceFromOrderInFakturownia);
   const deleteInFakturownia = useAction(api.fakturownia.deleteDocumentInFakturownia);
   const createPreset = useMutation(api.invoiceItemPresets.create);
 
@@ -81,6 +117,19 @@ export function OrderFakturowniaCard({
     number: string;
   } | null>(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
+
+  // Modal wystawiania faktury (FV / zaliczkowa / końcowa) na bazie zamówienia
+  const [invoiceSourceDoc, setInvoiceSourceDoc] = useState<Doc<"fakturowniaDocuments"> | null>(null);
+  const [invoiceKind, setInvoiceKind] = useState<"vat" | "advance" | "final">("advance");
+  const [advanceMode, setAdvanceMode] = useState<"percent" | "amount">("percent");
+  const [advanceValue, setAdvanceValue] = useState("30");
+  const [selectedAdvanceIds, setSelectedAdvanceIds] = useState<number[]>([]);
+  const [paymentType, setPaymentType] = useState("transfer");
+  const [paymentDuePreset, setPaymentDuePreset] = useState<"7" | "14" | "21" | "30" | "custom_days" | "date" | "off">("14");
+  const [customDueDays, setCustomDueDays] = useState("10");
+  const [customDueDate, setCustomDueDate] = useState(() => defaultDatePlusDays(14));
+  const [invoiceNotes, setInvoiceNotes] = useState("");
+  const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -239,6 +288,102 @@ export function OrderFakturowniaCard({
       vat: Math.round((brutto - netto) * 100) / 100,
     };
   }, [positions]);
+
+  function openInvoiceModal(sourceDoc: Doc<"fakturowniaDocuments">) {
+    const existingAdvances = (documents ?? []).filter(
+      (d) =>
+        d.kind === "advance" &&
+        (d.parentFakturowniaId === sourceDoc.fakturowniaId || !d.parentFakturowniaId)
+    );
+    setInvoiceSourceDoc(sourceDoc);
+    setInvoiceKind(existingAdvances.length > 0 ? "final" : "advance");
+    setAdvanceMode("percent");
+    setAdvanceValue("30");
+    setSelectedAdvanceIds(existingAdvances.map((a) => a.fakturowniaId));
+    setPaymentType("transfer");
+    setPaymentDuePreset("14");
+    setCustomDueDays("10");
+    setCustomDueDate(defaultDatePlusDays(14));
+    setInvoiceNotes("");
+  }
+
+  function toggleAdvanceId(fakturowniaId: number) {
+    setSelectedAdvanceIds((prev) =>
+      prev.includes(fakturowniaId)
+        ? prev.filter((id) => id !== fakturowniaId)
+        : [...prev, fakturowniaId]
+    );
+  }
+
+  async function handleInvoiceSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!invoiceSourceDoc || submittingInvoice) return;
+
+    let parsedAdvanceVal: number | undefined;
+    if (invoiceKind === "advance") {
+      parsedAdvanceVal = Number(advanceValue.replace(/\s/g, "").replace(",", "."));
+      if (!Number.isFinite(parsedAdvanceVal) || parsedAdvanceVal <= 0) {
+        toast.error("Podaj poprawną wartość zaliczki.");
+        return;
+      }
+      if (advanceMode === "percent" && parsedAdvanceVal > 100) {
+        toast.error("Procent zaliczki nie może przekraczać 100%.");
+        return;
+      }
+    }
+
+    const dueMode: "days" | "date" | "off" =
+      paymentDuePreset === "off"
+        ? "off"
+        : paymentDuePreset === "date"
+          ? "date"
+          : "days";
+
+    const dueDays =
+      paymentDuePreset === "custom_days"
+        ? Number(customDueDays)
+        : dueMode === "days"
+          ? Number(paymentDuePreset)
+          : undefined;
+
+    if (dueMode === "days" && (!Number.isFinite(dueDays) || (dueDays ?? 0) < 0)) {
+      toast.error("Podaj poprawną liczbę dni terminu płatności.");
+      return;
+    }
+
+    setSubmittingInvoice(true);
+    try {
+      const res = await createInvoiceInFakturownia({
+        orderId: order._id,
+        sourceOrderFakturowniaId: invoiceSourceDoc.fakturowniaId,
+        sourceVatRate: invoiceSourceDoc.vatRate,
+        sourceTotalNetto: invoiceSourceDoc.totalNetto,
+        sourceTotalBrutto: invoiceSourceDoc.totalBrutto,
+        kind: invoiceKind,
+        advanceCreationMode: invoiceKind === "advance" ? advanceMode : undefined,
+        advanceValue: parsedAdvanceVal,
+        relatedAdvanceIds: invoiceKind === "final" ? selectedAdvanceIds : undefined,
+        paymentType,
+        paymentDueMode: dueMode,
+        paymentDueDays: dueDays,
+        paymentDueDate: dueMode === "date" ? customDueDate : undefined,
+        notes: invoiceNotes.trim() || undefined,
+      });
+      toast.success(`Wystawiono w Fakturowni: ${res.number}`);
+      setInvoiceSourceDoc(null);
+    } catch (err) {
+      const convexData = (err as { data?: unknown })?.data;
+      const message =
+        typeof convexData === "string" && convexData.trim()
+          ? convexData
+          : err instanceof Error
+            ? err.message
+            : "Nie udało się wystawić faktury w Fakturowni.";
+      toast.error(message);
+    } finally {
+      setSubmittingInvoice(false);
+    }
+  }
 
   async function confirmDeleteDocument() {
     if (!pendingDeleteDoc || deletingDoc) return;
@@ -455,12 +600,14 @@ export function OrderFakturowniaCard({
                   </span>
                 </div>
                 <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
-                  {doc.kind === "proforma" ? "Proforma" : "Zamówienie"} ·{" "}
+                  {getDocumentKindLabel(doc.kind)} ·{" "}
                   {new Date(doc.createdAt).toLocaleDateString("pl-PL")}
+                  {doc.paymentType ? ` · ${getPaymentTypeLabel(doc.paymentType)}` : ""}
+                  {doc.paymentToLabel ? ` (${doc.paymentToLabel})` : ""}
                 </span>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                 <div style={{ textAlign: "right" }}>
                   <div
                     style={{
@@ -482,6 +629,31 @@ export function OrderFakturowniaCard({
                     Brutto: {formatPLN(doc.totalBrutto)}
                   </div>
                 </div>
+
+                {(doc.kind === "estimate" || doc.kind === "client_order") && (
+                  <button
+                    type="button"
+                    onClick={() => openInvoiceModal(doc)}
+                    title="Wystaw FV / zaliczkę / końcową na bazie tego zamówienia"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "4px 7px",
+                      borderRadius: 5,
+                      border: "1px solid rgba(56, 189, 248, 0.35)",
+                      background: "rgba(56, 189, 248, 0.12)",
+                      color: "var(--tone-info)",
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <FileCheck2 size={11} />
+                    Faktura
+                  </button>
+                )}
 
                 {isSuperAdmin && (
                   <button
@@ -1047,6 +1219,424 @@ export function OrderFakturowniaCard({
           </form>
         </div>
       )}
+      {/* Modal wystawiania faktury (FV / zaliczkowa / końcowa) */}
+      {invoiceSourceDoc && (() => {
+        const availableAdvances = (documents ?? []).filter(
+          (d) =>
+            d.kind === "advance" &&
+            (d.parentFakturowniaId === invoiceSourceDoc.fakturowniaId || !d.parentFakturowniaId)
+        );
+        const parsedAdv = Number(advanceValue.replace(/\s/g, "").replace(",", ".")) || 0;
+        const estimatedAdvanceBrutto =
+          advanceMode === "percent"
+            ? Math.round(invoiceSourceDoc.totalBrutto * (parsedAdv / 100) * 100) / 100
+            : Math.round(parsedAdv * 100) / 100;
+
+        return (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0, 0, 0, 0.72)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 9998,
+              padding: 16,
+            }}
+            onClick={() => {
+              if (!submittingInvoice) setInvoiceSourceDoc(null);
+            }}
+          >
+            <form
+              onSubmit={handleInvoiceSubmit}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: "100%",
+                maxWidth: 580,
+                maxHeight: "90vh",
+                overflowY: "auto",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-subtle)",
+                borderRadius: 12,
+                padding: 16,
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.7)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
+                    Wystaw fakturę w Fakturowni
+                  </h2>
+                  <div style={{ fontSize: 11.5, color: "var(--text-dim)", marginTop: 2 }}>
+                    Na bazie zamówienia <strong>{invoiceSourceDoc.number}</strong> · {formatPLN(invoiceSourceDoc.totalBrutto)} brutto
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !submittingInvoice && setInvoiceSourceDoc(null)}
+                  style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* 1. Typ faktury */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                  Typ dokumentu
+                </label>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {(
+                    [
+                      { value: "vat", label: "Faktura VAT (FV)" },
+                      {
+                        value: "advance",
+                        label: `Faktura zaliczkowa (#${availableAdvances.length + 1})`,
+                      },
+                      { value: "final", label: "Faktura końcowa" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = invoiceKind === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setInvoiceKind(opt.value)}
+                        style={{
+                          padding: "6px 12px",
+                          borderRadius: 7,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          border: active ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
+                          background: active ? "#0284c7" : "var(--bg-elevated)",
+                          color: active ? "#ffffff" : "var(--text-secondary)",
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Opcje zaliczki */}
+              {invoiceKind === "advance" && (
+                <div
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <div style={{ display: "inline-flex", padding: 2, borderRadius: 6, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", gap: 2 }}>
+                      {(
+                        [
+                          { value: "percent", label: "Procent (%)" },
+                          { value: "amount", label: "Kwota brutto (zł)" },
+                        ] as const
+                      ).map((m) => {
+                        const active = advanceMode === m.value;
+                        return (
+                          <button
+                            key={m.value}
+                            type="button"
+                            onClick={() => {
+                              setAdvanceMode(m.value);
+                              setAdvanceValue(m.value === "percent" ? "30" : String(Math.round(invoiceSourceDoc.totalBrutto * 0.3 * 100) / 100));
+                            }}
+                            style={{
+                              padding: "4px 9px",
+                              borderRadius: 4,
+                              border: "none",
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              background: active ? "#0284c7" : "transparent",
+                              color: active ? "#ffffff" : "var(--text-dim)",
+                            }}
+                          >
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {advanceMode === "percent" && (
+                      <div style={{ display: "inline-flex", gap: 4 }}>
+                        {["20", "30", "40", "50"].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => setAdvanceValue(pct)}
+                            style={{
+                              padding: "3px 8px",
+                              borderRadius: 999,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              border: advanceValue === pct ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
+                              background: advanceValue === pct ? "#0284c7" : "var(--bg-surface)",
+                              color: advanceValue === pct ? "#ffffff" : "var(--text-secondary)",
+                            }}
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                    <input
+                      type="text"
+                      value={advanceValue}
+                      onChange={(e) => setAdvanceValue(e.target.value)}
+                      className="fluent-input"
+                      style={{ padding: "6px 9px", fontSize: 13, fontFamily: "var(--mono)", width: 150 }}
+                      placeholder={advanceMode === "percent" ? "np. 30" : "np. 500.00"}
+                    />
+                    <div style={{ fontSize: 12, color: "var(--text-secondary)", fontFamily: "var(--mono)" }}>
+                      Kwota zaliczki: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(estimatedAdvanceBrutto)}</strong> brutto
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Opcje faktury końcowej */}
+              {invoiceKind === "final" && (
+                <div
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: 8,
+                    background: "var(--bg-elevated)",
+                    border: "1px solid var(--border-subtle)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                    Zaliczki do rozliczenia na fakturze końcowej
+                  </div>
+                  {availableAdvances.length === 0 ? (
+                    <div style={{ fontSize: 11.5, color: "var(--text-dim)" }}>
+                      Brak wystawionych faktur zaliczkowych dla tego zamówienia (faktura końcowa rozliczy całą kwotę zamówienia).
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {availableAdvances.map((adv) => {
+                        const checked = selectedAdvanceIds.includes(adv.fakturowniaId);
+                        return (
+                          <label
+                            key={adv._id}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 8,
+                              padding: "5px 8px",
+                              borderRadius: 6,
+                              background: "var(--bg-surface)",
+                              border: "1px solid var(--border-subtle)",
+                              cursor: "pointer",
+                              fontSize: 12,
+                            }}
+                          >
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleAdvanceId(adv.fakturowniaId)}
+                              />
+                              <strong>{adv.number}</strong>
+                            </span>
+                            <span style={{ fontFamily: "var(--mono)", color: "var(--text-secondary)" }}>
+                              {formatPLN(adv.totalBrutto)} brutto
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 2. Typ płatności */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                  Typ płatności
+                </label>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {PAYMENT_TYPE_OPTIONS.map((opt) => {
+                    const active = paymentType === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setPaymentType(opt.value)}
+                        style={{
+                          padding: "5px 11px",
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          border: active ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
+                          background: active ? "#0284c7" : "var(--bg-elevated)",
+                          color: active ? "#ffffff" : "var(--text-secondary)",
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Termin płatności */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                  Termin płatności
+                </label>
+                <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+                  {(
+                    [
+                      { value: "7", label: "7 dni" },
+                      { value: "14", label: "14 dni" },
+                      { value: "21", label: "21 dni" },
+                      { value: "30", label: "30 dni" },
+                      { value: "custom_days", label: "Własne dni" },
+                      { value: "date", label: "Kalendarz" },
+                      { value: "off", label: "Brak" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = paymentDuePreset === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setPaymentDuePreset(opt.value)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          padding: "5px 10px",
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          border: active ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
+                          background: active ? "#0284c7" : "var(--bg-elevated)",
+                          color: active ? "#ffffff" : "var(--text-secondary)",
+                        }}
+                      >
+                        {opt.value === "date" && <Calendar size={11} />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {paymentDuePreset === "custom_days" && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                    <input
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={customDueDays}
+                      onChange={(e) => setCustomDueDays(e.target.value)}
+                      className="fluent-input"
+                      style={{ padding: "5px 8px", fontSize: 12.5, width: 90, fontFamily: "var(--mono)" }}
+                    />
+                    <span style={{ fontSize: 12, color: "var(--text-dim)" }}>dni od daty wystawienia</span>
+                  </div>
+                )}
+
+                {paymentDuePreset === "date" && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                    <input
+                      type="date"
+                      value={customDueDate}
+                      onChange={(e) => setCustomDueDate(e.target.value)}
+                      className="fluent-input"
+                      style={{ padding: "5px 9px", fontSize: 12.5, width: 165 }}
+                    />
+                    <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Dokładna data płatności</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Uwagi */}
+              <input
+                type="text"
+                value={invoiceNotes}
+                onChange={(e) => setInvoiceNotes(e.target.value)}
+                className="fluent-input"
+                style={{ padding: "6px 9px", fontSize: 12 }}
+                placeholder={`Uwagi na fakturze (opcjonalnie, np. Dotyczy ${invoiceSourceDoc.number})`}
+              />
+
+              {/* Stopka */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  gap: 8,
+                  paddingTop: 10,
+                  borderTop: "1px solid var(--border-subtle)",
+                }}
+              >
+                <button
+                  type="button"
+                  disabled={submittingInvoice}
+                  onClick={() => setInvoiceSourceDoc(null)}
+                  style={{
+                    background: "transparent",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 6,
+                    color: "var(--text-muted)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    padding: "7px 14px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Anuluj
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingInvoice}
+                  style={{
+                    background: "#d41d3c",
+                    border: "none",
+                    borderRadius: 6,
+                    color: "#ffffff",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: "7px 16px",
+                    cursor: submittingInvoice ? "not-allowed" : "pointer",
+                    opacity: submittingInvoice ? 0.7 : 1,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {submittingInvoice ? "Wystawianie..." : "Wystaw w Fakturowni"}
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
       <ConfirmModal
         open={Boolean(pendingDeleteDoc)}
         title="Usunąć dokument z Fakturowni?"

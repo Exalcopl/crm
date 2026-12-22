@@ -58,22 +58,26 @@ export const runFakturowniaDocumentsTest = internalMutation({
       docId2 = await recordCreatedFakturowniaDocumentCore(ctx, {
         orderId,
         fakturowniaId: 990002,
-        number: `ZAM 2/12/2026 (${uniqueSuffix})`,
-        kind: "client_order",
+        number: `ZAL 1/12/2026 (${uniqueSuffix})`,
+        kind: "advance",
+        parentFakturowniaId: 990001,
+        paymentType: "transfer",
+        paymentToLabel: "14 dni",
         vatRate: "8",
         totalNetto: 500,
         totalBrutto: 540,
-        positions: [
-          {
-            name: "Usługa montażu stolarki",
-            vatRate: "8",
-            unit: "usł.",
-            quantity: 1,
-            priceNetto: 500,
-            totalBrutto: 540,
-          },
-        ],
+        positions: [],
       });
+
+      const doc2 = await ctx.db.get(docId2);
+      if (
+        !doc2 ||
+        doc2.parentFakturowniaId !== 990001 ||
+        doc2.paymentType !== "transfer" ||
+        doc2.paymentToLabel !== "14 dni"
+      ) {
+        throw new Error("Niepoprawnie zapisane pola powiązania i płatności faktury zaliczkowej.");
+      }
 
       const list = await listFakturowniaDocumentsByOrderCore(ctx, orderId);
       if (list.length !== 2) {
