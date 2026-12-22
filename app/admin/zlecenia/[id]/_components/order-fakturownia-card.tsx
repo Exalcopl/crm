@@ -159,6 +159,8 @@ export function OrderFakturowniaCard({
   const [paymentDuePreset, setPaymentDuePreset] = useState<"7" | "14" | "21" | "30" | "custom_days" | "date" | "off">("14");
   const [customDueDays, setCustomDueDays] = useState("10");
   const [customDueDate, setCustomDueDate] = useState(() => defaultDatePlusDays(14));
+  const [invoicePositionName, setInvoicePositionName] = useState("");
+  const [savingInvoicePreset, setSavingInvoicePreset] = useState(false);
   const [invoiceNotes, setInvoiceNotes] = useState("");
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
@@ -255,6 +257,7 @@ export function OrderFakturowniaCard({
     setPaymentDuePreset("14");
     setCustomDueDays("10");
     setCustomDueDate(defaultDatePlusDays(14));
+    setInvoicePositionName(sourceDoc.positions[0]?.name ?? "");
     setInvoiceNotes("");
   }
 
@@ -478,6 +481,7 @@ export function OrderFakturowniaCard({
         paymentDueMode: dueMode,
         paymentDueDays: dueDays,
         paymentDueDate: dueMode === "date" ? customDueDate : undefined,
+        customPositionName: invoicePositionName.trim() || undefined,
         notes: invoiceNotes.trim() || undefined,
       });
       toast.success(`Wystawiono w Fakturowni: ${res.number}`);
@@ -911,26 +915,6 @@ export function OrderFakturowniaCard({
                         );
                       })}
                   </div>
-                  {advanceOrVatDocs.length > 0 && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 8px", fontSize: 10, color: "var(--text-dim)" }}>
-                      {[...advanceOrVatDocs, ...finalDocs]
-                        .slice()
-                        .reverse()
-                        .map((doc, idx) => {
-                          const share = getSharePct(doc);
-                          const color = segmentColors[idx % segmentColors.length];
-                          return (
-                            <span key={doc._id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                              <span style={{ width: 6, height: 6, borderRadius: 999, background: color, display: "inline-block" }} />
-                              <span>{doc.number}:</span>
-                              <strong style={{ fontFamily: "var(--mono)", color: "var(--text-secondary)" }}>
-                                {share !== null ? `${share}%` : "—"}
-                              </strong>
-                            </span>
-                          );
-                        })}
-                    </div>
-                  )}
                 </div>
 
                 {advanceOrVatDocs.length > 0 && (
@@ -1785,6 +1769,124 @@ export function OrderFakturowniaCard({
                       <strong style={{ fontFamily: "var(--mono)" }}>{formatPLN(invoiceSourceDoc.totalBrutto)}</strong> brutto).
                     </div>
                   )}
+
+                  {/* Wybór nazwy pozycji na fakturze (przefiltrowany po VAT zamówienia) */}
+                  {(() => {
+                    const vatPresets = presetsByVat.get(invoiceSourceDoc.vatRate) ?? [];
+                    const q = invoicePositionName.trim().toLowerCase();
+                    const exactMatch = vatPresets.some((p) => p.name.toLowerCase() === q);
+                    return (
+                      <div
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: 8,
+                          background: "var(--bg-nested)",
+                          border: "1px solid var(--border-subtle)",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                          <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                            Nazwa pozycji na fakturze (VAT {formatVatBadge(invoiceSourceDoc.vatRate)})
+                          </label>
+                          <a
+                            href="/admin/konfiguracje?tab=pozycje-faktur"
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ fontSize: 10.5, color: "var(--text-accent)", textDecoration: "none", fontWeight: 600 }}
+                          >
+                            Słownik pozycji ↗
+                          </a>
+                        </div>
+
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <input
+                            type="text"
+                            value={invoicePositionName}
+                            onChange={(e) => setInvoicePositionName(e.target.value)}
+                            className="fluent-input"
+                            style={{ padding: "5px 9px", fontSize: 12, flex: 1 }}
+                            placeholder="Domyślna z zamówienia lub wpisz własną..."
+                          />
+                          {invoicePositionName.trim() && !exactMatch && (
+                            <button
+                              type="button"
+                              disabled={savingInvoicePreset}
+                              onClick={async () => {
+                                const clean = invoicePositionName.trim();
+                                if (!clean) return;
+                                setSavingInvoicePreset(true);
+                                try {
+                                  await createPreset({
+                                    name: clean,
+                                    vatRate: invoiceSourceDoc.vatRate,
+                                    isActive: true,
+                                  });
+                                  toast.success(`Zapisano „${clean}” w słowniku`);
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : "Błąd zapisu");
+                                } finally {
+                                  setSavingInvoicePreset(false);
+                                }
+                              }}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                padding: "5px 9px",
+                                borderRadius: 6,
+                                border: "1px solid var(--border-default)",
+                                background: "var(--bg-surface)",
+                                color: "var(--text-primary)",
+                                fontSize: 11,
+                                fontWeight: 600,
+                                cursor: "pointer",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              <BookmarkPlus size={12} />
+                              {savingInvoicePreset ? "Zapis..." : "Zapisz"}
+                            </button>
+                          )}
+                        </div>
+
+                        {vatPresets.length > 0 && (
+                          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                            {vatPresets.map((preset) => {
+                              const selected = invoicePositionName.trim() === preset.name;
+                              return (
+                                <button
+                                  key={preset._id}
+                                  type="button"
+                                  onClick={() => setInvoicePositionName(preset.name)}
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 4,
+                                    padding: "3px 8px",
+                                    borderRadius: 6,
+                                    fontSize: 11,
+                                    fontWeight: selected ? 700 : 500,
+                                    cursor: "pointer",
+                                    border: selected
+                                      ? "1px solid var(--tone-success-border)"
+                                      : "1px solid var(--border-default)",
+                                    background: selected ? "var(--tone-success)" : "var(--bg-input)",
+                                    color: selected ? "#ffffff" : "var(--text-secondary)",
+                                  }}
+                                >
+                                  {selected && <Check size={10.5} />}
+                                  <span>{preset.name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 

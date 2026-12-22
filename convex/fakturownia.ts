@@ -533,6 +533,7 @@ export const createInvoiceFromOrderInFakturownia = action({
     ),
     paymentDueDays: v.optional(v.number()),
     paymentDueDate: v.optional(v.string()),
+    customPositionName: v.optional(v.string()),
     notes: v.optional(v.string()),
   },
   handler: async (
@@ -650,6 +651,34 @@ export const createInvoiceFromOrderInFakturownia = action({
       invoiceBody,
       sellerInfo
     );
+
+    // Jeśli użytkownik wybrał niestandardową nazwę pozycji na fakturze, zaktualizuj nazwę pierwszej pozycji
+    const cleanCustomName = args.customPositionName?.trim();
+    if (cleanCustomName && result.parsedPositions && result.parsedPositions.length > 0) {
+      const firstPos = result.parsedPositions[0] as { id?: number; name?: string } | undefined;
+      if (firstPos?.id && firstPos.name !== cleanCustomName) {
+        try {
+          await fetch(
+            `https://${subdomain}.fakturownia.pl/invoices/${result.fakturowniaId}.json`,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({
+                api_token: apiToken,
+                invoice: {
+                  positions: [{ id: firstPos.id, name: cleanCustomName }],
+                },
+              }),
+            }
+          );
+        } catch (err) {
+          console.error("Failed to update custom position name on Fakturownia invoice:", err);
+        }
+      }
+    }
 
     let fallbackNetto = args.sourceTotalNetto;
     let fallbackBrutto = args.sourceTotalBrutto;

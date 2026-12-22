@@ -207,15 +207,15 @@ function FileRow({
         </span>
       )}
 
-      <span className="text-xs text-muted-foreground whitespace-nowrap opacity-0 group-hover:opacity-100">
+      <span className="hidden group-hover:inline text-xs text-muted-foreground whitespace-nowrap">
         {formatFileSize(item.size)}
       </span>
-      <span className="text-xs text-muted-foreground whitespace-nowrap opacity-0 group-hover:opacity-100">
+      <span className="hidden group-hover:inline text-xs text-muted-foreground whitespace-nowrap">
         {fmtDate(item.lastModifiedDateTime)}
       </span>
 
       {!archived && (
-        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="hidden group-hover:flex items-center gap-0.5 transition-opacity">
           {previewable && (
             <button
               type="button"
