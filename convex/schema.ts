@@ -1666,6 +1666,31 @@ export default defineSchema({
   })
     .index("by_name", ["name"])
     .index("by_name_normalized", ["nameNormalized"]),
+
+  // Dokumenty (zamówienia / proformy) utworzone w Fakturowni ze zleceń CRM
+  fakturowniaDocuments: defineTable({
+    orderId: v.id("orders"),
+    fakturowniaId: v.number(),
+    number: v.string(),
+    kind: v.string(), // np. "client_order"
+    viewUrl: v.optional(v.string()),
+    vatRate: v.string(),
+    totalNetto: v.number(),
+    totalBrutto: v.number(),
+    positions: v.array(
+      v.object({
+        name: v.string(),
+        vatRate: v.string(),
+        unit: v.optional(v.string()),
+        quantity: v.number(),
+        priceNetto: v.number(),
+        totalBrutto: v.number(),
+      })
+    ),
+    status: v.optional(v.string()),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+  }).index("by_order", ["orderId", "createdAt"]),
 });
 
 

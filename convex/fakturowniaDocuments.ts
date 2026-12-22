@@ -1,0 +1,116 @@
+import { v } from "convex/values";
+import { getAuthUserId } from "@convex-dev/auth/server";
+import {
+  internalMutation,
+  internalQuery,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+
+export const FAKTUROWNIA_POSITION_VALIDATOR = v.object({
+  name: v.string(),
+  vatRate: v.string(),
+  unit: v.optional(v.string()),
+  quantity: v.number(),
+  priceNetto: v.number(),
+  totalBrutto: v.number(),
+});
+
+export async function listFakturowniaDocumentsByOrderCore(
+  ctx: QueryCtx,
+  orderId: Id<"orders">
+) {
+  return await ctx.db
+    .query("fakturowniaDocuments")
+    .withIndex("by_order", (q) => q.eq("orderId", orderId))
+    .order("desc")
+    .collect();
+}
+
+export async function recordCreatedFakturowniaDocumentCore(
+  ctx: MutationCtx,
+  args: {
+    orderId: Id<"orders">;
+    fakturowniaId: number;
+    number: string;
+    kind: string;
+    viewUrl?: string;
+    vatRate: string;
+    totalNetto: number;
+    totalBrutto: number;
+    positions: Array<{
+      name: string;
+      vatRate: string;
+      unit?: string;
+      quantity: number;
+      priceNetto: number;
+      totalBrutto: number;
+    }>;
+    status?: string;
+    createdBy?: Id<"users">;
+  }
+): Promise<Id<"fakturowniaDocuments">> {
+  const order = await ctx.db.get(args.orderId);
+  if (!order) {
+    throw new Error("Zlecenie nie istnieje.");
+  }
+
+  return await ctx.db.insert("fakturowniaDocuments", {
+    orderId: args.orderId,
+    fakturowniaId: args.fakturowniaId,
+    number: args.number,
+    kind: args.kind,
+    viewUrl: args.viewUrl,
+    vatRate: args.vatRate,
+    totalNetto: args.totalNetto,
+    totalBrutto: args.totalBrutto,
+    positions: args.positions,
+    status: args.status,
+    createdBy: args.createdBy,
+    createdAt: Date.now(),
+  });
+}
+
+export const listByOrder = query({
+  args: {
+    orderId: v.id("orders"),
+  },
+  handler: async (ctx, { orderId }) => {
+    await getAuthUserId(ctx);
+    return await listFakturowniaDocumentsByOrderCore(ctx, orderId);
+  },
+});
+
+export const getOrderCreateContext = internalQuery({
+  args: {
+    orderId: v.id("orders"),
+  },
+  handler: async (ctx, { orderId }) => {
+    const order = await ctx.db.get(orderId);
+    if (!order) return null;
+
+    const client = order.clientId ? await ctx.db.get(order.clientId) : null;
+    return { order, client };
+  },
+});
+
+export const recordCreatedDocument = internalMutation({
+  args: {
+    orderId: v.id("orders"),
+    fakturowniaId: v.number(),
+    number: v.string(),
+    kind: v.string(),
+    viewUrl: v.optional(v.string()),
+    vatRate: v.string(),
+    totalNetto: v.number(),
+    totalBrutto: v.number(),
+    positions: v.array(FAKTUROWNIA_POSITION_VALIDATOR),
+    status: v.optional(v.string()),
+    createdBy: v.optional(v.id("users")),
+  },
+  handler: async (ctx, args) => {
+    return await recordCreatedFakturowniaDocumentCore(ctx, args);
+  },
+});

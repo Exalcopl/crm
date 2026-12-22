@@ -18,6 +18,7 @@ import { StageMaterialItemsPicker } from "./_components/stage-material-items-pic
 import { OrderItemsSharePointOcrModal } from "./_components/order-items-sharepoint-ocr-modal";
 import { OrderNotesFeed } from "./_components/order-notes-feed";
 import { OrderFinanceCard } from "./_components/order-finance-card";
+import { OrderFakturowniaCard } from "./_components/order-fakturownia-card";
 import { OrderMaterialsProgressBar } from "./_components/order-materials-progress-bar";
 import { OrderPreProdGantt } from "../../_components/order-pre-prod-gantt";
 import { InvestmentModal } from "../../wyceny/[id]/_components/investment-section";
@@ -2782,6 +2783,7 @@ export default function OrderDetailPage({
           {/* Kolumna prawa: Finanse */}
           <div className="quote-widget-item order-detail-right-col" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <OrderFinanceCard order={order} onOpenOrdersTab={() => setActiveView("zamowienia")} />
+            <OrderFakturowniaCard order={order} />
           </div>
         </div>
       </main>
