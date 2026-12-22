@@ -7,6 +7,7 @@ import {
   query,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { getFakturowniaCredentials } from "./fakturownia";
 import { requireFinanseAuth } from "./enableBankingDb";
 import {
@@ -329,6 +330,7 @@ export const getFinanceDashboardData = query({
     }
 
     const orders = await ctx.db.query("orders").collect();
+    const orderById = new Map(orders.map((o) => [o._id as string, o]));
     const orderNumberById = new Map(
       orders.map((o) => [
         o._id as string,
@@ -336,9 +338,18 @@ export const getFinanceDashboardData = query({
       ])
     );
 
-    const today = new Date().toISOString().slice(0, 10);
+    const crmDocs = await ctx.db.query("fakturowniaDocuments").collect();
+    const crmDocByFakturowniaId = new Map(
+      crmDocs.map((d) => [d.fakturowniaId, d])
+    );
 
-    const rows = invoices.map((inv) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const seenFakturowniaIds = new Set<number>();
+
+    const syncedRows = invoices.map((inv) => {
+      seenFakturowniaIds.add(inv.fakturowniaId);
+      const crmDoc = crmDocByFakturowniaId.get(inv.fakturowniaId);
+      const resolvedOrderId = inv.orderId ?? crmDoc?.orderId;
       const ver = verificationByInvoice.get(inv._id as string);
       const matchedTx = ver?.bankTransactionId
         ? txById.get(ver.bankTransactionId as string) ?? null
@@ -352,9 +363,25 @@ export const getFinanceDashboardData = query({
         inv.paymentTo! < today;
 
       return {
-        ...inv,
-        orderNumber: inv.orderId
-          ? orderNumberById.get(inv.orderId as string) ?? null
+        rowKey: `inv-${inv._id}`,
+        _id: inv._id as string,
+        financeInvoiceId: inv._id,
+        fakturowniaId: inv.fakturowniaId,
+        number: inv.number,
+        kind: inv.kind,
+        buyerName: inv.buyerName,
+        buyerTaxNo: inv.buyerTaxNo,
+        issueDate: inv.issueDate,
+        paymentTo: inv.paymentTo,
+        currency: inv.currency,
+        totalBrutto: inv.totalBrutto,
+        paidAmount: inv.paidAmount,
+        fakturowniaStatus: inv.fakturowniaStatus,
+        viewUrl: inv.viewUrl ?? crmDoc?.viewUrl,
+        sharepointWebUrl: crmDoc?.sharepointWebUrl,
+        orderId: resolvedOrderId,
+        orderNumber: resolvedOrderId
+          ? orderNumberById.get(resolvedOrderId as string) ?? null
           : null,
         verificationStatus,
         matchMethod: ver?.matchMethod ?? "none",
@@ -376,9 +403,79 @@ export const getFinanceDashboardData = query({
       };
     });
 
+    // Dołącz faktury utworzone w CRM (fakturowniaDocuments), których jeszcze nie zsynchronizowano do financeInvoices
+    const unsyncedCrmRows = crmDocs
+      .filter(
+        (d) =>
+          !seenFakturowniaIds.has(d.fakturowniaId) &&
+          d.kind !== "estimate" &&
+          d.kind !== "client_order"
+      )
+      .map((d) => {
+        const linkedOrder = orderById.get(d.orderId as string);
+        const issueDate = new Date(d.createdAt).toISOString().slice(0, 10);
+        let paymentTo: string | undefined;
+        if (d.paymentToLabel && /^\d{4}-\d{2}-\d{2}$/.test(d.paymentToLabel)) {
+          paymentTo = d.paymentToLabel;
+        } else if (d.paymentToLabel) {
+          const daysMatch = d.paymentToLabel.match(/^(\d+)\s+dni/);
+          if (daysMatch) {
+            const dt = new Date(d.createdAt);
+            dt.setDate(dt.getDate() + Number(daysMatch[1]));
+            paymentTo = dt.toISOString().slice(0, 10);
+          }
+        }
+        const isPaid = d.status === "paid";
+        const verificationStatus = isPaid ? "verified" : "unpaid";
+        const isOverdue = !isPaid && Boolean(paymentTo) && paymentTo! < today;
+
+        return {
+          rowKey: `crm-${d._id}`,
+          _id: null as string | null,
+          financeInvoiceId: null as Id<"financeInvoices"> | null,
+          fakturowniaId: d.fakturowniaId,
+          number: d.number,
+          kind: d.kind,
+          buyerName: linkedOrder?.clientName ?? "Kontrahent",
+          buyerTaxNo: undefined as string | undefined,
+          issueDate,
+          paymentTo,
+          currency: "PLN",
+          totalBrutto: d.totalBrutto,
+          paidAmount: isPaid ? d.totalBrutto : 0,
+          fakturowniaStatus: d.status ?? "issued",
+          viewUrl: d.viewUrl,
+          sharepointWebUrl: d.sharepointWebUrl,
+          orderId: d.orderId,
+          orderNumber:
+            orderNumberById.get(d.orderId as string) ??
+            linkedOrder?.orderNumber ??
+            null,
+          verificationStatus,
+          matchMethod: "none",
+          matchedAmount: 0,
+          verifiedAt: null as number | null,
+          isOverdue,
+          matchedTransaction: null,
+        };
+      });
+
+    const rows = [...syncedRows, ...unsyncedCrmRows].sort((a, b) =>
+      b.issueDate.localeCompare(a.issueDate)
+    );
+
     const unmatchedCredits = transactions.filter(
       (t) => !usedTxIds.has(t._id as string)
     );
+
+    const orderOptions = orders
+      .filter((o) => !o.archived)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((o) => ({
+        _id: o._id,
+        orderNumber: o.orderNumber,
+        clientName: o.clientName,
+      }));
 
     const summary = {
       totalInvoices: rows.length,
@@ -396,7 +493,30 @@ export const getFinanceDashboardData = query({
     return {
       rows,
       unmatchedCredits,
+      orderOptions,
       summary,
     };
+  },
+});
+
+export const linkInvoiceToOrder = mutation({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+    orderId: v.union(v.id("orders"), v.null()),
+  },
+  handler: async (ctx, { financeInvoiceId, orderId }) => {
+    await requireFinanseAuth(ctx, "update");
+    const inv = await ctx.db.get(financeInvoiceId);
+    if (!inv) throw new Error("Faktura nie istnieje.");
+
+    if (orderId) {
+      const order = await ctx.db.get(orderId);
+      if (!order) throw new Error("Zlecenie nie istnieje.");
+    }
+
+    await ctx.db.patch(financeInvoiceId, {
+      orderId: orderId ?? undefined,
+    });
+    return { ok: true };
   },
 });
