@@ -44,15 +44,22 @@ async function enableBankingFetch<T>(
   const { appId, privateKeyPem } = getEnableBankingConfig();
   const jwt = createEnableBankingJwt(appId, privateKeyPem);
 
-  const res = await fetch(`${ENABLE_BANKING_API_BASE}${path}`, {
-    method: options.method ?? "GET",
-    headers: {
-      Authorization: `Bearer ${jwt}`,
-      Accept: "application/json",
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${ENABLE_BANKING_API_BASE}${path}`, {
+      method: options.method ?? "GET",
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (err) {
+    throw new ConvexError(
+      `Nie udało się połączyć z Enable Banking API: ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
 
   const text = await res.text();
   if (!res.ok) {
@@ -61,7 +68,14 @@ async function enableBankingFetch<T>(
     );
   }
 
-  return (text ? JSON.parse(text) : {}) as T;
+  if (!text) return {} as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ConvexError(
+      `Nieprawidłowa odpowiedź JSON z Enable Banking API: ${text.slice(0, 200)}`
+    );
+  }
 }
 
 export const getConfigStatus = action({

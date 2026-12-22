@@ -29,8 +29,40 @@ import {
 } from "lucide-react";
 
 type ViewTab = "invoices" | "bank";
+type CategoryFilter = "all" | "sales" | "purchase" | "cost";
 type FilterStatus = "all" | "needs_review" | "unpaid" | "overdue" | "verified";
 type KindFilter = "all" | "vat" | "advance" | "final" | "proforma";
+
+function getCategoryMeta(category?: string): {
+  label: string;
+  bg: string;
+  color: string;
+  border: string;
+} {
+  switch (category) {
+    case "purchase":
+      return {
+        label: "Zakupowa",
+        bg: "rgba(37, 99, 235, 0.10)",
+        color: "#1d4ed8",
+        border: "rgba(37, 99, 235, 0.28)",
+      };
+    case "cost":
+      return {
+        label: "Kosztowa",
+        bg: "rgba(217, 119, 6, 0.10)",
+        color: "#b45309",
+        border: "rgba(217, 119, 6, 0.28)",
+      };
+    default:
+      return {
+        label: "Sprzedażowa",
+        bg: "var(--tone-success-bg)",
+        color: "var(--tone-success)",
+        border: "var(--tone-success-border)",
+      };
+  }
+}
 
 function formatPLN(value: number, currency = "PLN"): string {
   const formatted = value.toLocaleString("pl-PL", {
@@ -150,6 +182,7 @@ function FinanseContent() {
   const runVerification = useMutation(api.finance.runVerification);
   const confirmVerification = useMutation(api.finance.confirmVerification);
   const linkInvoiceToOrder = useMutation(api.finance.linkInvoiceToOrder);
+  const updateInvoiceCategory = useMutation(api.finance.updateInvoiceCategory);
   const revokeConnection = useMutation(api.enableBankingDb.revokeConnection);
 
   const [configStatus, setConfigStatus] = useState<{
@@ -174,6 +207,7 @@ function FinanseContent() {
     currentOrderId?: Id<"orders"> | null;
   } | null>(null);
 
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -195,9 +229,15 @@ function FinanseContent() {
   );
 
   const hasActiveFilters =
-    statusFilter !== "all" || kindFilter !== "all" || dateFrom !== "" || dateTo !== "" || search.trim() !== "";
+    categoryFilter !== "all" ||
+    statusFilter !== "all" ||
+    kindFilter !== "all" ||
+    dateFrom !== "" ||
+    dateTo !== "" ||
+    search.trim() !== "";
 
   function resetFilters() {
+    setCategoryFilter("all");
     setStatusFilter("all");
     setKindFilter("all");
     setDateFrom("");
@@ -205,11 +245,27 @@ function FinanseContent() {
     setSearch("");
   }
 
+  const categoryCounts = useMemo(() => {
+    const rows = dashboard?.rows ?? [];
+    let sales = 0;
+    let purchase = 0;
+    let cost = 0;
+    for (const r of rows) {
+      if (r.invoiceCategory === "purchase") purchase += 1;
+      else if (r.invoiceCategory === "cost") cost += 1;
+      else sales += 1;
+    }
+    return { all: rows.length, sales, purchase, cost };
+  }, [dashboard?.rows]);
+
   const filteredRows = useMemo(() => {
     const rows = dashboard?.rows ?? [];
     const q = search.trim().toLowerCase();
 
     return rows.filter((r) => {
+      const rowCategory = r.invoiceCategory ?? "sales";
+      if (categoryFilter !== "all" && rowCategory !== categoryFilter) return false;
+
       if (statusFilter === "verified" && r.verificationStatus !== "verified") return false;
       if (
         statusFilter === "needs_review" &&
@@ -232,7 +288,7 @@ function FinanseContent() {
       }
       return true;
     });
-  }, [dashboard?.rows, statusFilter, kindFilter, dateFrom, dateTo, search]);
+  }, [dashboard?.rows, categoryFilter, statusFilter, kindFilter, dateFrom, dateTo, search]);
 
   async function handleSyncBank() {
     try {
@@ -297,6 +353,31 @@ function FinanseContent() {
       toast.success("Faktura została oznaczona jako opłacona w Fakturowni.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Nie udało się oznaczyć faktury jako opłaconej.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleToggleExpenseCategory(
+    financeInvoiceId: Id<"financeInvoices">,
+    currentCategory: string
+  ) {
+    const nextCategory = currentCategory === "purchase" ? "cost" : "purchase";
+    try {
+      setBusyAction(`cat-${financeInvoiceId}`);
+      await updateInvoiceCategory({
+        financeInvoiceId,
+        invoiceCategory: nextCategory,
+      });
+      toast.success(
+        nextCategory === "purchase"
+          ? "Oznaczono jako fakturę zakupową."
+          : "Oznaczono jako fakturę kosztową."
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Nie udało się zmienić kategorii faktury."
+      );
     } finally {
       setBusyAction(null);
     }
@@ -425,6 +506,50 @@ function FinanseContent() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {/* One-click: Kategoria (Sprzedażowe / Zakupowe / Kosztowe) */}
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                      padding: 2,
+                      borderRadius: 7,
+                      background: "var(--bg-nested)",
+                      border: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    {(
+                      [
+                        ["all", `Wszystkie (${categoryCounts.all})`],
+                        ["sales", `Sprzedażowe (${categoryCounts.sales})`],
+                        ["purchase", `Zakupowe (${categoryCounts.purchase})`],
+                        ["cost", `Kosztowe (${categoryCounts.cost})`],
+                      ] as const
+                    ).map(([key, label]) => {
+                      const active = categoryFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setCategoryFilter(key)}
+                          style={{
+                            padding: "4px 9px",
+                            borderRadius: 5,
+                            border: "none",
+                            fontSize: 11.5,
+                            fontWeight: active ? 700 : 500,
+                            cursor: "pointer",
+                            background: active ? "var(--accent-primary)" : "transparent",
+                            color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {/* One-click: Status */}
                   <div
                     style={{
@@ -612,7 +737,7 @@ function FinanseContent() {
                       >
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Dokument</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Powiązane zlecenie</th>
-                        <th style={{ padding: "10px 12px", fontWeight: 700 }}>Klient</th>
+                        <th style={{ padding: "10px 12px", fontWeight: 700 }}>Kontrahent</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Wystawiono</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Termin płatności</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Kwota brutto</th>
@@ -678,6 +803,52 @@ function FinanseContent() {
                                   >
                                     {getKindLabel(row.kind)}
                                   </span>
+                                  {(() => {
+                                    const catMeta = getCategoryMeta(row.invoiceCategory);
+                                    const isExpense = row.direction === "expense" && row.financeInvoiceId;
+                                    if (isExpense && row.financeInvoiceId) {
+                                      return (
+                                        <button
+                                          type="button"
+                                          disabled={busyAction !== null}
+                                          onClick={() =>
+                                            handleToggleExpenseCategory(
+                                              row.financeInvoiceId!,
+                                              row.invoiceCategory ?? "cost"
+                                            )
+                                          }
+                                          title="Kliknij, aby przełączyć między Zakupowa a Kosztowa"
+                                          style={{
+                                            fontSize: 10,
+                                            fontWeight: 700,
+                                            padding: "1px 6px",
+                                            borderRadius: 4,
+                                            background: catMeta.bg,
+                                            color: catMeta.color,
+                                            border: `1px solid ${catMeta.border}`,
+                                            cursor: "pointer",
+                                          }}
+                                        >
+                                          {catMeta.label} ⇄
+                                        </button>
+                                      );
+                                    }
+                                    return (
+                                      <span
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: 700,
+                                          padding: "1px 6px",
+                                          borderRadius: 4,
+                                          background: catMeta.bg,
+                                          color: catMeta.color,
+                                          border: `1px solid ${catMeta.border}`,
+                                        }}
+                                      >
+                                        {catMeta.label}
+                                      </span>
+                                    );
+                                  })()}
                                 </div>
                                 {row.sharepointWebUrl && (
                                   <a

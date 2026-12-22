@@ -2,8 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { useAction } from "convex/react";
+import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof ConvexError) {
+    return typeof err.data === "string" ? err.data : JSON.stringify(err.data);
+  }
+  return err instanceof Error ? err.message : fallback;
+}
 
 type AspspItem = {
   name: string;
@@ -45,9 +53,7 @@ export function ConnectBankModal({
       .catch((err) => {
         if (!cancelled) {
           setLoadedCountry(country);
-          toast.error(
-            err instanceof Error ? err.message : "Nie udało się pobrać listy banków."
-          );
+          toast.error(getErrorMessage(err, "Nie udało się pobrać listy banków."));
         }
       });
     return () => {
@@ -73,9 +79,7 @@ export function ConnectBankModal({
       });
       window.location.assign(res.url);
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Nie udało się rozpocząć autoryzacji."
-      );
+      toast.error(getErrorMessage(err, "Nie udało się rozpocząć autoryzacji."));
       setConnectingName(null);
     }
   }

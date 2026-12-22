@@ -115,6 +115,9 @@ export async function upsertFinanceInvoicesCore(
     fakturowniaId: number;
     number: string;
     kind: string;
+    direction?: string;
+    invoiceCategory?: string;
+    fakturowniaCategoryId?: number;
     buyerName: string;
     buyerTaxNo?: string;
     issueDate: string;
@@ -144,12 +147,34 @@ export async function upsertFinanceInvoicesCore(
       )
       .first();
 
+    const direction = inv.direction ?? existing?.direction ?? "income";
+    const resolvedOrderId = existing?.orderId ?? linkedDoc?.orderId;
+    let resolvedCategory: string;
+    if (direction === "expense") {
+      if (
+        existing?.invoiceCategory === "purchase" ||
+        existing?.invoiceCategory === "cost"
+      ) {
+        resolvedCategory = existing.invoiceCategory;
+      } else if (resolvedOrderId) {
+        resolvedCategory = "purchase";
+      } else {
+        resolvedCategory = inv.invoiceCategory ?? "cost";
+      }
+    } else {
+      resolvedCategory = "sales";
+    }
+
     const payload = {
       fakturowniaId: inv.fakturowniaId,
       number: inv.number,
       kind: inv.kind,
-      orderId: linkedDoc?.orderId,
-      fakturowniaDocumentId: linkedDoc?._id,
+      direction,
+      invoiceCategory: resolvedCategory,
+      fakturowniaCategoryId:
+        inv.fakturowniaCategoryId ?? existing?.fakturowniaCategoryId,
+      orderId: resolvedOrderId,
+      fakturowniaDocumentId: linkedDoc?._id ?? existing?.fakturowniaDocumentId,
       buyerName: inv.buyerName,
       buyerTaxNo: inv.buyerTaxNo,
       issueDate: inv.issueDate,
@@ -200,7 +225,11 @@ export async function runPaymentVerificationCore(ctx: MutationCtx) {
   }
 
   const invoicesToMatch = invoices
-    .filter((i) => !manualVerifiedInvoiceIds.has(i._id as string))
+    .filter(
+      (i) =>
+        i.direction !== "expense" &&
+        !manualVerifiedInvoiceIds.has(i._id as string)
+    )
     .map((i) => ({
       id: i._id as string,
       number: i.number,

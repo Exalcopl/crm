@@ -1755,6 +1755,9 @@ export default defineSchema({
     fakturowniaId: v.number(),
     number: v.string(),
     kind: v.string(), // "vat", "advance", "final", itp. (bez "estimate")
+    direction: v.optional(v.string()), // "income" | "expense" (domyślnie "income")
+    invoiceCategory: v.optional(v.string()), // "sales" | "purchase" | "cost"
+    fakturowniaCategoryId: v.optional(v.number()),
     orderId: v.optional(v.id("orders")),
     fakturowniaDocumentId: v.optional(v.id("fakturowniaDocuments")),
     buyerName: v.string(),
@@ -1769,7 +1772,8 @@ export default defineSchema({
     syncedAt: v.number(),
   })
     .index("by_fakturownia_id", ["fakturowniaId"])
-    .index("by_issue_date", ["issueDate"]),
+    .index("by_issue_date", ["issueDate"])
+    .index("by_category", ["invoiceCategory", "issueDate"]),
 
   // Wyniki weryfikacji płatności faktur na podstawie wpływów bankowych
   invoicePaymentVerifications: defineTable({

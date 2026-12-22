@@ -19,8 +19,12 @@ type FakturowniaInvoiceApiRow = {
   id: number;
   number?: string | null;
   kind?: string | null;
+  income?: boolean | null;
+  category_id?: number | null;
   buyer_name?: string | null;
   buyer_tax_no?: string | null;
+  seller_name?: string | null;
+  seller_tax_no?: string | null;
   issue_date?: string | null;
   payment_to?: string | null;
   currency?: string | null;
@@ -38,6 +42,9 @@ export const upsertSyncedInvoices = internalMutation({
         fakturowniaId: v.number(),
         number: v.string(),
         kind: v.string(),
+        direction: v.optional(v.string()),
+        invoiceCategory: v.optional(v.string()),
+        fakturowniaCategoryId: v.optional(v.number()),
         buyerName: v.string(),
         buyerTaxNo: v.optional(v.string()),
         issueDate: v.string(),
@@ -162,6 +169,9 @@ export const syncFakturowniaInvoices = action({
       fakturowniaId: number;
       number: string;
       kind: string;
+      direction: string;
+      invoiceCategory: string;
+      fakturowniaCategoryId?: number;
       buyerName: string;
       buyerTaxNo?: string;
       issueDate: string;
@@ -172,56 +182,76 @@ export const syncFakturowniaInvoices = action({
       fakturowniaStatus: string;
       viewUrl?: string;
     }> = [];
+    const seenIds = new Set<number>();
 
-    for (let page = 1; page <= 3; page++) {
-      const url = `https://${subdomain}.fakturownia.pl/invoices.json?period=${encodeURIComponent(
-        selectedPeriod
-      )}&per_page=100&page=${page}&api_token=${encodeURIComponent(apiToken)}`;
+    for (const incomeParam of ["yes", "no"] as const) {
+      for (let page = 1; page <= 3; page++) {
+        const url = `https://${subdomain}.fakturownia.pl/invoices.json?income=${incomeParam}&period=${encodeURIComponent(
+          selectedPeriod
+        )}&per_page=100&page=${page}&api_token=${encodeURIComponent(apiToken)}`;
 
-      const res = await fetch(url, {
-        headers: { Accept: "application/json" },
-      });
-
-      if (!res.ok) {
-        const text = await res.text();
-        throw new ConvexError(
-          `Błąd Fakturowni (${res.status}): ${text.slice(0, 300)}`
-        );
-      }
-
-      const rows = (await res.json()) as FakturowniaInvoiceApiRow[];
-      if (!Array.isArray(rows) || rows.length === 0) break;
-
-      for (const row of rows) {
-        const kind = (row.kind ?? "vat").toLowerCase();
-        // Pomijamy zamówienia / proformy (estimate) — weryfikujemy wystawione faktury
-        if (kind === "estimate") continue;
-
-        const totalBrutto = Number(row.price_gross ?? 0);
-        const paidAmount = Number(row.paid ?? 0);
-        const viewUrl =
-          row.view_url ??
-          (row.token
-            ? `https://${subdomain}.fakturownia.pl/invoices/${row.id}.pdf?api_token=` // fallback: link do podglądu
-            : undefined);
-
-        collected.push({
-          fakturowniaId: row.id,
-          number: row.number?.trim() || `#${row.id}`,
-          kind,
-          buyerName: row.buyer_name?.trim() || "Nieznany kontrahent",
-          buyerTaxNo: row.buyer_tax_no?.trim() || undefined,
-          issueDate: row.issue_date?.slice(0, 10) || "",
-          paymentTo: row.payment_to?.slice(0, 10) || undefined,
-          currency: (row.currency ?? "PLN").toUpperCase(),
-          totalBrutto: Number.isFinite(totalBrutto) ? totalBrutto : 0,
-          paidAmount: Number.isFinite(paidAmount) ? paidAmount : 0,
-          fakturowniaStatus: row.status?.trim() || "issued",
-          viewUrl: row.view_url ?? (viewUrl && row.token ? `https://${subdomain}.fakturownia.pl/invoice/${row.token}` : undefined),
+        const res = await fetch(url, {
+          headers: { Accept: "application/json" },
         });
-      }
 
-      if (rows.length < 100) break;
+        if (!res.ok) {
+          const text = await res.text();
+          throw new ConvexError(
+            `Błąd Fakturowni (${res.status}): ${text.slice(0, 300)}`
+          );
+        }
+
+        const rows = (await res.json()) as FakturowniaInvoiceApiRow[];
+        if (!Array.isArray(rows) || rows.length === 0) break;
+
+        for (const row of rows) {
+          if (seenIds.has(row.id)) continue;
+          seenIds.add(row.id);
+
+          const kind = (row.kind ?? "vat").toLowerCase();
+          // Pomijamy zamówienia / proformy (estimate) — weryfikujemy wystawione faktury
+          if (kind === "estimate") continue;
+
+          const isExpense = incomeParam === "no" || row.income === false;
+          const direction = isExpense ? "expense" : "income";
+          const invoiceCategory = isExpense ? "cost" : "sales";
+          const counterpartyName = isExpense
+            ? row.seller_name?.trim() || row.buyer_name?.trim() || "Nieznany dostawca"
+            : row.buyer_name?.trim() || "Nieznany kontrahent";
+          const counterpartyTaxNo = isExpense
+            ? row.seller_tax_no?.trim() || row.buyer_tax_no?.trim() || undefined
+            : row.buyer_tax_no?.trim() || undefined;
+
+          const totalBrutto = Number(row.price_gross ?? 0);
+          const paidAmount = Number(row.paid ?? 0);
+          const viewUrl =
+            row.view_url ??
+            (row.token
+              ? `https://${subdomain}.fakturownia.pl/invoice/${row.token}`
+              : undefined);
+
+          collected.push({
+            fakturowniaId: row.id,
+            number: row.number?.trim() || `#${row.id}`,
+            kind,
+            direction,
+            invoiceCategory,
+            fakturowniaCategoryId:
+              typeof row.category_id === "number" ? row.category_id : undefined,
+            buyerName: counterpartyName,
+            buyerTaxNo: counterpartyTaxNo,
+            issueDate: row.issue_date?.slice(0, 10) || "",
+            paymentTo: row.payment_to?.slice(0, 10) || undefined,
+            currency: (row.currency ?? "PLN").toUpperCase(),
+            totalBrutto: Number.isFinite(totalBrutto) ? totalBrutto : 0,
+            paidAmount: Number.isFinite(paidAmount) ? paidAmount : 0,
+            fakturowniaStatus: row.status?.trim() || "issued",
+            viewUrl,
+          });
+        }
+
+        if (rows.length < 100) break;
+      }
     }
 
     const result = (await ctx.runMutation(
@@ -369,6 +399,14 @@ export const getFinanceDashboardData = query({
         fakturowniaId: inv.fakturowniaId,
         number: inv.number,
         kind: inv.kind,
+        direction: inv.direction ?? "income",
+        invoiceCategory:
+          inv.invoiceCategory ??
+          (inv.direction === "expense"
+            ? resolvedOrderId
+              ? "purchase"
+              : "cost"
+            : "sales"),
         buyerName: inv.buyerName,
         buyerTaxNo: inv.buyerTaxNo,
         issueDate: inv.issueDate,
@@ -436,6 +474,8 @@ export const getFinanceDashboardData = query({
           fakturowniaId: d.fakturowniaId,
           number: d.number,
           kind: d.kind,
+          direction: "income",
+          invoiceCategory: "sales",
           buyerName: linkedOrder?.clientName ?? "Kontrahent",
           buyerTaxNo: undefined as string | undefined,
           issueDate,
@@ -514,8 +554,36 @@ export const linkInvoiceToOrder = mutation({
       if (!order) throw new Error("Zlecenie nie istnieje.");
     }
 
-    await ctx.db.patch(financeInvoiceId, {
+    const patch: {
+      orderId: Id<"orders"> | undefined;
+      invoiceCategory?: string;
+    } = {
       orderId: orderId ?? undefined,
+    };
+    if (orderId && inv.direction === "expense") {
+      patch.invoiceCategory = "purchase";
+    }
+
+    await ctx.db.patch(financeInvoiceId, patch);
+    return { ok: true };
+  },
+});
+
+export const updateInvoiceCategory = mutation({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+    invoiceCategory: v.union(v.literal("purchase"), v.literal("cost")),
+  },
+  handler: async (ctx, { financeInvoiceId, invoiceCategory }) => {
+    await requireFinanseAuth(ctx, "update");
+    const inv = await ctx.db.get(financeInvoiceId);
+    if (!inv) throw new Error("Faktura nie istnieje.");
+    if (inv.direction !== "expense") {
+      throw new Error("Kategorie Zakupowa/Kosztowa dotyczą wyłącznie faktur wydatkowych.");
+    }
+
+    await ctx.db.patch(financeInvoiceId, {
+      invoiceCategory,
     });
     return { ok: true };
   },

@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import {
   internalMutation,
@@ -18,9 +18,15 @@ export async function requireFinanseAuth(
 ): Promise<Id<"users">> {
   const userId = await getAuthUserId(ctx);
   if (!userId) {
-    throw new Error("Wymagane logowanie.");
+    throw new ConvexError("Wymagane logowanie.");
   }
-  await requirePermission(ctx, "finanse", action);
+  try {
+    await requirePermission(ctx, "finanse", action);
+  } catch (err) {
+    throw new ConvexError(
+      err instanceof Error ? err.message : "Brak uprawnień do modułu Finanse."
+    );
+  }
   return userId;
 }
 
