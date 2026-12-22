@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -67,24 +67,24 @@ export const createOrderInFakturownia = action({
 
     const apiToken = process.env.FAKTUROWNIA_API_TOKEN?.trim();
     if (!apiToken) {
-      throw new Error(
+      throw new ConvexError(
         "Brak zmiennej środowiskowej FAKTUROWNIA_API_TOKEN w Convex."
       );
     }
 
     const rawDomain = process.env.FAKTUROWNIA_DOMAIN?.trim();
     if (!rawDomain) {
-      throw new Error(
+      throw new ConvexError(
         "Brak zmiennej środowiskowej FAKTUROWNIA_DOMAIN w Convex (np. 'exalco' dla exalco.fakturownia.pl)."
       );
     }
     const subdomain = normalizeSubdomain(rawDomain);
     if (!subdomain) {
-      throw new Error("Nieprawidłowa wartość zmiennej FAKTUROWNIA_DOMAIN.");
+      throw new ConvexError("Nieprawidłowa wartość zmiennej FAKTUROWNIA_DOMAIN.");
     }
 
     if (args.positions.length === 0) {
-      throw new Error("Dodaj co najmniej jedną pozycję zamówienia.");
+      throw new ConvexError("Dodaj co najmniej jedną pozycję zamówienia.");
     }
 
     const context = await ctx.runQuery(
@@ -92,14 +92,14 @@ export const createOrderInFakturownia = action({
       { orderId: args.orderId }
     );
     if (!context) {
-      throw new Error("Zlecenie nie istnieje.");
+      throw new ConvexError("Zlecenie nie istnieje.");
     }
 
     const { order, client } = context;
     const buyerName =
       args.buyerName?.trim() || client?.name || order.clientName;
     if (!buyerName) {
-      throw new Error("Podaj nazwę nabywcy.");
+      throw new ConvexError("Podaj nazwę nabywcy.");
     }
 
     const buyerNip = args.buyerNip?.trim() || client?.nip || undefined;
@@ -170,10 +170,11 @@ export const createOrderInFakturownia = action({
         ...(args.notes?.trim() ? { description: args.notes.trim() } : {}),
         positions: normalizedPositions.map((p) => ({
           name: p.name,
-          tax: p.vatRate,
+          tax: /^\d+$/.test(p.vatRate) ? Number(p.vatRate) : p.vatRate,
           quantity: p.quantity,
           quantity_unit: p.unit,
           price_net: p.priceNetto,
+          total_price_gross: p.totalBrutto,
         })),
       },
     };
@@ -197,16 +198,21 @@ export const createOrderInFakturownia = action({
     }
 
     if (!response.ok || parsed.code === "error") {
-      const errMsg =
-        (typeof parsed.message === "string" && parsed.message) ||
-        (typeof parsed.error === "string" && parsed.error) ||
-        `Błąd API Fakturowni (HTTP ${response.status}).`;
-      throw new Error(errMsg);
+      console.error("Fakturownia API error:", response.status, responseText);
+      let errMsg = `Błąd API Fakturowni (HTTP ${response.status}).`;
+      if (typeof parsed.message === "string" && parsed.message.trim()) {
+        errMsg = parsed.message;
+      } else if (parsed.message && typeof parsed.message === "object") {
+        errMsg = `Błąd walidacji Fakturowni: ${JSON.stringify(parsed.message)}`;
+      } else if (typeof parsed.error === "string" && parsed.error.trim()) {
+        errMsg = parsed.error;
+      }
+      throw new ConvexError(errMsg);
     }
 
     const fakturowniaId = Number(parsed.id);
     if (!Number.isFinite(fakturowniaId)) {
-      throw new Error("Nieoczekiwana odpowiedź z API Fakturowni (brak ID dokumentu).");
+      throw new ConvexError("Nieoczekiwana odpowiedź z API Fakturowni (brak ID dokumentu).");
     }
 
     const docNumber =
