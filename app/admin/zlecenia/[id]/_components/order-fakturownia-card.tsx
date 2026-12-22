@@ -612,23 +612,6 @@ export function OrderFakturowniaCard({
             >
               VAT {formatVatBadge(doc.vatRate)}
             </span>
-            {(doc.kind === "advance" || doc.kind === "vat" || doc.kind === "final") &&
-              getSharePct(doc) !== null && (
-                <span
-                  style={{
-                    fontSize: 9.5,
-                    fontWeight: 700,
-                    padding: "1px 5px",
-                    borderRadius: 4,
-                    background: "var(--tone-success-bg)",
-                    color: "var(--tone-success)",
-                    border: "1px solid var(--tone-success-border)",
-                    fontFamily: "var(--mono)",
-                  }}
-                >
-                  {getSharePct(doc)}%
-                </span>
-              )}
           </div>
           <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
             {getDocumentKindLabel(doc.kind)} · {new Date(doc.createdAt).toLocaleDateString("pl-PL")}
@@ -660,7 +643,24 @@ export function OrderFakturowniaCard({
           )}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          {(doc.kind === "advance" || doc.kind === "vat" || doc.kind === "final") &&
+            getSharePct(doc) !== null && (
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: "2px 6px",
+                  borderRadius: 5,
+                  background: "var(--tone-success-bg)",
+                  color: "var(--tone-success)",
+                  border: "1px solid var(--tone-success-border)",
+                  fontFamily: "var(--mono)",
+                }}
+              >
+                {getSharePct(doc)}%
+              </span>
+            )}
           <div style={{ textAlign: "right" }}>
             <div
               style={{
