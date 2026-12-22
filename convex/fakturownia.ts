@@ -154,6 +154,43 @@ export const createOrderInFakturownia = action({
     const summaryVatRate =
       uniqueVatRates.length === 1 ? uniqueVatRates[0]! : "różne";
 
+    // Pobierz domyślny dział (sprzedawcę) z Fakturowni, aby uniknąć błędu "seller_name - pole nie może być puste"
+    let departmentId: number | undefined;
+    let sellerName: string | undefined;
+    let sellerTaxNo: string | undefined;
+    try {
+      const deptRes = await fetch(
+        `https://${subdomain}.fakturownia.pl/departments.json?api_token=${encodeURIComponent(apiToken)}`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (deptRes.ok) {
+        const depts = (await deptRes.json()) as Array<{
+          id?: number;
+          name?: string;
+          tax_no?: string;
+          main?: boolean;
+          default?: boolean;
+        }>;
+        if (Array.isArray(depts) && depts.length > 0) {
+          const chosen =
+            depts.find((d) => (d.main || d.default) && d.name?.trim()) ??
+            depts.find((d) => Boolean(d.name?.trim())) ??
+            depts[0];
+          if (chosen && typeof chosen.id === "number") {
+            departmentId = chosen.id;
+          }
+          if (chosen?.name?.trim()) {
+            sellerName = chosen.name.trim();
+          }
+          if (chosen?.tax_no?.trim()) {
+            sellerTaxNo = chosen.tax_no.trim();
+          }
+        }
+      }
+    } catch {
+      // Jeśli nie uda się pobrać działów, spróbujemy wysłać bez department_id
+    }
+
     const payload = {
       api_token: apiToken,
       invoice: {
@@ -161,6 +198,9 @@ export const createOrderInFakturownia = action({
         oid: order.orderNumber,
         issue_date: today,
         sell_date: today,
+        ...(departmentId ? { department_id: departmentId } : {}),
+        ...(sellerName ? { seller_name: sellerName } : {}),
+        ...(sellerTaxNo ? { seller_tax_no: sellerTaxNo } : {}),
         buyer_name: buyerName,
         ...(buyerNip ? { buyer_tax_no: buyerNip } : {}),
         ...(buyerEmail ? { buyer_email: buyerEmail } : {}),

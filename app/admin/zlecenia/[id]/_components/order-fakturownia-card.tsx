@@ -974,7 +974,7 @@ export function OrderFakturowniaCard({
                 borderTop: "1px solid var(--border-subtle)",
               }}
             >
-              <div style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "var(--text-secondary)" }}>
+              <div style={{ fontFamily: "var(--mono)", fontSize: 11.5, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
                 Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(totals.netto)}</strong>
                 {" · "}VAT: <strong>{formatPLN(totals.vat)}</strong>
                 {" · "}Brutto: <strong style={{ color: "var(--tone-info)" }}>{formatPLN(totals.brutto)}</strong>
