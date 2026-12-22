@@ -84,6 +84,14 @@ const TABS: TabDef[] = [
     action: "read",
   },
   {
+    id: "finanse",
+    label: "Finanse",
+    href: "/admin/finanse",
+    match: (p) => p === "/admin/finanse" || p.startsWith("/admin/finanse/"),
+    resource: "finanse",
+    action: "read",
+  },
+  {
     id: "konfiguracje",
     label: "Konfiguracje",
     href: "/admin/konfiguracje",

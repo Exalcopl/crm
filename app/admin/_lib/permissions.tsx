@@ -37,7 +37,9 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     return {
       user,
       isLoading: me === undefined,
-      has: (resource, action) => set.has(`${resource}:${action}`),
+      has: (resource, action) =>
+        set.has(`${resource}:${action}`) ||
+        (resource === "finanse" && user?.role?.name === "super_admin"),
     };
   }, [me]);
 

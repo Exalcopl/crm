@@ -1,0 +1,264 @@
+import type { MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { matchInvoicesWithTransactions } from "./financeMatching";
+
+export async function saveConnectionCore(
+  ctx: MutationCtx,
+  args: {
+    sessionId: string;
+    aspspName: string;
+    aspspCountry: string;
+    validUntil: string;
+    accounts: Array<{
+      uid: string;
+      iban?: string;
+      currency?: string;
+      name?: string;
+    }>;
+    createdBy?: Id<"users">;
+  }
+) {
+  const existing = await ctx.db
+    .query("enableBankingConnections")
+    .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+    .first();
+  if (existing) {
+    await ctx.db.patch(existing._id, {
+      status: "active",
+      validUntil: args.validUntil,
+      accounts: args.accounts,
+    });
+    return existing._id;
+  }
+
+  return await ctx.db.insert("enableBankingConnections", {
+    sessionId: args.sessionId,
+    aspspName: args.aspspName,
+    aspspCountry: args.aspspCountry,
+    validUntil: args.validUntil,
+    status: "active",
+    accounts: args.accounts,
+    createdBy: args.createdBy,
+    createdAt: Date.now(),
+  });
+}
+
+export async function upsertTransactionsCore(
+  ctx: MutationCtx,
+  args: {
+    connectionId: Id<"enableBankingConnections">;
+    transactions: Array<{
+      accountUid: string;
+      externalId: string;
+      bookingDate: string;
+      valueDate?: string;
+      amount: number;
+      currency: string;
+      creditDebitIndicator: string;
+      status: string;
+      debtorName?: string;
+      debtorIban?: string;
+      remittanceInformation: string;
+    }>;
+  }
+) {
+  let inserted = 0;
+  let updated = 0;
+
+  for (const tx of args.transactions) {
+    const existing = await ctx.db
+      .query("bankTransactions")
+      .withIndex("by_external_id", (q) => q.eq("externalId", tx.externalId))
+      .first();
+
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        status: tx.status,
+        bookingDate: tx.bookingDate,
+        valueDate: tx.valueDate,
+        amount: tx.amount,
+        debtorName: tx.debtorName,
+        debtorIban: tx.debtorIban,
+        remittanceInformation: tx.remittanceInformation,
+      });
+      updated++;
+    } else {
+      await ctx.db.insert("bankTransactions", {
+        connectionId: args.connectionId,
+        accountUid: tx.accountUid,
+        externalId: tx.externalId,
+        bookingDate: tx.bookingDate,
+        valueDate: tx.valueDate,
+        amount: tx.amount,
+        currency: tx.currency,
+        creditDebitIndicator: tx.creditDebitIndicator,
+        status: tx.status,
+        debtorName: tx.debtorName,
+        debtorIban: tx.debtorIban,
+        remittanceInformation: tx.remittanceInformation,
+        createdAt: Date.now(),
+      });
+      inserted++;
+    }
+  }
+
+  await ctx.db.patch(args.connectionId, {
+    lastSyncedAt: Date.now(),
+  });
+
+  return { inserted, updated };
+}
+
+export async function upsertFinanceInvoicesCore(
+  ctx: MutationCtx,
+  invoices: Array<{
+    fakturowniaId: number;
+    number: string;
+    kind: string;
+    buyerName: string;
+    buyerTaxNo?: string;
+    issueDate: string;
+    paymentTo?: string;
+    currency: string;
+    totalBrutto: number;
+    paidAmount: number;
+    fakturowniaStatus: string;
+    viewUrl?: string;
+  }>
+) {
+  const crmDocs = await ctx.db.query("fakturowniaDocuments").collect();
+  const crmDocByFakturowniaId = new Map(
+    crmDocs.map((d) => [d.fakturowniaId, d])
+  );
+
+  let inserted = 0;
+  let updated = 0;
+  const now = Date.now();
+
+  for (const inv of invoices) {
+    const linkedDoc = crmDocByFakturowniaId.get(inv.fakturowniaId);
+    const existing = await ctx.db
+      .query("financeInvoices")
+      .withIndex("by_fakturownia_id", (q) =>
+        q.eq("fakturowniaId", inv.fakturowniaId)
+      )
+      .first();
+
+    const payload = {
+      fakturowniaId: inv.fakturowniaId,
+      number: inv.number,
+      kind: inv.kind,
+      orderId: linkedDoc?.orderId,
+      fakturowniaDocumentId: linkedDoc?._id,
+      buyerName: inv.buyerName,
+      buyerTaxNo: inv.buyerTaxNo,
+      issueDate: inv.issueDate,
+      paymentTo: inv.paymentTo,
+      currency: inv.currency,
+      totalBrutto: inv.totalBrutto,
+      paidAmount: inv.paidAmount,
+      fakturowniaStatus: inv.fakturowniaStatus,
+      viewUrl: inv.viewUrl ?? linkedDoc?.viewUrl,
+      syncedAt: now,
+    };
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      updated++;
+    } else {
+      await ctx.db.insert("financeInvoices", payload);
+      inserted++;
+    }
+  }
+
+  return { inserted, updated };
+}
+
+export async function runPaymentVerificationCore(ctx: MutationCtx) {
+  const invoices = await ctx.db.query("financeInvoices").collect();
+  const transactions = await ctx.db
+    .query("bankTransactions")
+    .withIndex("by_credit_debit", (q) => q.eq("creditDebitIndicator", "CRDT"))
+    .collect();
+
+  const existingVerifications = await ctx.db
+    .query("invoicePaymentVerifications")
+    .collect();
+  const verificationByInvoice = new Map(
+    existingVerifications.map((v) => [v.financeInvoiceId as string, v])
+  );
+
+  const manualVerifiedInvoiceIds = new Set<string>();
+  const manuallyUsedTxIds = new Set<string>();
+  for (const ver of existingVerifications) {
+    if (ver.matchMethod === "manual" && ver.verificationStatus === "verified") {
+      manualVerifiedInvoiceIds.add(ver.financeInvoiceId as string);
+      if (ver.bankTransactionId) {
+        manuallyUsedTxIds.add(ver.bankTransactionId as string);
+      }
+    }
+  }
+
+  const invoicesToMatch = invoices
+    .filter((i) => !manualVerifiedInvoiceIds.has(i._id as string))
+    .map((i) => ({
+      id: i._id as string,
+      number: i.number,
+      buyerName: i.buyerName,
+      totalBrutto: i.totalBrutto,
+      paidAmount: i.paidAmount,
+      currency: i.currency,
+      fakturowniaStatus: i.fakturowniaStatus,
+    }));
+
+  const availableTransactions = transactions
+    .filter((t) => !manuallyUsedTxIds.has(t._id as string))
+    .map((t) => ({
+      id: t._id as string,
+      amount: t.amount,
+      currency: t.currency,
+      creditDebitIndicator: t.creditDebitIndicator,
+      status: t.status,
+      debtorName: t.debtorName,
+      remittanceInformation: t.remittanceInformation,
+      bookingDate: t.bookingDate,
+    }));
+
+  const matches = matchInvoicesWithTransactions(
+    invoicesToMatch,
+    availableTransactions
+  );
+
+  const now = Date.now();
+  for (const m of matches) {
+    const invoiceId = m.financeInvoiceId as Id<"financeInvoices">;
+    const txId = m.bankTransactionId
+      ? (m.bankTransactionId as Id<"bankTransactions">)
+      : undefined;
+    const existing = verificationByInvoice.get(m.financeInvoiceId);
+
+    const payload = {
+      financeInvoiceId: invoiceId,
+      bankTransactionId: txId,
+      verificationStatus: m.verificationStatus,
+      matchMethod: m.matchMethod,
+      matchedAmount: m.matchedAmount,
+      updatedAt: now,
+    };
+
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+    } else {
+      await ctx.db.insert("invoicePaymentVerifications", payload);
+    }
+  }
+
+  return {
+    processed: matches.length,
+    verified: matches.filter((m) => m.verificationStatus === "verified").length,
+    suggested: matches.filter((m) => m.verificationStatus === "suggested").length,
+    discrepancy: matches.filter((m) => m.verificationStatus === "discrepancy")
+      .length,
+    unpaid: matches.filter((m) => m.verificationStatus === "unpaid").length,
+  };
+}

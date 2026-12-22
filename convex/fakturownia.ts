@@ -31,7 +31,7 @@ function computeLineBrutto(priceNetto: number, quantity: number, vatRate: string
   return Math.round(lineNetto * 100) / 100;
 }
 
-function getFakturowniaCredentials(): { apiToken: string; subdomain: string } {
+export function getFakturowniaCredentials(): { apiToken: string; subdomain: string } {
   const apiToken = process.env.FAKTUROWNIA_API_TOKEN?.trim();
   if (!apiToken) {
     throw new ConvexError(

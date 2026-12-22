@@ -6,12 +6,15 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
+  ArrowLeft,
+  ArrowRight,
   BookmarkPlus,
   Building2,
   Calendar,
   Check,
+  CheckCircle2,
+  Circle,
   ExternalLink,
-  FileCheck2,
   FilePlus2,
   Pencil,
   Plus,
@@ -31,6 +34,13 @@ const VAT_RATE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "oo", label: "oo" },
 ];
 
+const PAYMENT_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "transfer", label: "Przelew" },
+  { value: "cash", label: "Gotówka" },
+  { value: "card", label: "Karta" },
+  { value: "cash_on_delivery", label: "Pobranie" },
+];
+
 interface DraftPosition {
   key: string;
   vatRate: string;
@@ -47,12 +57,10 @@ function formatPLN(value: number): string {
   })} zł`;
 }
 
-const PAYMENT_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "transfer", label: "Przelew" },
-  { value: "cash", label: "Gotówka" },
-  { value: "card", label: "Karta" },
-  { value: "cash_on_delivery", label: "Pobranie" },
-];
+function formatVatBadge(vatRate: string): string {
+  if (/^\d+$/.test(vatRate)) return `${vatRate}%`;
+  return vatRate;
+}
 
 function getDocumentKindLabel(kind: string): string {
   switch (kind) {
@@ -80,10 +88,6 @@ function defaultDatePlusDays(days: number): string {
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
 }
-function formatVatBadge(vatRate: string): string {
-  if (/^\d+$/.test(vatRate)) return `${vatRate}%`;
-  return vatRate;
-}
 
 function computeLineBrutto(priceNetto: number, quantity: number, vatRate: string): number {
   const lineNetto = priceNetto * quantity;
@@ -94,17 +98,29 @@ function computeLineBrutto(priceNetto: number, quantity: number, vatRate: string
   return Math.round(lineNetto * 100) / 100;
 }
 
+const pillBaseStyle = (active: boolean): React.CSSProperties => ({
+  padding: "4px 10px",
+  borderRadius: 6,
+  fontSize: 11.5,
+  fontWeight: active ? 700 : 600,
+  cursor: "pointer",
+  border: active ? "1px solid var(--accent-primary)" : "1px solid var(--border-default)",
+  background: active ? "var(--accent-primary)" : "var(--bg-input)",
+  color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
+  transition: "all 120ms ease",
+});
+
 export function OrderFakturowniaCard({
   order,
 }: {
   order: Doc<"orders">;
 }) {
+  const me = useQuery(api.permissions.me);
+  const isSuperAdmin = me?.role?.name === "super_admin";
   const client = useQuery(
     api.clients.get,
     order.clientId ? { id: order.clientId } : "skip"
   );
-  const me = useQuery(api.permissions.me);
-  const isSuperAdmin = me?.role?.name === "super_admin";
   const documents = useQuery(api.fakturowniaDocuments.listByOrder, { orderId: order._id });
   const presets = useQuery(api.invoiceItemPresets.list, { onlyActive: true });
   const createInFakturownia = useAction(api.fakturownia.createOrderInFakturownia);
@@ -118,8 +134,22 @@ export function OrderFakturowniaCard({
   } | null>(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
 
-  // Modal wystawiania faktury (FV / zaliczkowa / końcowa) na bazie zamówienia
+  // Kreator zamówienia (Etap 1)
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [savingPresetKey, setSavingPresetKey] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [editingBuyer, setEditingBuyer] = useState(false);
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerNip, setBuyerNip] = useState("");
+  const [buyerEmail, setBuyerEmail] = useState("");
+  const [buyerStreet, setBuyerStreet] = useState("");
+  const [buyerPostalCity, setBuyerPostalCity] = useState("");
+  const [positions, setPositions] = useState<DraftPosition[]>([]);
+
+  // Kreator procesu fakturowania (Etap 2 & 3)
   const [invoiceSourceDoc, setInvoiceSourceDoc] = useState<Doc<"fakturowniaDocuments"> | null>(null);
+  const [invoiceStep, setInvoiceStep] = useState<1 | 2>(1);
   const [invoiceKind, setInvoiceKind] = useState<"vat" | "advance" | "final">("advance");
   const [advanceMode, setAdvanceMode] = useState<"percent" | "amount">("percent");
   const [advanceValue, setAdvanceValue] = useState("30");
@@ -131,21 +161,6 @@ export function OrderFakturowniaCard({
   const [invoiceNotes, setInvoiceNotes] = useState("");
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [savingPresetKey, setSavingPresetKey] = useState<string | null>(null);
-  const [notes, setNotes] = useState("");
-  const [editingBuyer, setEditingBuyer] = useState(false);
-
-  // Dane nabywcy
-  const [buyerName, setBuyerName] = useState("");
-  const [buyerNip, setBuyerNip] = useState("");
-  const [buyerEmail, setBuyerEmail] = useState("");
-  const [buyerStreet, setBuyerStreet] = useState("");
-  const [buyerPostalCity, setBuyerPostalCity] = useState("");
-
-  const [positions, setPositions] = useState<DraftPosition[]>([]);
-
   const presetsByVat = useMemo(() => {
     const map = new Map<string, NonNullable<typeof presets>>();
     for (const p of presets ?? []) {
@@ -156,7 +171,28 @@ export function OrderFakturowniaCard({
     return map;
   }, [presets]);
 
-  function openCreateModal() {
+  // Grupowanie dokumentów w procesie
+  const { orderDocs, advanceOrVatDocs, finalDocs, primaryOrderDoc, invoicedBrutto, orderBruttoTotal } = useMemo(() => {
+    const all = documents ?? [];
+    const ordersList = all.filter((d) => d.kind === "estimate" || d.kind === "client_order");
+    const advVatList = all.filter((d) => d.kind === "advance" || d.kind === "vat");
+    const finalsList = all.filter((d) => d.kind === "final");
+    const primary = ordersList[0] ?? null;
+    const invoicedSum = Math.round(
+      [...advVatList, ...finalsList].reduce((acc, d) => acc + d.totalBrutto, 0) * 100
+    ) / 100;
+    const baseTotal = primary?.totalBrutto ?? 0;
+    return {
+      orderDocs: ordersList,
+      advanceOrVatDocs: advVatList,
+      finalDocs: finalsList,
+      primaryOrderDoc: primary,
+      invoicedBrutto: invoicedSum,
+      orderBruttoTotal: baseTotal,
+    };
+  }, [documents]);
+
+  function openCreateOrderModal() {
     const defaultVat = String(order.vatRate ?? 23);
     const matchingPresets = presetsByVat.get(defaultVat) ?? [];
     const firstPreset = matchingPresets[0];
@@ -180,7 +216,29 @@ export function OrderFakturowniaCard({
         priceNetto: String(order.valueNetto ?? 0),
       },
     ]);
-    setModalOpen(true);
+    setOrderModalOpen(true);
+  }
+
+  function openInvoiceWizard(
+    sourceDoc: Doc<"fakturowniaDocuments">,
+    initialKind: "vat" | "advance" | "final"
+  ) {
+    const existingAdvances = (documents ?? []).filter(
+      (d) =>
+        d.kind === "advance" &&
+        (d.parentFakturowniaId === sourceDoc.fakturowniaId || !d.parentFakturowniaId)
+    );
+    setInvoiceSourceDoc(sourceDoc);
+    setInvoiceKind(initialKind);
+    setInvoiceStep(1);
+    setAdvanceMode("percent");
+    setAdvanceValue("30");
+    setSelectedAdvanceIds(existingAdvances.map((a) => a.fakturowniaId));
+    setPaymentType("transfer");
+    setPaymentDuePreset("14");
+    setCustomDueDays("10");
+    setCustomDueDate(defaultDatePlusDays(14));
+    setInvoiceNotes("");
   }
 
   function addPositionRow() {
@@ -220,7 +278,6 @@ export function OrderFakturowniaCard({
         return {
           ...row,
           vatRate: newVatRate,
-          // Jeśli nazwa pochodziła ze słownika innej stawki VAT, podmień na pierwszą z nowej stawki (lub wyczyść)
           name: wasPreset && !stillMatches ? (nextPreset?.name ?? "") : row.name,
           unit: wasPreset && !stillMatches ? (nextPreset?.unit || "szt.") : row.unit,
         };
@@ -271,48 +328,85 @@ export function OrderFakturowniaCard({
     }
   }
 
-  const totals = useMemo(() => {
-    let netto = 0;
-    let brutto = 0;
-    for (const row of positions) {
-      const qty = Number(row.quantity.replace(",", ".")) || 0;
-      const price = Number(row.priceNetto.replace(/\s/g, "").replace(",", ".")) || 0;
-      netto += price * qty;
-      brutto += computeLineBrutto(price, qty, row.vatRate);
-    }
-    netto = Math.round(netto * 100) / 100;
-    brutto = Math.round(brutto * 100) / 100;
-    return {
-      netto,
-      brutto,
-      vat: Math.round((brutto - netto) * 100) / 100,
-    };
-  }, [positions]);
-
-  function openInvoiceModal(sourceDoc: Doc<"fakturowniaDocuments">) {
-    const existingAdvances = (documents ?? []).filter(
-      (d) =>
-        d.kind === "advance" &&
-        (d.parentFakturowniaId === sourceDoc.fakturowniaId || !d.parentFakturowniaId)
-    );
-    setInvoiceSourceDoc(sourceDoc);
-    setInvoiceKind(existingAdvances.length > 0 ? "final" : "advance");
-    setAdvanceMode("percent");
-    setAdvanceValue("30");
-    setSelectedAdvanceIds(existingAdvances.map((a) => a.fakturowniaId));
-    setPaymentType("transfer");
-    setPaymentDuePreset("14");
-    setCustomDueDays("10");
-    setCustomDueDate(defaultDatePlusDays(14));
-    setInvoiceNotes("");
-  }
-
   function toggleAdvanceId(fakturowniaId: number) {
     setSelectedAdvanceIds((prev) =>
       prev.includes(fakturowniaId)
         ? prev.filter((id) => id !== fakturowniaId)
         : [...prev, fakturowniaId]
     );
+  }
+
+  async function handleOrderSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (submittingOrder) return;
+
+    const cleanBuyer = buyerName.trim();
+    if (!cleanBuyer) {
+      setEditingBuyer(true);
+      toast.error("Podaj nazwę nabywcy.");
+      return;
+    }
+
+    const resolvedPositions: Array<{
+      name: string;
+      vatRate: string;
+      unit?: string;
+      quantity: number;
+      priceNetto: number;
+    }> = [];
+
+    for (const row of positions) {
+      const resolvedName = row.name.trim();
+      if (!resolvedName) {
+        toast.error("Wybierz lub wpisz nazwę pozycji na fakturze dla każdego wiersza.");
+        return;
+      }
+      const qty = Number(row.quantity.replace(",", "."));
+      const price = Number(row.priceNetto.replace(/\s/g, "").replace(",", "."));
+      if (!Number.isFinite(qty) || qty <= 0) {
+        toast.error(`Podaj poprawną ilość dla pozycji „${resolvedName}”.`);
+        return;
+      }
+      if (!Number.isFinite(price) || price < 0) {
+        toast.error(`Podaj poprawną cenę netto dla pozycji „${resolvedName}”.`);
+        return;
+      }
+      resolvedPositions.push({
+        name: resolvedName,
+        vatRate: row.vatRate,
+        unit: row.unit.trim() || "szt.",
+        quantity: qty,
+        priceNetto: price,
+      });
+    }
+
+    setSubmittingOrder(true);
+    try {
+      const res = await createInFakturownia({
+        orderId: order._id,
+        kind: "estimate",
+        buyerName: cleanBuyer,
+        buyerNip: buyerNip.trim() || undefined,
+        buyerEmail: buyerEmail.trim() || undefined,
+        buyerStreet: buyerStreet.trim() || undefined,
+        buyerPostalCity: buyerPostalCity.trim() || undefined,
+        notes: notes.trim() || undefined,
+        positions: resolvedPositions,
+      });
+      toast.success(`Utworzono zamówienie w Fakturowni: ${res.number}`);
+      setOrderModalOpen(false);
+    } catch (err) {
+      const convexData = (err as { data?: unknown })?.data;
+      const message =
+        typeof convexData === "string" && convexData.trim()
+          ? convexData
+          : err instanceof Error
+            ? err.message
+            : "Nie udało się utworzyć zamówienia w Fakturowni.";
+      toast.error(message);
+    } finally {
+      setSubmittingOrder(false);
+    }
   }
 
   async function handleInvoiceSubmit(e: React.FormEvent) {
@@ -406,79 +500,131 @@ export function OrderFakturowniaCard({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (submitting) return;
-
-    const cleanBuyer = buyerName.trim();
-    if (!cleanBuyer) {
-      setEditingBuyer(true);
-      toast.error("Podaj nazwę nabywcy.");
-      return;
-    }
-
-    const resolvedPositions: Array<{
-      name: string;
-      vatRate: string;
-      unit?: string;
-      quantity: number;
-      priceNetto: number;
-    }> = [];
-
+  const orderTotals = useMemo(() => {
+    let netto = 0;
+    let brutto = 0;
     for (const row of positions) {
-      const resolvedName = row.name.trim();
-      if (!resolvedName) {
-        toast.error("Wybierz lub wpisz nazwę pozycji na fakturze dla każdego wiersza.");
-        return;
-      }
-
-      const qty = Number(row.quantity.replace(",", "."));
-      const price = Number(row.priceNetto.replace(/\s/g, "").replace(",", "."));
-      if (!Number.isFinite(qty) || qty <= 0) {
-        toast.error(`Podaj poprawną ilość dla pozycji „${resolvedName}”.`);
-        return;
-      }
-      if (!Number.isFinite(price) || price < 0) {
-        toast.error(`Podaj poprawną cenę netto dla pozycji „${resolvedName}”.`);
-        return;
-      }
-
-      resolvedPositions.push({
-        name: resolvedName,
-        vatRate: row.vatRate,
-        unit: row.unit.trim() || "szt.",
-        quantity: qty,
-        priceNetto: price,
-      });
+      const qty = Number(row.quantity.replace(",", ".")) || 0;
+      const price = Number(row.priceNetto.replace(/\s/g, "").replace(",", ".")) || 0;
+      netto += price * qty;
+      brutto += computeLineBrutto(price, qty, row.vatRate);
     }
+    netto = Math.round(netto * 100) / 100;
+    brutto = Math.round(brutto * 100) / 100;
+    return {
+      netto,
+      brutto,
+      vat: Math.round((brutto - netto) * 100) / 100,
+    };
+  }, [positions]);
 
-    setSubmitting(true);
-    try {
-      const res = await createInFakturownia({
-        orderId: order._id,
-        kind: "estimate",
-        buyerName: cleanBuyer,
-        buyerNip: buyerNip.trim() || undefined,
-        buyerEmail: buyerEmail.trim() || undefined,
-        buyerStreet: buyerStreet.trim() || undefined,
-        buyerPostalCity: buyerPostalCity.trim() || undefined,
-        notes: notes.trim() || undefined,
-        positions: resolvedPositions,
-      });
-      toast.success(`Utworzono w Fakturowni: ${res.number}`);
-      setModalOpen(false);
-    } catch (err) {
-      const convexData = (err as { data?: unknown })?.data;
-      const message =
-        typeof convexData === "string" && convexData.trim()
-          ? convexData
-          : err instanceof Error
-            ? err.message
-            : "Nie udało się utworzyć zamówienia w Fakturowni.";
-      toast.error(message);
-    } finally {
-      setSubmitting(false);
-    }
+  const progressPct =
+    orderBruttoTotal > 0
+      ? Math.min(100, Math.round((invoicedBrutto / orderBruttoTotal) * 100))
+      : 0;
+  const remainingBrutto = Math.max(0, Math.round((orderBruttoTotal - invoicedBrutto) * 100) / 100);
+
+  function renderDocRow(doc: Doc<"fakturowniaDocuments">) {
+    return (
+      <div
+        key={doc._id}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+          padding: "7px 9px",
+          borderRadius: 6,
+          background: "var(--bg-nested)",
+          border: "1px solid var(--border-subtle)",
+        }}
+      >
+        <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+            {doc.viewUrl ? (
+              <a
+                href={doc.viewUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "var(--text-primary)",
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {doc.number}
+                <ExternalLink size={10.5} style={{ color: "var(--text-muted)" }} />
+              </a>
+            ) : (
+              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)" }}>
+                {doc.number}
+              </span>
+            )}
+            <span
+              style={{
+                fontSize: 9.5,
+                fontWeight: 700,
+                padding: "1px 5px",
+                borderRadius: 4,
+                background: "var(--bg-elevated)",
+                color: "var(--text-secondary)",
+                border: "1px solid var(--border-default)",
+              }}
+            >
+              VAT {formatVatBadge(doc.vatRate)}
+            </span>
+          </div>
+          <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
+            {getDocumentKindLabel(doc.kind)} · {new Date(doc.createdAt).toLocaleDateString("pl-PL")}
+            {doc.paymentType ? ` · ${getPaymentTypeLabel(doc.paymentType)}` : ""}
+            {doc.paymentToLabel ? ` (${doc.paymentToLabel})` : ""}
+          </span>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          <div style={{ textAlign: "right" }}>
+            <div
+              style={{
+                fontFamily: "var(--mono)",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "var(--text-primary)",
+              }}
+            >
+              {formatPLN(doc.totalNetto)}
+            </div>
+            <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text-dim)" }}>
+              Brutto: {formatPLN(doc.totalBrutto)}
+            </div>
+          </div>
+
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setPendingDeleteDoc({ id: doc._id, number: doc.number })}
+              title="Usuń dokument z Fakturowni i CRM"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 4,
+                borderRadius: 5,
+                border: "1px solid var(--border-default)",
+                background: "var(--bg-surface)",
+                color: "var(--text-accent)",
+                cursor: "pointer",
+              }}
+            >
+              <Trash2 size={11.5} />
+            </button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -490,9 +636,10 @@ export function OrderFakturowniaCard({
         overflow: "hidden",
       }}
     >
+      {/* Nagłówek karty */}
       <div
         style={{
-          padding: "13px 16px",
+          padding: "12px 16px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -501,7 +648,7 @@ export function OrderFakturowniaCard({
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <Receipt size={13} style={{ color: "var(--tone-info)" }} />
+          <Receipt size={13} style={{ color: "var(--text-accent)" }} />
           <span
             style={{
               fontSize: 11,
@@ -511,232 +658,283 @@ export function OrderFakturowniaCard({
               color: "var(--text-muted)",
             }}
           >
-            Fakturownia
+            Proces Fakturowni
           </span>
         </div>
 
         <button
           type="button"
-          onClick={openCreateModal}
+          onClick={openCreateOrderModal}
           style={{
             display: "inline-flex",
             alignItems: "center",
             gap: 5,
             padding: "4px 9px",
             borderRadius: 6,
-            border: "1px solid rgba(56, 189, 248, 0.35)",
-            background: "rgba(56, 189, 248, 0.12)",
-            color: "var(--tone-info)",
-            fontSize: 11.5,
+            border: "1px solid var(--border-default)",
+            background: "var(--bg-elevated)",
+            color: "var(--text-primary)",
+            fontSize: 11,
             fontWeight: 600,
             cursor: "pointer",
           }}
         >
-          <FilePlus2 size={12} />
-          Utwórz zamówienie
+          <FilePlus2 size={11.5} />
+          Nowe zamówienie
         </button>
       </div>
 
-      <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+      {/* Oś procesu: 3 etapy */}
+      <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 12 }}>
         {documents === undefined ? (
-          <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
-            Ładowanie dokumentów…
-          </div>
-        ) : documents.length === 0 ? (
-          <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
-            Brak utworzonych zamówień w Fakturowni.
-          </div>
+          <div style={{ fontSize: 12, color: "var(--text-dim)" }}>Ładowanie procesu…</div>
         ) : (
-          documents.map((doc) => (
-            <div
-              key={doc._id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                padding: "8px 10px",
-                borderRadius: 7,
-                background: "var(--bg-elevated)",
-                border: "1px solid var(--border-subtle)",
-              }}
-            >
-              <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+          <>
+            {/* ETAP 1: Zamówienie */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  {doc.viewUrl ? (
-                    <a
-                      href={doc.viewUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: "var(--tone-info)",
-                        textDecoration: "none",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
-                    >
-                      {doc.number}
-                      <ExternalLink size={11} />
-                    </a>
+                  {orderDocs.length > 0 ? (
+                    <CheckCircle2 size={14} style={{ color: "var(--tone-success)" }} />
                   ) : (
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--text-primary)" }}>
-                      {doc.number}
-                    </span>
+                    <Circle size={14} style={{ color: "var(--text-dim)" }} />
                   )}
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: "1px 6px",
-                      borderRadius: 999,
-                      background: "rgba(59, 130, 246, 0.14)",
-                      color: "#60a5fa",
-                    }}
-                  >
-                    VAT {formatVatBadge(doc.vatRate)}
+                  <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-primary)" }}>
+                    1. Zamówienie bazowe
                   </span>
                 </div>
-                <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
-                  {getDocumentKindLabel(doc.kind)} ·{" "}
-                  {new Date(doc.createdAt).toLocaleDateString("pl-PL")}
-                  {doc.paymentType ? ` · ${getPaymentTypeLabel(doc.paymentType)}` : ""}
-                  {doc.paymentToLabel ? ` (${doc.paymentToLabel})` : ""}
-                </span>
+                {orderDocs.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={openCreateOrderModal}
+                    style={{
+                      padding: "3px 9px",
+                      borderRadius: 5,
+                      border: "none",
+                      background: "var(--accent-primary)",
+                      color: "var(--text-on-primary)",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Utwórz zamówienie
+                  </button>
+                )}
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                <div style={{ textAlign: "right" }}>
-                  <div
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    {formatPLN(doc.totalNetto)}
+              {orderDocs.length === 0 ? (
+                <div style={{ fontSize: 11.5, color: "var(--text-dim)", paddingLeft: 20 }}>
+                  Utwórz zamówienie w Fakturowni, aby odblokować wystawianie zaliczek i faktur.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 20 }}>
+                  {orderDocs.map(renderDocRow)}
+                </div>
+              )}
+            </div>
+
+            {/* ETAP 2: Zaliczki / Faktura VAT */}
+            {primaryOrderDoc && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  paddingTop: 10,
+                  borderTop: "1px dashed var(--border-subtle)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {advanceOrVatDocs.length > 0 ? (
+                      <CheckCircle2 size={14} style={{ color: "var(--tone-success)" }} />
+                    ) : (
+                      <Circle size={14} style={{ color: "var(--text-dim)" }} />
+                    )}
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-primary)" }}>
+                      2. Zaliczki / Faktura VAT
+                    </span>
                   </div>
-                  <div
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: 10.5,
-                      color: "var(--text-dim)",
-                    }}
-                  >
-                    Brutto: {formatPLN(doc.totalBrutto)}
+
+                  <div style={{ display: "inline-flex", gap: 4 }}>
+                    <button
+                      type="button"
+                      onClick={() => openInvoiceWizard(primaryOrderDoc, "advance")}
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 5,
+                        border: "1px solid var(--border-default)",
+                        background: "var(--bg-elevated)",
+                        color: "var(--text-primary)",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      + Zaliczka
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openInvoiceWizard(primaryOrderDoc, "vat")}
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: 5,
+                        border: "1px solid var(--border-default)",
+                        background: "var(--bg-elevated)",
+                        color: "var(--text-primary)",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      + FV
+                    </button>
                   </div>
                 </div>
 
-                {(doc.kind === "estimate" || doc.kind === "client_order") && (
-                  <button
-                    type="button"
-                    onClick={() => openInvoiceModal(doc)}
-                    title="Wystaw FV / zaliczkę / końcową na bazie tego zamówienia"
+                {/* Pasek postępu rozliczenia */}
+                <div style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "var(--text-dim)" }}>
+                    <span>Zafakturowano: {progressPct}%</span>
+                    <span style={{ fontFamily: "var(--mono)" }}>
+                      {formatPLN(invoicedBrutto)} / {formatPLN(orderBruttoTotal)}
+                    </span>
+                  </div>
+                  <div
                     style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      padding: "4px 7px",
-                      borderRadius: 5,
-                      border: "1px solid rgba(56, 189, 248, 0.35)",
-                      background: "rgba(56, 189, 248, 0.12)",
-                      color: "var(--tone-info)",
-                      fontSize: 10.5,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
+                      height: 4,
+                      borderRadius: 999,
+                      background: "var(--bg-progress-track)",
+                      overflow: "hidden",
                     }}
                   >
-                    <FileCheck2 size={11} />
-                    Faktura
-                  </button>
-                )}
+                    <div
+                      style={{
+                        height: "100%",
+                        width: `${progressPct}%`,
+                        background: progressPct >= 100 ? "var(--tone-success)" : "var(--accent-primary)",
+                        transition: "width 200ms ease",
+                      }}
+                    />
+                  </div>
+                </div>
 
-                {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setPendingDeleteDoc({ id: doc._id, number: doc.number })}
-                    title="Usuń dokument z Fakturowni i CRM"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      padding: 5,
-                      borderRadius: 5,
-                      border: "1px solid rgba(248, 81, 73, 0.35)",
-                      background: "rgba(248, 81, 73, 0.1)",
-                      color: "var(--tone-danger)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Trash2 size={12} />
-                  </button>
+                {advanceOrVatDocs.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 20, marginTop: 2 }}>
+                    {advanceOrVatDocs.map(renderDocRow)}
+                  </div>
                 )}
               </div>
-            </div>
-          ))
+            )}
+
+            {/* ETAP 3: Faktura końcowa */}
+            {primaryOrderDoc && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  paddingTop: 10,
+                  borderTop: "1px dashed var(--border-subtle)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    {finalDocs.length > 0 ? (
+                      <CheckCircle2 size={14} style={{ color: "var(--tone-success)" }} />
+                    ) : (
+                      <Circle size={14} style={{ color: "var(--text-dim)" }} />
+                    )}
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-primary)" }}>
+                      3. Faktura końcowa
+                    </span>
+                  </div>
+
+                  {finalDocs.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openInvoiceWizard(primaryOrderDoc, "final")}
+                      style={{
+                        padding: "3px 9px",
+                        borderRadius: 5,
+                        border: "none",
+                        background: "#a6142e",
+                        color: "#ffffff",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Wystaw końcową
+                    </button>
+                  )}
+                </div>
+
+                {finalDocs.length === 0 ? (
+                  <div style={{ fontSize: 11, color: "var(--text-dim)", paddingLeft: 20 }}>
+                    Pozostało do rozliczenia:{" "}
+                    <strong style={{ fontFamily: "var(--mono)", color: "var(--text-secondary)" }}>
+                      {formatPLN(remainingBrutto)}
+                    </strong>
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingLeft: 20 }}>
+                    {finalDocs.map(renderDocRow)}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Modal tworzenia zamówienia w Fakturowni */}
-      {modalOpen && (
+      {/* Modal tworzenia zamówienia (Etap 1) w kolorach CRM */}
+      {orderModalOpen && (
         <div
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.72)",
+            background: "rgba(0, 0, 0, 0.65)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             zIndex: 9998,
             padding: 16,
           }}
-          onClick={() => {
-            if (!submitting) setModalOpen(false);
-          }}
+          onClick={() => !submittingOrder && setOrderModalOpen(false)}
         >
           <form
-            onSubmit={handleSubmit}
+            onSubmit={handleOrderSubmit}
             onClick={(e) => e.stopPropagation()}
             style={{
               width: "100%",
-              maxWidth: 650,
+              maxWidth: 640,
               maxHeight: "90vh",
               overflowY: "auto",
               background: "var(--bg-surface)",
-              border: "1px solid var(--border-subtle)",
-              borderRadius: 12,
+              border: "1px solid var(--border-default)",
+              borderRadius: 10,
               padding: 16,
               display: "flex",
               flexDirection: "column",
               gap: 10,
-              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.7)",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.5)",
             }}
           >
-            {/* Nagłówek */}
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
-                  Utwórz zamówienie w Fakturowni
+                  Etap 1 · Utwórz zamówienie w Fakturowni
                 </h2>
                 <div style={{ fontSize: 11.5, color: "var(--text-dim)", marginTop: 1 }}>
                   Zlecenie {order.orderNumber}
                 </div>
               </div>
-
               <button
                 type="button"
-                onClick={() => !submitting && setModalOpen(false)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--text-muted)",
-                  cursor: "pointer",
-                  padding: 4,
-                }}
+                onClick={() => !submittingOrder && setOrderModalOpen(false)}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
               >
                 <X size={16} />
               </button>
@@ -745,18 +943,18 @@ export function OrderFakturowniaCard({
             {/* Kompaktowa karta Nabywcy */}
             <div
               style={{
-                padding: "10px 12px",
+                padding: "9px 11px",
                 borderRadius: 8,
-                background: "var(--bg-elevated)",
+                background: "var(--bg-nested)",
                 border: "1px solid var(--border-subtle)",
                 display: "flex",
                 flexDirection: "column",
-                gap: 10,
+                gap: 8,
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  <Building2 size={14} style={{ color: "var(--tone-info)", flexShrink: 0 }} />
+                  <Building2 size={14} style={{ color: "var(--text-accent)", flexShrink: 0 }} />
                   <div style={{ minWidth: 0 }}>
                     <div
                       style={{
@@ -769,11 +967,11 @@ export function OrderFakturowniaCard({
                       }}
                     >
                       {buyerName || "Brak nazwy nabywcy"}
-                      {buyerNip ? (
+                      {buyerNip && (
                         <span style={{ fontWeight: 500, color: "var(--text-dim)", marginLeft: 8, fontSize: 11.5 }}>
                           NIP: {buyerNip}
                         </span>
-                      ) : null}
+                      )}
                     </div>
                     {(buyerStreet || buyerPostalCity) && (
                       <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
@@ -792,7 +990,7 @@ export function OrderFakturowniaCard({
                     gap: 4,
                     padding: "4px 8px",
                     borderRadius: 5,
-                    border: "1px solid var(--border-subtle)",
+                    border: "1px solid var(--border-default)",
                     background: "var(--bg-surface)",
                     color: "var(--text-secondary)",
                     fontSize: 11,
@@ -808,52 +1006,28 @@ export function OrderFakturowniaCard({
 
               {editingBuyer && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingTop: 6, borderTop: "1px solid var(--border-subtle)" }}>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>Nazwa nabywcy *</label>
-                    <input
-                      type="text"
-                      value={buyerName}
-                      onChange={(e) => setBuyerName(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "6px 8px", fontSize: 12 }}
-                    />
+                    <input type="text" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className="fluent-input" style={{ padding: "5px 8px", fontSize: 12 }} />
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>NIP</label>
-                    <input
-                      type="text"
-                      value={buyerNip}
-                      onChange={(e) => setBuyerNip(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "6px 8px", fontSize: 12 }}
-                    />
+                    <input type="text" value={buyerNip} onChange={(e) => setBuyerNip(e.target.value)} className="fluent-input" style={{ padding: "5px 8px", fontSize: 12 }} />
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>Ulica i nr</label>
-                    <input
-                      type="text"
-                      value={buyerStreet}
-                      onChange={(e) => setBuyerStreet(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "6px 8px", fontSize: 12 }}
-                    />
+                    <input type="text" value={buyerStreet} onChange={(e) => setBuyerStreet(e.target.value)} className="fluent-input" style={{ padding: "5px 8px", fontSize: 12 }} />
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>Kod i miasto</label>
-                    <input
-                      type="text"
-                      value={buyerPostalCity}
-                      onChange={(e) => setBuyerPostalCity(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "6px 8px", fontSize: 12 }}
-                    />
+                    <input type="text" value={buyerPostalCity} onChange={(e) => setBuyerPostalCity(e.target.value)} className="fluent-input" style={{ padding: "5px 8px", fontSize: 12 }} />
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Pozycje na dokumencie */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {/* Pozycje */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)" }}>
                   Pozycje na dokumencie
@@ -867,7 +1041,7 @@ export function OrderFakturowniaCard({
                     gap: 4,
                     padding: "4px 9px",
                     borderRadius: 5,
-                    border: "1px solid var(--border-subtle)",
+                    border: "1px solid var(--border-default)",
                     background: "var(--bg-elevated)",
                     color: "var(--text-primary)",
                     fontSize: 11.5,
@@ -889,10 +1063,7 @@ export function OrderFakturowniaCard({
                         allVatPresets.some((exact) => exact.name === row.name.trim())
                     )
                   : allVatPresets;
-                const exactInDict = allVatPresets.some(
-                  (p) => p.name.toLowerCase() === query
-                );
-
+                const exactInDict = allVatPresets.some((p) => p.name.toLowerCase() === query);
                 const qty = Number(row.quantity.replace(",", ".")) || 0;
                 const price = Number(row.priceNetto.replace(/\s/g, "").replace(",", ".")) || 0;
                 const lineBrutto = computeLineBrutto(price, qty, row.vatRate);
@@ -903,68 +1074,42 @@ export function OrderFakturowniaCard({
                     style={{
                       padding: "9px 11px",
                       borderRadius: 8,
-                      background: "var(--bg-elevated)",
+                      background: "var(--bg-nested)",
                       border: "1px solid var(--border-subtle)",
                       display: "flex",
                       flexDirection: "column",
                       gap: 7,
                     }}
                   >
-                    {/* Nagłówek wiersza + pille stawki VAT */}
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-dim)" }}>
                           #{idx + 1} · VAT:
                         </span>
                         <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                          {VAT_RATE_OPTIONS.map((opt) => {
-                            const active = row.vatRate === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => updateRowVatRate(row.key, opt.value)}
-                                style={{
-                                  padding: "3px 9px",
-                                  borderRadius: 999,
-                                  fontSize: 11.5,
-                                  fontWeight: 700,
-                                  cursor: "pointer",
-                                  border: active
-                                    ? "1px solid #0284c7"
-                                    : "1px solid var(--border-subtle)",
-                                  background: active
-                                    ? "#0284c7"
-                                    : "var(--bg-surface)",
-                                  color: active ? "#ffffff" : "var(--text-secondary)",
-                                }}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
+                          {VAT_RATE_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => updateRowVatRate(row.key, opt.value)}
+                              style={pillBaseStyle(row.vatRate === opt.value)}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
                         </div>
                       </div>
-
                       {positions.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removePositionRow(row.key)}
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: "var(--tone-danger)",
-                            cursor: "pointer",
-                            padding: 2,
-                          }}
-                          title="Usuń pozycję"
+                          style={{ background: "transparent", border: "none", color: "var(--text-accent)", cursor: "pointer", padding: 2 }}
                         >
                           <Trash2 size={13} />
                         </button>
                       )}
                     </div>
 
-                    {/* Nazwa pozycji na fakturze + przefiltrowane podpowiedzi ze słownika */}
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <label style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)" }}>
@@ -974,7 +1119,7 @@ export function OrderFakturowniaCard({
                           href="/admin/konfiguracje?tab=pozycje-faktur"
                           target="_blank"
                           rel="noreferrer"
-                          style={{ fontSize: 10.5, color: "var(--tone-info)", textDecoration: "none" }}
+                          style={{ fontSize: 10.5, color: "var(--text-accent)", textDecoration: "none", fontWeight: 600 }}
                         >
                           Zarządzaj słownikiem ↗
                         </a>
@@ -994,16 +1139,15 @@ export function OrderFakturowniaCard({
                             type="button"
                             disabled={savingPresetKey === row.key}
                             onClick={() => void handleSaveToDictionary(row)}
-                            title={`Zapisz w słowniku dla VAT ${formatVatBadge(row.vatRate)}`}
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
                               gap: 4,
-                              padding: "7px 10px",
+                              padding: "5px 9px",
                               borderRadius: 6,
-                              border: "1px solid rgba(56, 189, 248, 0.35)",
-                              background: "rgba(56, 189, 248, 0.1)",
-                              color: "var(--tone-info)",
+                              border: "1px solid var(--border-default)",
+                              background: "var(--bg-surface)",
+                              color: "var(--text-primary)",
                               fontSize: 11,
                               fontWeight: 600,
                               cursor: "pointer",
@@ -1016,7 +1160,6 @@ export function OrderFakturowniaCard({
                         )}
                       </div>
 
-                      {/* Przefiltrowane pille propozycji dla wybranej stawki VAT */}
                       {filteredPresets.length > 0 ? (
                         <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
                           {filteredPresets.map((preset) => {
@@ -1036,20 +1179,18 @@ export function OrderFakturowniaCard({
                                   fontWeight: selected ? 700 : 500,
                                   cursor: "pointer",
                                   border: selected
-                                    ? "1px solid #059669"
-                                    : "1px solid var(--border-subtle)",
+                                    ? "1px solid var(--tone-success-border)"
+                                    : "1px solid var(--border-default)",
                                   background: selected
-                                    ? "#059669"
-                                    : "var(--bg-surface)",
+                                    ? "var(--tone-success)"
+                                    : "var(--bg-input)",
                                   color: selected ? "#ffffff" : "var(--text-secondary)",
                                 }}
                               >
                                 {selected && <Check size={11} />}
                                 <span>{preset.name}</span>
                                 {preset.unit && (
-                                  <span style={{ opacity: 0.65, fontSize: 10.5 }}>
-                                    ({preset.unit})
-                                  </span>
+                                  <span style={{ opacity: 0.75, fontSize: 10.5 }}>({preset.unit})</span>
                                 )}
                               </button>
                             );
@@ -1062,19 +1203,9 @@ export function OrderFakturowniaCard({
                       )}
                     </div>
 
-                    {/* Ilość, Jednostka, Cena netto, Brutto */}
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "68px 68px 1fr 110px",
-                        gap: 8,
-                        alignItems: "end",
-                      }}
-                    >
+                    <div style={{ display: "grid", gridTemplateColumns: "68px 68px 1fr 110px", gap: 8, alignItems: "end" }}>
                       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                        <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>
-                          Ilość
-                        </label>
+                        <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>Ilość</label>
                         <input
                           type="text"
                           value={row.quantity}
@@ -1083,11 +1214,8 @@ export function OrderFakturowniaCard({
                           style={{ padding: "5px 7px", fontSize: 12, fontFamily: "var(--mono)" }}
                         />
                       </div>
-
                       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                        <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>
-                          Jedn.
-                        </label>
+                        <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>Jedn.</label>
                         <input
                           type="text"
                           value={row.unit}
@@ -1096,35 +1224,19 @@ export function OrderFakturowniaCard({
                           style={{ padding: "5px 7px", fontSize: 12 }}
                         />
                       </div>
-
                       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                        <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>
-                          Cena jedn. netto (zł)
-                        </label>
+                        <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>Cena jedn. netto (zł)</label>
                         <input
                           type="text"
                           value={row.priceNetto}
                           onChange={(e) => updateRowField(row.key, "priceNetto", e.target.value)}
                           className="fluent-input"
-                          style={{
-                            padding: "5px 8px",
-                            fontSize: 12,
-                            fontFamily: "var(--mono)",
-                            textAlign: "right",
-                          }}
+                          style={{ padding: "5px 8px", fontSize: 12, fontFamily: "var(--mono)", textAlign: "right" }}
                         />
                       </div>
-
                       <div style={{ textAlign: "right", paddingBottom: 4 }}>
                         <div style={{ fontSize: 10.5, color: "var(--text-dim)" }}>Brutto</div>
-                        <div
-                          style={{
-                            fontFamily: "var(--mono)",
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: "var(--text-primary)",
-                          }}
-                        >
+                        <div style={{ fontFamily: "var(--mono)", fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>
                           {formatPLN(lineBrutto)}
                         </div>
                       </div>
@@ -1134,17 +1246,15 @@ export function OrderFakturowniaCard({
               })}
             </div>
 
-            {/* Uwagi */}
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="fluent-input"
-              style={{ padding: "7px 10px", fontSize: 12 }}
+              style={{ padding: "6px 9px", fontSize: 12 }}
               placeholder={`Uwagi na dokumencie (opcjonalnie, np. Dotyczy zlecenia ${order.orderNumber})`}
             />
 
-            {/* Stopka: podsumowanie po lewej, przyciski zawsze po prawej */}
             <div
               style={{
                 display: "flex",
@@ -1164,28 +1274,27 @@ export function OrderFakturowniaCard({
                   display: "flex",
                   flexWrap: "wrap",
                   gap: "2px 10px",
-                  minWidth: 0,
                 }}
               >
                 <span style={{ whiteSpace: "nowrap" }}>
-                  Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(totals.netto)}</strong>
+                  Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(orderTotals.netto)}</strong>
                 </span>
                 <span style={{ whiteSpace: "nowrap" }}>
-                  VAT: <strong>{formatPLN(totals.vat)}</strong>
+                  VAT: <strong>{formatPLN(orderTotals.vat)}</strong>
                 </span>
                 <span style={{ whiteSpace: "nowrap" }}>
-                  Brutto: <strong style={{ color: "var(--tone-info)" }}>{formatPLN(totals.brutto)}</strong>
+                  Brutto: <strong style={{ color: "var(--text-accent)" }}>{formatPLN(orderTotals.brutto)}</strong>
                 </span>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: "auto" }}>
                 <button
                   type="button"
-                  disabled={submitting}
-                  onClick={() => setModalOpen(false)}
+                  disabled={submittingOrder}
+                  onClick={() => setOrderModalOpen(false)}
                   style={{
                     background: "transparent",
-                    border: "1px solid var(--border-subtle)",
+                    border: "1px solid var(--border-default)",
                     borderRadius: 6,
                     color: "var(--text-muted)",
                     fontSize: 12,
@@ -1198,28 +1307,29 @@ export function OrderFakturowniaCard({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submittingOrder}
                   style={{
-                    background: "#d41d3c",
+                    background: "#a6142e",
                     border: "none",
                     borderRadius: 6,
                     color: "#ffffff",
                     fontSize: 12,
                     fontWeight: 700,
                     padding: "7px 16px",
-                    cursor: submitting ? "not-allowed" : "pointer",
-                    opacity: submitting ? 0.7 : 1,
+                    cursor: submittingOrder ? "not-allowed" : "pointer",
+                    opacity: submittingOrder ? 0.7 : 1,
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {submitting ? "Wysyłanie..." : "Utwórz w Fakturowni"}
+                  {submittingOrder ? "Wysyłanie..." : "Utwórz w Fakturowni"}
                 </button>
               </div>
             </div>
           </form>
         </div>
       )}
-      {/* Modal wystawiania faktury (FV / zaliczkowa / końcowa) */}
+
+      {/* Kreator 2-krokowy wystawiania faktury (FV / zaliczkowa / końcowa) w kolorach CRM */}
       {invoiceSourceDoc && (() => {
         const availableAdvances = (documents ?? []).filter(
           (d) =>
@@ -1237,214 +1347,237 @@ export function OrderFakturowniaCard({
             style={{
               position: "fixed",
               inset: 0,
-              background: "rgba(0, 0, 0, 0.72)",
+              background: "rgba(0, 0, 0, 0.65)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               zIndex: 9998,
               padding: 16,
             }}
-            onClick={() => {
-              if (!submittingInvoice) setInvoiceSourceDoc(null);
-            }}
+            onClick={() => !submittingInvoice && setInvoiceSourceDoc(null)}
           >
             <form
               onSubmit={handleInvoiceSubmit}
               onClick={(e) => e.stopPropagation()}
               style={{
                 width: "100%",
-                maxWidth: 580,
+                maxWidth: 540,
                 maxHeight: "90vh",
                 overflowY: "auto",
                 background: "var(--bg-surface)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: 12,
+                border: "1px solid var(--border-default)",
+                borderRadius: 10,
                 padding: 16,
                 display: "flex",
                 flexDirection: "column",
-                gap: 12,
-                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.7)",
+                gap: 14,
+                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.5)",
               }}
             >
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-                <div>
-                  <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
-                    Wystaw fakturę w Fakturowni
-                  </h2>
-                  <div style={{ fontSize: 11.5, color: "var(--text-dim)", marginTop: 2 }}>
-                    Na bazie zamówienia <strong>{invoiceSourceDoc.number}</strong> · {formatPLN(invoiceSourceDoc.totalBrutto)} brutto
+              {/* Nagłówek + Pasek kroków procesu */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
+                      {invoiceKind === "advance"
+                        ? `Faktura zaliczkowa #${availableAdvances.length + 1}`
+                        : invoiceKind === "final"
+                          ? "Faktura końcowa"
+                          : "Faktura VAT (FV)"}
+                    </h2>
+                    <div style={{ fontSize: 11.5, color: "var(--text-dim)", marginTop: 2 }}>
+                      Zamówienie bazowe: <strong>{invoiceSourceDoc.number}</strong> · {formatPLN(invoiceSourceDoc.totalBrutto)} brutto
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => !submittingInvoice && setInvoiceSourceDoc(null)}
+                    style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
+                  >
+                    <X size={16} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => !submittingInvoice && setInvoiceSourceDoc(null)}
-                  style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
-                >
-                  <X size={16} />
-                </button>
-              </div>
 
-              {/* 1. Typ faktury */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                  Typ dokumentu
-                </label>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {(
-                    [
-                      { value: "vat", label: "Faktura VAT (FV)" },
-                      {
-                        value: "advance",
-                        label: `Faktura zaliczkowa (#${availableAdvances.length + 1})`,
-                      },
-                      { value: "final", label: "Faktura końcowa" },
-                    ] as const
-                  ).map((opt) => {
-                    const active = invoiceKind === opt.value;
+                {/* Stepper procesu */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: 6,
+                    padding: 4,
+                    borderRadius: 8,
+                    background: "var(--bg-nested)",
+                    border: "1px solid var(--border-subtle)",
+                  }}
+                >
+                  {[
+                    { step: 1 as const, label: "1. Typ i kwota dokumentu" },
+                    { step: 2 as const, label: "2. Płatność i wystawienie" },
+                  ].map((s) => {
+                    const active = invoiceStep === s.step;
+                    const completed = invoiceStep > s.step;
                     return (
                       <button
-                        key={opt.value}
+                        key={s.step}
                         type="button"
-                        onClick={() => setInvoiceKind(opt.value)}
+                        onClick={() => setInvoiceStep(s.step)}
                         style={{
-                          padding: "6px 12px",
-                          borderRadius: 7,
-                          fontSize: 12,
+                          padding: "6px 10px",
+                          borderRadius: 6,
+                          border: "none",
+                          fontSize: 11.5,
                           fontWeight: 700,
                           cursor: "pointer",
-                          border: active ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
-                          background: active ? "#0284c7" : "var(--bg-elevated)",
-                          color: active ? "#ffffff" : "var(--text-secondary)",
+                          background: active
+                            ? "var(--accent-primary)"
+                            : completed
+                              ? "var(--tone-success-bg)"
+                              : "transparent",
+                          color: active
+                            ? "var(--text-on-primary)"
+                            : completed
+                              ? "var(--tone-success)"
+                              : "var(--text-muted)",
                         }}
                       >
-                        {opt.label}
+                        {s.label}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Opcje zaliczki */}
-              {invoiceKind === "advance" && (
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: 8,
-                    background: "var(--bg-elevated)",
-                    border: "1px solid var(--border-subtle)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                    <div style={{ display: "inline-flex", padding: 2, borderRadius: 6, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", gap: 2 }}>
-                      {(
-                        [
-                          { value: "percent", label: "Procent (%)" },
-                          { value: "amount", label: "Kwota brutto (zł)" },
-                        ] as const
-                      ).map((m) => {
-                        const active = advanceMode === m.value;
-                        return (
-                          <button
-                            key={m.value}
-                            type="button"
-                            onClick={() => {
-                              setAdvanceMode(m.value);
-                              setAdvanceValue(m.value === "percent" ? "30" : String(Math.round(invoiceSourceDoc.totalBrutto * 0.3 * 100) / 100));
-                            }}
-                            style={{
-                              padding: "4px 9px",
-                              borderRadius: 4,
-                              border: "none",
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: "pointer",
-                              background: active ? "#0284c7" : "transparent",
-                              color: active ? "#ffffff" : "var(--text-dim)",
-                            }}
-                          >
-                            {m.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+              {/* KROK 1: Typ dokumentu i kwota */}
+              {invoiceStep === 1 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+                    {(
+                      [
+                        { value: "advance", title: `Zaliczka #${availableAdvances.length + 1}`, sub: "Częściowa wpłata" },
+                        { value: "final", title: "Końcowa", sub: "Rozlicza zaliczki" },
+                        { value: "vat", title: "Faktura VAT", sub: "Pełna faktura" },
+                      ] as const
+                    ).map((opt) => {
+                      const active = invoiceKind === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setInvoiceKind(opt.value)}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: 7,
+                            textAlign: "left",
+                            cursor: "pointer",
+                            border: active ? "1.5px solid var(--accent-primary)" : "1px solid var(--border-default)",
+                            background: active ? "var(--accent-primary)" : "var(--bg-nested)",
+                            color: active ? "var(--text-on-primary)" : "var(--text-primary)",
+                          }}
+                        >
+                          <div style={{ fontSize: 12, fontWeight: 700 }}>{opt.title}</div>
+                          <div style={{ fontSize: 10.5, opacity: active ? 0.8 : 0.65 }}>{opt.sub}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                    {advanceMode === "percent" && (
-                      <div style={{ display: "inline-flex", gap: 4 }}>
-                        {["20", "30", "40", "50"].map((pct) => (
-                          <button
-                            key={pct}
-                            type="button"
-                            onClick={() => setAdvanceValue(pct)}
-                            style={{
-                              padding: "3px 8px",
-                              borderRadius: 999,
-                              fontSize: 11,
-                              fontWeight: 600,
-                              cursor: "pointer",
-                              border: advanceValue === pct ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
-                              background: advanceValue === pct ? "#0284c7" : "var(--bg-surface)",
-                              color: advanceValue === pct ? "#ffffff" : "var(--text-secondary)",
-                            }}
-                          >
-                            {pct}%
-                          </button>
-                        ))}
+                  {invoiceKind === "advance" && (
+                    <div
+                      style={{
+                        padding: 12,
+                        borderRadius: 8,
+                        background: "var(--bg-nested)",
+                        border: "1px solid var(--border-subtle)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                        <div style={{ display: "inline-flex", gap: 4 }}>
+                          {(
+                            [
+                              { value: "percent", label: "Procent (%)" },
+                              { value: "amount", label: "Kwota brutto (zł)" },
+                            ] as const
+                          ).map((m) => (
+                            <button
+                              key={m.value}
+                              type="button"
+                              onClick={() => {
+                                setAdvanceMode(m.value);
+                                setAdvanceValue(
+                                  m.value === "percent"
+                                    ? "30"
+                                    : String(Math.round(invoiceSourceDoc.totalBrutto * 0.3 * 100) / 100)
+                                );
+                              }}
+                              style={pillBaseStyle(advanceMode === m.value)}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        {advanceMode === "percent" && (
+                          <div style={{ display: "inline-flex", gap: 4 }}>
+                            {["20", "30", "40", "50"].map((pct) => (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => setAdvanceValue(pct)}
+                                style={pillBaseStyle(advanceValue === pct)}
+                              >
+                                {pct}%
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                    <input
-                      type="text"
-                      value={advanceValue}
-                      onChange={(e) => setAdvanceValue(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "6px 9px", fontSize: 13, fontFamily: "var(--mono)", width: 150 }}
-                      placeholder={advanceMode === "percent" ? "np. 30" : "np. 500.00"}
-                    />
-                    <div style={{ fontSize: 12, color: "var(--text-secondary)", fontFamily: "var(--mono)" }}>
-                      Kwota zaliczki: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(estimatedAdvanceBrutto)}</strong> brutto
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                        <input
+                          type="text"
+                          value={advanceValue}
+                          onChange={(e) => setAdvanceValue(e.target.value)}
+                          className="fluent-input"
+                          style={{ padding: "6px 9px", fontSize: 13, fontFamily: "var(--mono)", width: 140 }}
+                        />
+                        <div style={{ fontSize: 12, color: "var(--text-secondary)", fontFamily: "var(--mono)" }}>
+                          Zaliczka: <strong style={{ color: "var(--text-accent)" }}>{formatPLN(estimatedAdvanceBrutto)}</strong> brutto
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              )}
+                  )}
 
-              {/* Opcje faktury końcowej */}
-              {invoiceKind === "final" && (
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: 8,
-                    background: "var(--bg-elevated)",
-                    border: "1px solid var(--border-subtle)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6,
-                  }}
-                >
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                    Zaliczki do rozliczenia na fakturze końcowej
-                  </div>
-                  {availableAdvances.length === 0 ? (
-                    <div style={{ fontSize: 11.5, color: "var(--text-dim)" }}>
-                      Brak wystawionych faktur zaliczkowych dla tego zamówienia (faktura końcowa rozliczy całą kwotę zamówienia).
-                    </div>
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      {availableAdvances.map((adv) => {
-                        const checked = selectedAdvanceIds.includes(adv.fakturowniaId);
-                        return (
+                  {invoiceKind === "final" && (
+                    <div
+                      style={{
+                        padding: 12,
+                        borderRadius: 8,
+                        background: "var(--bg-nested)",
+                        border: "1px solid var(--border-subtle)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                        Zaliczki do rozliczenia na fakturze końcowej
+                      </div>
+                      {availableAdvances.length === 0 ? (
+                        <div style={{ fontSize: 11.5, color: "var(--text-dim)" }}>
+                          Brak wcześniejszych zaliczek — faktura końcowa rozliczy pełną kwotę zamówienia.
+                        </div>
+                      ) : (
+                        availableAdvances.map((adv) => (
                           <label
                             key={adv._id}
                             style={{
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "space-between",
-                              gap: 8,
-                              padding: "5px 8px",
+                              padding: "6px 9px",
                               borderRadius: 6,
                               background: "var(--bg-surface)",
                               border: "1px solid var(--border-subtle)",
@@ -1455,7 +1588,7 @@ export function OrderFakturowniaCard({
                             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                               <input
                                 type="checkbox"
-                                checked={checked}
+                                checked={selectedAdvanceIds.includes(adv.fakturowniaId)}
                                 onChange={() => toggleAdvanceId(adv.fakturowniaId)}
                               />
                               <strong>{adv.number}</strong>
@@ -1464,173 +1597,213 @@ export function OrderFakturowniaCard({
                               {formatPLN(adv.totalBrutto)} brutto
                             </span>
                           </label>
-                        );
-                      })}
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {invoiceKind === "vat" && (
+                    <div
+                      style={{
+                        padding: 12,
+                        borderRadius: 8,
+                        background: "var(--bg-nested)",
+                        border: "1px solid var(--border-subtle)",
+                        fontSize: 12,
+                        color: "var(--text-secondary)",
+                      }}
+                    >
+                      Pozycje zostaną skopiowane z zamówienia <strong>{invoiceSourceDoc.number}</strong> (łącznie{" "}
+                      <strong style={{ fontFamily: "var(--mono)" }}>{formatPLN(invoiceSourceDoc.totalBrutto)}</strong> brutto).
                     </div>
                   )}
                 </div>
               )}
 
-              {/* 2. Typ płatności */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                  Typ płatności
-                </label>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {PAYMENT_TYPE_OPTIONS.map((opt) => {
-                    const active = paymentType === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setPaymentType(opt.value)}
-                        style={{
-                          padding: "5px 11px",
-                          borderRadius: 999,
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          border: active ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
-                          background: active ? "#0284c7" : "var(--bg-elevated)",
-                          color: active ? "#ffffff" : "var(--text-secondary)",
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 3. Termin płatności */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
-                  Termin płatności
-                </label>
-                <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
-                  {(
-                    [
-                      { value: "7", label: "7 dni" },
-                      { value: "14", label: "14 dni" },
-                      { value: "21", label: "21 dni" },
-                      { value: "30", label: "30 dni" },
-                      { value: "custom_days", label: "Własne dni" },
-                      { value: "date", label: "Kalendarz" },
-                      { value: "off", label: "Brak" },
-                    ] as const
-                  ).map((opt) => {
-                    const active = paymentDuePreset === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setPaymentDuePreset(opt.value)}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 4,
-                          padding: "5px 10px",
-                          borderRadius: 999,
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          border: active ? "1px solid #0284c7" : "1px solid var(--border-subtle)",
-                          background: active ? "#0284c7" : "var(--bg-elevated)",
-                          color: active ? "#ffffff" : "var(--text-secondary)",
-                        }}
-                      >
-                        {opt.value === "date" && <Calendar size={11} />}
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {paymentDuePreset === "custom_days" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      value={customDueDays}
-                      onChange={(e) => setCustomDueDays(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "5px 8px", fontSize: 12.5, width: 90, fontFamily: "var(--mono)" }}
-                    />
-                    <span style={{ fontSize: 12, color: "var(--text-dim)" }}>dni od daty wystawienia</span>
+              {/* KROK 2: Płatność i wystawienie */}
+              {invoiceStep === 2 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                      Typ płatności
+                    </label>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      {PAYMENT_TYPE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setPaymentType(opt.value)}
+                          style={pillBaseStyle(paymentType === opt.value)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                )}
 
-                {paymentDuePreset === "date" && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
-                    <input
-                      type="date"
-                      value={customDueDate}
-                      onChange={(e) => setCustomDueDate(e.target.value)}
-                      className="fluent-input"
-                      style={{ padding: "5px 9px", fontSize: 12.5, width: 165 }}
-                    />
-                    <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Dokładna data płatności</span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label style={{ fontSize: 11.5, fontWeight: 700, color: "var(--text-secondary)" }}>
+                      Termin płatności
+                    </label>
+                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+                      {(
+                        [
+                          { value: "7", label: "7 dni" },
+                          { value: "14", label: "14 dni" },
+                          { value: "21", label: "21 dni" },
+                          { value: "30", label: "30 dni" },
+                          { value: "custom_days", label: "Własne dni" },
+                          { value: "date", label: "Kalendarz" },
+                          { value: "off", label: "Brak" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setPaymentDuePreset(opt.value)}
+                          style={{
+                            ...pillBaseStyle(paymentDuePreset === opt.value),
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          {opt.value === "date" && <Calendar size={11} />}
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {paymentDuePreset === "custom_days" && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                        <input
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={customDueDays}
+                          onChange={(e) => setCustomDueDays(e.target.value)}
+                          className="fluent-input"
+                          style={{ padding: "5px 8px", fontSize: 12.5, width: 90, fontFamily: "var(--mono)" }}
+                        />
+                        <span style={{ fontSize: 12, color: "var(--text-dim)" }}>dni od daty wystawienia</span>
+                      </div>
+                    )}
+
+                    {paymentDuePreset === "date" && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                        <input
+                          type="date"
+                          value={customDueDate}
+                          onChange={(e) => setCustomDueDate(e.target.value)}
+                          className="fluent-input"
+                          style={{ padding: "5px 9px", fontSize: 12.5, width: 165 }}
+                        />
+                        <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Dokładna data płatności</span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              {/* Uwagi */}
-              <input
-                type="text"
-                value={invoiceNotes}
-                onChange={(e) => setInvoiceNotes(e.target.value)}
-                className="fluent-input"
-                style={{ padding: "6px 9px", fontSize: 12 }}
-                placeholder={`Uwagi na fakturze (opcjonalnie, np. Dotyczy ${invoiceSourceDoc.number})`}
-              />
+                  <input
+                    type="text"
+                    value={invoiceNotes}
+                    onChange={(e) => setInvoiceNotes(e.target.value)}
+                    className="fluent-input"
+                    style={{ padding: "6px 9px", fontSize: 12 }}
+                    placeholder={`Uwagi na fakturze (opcjonalnie, np. Dotyczy ${invoiceSourceDoc.number})`}
+                  />
+                </div>
+              )}
 
-              {/* Stopka */}
+              {/* Stopka nawigacji kroków */}
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "flex-end",
+                  justifyContent: "space-between",
                   gap: 8,
                   paddingTop: 10,
                   borderTop: "1px solid var(--border-subtle)",
                 }}
               >
-                <button
-                  type="button"
-                  disabled={submittingInvoice}
-                  onClick={() => setInvoiceSourceDoc(null)}
-                  style={{
-                    background: "transparent",
-                    border: "1px solid var(--border-subtle)",
-                    borderRadius: 6,
-                    color: "var(--text-muted)",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: "7px 14px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Anuluj
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingInvoice}
-                  style={{
-                    background: "#d41d3c",
-                    border: "none",
-                    borderRadius: 6,
-                    color: "#ffffff",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    padding: "7px 16px",
-                    cursor: submittingInvoice ? "not-allowed" : "pointer",
-                    opacity: submittingInvoice ? 0.7 : 1,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {submittingInvoice ? "Wystawianie..." : "Wystaw w Fakturowni"}
-                </button>
+                {invoiceStep === 2 ? (
+                  <button
+                    type="button"
+                    disabled={submittingInvoice}
+                    onClick={() => setInvoiceStep(1)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      background: "transparent",
+                      border: "1px solid var(--border-default)",
+                      borderRadius: 6,
+                      color: "var(--text-secondary)",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      padding: "7px 12px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <ArrowLeft size={13} /> Wstecz
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceSourceDoc(null)}
+                    style={{
+                      background: "transparent",
+                      border: "1px solid var(--border-default)",
+                      borderRadius: 6,
+                      color: "var(--text-muted)",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      padding: "7px 14px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Anuluj
+                  </button>
+                )}
+
+                {invoiceStep === 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceStep(2)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      background: "var(--accent-primary)",
+                      border: "none",
+                      borderRadius: 6,
+                      color: "var(--text-on-primary)",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "7px 16px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Dalej: Płatność <ArrowRight size={13} />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={submittingInvoice}
+                    style={{
+                      background: "#a6142e",
+                      border: "none",
+                      borderRadius: 6,
+                      color: "#ffffff",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "7px 16px",
+                      cursor: submittingInvoice ? "not-allowed" : "pointer",
+                      opacity: submittingInvoice ? 0.7 : 1,
+                    }}
+                  >
+                    {submittingInvoice ? "Wystawianie..." : "Wystaw w Fakturowni"}
+                  </button>
+                )}
               </div>
             </form>
           </div>
