@@ -158,6 +158,9 @@ export const createOrderInFakturownia = action({
     let departmentId: number | undefined;
     let sellerName: string | undefined;
     let sellerTaxNo: string | undefined;
+    let sellerStreet: string | undefined;
+    let sellerPostCode: string | undefined;
+    let sellerCity: string | undefined;
     try {
       const deptRes = await fetch(
         `https://${subdomain}.fakturownia.pl/departments.json?api_token=${encodeURIComponent(apiToken)}`,
@@ -166,29 +169,66 @@ export const createOrderInFakturownia = action({
       if (deptRes.ok) {
         const depts = (await deptRes.json()) as Array<{
           id?: number;
-          name?: string;
-          tax_no?: string;
+          name?: string | null;
+          company_name?: string | null;
+          tax_no?: string | null;
+          street?: string | null;
+          post_code?: string | null;
+          city?: string | null;
           main?: boolean;
           default?: boolean;
         }>;
         if (Array.isArray(depts) && depts.length > 0) {
           const chosen =
-            depts.find((d) => (d.main || d.default) && d.name?.trim()) ??
-            depts.find((d) => Boolean(d.name?.trim())) ??
+            depts.find((d) => (d.main || d.default) && (d.company_name?.trim() || d.name?.trim())) ??
+            depts.find((d) => Boolean(d.company_name?.trim() || d.name?.trim())) ??
             depts[0];
           if (chosen && typeof chosen.id === "number") {
             departmentId = chosen.id;
           }
-          if (chosen?.name?.trim()) {
-            sellerName = chosen.name.trim();
-          }
-          if (chosen?.tax_no?.trim()) {
-            sellerTaxNo = chosen.tax_no.trim();
-          }
+          const resolvedName = chosen?.company_name?.trim() || chosen?.name?.trim();
+          if (resolvedName) sellerName = resolvedName;
+          if (chosen?.tax_no?.trim()) sellerTaxNo = chosen.tax_no.trim();
+          if (chosen?.street?.trim()) sellerStreet = chosen.street.trim();
+          if (chosen?.post_code?.trim()) sellerPostCode = chosen.post_code.trim();
+          if (chosen?.city?.trim()) sellerCity = chosen.city.trim();
         }
       }
     } catch {
-      // Jeśli nie uda się pobrać działów, spróbujemy wysłać bez department_id
+      // Jeśli nie uda się pobrać działów, spróbujemy fallbacku poniżej
+    }
+
+    // Fallback: jeśli /departments.json nie zwróciło seller_name, pobierz dane sprzedawcy z ostatniego dokumentu w Fakturowni
+    if (!sellerName) {
+      try {
+        const invRes = await fetch(
+          `https://${subdomain}.fakturownia.pl/invoices.json?per_page=1&api_token=${encodeURIComponent(apiToken)}`,
+          { headers: { Accept: "application/json" } }
+        );
+        if (invRes.ok) {
+          const invs = (await invRes.json()) as Array<{
+            department_id?: number | null;
+            seller_name?: string | null;
+            seller_tax_no?: string | null;
+            seller_street?: string | null;
+            seller_post_code?: string | null;
+            seller_city?: string | null;
+          }>;
+          const last = Array.isArray(invs) ? invs[0] : undefined;
+          if (last) {
+            if (!departmentId && typeof last.department_id === "number") {
+              departmentId = last.department_id;
+            }
+            if (last.seller_name?.trim()) sellerName = last.seller_name.trim();
+            if (!sellerTaxNo && last.seller_tax_no?.trim()) sellerTaxNo = last.seller_tax_no.trim();
+            if (!sellerStreet && last.seller_street?.trim()) sellerStreet = last.seller_street.trim();
+            if (!sellerPostCode && last.seller_post_code?.trim()) sellerPostCode = last.seller_post_code.trim();
+            if (!sellerCity && last.seller_city?.trim()) sellerCity = last.seller_city.trim();
+          }
+        }
+      } catch {
+        // Ignorujemy błąd fallbacku
+      }
     }
 
     const payload = {
@@ -201,6 +241,9 @@ export const createOrderInFakturownia = action({
         ...(departmentId ? { department_id: departmentId } : {}),
         ...(sellerName ? { seller_name: sellerName } : {}),
         ...(sellerTaxNo ? { seller_tax_no: sellerTaxNo } : {}),
+        ...(sellerStreet ? { seller_street: sellerStreet } : {}),
+        ...(sellerPostCode ? { seller_post_code: sellerPostCode } : {}),
+        ...(sellerCity ? { seller_city: sellerCity } : {}),
         buyer_name: buyerName,
         ...(buyerNip ? { buyer_tax_no: buyerNip } : {}),
         ...(buyerEmail ? { buyer_email: buyerEmail } : {}),
