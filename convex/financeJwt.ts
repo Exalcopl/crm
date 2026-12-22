@@ -1,3 +1,5 @@
+"use node";
+
 import crypto from "node:crypto";
 
 function base64UrlEncode(input: Buffer | string): string {

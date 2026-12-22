@@ -36,6 +36,8 @@ import type * as enableBankingDb from "../enableBankingDb.js";
 import type * as fakturownia from "../fakturownia.js";
 import type * as fakturowniaDocuments from "../fakturowniaDocuments.js";
 import type * as finance from "../finance.js";
+import type * as financeCore from "../financeCore.js";
+import type * as financeJwt from "../financeJwt.js";
 import type * as financeMatching from "../financeMatching.js";
 import type * as http from "../http.js";
 import type * as invoiceItemPresets from "../invoiceItemPresets.js";
@@ -161,6 +163,8 @@ declare const fullApi: ApiFromModules<{
   fakturownia: typeof fakturownia;
   fakturowniaDocuments: typeof fakturowniaDocuments;
   finance: typeof finance;
+  financeCore: typeof financeCore;
+  financeJwt: typeof financeJwt;
   financeMatching: typeof financeMatching;
   http: typeof http;
   invoiceItemPresets: typeof invoiceItemPresets;

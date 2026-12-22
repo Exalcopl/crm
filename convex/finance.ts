@@ -147,7 +147,10 @@ export const syncFakturowniaInvoices = action({
   args: {
     period: v.optional(v.string()),
   },
-  handler: async (ctx, { period }) => {
+  handler: async (
+    ctx,
+    { period }
+  ): Promise<{ fetched: number; inserted: number; updated: number }> => {
     await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
       action: "update",
     });
@@ -220,10 +223,10 @@ export const syncFakturowniaInvoices = action({
       if (rows.length < 100) break;
     }
 
-    const result = await ctx.runMutation(
+    const result = (await ctx.runMutation(
       internal.finance.upsertSyncedInvoices,
       { invoices: collected }
-    );
+    )) as { inserted: number; updated: number };
 
     return {
       fetched: collected.length,
@@ -237,14 +240,21 @@ export const markInvoicePaidInFakturownia = action({
     financeInvoiceId: v.id("financeInvoices"),
     paidAmount: v.optional(v.number()),
   },
-  handler: async (ctx, { financeInvoiceId, paidAmount }) => {
+  handler: async (
+    ctx,
+    { financeInvoiceId, paidAmount }
+  ): Promise<{ ok: true; paidAmount: number }> => {
     await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
       action: "update",
     });
 
-    const invoice = await ctx.runQuery(internal.finance.getInvoiceForMarkPaid, {
+    const invoice = (await ctx.runQuery(internal.finance.getInvoiceForMarkPaid, {
       financeInvoiceId,
-    });
+    })) as {
+      _id: string;
+      fakturowniaId: number;
+      totalBrutto: number;
+    } | null;
     if (!invoice) {
       throw new ConvexError("Faktura nie istnieje.");
     }

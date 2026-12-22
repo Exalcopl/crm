@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { createEnableBankingJwt } from "./financeJwt";
 
 const ENABLE_BANKING_API_BASE = "https://api.enablebanking.com";
@@ -182,19 +183,26 @@ export const completeAuthSession = action({
     code: v.string(),
     state: v.optional(v.string()),
   },
-  handler: async (ctx, { code, state }) => {
-    const userId = await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
+  handler: async (
+    ctx,
+    { code, state }
+  ): Promise<{
+    connectionId: Id<"enableBankingConnections">;
+    sessionId: string;
+    accountsCount: number;
+  }> => {
+    const userId = (await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
       action: "update",
-    });
+    })) as Id<"users">;
 
     let aspspName = "Bank";
     let aspspCountry = "PL";
 
     if (state) {
-      const consumed = await ctx.runMutation(
+      const consumed = (await ctx.runMutation(
         internal.enableBankingDb.consumeAuthState,
         { state }
-      );
+      )) as { aspspName: string; aspspCountry: string } | null;
       if (!consumed) {
         throw new ConvexError(
           "Nieprawidłowy lub wygasły parametr state autoryzacji."
@@ -230,7 +238,7 @@ export const completeAuthSession = action({
       name: acc.name,
     }));
 
-    const connectionId = await ctx.runMutation(
+    const connectionId = (await ctx.runMutation(
       internal.enableBankingDb.saveConnection,
       {
         sessionId: sessionRes.session_id,
@@ -242,7 +250,7 @@ export const completeAuthSession = action({
         accounts,
         createdBy: userId,
       }
-    );
+    )) as Id<"enableBankingConnections">;
 
     return {
       connectionId,

@@ -996,7 +996,7 @@ async function aiMatchDocumentDraftLinesCore(
     return { updated: 0, totalUnmatched: 0, provider: null };
   }
 
-  const csvLines = draft.unmatched.map((u) => ({
+  const csvLines = draft.unmatched.map((u: (typeof draft.unmatched)[number]) => ({
     rowIndex: u.rowIndex,
     productionJob: u.productionJob,
     recipientOrderNumber: u.recipientOrderNumber,
@@ -1036,7 +1036,7 @@ async function aiMatchDocumentDraftLinesCore(
     },
   );
 
-  const lineIdByRow = new Map(draft.unmatched.map((u) => [u.rowIndex, u.lineId]));
+  const lineIdByRow = new Map(draft.unmatched.map((u: (typeof draft.unmatched)[number]) => [u.rowIndex, u.lineId]));
   const updates = validated
     .filter(
       (m) =>
