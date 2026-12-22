@@ -518,11 +518,25 @@ export function OrderFakturowniaCard({
     };
   }, [positions]);
 
-  const progressPct =
+  const rawProgressPct =
     orderBruttoTotal > 0
-      ? Math.min(100, Math.round((invoicedBrutto / orderBruttoTotal) * 100))
+      ? Math.round((invoicedBrutto / orderBruttoTotal) * 100)
       : 0;
+  const progressPct = Math.min(100, rawProgressPct);
+  const isOverInvoiced = orderBruttoTotal > 0 && invoicedBrutto > orderBruttoTotal + 0.01;
   const remainingBrutto = Math.max(0, Math.round((orderBruttoTotal - invoicedBrutto) * 100) / 100);
+
+  const segmentColors = [
+    "var(--accent-primary)",
+    "var(--tone-success)",
+    "var(--tone-info-strong)",
+    "#a6142e",
+  ];
+
+  function getSharePct(doc: Doc<"fakturowniaDocuments">): number | null {
+    if (orderBruttoTotal <= 0) return null;
+    return Math.round((doc.totalBrutto / orderBruttoTotal) * 1000) / 10;
+  }
 
   function renderDocRow(doc: Doc<"fakturowniaDocuments">) {
     return (
@@ -577,6 +591,23 @@ export function OrderFakturowniaCard({
             >
               VAT {formatVatBadge(doc.vatRate)}
             </span>
+            {(doc.kind === "advance" || doc.kind === "vat" || doc.kind === "final") &&
+              getSharePct(doc) !== null && (
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    padding: "1px 5px",
+                    borderRadius: 4,
+                    background: "var(--tone-success-bg)",
+                    color: "var(--tone-success)",
+                    border: "1px solid var(--tone-success-border)",
+                    fontFamily: "var(--mono)",
+                  }}
+                >
+                  {getSharePct(doc)}%
+                </span>
+              )}
           </div>
           <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
             {getDocumentKindLabel(doc.kind)} · {new Date(doc.createdAt).toLocaleDateString("pl-PL")}
@@ -793,31 +824,66 @@ export function OrderFakturowniaCard({
                   </div>
                 </div>
 
-                {/* Pasek postępu rozliczenia */}
-                <div style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "var(--text-dim)" }}>
-                    <span>Zafakturowano: {progressPct}%</span>
+                {/* Segmentowany pasek postępu rozliczenia z podziałem na % zaliczek */}
+                <div style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 5 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: isOverInvoiced ? "var(--text-accent)" : "var(--text-dim)", fontWeight: isOverInvoiced ? 700 : 400 }}>
+                    <span>Zafakturowano: {rawProgressPct}%</span>
                     <span style={{ fontFamily: "var(--mono)" }}>
                       {formatPLN(invoicedBrutto)} / {formatPLN(orderBruttoTotal)}
                     </span>
                   </div>
                   <div
                     style={{
-                      height: 4,
+                      height: 8,
                       borderRadius: 999,
                       background: "var(--bg-progress-track)",
                       overflow: "hidden",
+                      display: "flex",
+                      gap: 1,
                     }}
                   >
-                    <div
-                      style={{
-                        height: "100%",
-                        width: `${progressPct}%`,
-                        background: progressPct >= 100 ? "var(--tone-success)" : "var(--accent-primary)",
-                        transition: "width 200ms ease",
-                      }}
-                    />
+                    {[...advanceOrVatDocs, ...finalDocs]
+                      .slice()
+                      .reverse()
+                      .map((doc, idx) => {
+                        const share = getSharePct(doc) ?? 0;
+                        const totalForScale = Math.max(orderBruttoTotal, invoicedBrutto, 1);
+                        const widthPct = Math.max(2, Math.round((doc.totalBrutto / totalForScale) * 1000) / 10);
+                        const bg = segmentColors[idx % segmentColors.length];
+                        return (
+                          <div
+                            key={doc._id}
+                            title={`${doc.number}: ${share}% (${formatPLN(doc.totalBrutto)})`}
+                            style={{
+                              height: "100%",
+                              width: `${widthPct}%`,
+                              background: bg,
+                              transition: "width 200ms ease",
+                            }}
+                          />
+                        );
+                      })}
                   </div>
+                  {advanceOrVatDocs.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 8px", fontSize: 10, color: "var(--text-dim)" }}>
+                      {[...advanceOrVatDocs, ...finalDocs]
+                        .slice()
+                        .reverse()
+                        .map((doc, idx) => {
+                          const share = getSharePct(doc);
+                          const color = segmentColors[idx % segmentColors.length];
+                          return (
+                            <span key={doc._id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                              <span style={{ width: 6, height: 6, borderRadius: 999, background: color, display: "inline-block" }} />
+                              <span>{doc.number}:</span>
+                              <strong style={{ fontFamily: "var(--mono)", color: "var(--text-secondary)" }}>
+                                {share !== null ? `${share}%` : "—"}
+                              </strong>
+                            </span>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
 
                 {advanceOrVatDocs.length > 0 && (
