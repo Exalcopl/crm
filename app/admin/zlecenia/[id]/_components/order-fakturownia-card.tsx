@@ -16,6 +16,7 @@ import {
   Circle,
   ExternalLink,
   FilePlus2,
+  FolderOpen,
   Pencil,
   Plus,
   Receipt,
@@ -630,6 +631,29 @@ export function OrderFakturowniaCard({
             {doc.paymentType ? ` · ${getPaymentTypeLabel(doc.paymentType)}` : ""}
             {doc.paymentToLabel ? ` (${doc.paymentToLabel})` : ""}
           </span>
+          {doc.sharepointWebUrl && (
+            <a
+              href={doc.sharepointWebUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: "var(--tone-info-strong)",
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                marginTop: 1,
+                width: "fit-content",
+              }}
+              title={doc.sharepointFileName || "Otwórz PDF faktury na OneDrive"}
+            >
+              <FolderOpen size={10.5} />
+              <span>PDF na dysku (Faktury)</span>
+              <ExternalLink size={9.5} />
+            </a>
+          )}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
@@ -705,7 +729,7 @@ export function OrderFakturowniaCard({
               color: "var(--text-muted)",
             }}
           >
-            Proces Fakturowni
+            Fakturowanie
           </span>
         </div>
 

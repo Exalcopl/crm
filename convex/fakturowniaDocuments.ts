@@ -47,6 +47,9 @@ export async function recordCreatedFakturowniaDocumentCore(
     number: string;
     kind: string;
     viewUrl?: string;
+    sharepointWebUrl?: string;
+    sharepointItemId?: string;
+    sharepointFileName?: string;
     parentFakturowniaId?: number;
     relatedAdvanceIds?: number[];
     paymentType?: string;
@@ -77,6 +80,9 @@ export async function recordCreatedFakturowniaDocumentCore(
     number: args.number,
     kind: args.kind,
     viewUrl: args.viewUrl,
+    sharepointWebUrl: args.sharepointWebUrl,
+    sharepointItemId: args.sharepointItemId,
+    sharepointFileName: args.sharepointFileName,
     parentFakturowniaId: args.parentFakturowniaId,
     relatedAdvanceIds: args.relatedAdvanceIds,
     paymentType: args.paymentType,
@@ -146,6 +152,9 @@ export const recordCreatedDocument = internalMutation({
     number: v.string(),
     kind: v.string(),
     viewUrl: v.optional(v.string()),
+    sharepointWebUrl: v.optional(v.string()),
+    sharepointItemId: v.optional(v.string()),
+    sharepointFileName: v.optional(v.string()),
     parentFakturowniaId: v.optional(v.number()),
     relatedAdvanceIds: v.optional(v.array(v.number())),
     paymentType: v.optional(v.string()),

@@ -1674,6 +1674,9 @@ export default defineSchema({
     number: v.string(),
     kind: v.string(), // np. "estimate", "vat", "advance", "final"
     viewUrl: v.optional(v.string()),
+    sharepointWebUrl: v.optional(v.string()),
+    sharepointItemId: v.optional(v.string()),
+    sharepointFileName: v.optional(v.string()),
     parentFakturowniaId: v.optional(v.number()),
     relatedAdvanceIds: v.optional(v.array(v.number())),
     paymentType: v.optional(v.string()),

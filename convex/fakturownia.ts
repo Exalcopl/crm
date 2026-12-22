@@ -3,6 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { uploadFileToOrderSubfolder } from "./sharepoint";
 
 function normalizeSubdomain(raw: string): string {
   return raw
@@ -667,6 +668,34 @@ export const createInvoiceFromOrderInFakturownia = action({
       }
     }
 
+    let sharepointUpload: { itemId: string; webUrl: string; fileName: string } | null = null;
+    const orderFolderItemId = order.sharepoint?.subfolderItemId;
+    if (order.sharepoint?.driveId && orderFolderItemId) {
+      try {
+        const pdfRes = await fetch(
+          `https://${subdomain}.fakturownia.pl/invoices/${result.fakturowniaId}.pdf?api_token=${encodeURIComponent(apiToken)}`
+        );
+        if (pdfRes.ok) {
+          const pdfBytes = await pdfRes.arrayBuffer();
+          const safeNum = result.docNumber.replace(/[/\\:*?"<>|]+/g, "_");
+          sharepointUpload = await uploadFileToOrderSubfolder({
+            driveId: order.sharepoint.driveId,
+            orderFolderItemId,
+            subfolderName: "Faktury",
+            fileName: `${safeNum}.pdf`,
+            contentType: "application/pdf",
+            bytes: pdfBytes,
+          });
+        } else {
+          console.error(
+            `Fakturownia PDF download failed (${pdfRes.status}) for invoice ${result.fakturowniaId}`
+          );
+        }
+      } catch (err) {
+        console.error("SharePoint Faktury PDF upload failed:", err);
+      }
+    }
+
     const documentId = await ctx.runMutation(
       internal.fakturowniaDocuments.recordCreatedDocument,
       {
@@ -675,6 +704,9 @@ export const createInvoiceFromOrderInFakturownia = action({
         number: result.docNumber,
         kind: args.kind,
         viewUrl: result.viewUrl,
+        sharepointWebUrl: sharepointUpload?.webUrl,
+        sharepointItemId: sharepointUpload?.itemId,
+        sharepointFileName: sharepointUpload?.fileName,
         parentFakturowniaId: args.sourceOrderFakturowniaId,
         relatedAdvanceIds:
           args.kind === "final" ? args.relatedAdvanceIds : undefined,

@@ -2011,6 +2011,114 @@ export const createOrderSharepointSubfolder = action({
   },
 });
 
+export async function uploadFileToOrderSubfolder(args: {
+  driveId: string;
+  orderFolderItemId: string;
+  subfolderName: string;
+  fileName: string;
+  contentType: string;
+  bytes: ArrayBuffer;
+}): Promise<{ itemId: string; webUrl: string; fileName: string } | null> {
+  const tenantId = process.env.MS_TENANT_ID;
+  const clientId = process.env.MS_CLIENT_ID;
+  const clientSecret = process.env.MS_CLIENT_SECRET;
+  if (!tenantId || !clientId || !clientSecret) {
+    return null;
+  }
+
+  const token = await getGraphToken(tenantId, clientId, clientSecret);
+  const cleanSubfolder = sanitizeFolderName(args.subfolderName) || args.subfolderName;
+
+  // 1. Sprawdź czy podfolder (np. "Faktury") już istnieje w folderze zlecenia
+  const listRes = await fetch(
+    `https://graph.microsoft.com/v1.0/drives/${args.driveId}/items/${args.orderFolderItemId}/children?$select=id,name,folder`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  if (!listRes.ok) {
+    const text = await listRes.text();
+    throw new Error(`Graph list folder ${listRes.status}: ${text}`);
+  }
+  const listData = (await listRes.json()) as {
+    value?: Array<{ id: string; name: string; folder?: unknown }>;
+  };
+  let targetFolderId = listData.value?.find(
+    (item) => item.folder && item.name.toLowerCase() === cleanSubfolder.toLowerCase()
+  )?.id;
+
+  // 2. Jeśli nie istnieje, utwórz podfolder "Faktury"
+  if (!targetFolderId) {
+    const createRes = await fetch(
+      `https://graph.microsoft.com/v1.0/drives/${args.driveId}/items/${args.orderFolderItemId}/children`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: cleanSubfolder,
+          folder: {},
+          "@microsoft.graph.conflictBehavior": "fail",
+        }),
+      }
+    );
+    if (createRes.ok) {
+      const created = (await createRes.json()) as { id: string };
+      targetFolderId = created.id;
+    } else if (createRes.status === 409) {
+      // Równoległe utworzenie — pobierz ponownie
+      const retryRes = await fetch(
+        `https://graph.microsoft.com/v1.0/drives/${args.driveId}/items/${args.orderFolderItemId}/children?$select=id,name,folder`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (retryRes.ok) {
+        const retryData = (await retryRes.json()) as {
+          value?: Array<{ id: string; name: string; folder?: unknown }>;
+        };
+        targetFolderId = retryData.value?.find(
+          (item) => item.folder && item.name.toLowerCase() === cleanSubfolder.toLowerCase()
+        )?.id;
+      }
+    } else {
+      const text = await createRes.text();
+      throw new Error(`Graph create folder ${createRes.status}: ${text}`);
+    }
+  }
+
+  if (!targetFolderId) {
+    throw new Error("Nie udało się utworzyć ani odnaleźć folderu na OneDrive.");
+  }
+
+  // 3. Zapisz plik PDF w folderze "Faktury"
+  const safeFileName = args.fileName.replace(/[/\\:*?"<>|]+/g, "_");
+  const uploadRes = await fetch(
+    `https://graph.microsoft.com/v1.0/drives/${args.driveId}/items/${targetFolderId}:/${encodeURIComponent(safeFileName)}:/content`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": args.contentType,
+      },
+      body: args.bytes,
+    }
+  );
+  if (!uploadRes.ok) {
+    const text = await uploadRes.text();
+    throw new Error(`Graph upload file ${uploadRes.status}: ${text}`);
+  }
+  const uploaded = (await uploadRes.json()) as {
+    id: string;
+    webUrl: string;
+    name: string;
+  };
+
+  return {
+    itemId: uploaded.id,
+    webUrl: uploaded.webUrl,
+    fileName: uploaded.name || safeFileName,
+  };
+}
+
 export const getOrderFileForPreview = action({
   args: { orderId: v.id("orders"), fileId: v.string() },
   handler: async (ctx, { orderId, fileId }): Promise<{ base64: string; contentType: string }> => {
