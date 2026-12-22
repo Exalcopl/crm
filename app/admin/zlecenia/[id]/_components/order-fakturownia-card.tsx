@@ -75,7 +75,6 @@ export function OrderFakturowniaCard({
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [savingPresetKey, setSavingPresetKey] = useState<string | null>(null);
-  const [kind, setKind] = useState<"estimate" | "proforma">("estimate");
   const [notes, setNotes] = useState("");
   const [editingBuyer, setEditingBuyer] = useState(false);
 
@@ -104,7 +103,6 @@ export function OrderFakturowniaCard({
     const firstPreset = matchingPresets[0];
 
     const resolvedName = client?.name || order.clientName || "";
-    setKind("estimate");
     setNotes("");
     setBuyerName(resolvedName);
     setBuyerNip(client?.nip || "");
@@ -282,7 +280,7 @@ export function OrderFakturowniaCard({
     try {
       const res = await createInFakturownia({
         orderId: order._id,
-        kind,
+        kind: "estimate",
         buyerName: cleanBuyer,
         buyerNip: buyerNip.trim() || undefined,
         buyerEmail: buyerEmail.trim() || undefined,
@@ -479,86 +477,43 @@ export function OrderFakturowniaCard({
             onClick={(e) => e.stopPropagation()}
             style={{
               width: "100%",
-              maxWidth: 660,
+              maxWidth: 600,
               maxHeight: "90vh",
               overflowY: "auto",
               background: "var(--bg-surface)",
               border: "1px solid var(--border-subtle)",
               borderRadius: 12,
-              padding: 20,
+              padding: 16,
               display: "flex",
               flexDirection: "column",
-              gap: 14,
+              gap: 10,
               boxShadow: "0 20px 50px rgba(0, 0, 0, 0.7)",
             }}
           >
             {/* Nagłówek */}
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: "var(--text-primary)" }}>
+                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--text-primary)" }}>
                   Utwórz zamówienie w Fakturowni
                 </h2>
-                <div style={{ fontSize: 11.5, color: "var(--text-dim)", marginTop: 2 }}>
+                <div style={{ fontSize: 11.5, color: "var(--text-dim)", marginTop: 1 }}>
                   Zlecenie {order.orderNumber}
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {/* Segmented control: typ dokumentu */}
-                <div
-                  style={{
-                    display: "inline-flex",
-                    padding: 3,
-                    borderRadius: 7,
-                    background: "var(--bg-elevated)",
-                    border: "1px solid var(--border-subtle)",
-                    gap: 2,
-                  }}
-                >
-                  {(
-                    [
-                      { value: "estimate", label: "Zamówienie" },
-                      { value: "proforma", label: "Proforma" },
-                    ] as const
-                  ).map((opt) => {
-                    const active = kind === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setKind(opt.value)}
-                        style={{
-                          padding: "4px 10px",
-                          borderRadius: 5,
-                          border: "none",
-                          fontSize: 11.5,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          background: active ? "var(--bg-surface)" : "transparent",
-                          color: active ? "var(--text-primary)" : "var(--text-dim)",
-                          boxShadow: active ? "0 1px 2px rgba(0,0,0,0.18)" : "none",
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => !submitting && setModalOpen(false)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                    padding: 4,
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => !submitting && setModalOpen(false)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "var(--text-muted)",
+                  cursor: "pointer",
+                  padding: 4,
+                }}
+              >
+                <X size={16} />
+              </button>
             </div>
 
             {/* Kompaktowa karta Nabywcy */}
@@ -720,13 +675,13 @@ export function OrderFakturowniaCard({
                   <div
                     key={row.key}
                     style={{
-                      padding: 12,
-                      borderRadius: 9,
+                      padding: "9px 11px",
+                      borderRadius: 8,
                       background: "var(--bg-elevated)",
                       border: "1px solid var(--border-subtle)",
                       display: "flex",
                       flexDirection: "column",
-                      gap: 10,
+                      gap: 7,
                     }}
                   >
                     {/* Nagłówek wiersza + pille stawki VAT */}
@@ -784,7 +739,7 @@ export function OrderFakturowniaCard({
                     </div>
 
                     {/* Nazwa pozycji na fakturze + przefiltrowane podpowiedzi ze słownika */}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <label style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)" }}>
                           Nazwa pozycji na fakturze *
@@ -805,7 +760,7 @@ export function OrderFakturowniaCard({
                           value={row.name}
                           onChange={(e) => updateRowField(row.key, "name", e.target.value)}
                           className="fluent-input"
-                          style={{ padding: "7px 10px", fontSize: 12.5, flex: 1 }}
+                          style={{ padding: "5px 9px", fontSize: 12, flex: 1 }}
                           placeholder={`Wpisz lub wybierz pozycję dla VAT ${formatVatBadge(row.vatRate)}...`}
                         />
                         {row.name.trim() && !exactInDict && (
@@ -875,8 +830,8 @@ export function OrderFakturowniaCard({
                           })}
                         </div>
                       ) : (
-                        <div style={{ fontSize: 11, color: "var(--text-dim)" }}>
-                          Brak zapisanych pozycji w słowniku dla VAT {formatVatBadge(row.vatRate)} — wpisz nazwę powyżej i opcjonalnie kliknij „Zapisz w słowniku”.
+                        <div style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
+                          Brak pozycji w słowniku dla VAT {formatVatBadge(row.vatRate)} — wpisz nazwę powyżej.
                         </div>
                       )}
                     </div>
@@ -885,12 +840,12 @@ export function OrderFakturowniaCard({
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "84px 84px 1fr 124px",
-                        gap: 10,
+                        gridTemplateColumns: "68px 68px 1fr 110px",
+                        gap: 8,
                         alignItems: "end",
                       }}
                     >
-                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                         <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>
                           Ilość
                         </label>
@@ -899,11 +854,11 @@ export function OrderFakturowniaCard({
                           value={row.quantity}
                           onChange={(e) => updateRowField(row.key, "quantity", e.target.value)}
                           className="fluent-input"
-                          style={{ padding: "6px 8px", fontSize: 12.5, fontFamily: "var(--mono)" }}
+                          style={{ padding: "5px 7px", fontSize: 12, fontFamily: "var(--mono)" }}
                         />
                       </div>
 
-                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                         <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>
                           Jedn.
                         </label>
@@ -912,11 +867,11 @@ export function OrderFakturowniaCard({
                           value={row.unit}
                           onChange={(e) => updateRowField(row.key, "unit", e.target.value)}
                           className="fluent-input"
-                          style={{ padding: "6px 8px", fontSize: 12.5 }}
+                          style={{ padding: "5px 7px", fontSize: 12 }}
                         />
                       </div>
 
-                      <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                         <label style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)" }}>
                           Cena jedn. netto (zł)
                         </label>
@@ -926,8 +881,8 @@ export function OrderFakturowniaCard({
                           onChange={(e) => updateRowField(row.key, "priceNetto", e.target.value)}
                           className="fluent-input"
                           style={{
-                            padding: "6px 8px",
-                            fontSize: 12.5,
+                            padding: "5px 8px",
+                            fontSize: 12,
                             fontFamily: "var(--mono)",
                             textAlign: "right",
                           }}
