@@ -7,16 +7,17 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { SingleTemplateEditorModal } from "./_components/SingleTemplateEditorModal";
 import { type CustomList } from "../_components/CustomChecklistsHeader";
-import { CheckSquare, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle, Package, Wrench } from "lucide-react";
+import { CheckSquare, Edit3, Trash2, Search, Sliders, AlertTriangle, LayoutGrid, Truck, HelpCircle, Package, Wrench, FileText } from "lucide-react";
 import { SuppliersTab } from "./_components/SuppliersTab";
 import { QuestionListsTab } from "./_components/QuestionListsTab";
 import { ProductsTab } from "./_components/ProductsTab";
 import { MachiningTemplatesTab } from "./_components/MachiningTemplatesTab";
+import { InvoiceItemsTab } from "./_components/InvoiceItemsTab";
 import { RibbonBtn, RibbonGroup } from "../_components/ribbon";
 import { I } from "../_lib/icons";
 import { toast } from "sonner";
 
-type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy" | "produkty" | "szablony-obrobek";
+type MainTab = "szablony-checklist" | "listy-pytan" | "dostawcy" | "produkty" | "szablony-obrobek" | "pozycje-faktur";
 
 export default function KonfiguracjePage() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function KonfiguracjePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [createQuestionListTrigger, setCreateQuestionListTrigger] = useState(false);
   const [createMachiningTemplateTrigger, setCreateMachiningTemplateTrigger] = useState(false);
+  const [createInvoiceItemTrigger, setCreateInvoiceItemTrigger] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -33,7 +35,8 @@ export default function KonfiguracjePage() {
       tab === "dostawcy" ||
       tab === "szablony-checklist" ||
       tab === "produkty" ||
-      tab === "szablony-obrobek"
+      tab === "szablony-obrobek" ||
+      tab === "pozycje-faktur"
     ) {
       setActiveTab(tab);
     }
@@ -62,6 +65,7 @@ export default function KonfiguracjePage() {
   const templates = useQuery(api.checklistTemplates.list) ?? [];
   const questionLists = useQuery(api.questionLists.list) ?? [];
   const machiningTemplates = useQuery(api.machiningTemplates.list) ?? [];
+  const invoiceItemPresets = useQuery(api.invoiceItemPresets.list, {}) ?? [];
   const removeTemplateMut = useMutation(api.checklistTemplates.removeTemplate);
 
   const singleTemplates = templates.filter((t) => t.scope === "single");
@@ -115,6 +119,12 @@ export default function KonfiguracjePage() {
             active={activeTab === "szablony-obrobek"}
             onClick={() => handleTabChange("szablony-obrobek")}
           />
+          <RibbonBtn
+            icon={<FileText size={22} />}
+            label={`Pozycje faktur (${invoiceItemPresets.length})`}
+            active={activeTab === "pozycje-faktur"}
+            onClick={() => handleTabChange("pozycje-faktur")}
+          />
         </RibbonGroup>
 
         {activeTab === "szablony-checklist" && (
@@ -163,6 +173,17 @@ export default function KonfiguracjePage() {
             />
           </RibbonGroup>
         )}
+
+        {activeTab === "pozycje-faktur" && (
+          <RibbonGroup label="Akcje">
+            <RibbonBtn
+              icon={<I.plus s={22} />}
+              label="Nowa pozycja"
+              primary
+              onClick={() => setCreateInvoiceItemTrigger(true)}
+            />
+          </RibbonGroup>
+        )}
       </div>
 
       <main className="fluent-content">
@@ -177,6 +198,7 @@ export default function KonfiguracjePage() {
                 {activeTab === "dostawcy" && "Konfiguracje — Dostawcy"}
                 {activeTab === "produkty" && "Konfiguracje — Katalog produktów"}
                 {activeTab === "szablony-obrobek" && "Konfiguracje — Szablony obróbek"}
+                {activeTab === "pozycje-faktur" && "Konfiguracje — Pozycje na fakturze i stawki VAT"}
               </span>
             </h1>
           </div>
@@ -459,6 +481,12 @@ export default function KonfiguracjePage() {
         <MachiningTemplatesTab
           createTrigger={createMachiningTemplateTrigger}
           onCreateTriggerConsumed={() => setCreateMachiningTemplateTrigger(false)}
+        />
+      )}
+      {activeTab === "pozycje-faktur" && (
+        <InvoiceItemsTab
+          createTrigger={createInvoiceItemTrigger}
+          onCreateTriggerConsumed={() => setCreateInvoiceItemTrigger(false)}
         />
       )}
         </div>

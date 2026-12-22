@@ -1652,6 +1652,20 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_paintShopOrder", ["paintShopOrderId"]),
+
+  // Słownik nazw pozycji na fakturze z powiązaną stawką VAT (integracja z Fakturownią)
+  invoiceItemPresets: defineTable({
+    name: v.string(),
+    nameNormalized: v.string(),
+    vatRate: v.string(), // np. "23", "8", "5", "0", "zw", "np"
+    unit: v.optional(v.string()), // np. "szt.", "m²", "kpl.", "usł."
+    isActive: v.boolean(),
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_name", ["name"])
+    .index("by_name_normalized", ["nameNormalized"]),
 });
 
 
