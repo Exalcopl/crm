@@ -9,6 +9,16 @@ import {
 } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 
+export async function isUserSuperAdmin(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">
+): Promise<boolean> {
+  const user = await ctx.db.get(userId);
+  if (!user || user.isActive === false || !user.roleId) return false;
+  const role = await ctx.db.get(user.roleId);
+  return role?.name === "super_admin";
+}
+
 export const FAKTUROWNIA_POSITION_VALIDATOR = v.object({
   name: v.string(),
   vatRate: v.string(),
@@ -112,5 +122,41 @@ export const recordCreatedDocument = internalMutation({
   },
   handler: async (ctx, args) => {
     return await recordCreatedFakturowniaDocumentCore(ctx, args);
+  },
+});
+
+export async function removeFakturowniaDocumentCore(
+  ctx: MutationCtx,
+  id: Id<"fakturowniaDocuments">
+): Promise<{ deleted: true }> {
+  const existing = await ctx.db.get(id);
+  if (!existing) {
+    throw new Error("Dokument nie istnieje.");
+  }
+  await ctx.db.delete(id);
+  return { deleted: true };
+}
+
+export const getDocumentForDelete = internalQuery({
+  args: {
+    id: v.id("fakturowniaDocuments"),
+    userId: v.id("users"),
+  },
+  handler: async (ctx, { id, userId }) => {
+    const isSuper = await isUserSuperAdmin(ctx, userId);
+    if (!isSuper) {
+      return { allowed: false as const, doc: null };
+    }
+    const doc = await ctx.db.get(id);
+    return { allowed: true as const, doc };
+  },
+});
+
+export const removeDocument = internalMutation({
+  args: {
+    id: v.id("fakturowniaDocuments"),
+  },
+  handler: async (ctx, { id }) => {
+    return await removeFakturowniaDocumentCore(ctx, id);
   },
 });

@@ -2,6 +2,7 @@ import { internalMutation } from "./_generated/server";
 import {
   listFakturowniaDocumentsByOrderCore,
   recordCreatedFakturowniaDocumentCore,
+  removeFakturowniaDocumentCore,
 } from "./fakturowniaDocuments";
 
 /**
@@ -89,11 +90,19 @@ export const runFakturowniaDocumentsTest = internalMutation({
         throw new Error("Niepoprawnie zapisane dane dokumentu Fakturowni.");
       }
 
+      await removeFakturowniaDocumentCore(ctx, docId1);
+      const afterDelete = await ctx.db.get(docId1);
+      docId1 = null;
+      if (afterDelete !== null) {
+        throw new Error("Dokument nie został usunięty z bazy.");
+      }
+
       return {
         ok: true,
         checks: [
           "recordCreatedFakturowniaDocumentCore",
           "listFakturowniaDocumentsByOrderCore",
+          "removeFakturowniaDocumentCore",
         ],
       };
     } finally {

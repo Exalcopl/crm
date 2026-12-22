@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
   BookmarkPlus,
   Building2,
@@ -67,10 +68,19 @@ export function OrderFakturowniaCard({
     api.clients.get,
     order.clientId ? { id: order.clientId } : "skip"
   );
+  const me = useQuery(api.permissions.me);
+  const isSuperAdmin = me?.role?.name === "super_admin";
   const documents = useQuery(api.fakturowniaDocuments.listByOrder, { orderId: order._id });
   const presets = useQuery(api.invoiceItemPresets.list, { onlyActive: true });
   const createInFakturownia = useAction(api.fakturownia.createOrderInFakturownia);
+  const deleteInFakturownia = useAction(api.fakturownia.deleteDocumentInFakturownia);
   const createPreset = useMutation(api.invoiceItemPresets.create);
+
+  const [pendingDeleteDoc, setPendingDeleteDoc] = useState<{
+    id: Id<"fakturowniaDocuments">;
+    number: string;
+  } | null>(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -229,6 +239,27 @@ export function OrderFakturowniaCard({
       vat: Math.round((brutto - netto) * 100) / 100,
     };
   }, [positions]);
+
+  async function confirmDeleteDocument() {
+    if (!pendingDeleteDoc || deletingDoc) return;
+    setDeletingDoc(true);
+    try {
+      await deleteInFakturownia({ documentId: pendingDeleteDoc.id });
+      toast.success(`Usunięto dokument ${pendingDeleteDoc.number}`);
+      setPendingDeleteDoc(null);
+    } catch (err) {
+      const convexData = (err as { data?: unknown })?.data;
+      const message =
+        typeof convexData === "string" && convexData.trim()
+          ? convexData
+          : err instanceof Error
+            ? err.message
+            : "Nie udało się usunąć dokumentu z Fakturowni.";
+      toast.error(message);
+    } finally {
+      setDeletingDoc(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -429,26 +460,49 @@ export function OrderFakturowniaCard({
                 </span>
               </div>
 
-              <div style={{ textAlign: "right", flexShrink: 0 }}>
-                <div
-                  style={{
-                    fontFamily: "var(--mono)",
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    color: "var(--text-primary)",
-                  }}
-                >
-                  {formatPLN(doc.totalNetto)}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <div style={{ textAlign: "right" }}>
+                  <div
+                    style={{
+                      fontFamily: "var(--mono)",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    {formatPLN(doc.totalNetto)}
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: "var(--mono)",
+                      fontSize: 10.5,
+                      color: "var(--text-dim)",
+                    }}
+                  >
+                    Brutto: {formatPLN(doc.totalBrutto)}
+                  </div>
                 </div>
-                <div
-                  style={{
-                    fontFamily: "var(--mono)",
-                    fontSize: 10.5,
-                    color: "var(--text-dim)",
-                  }}
-                >
-                  Brutto: {formatPLN(doc.totalBrutto)}
-                </div>
+
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setPendingDeleteDoc({ id: doc._id, number: doc.number })}
+                    title="Usuń dokument z Fakturowni i CRM"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 5,
+                      borderRadius: 5,
+                      border: "1px solid rgba(248, 81, 73, 0.35)",
+                      background: "rgba(248, 81, 73, 0.1)",
+                      color: "var(--tone-danger)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -993,6 +1047,22 @@ export function OrderFakturowniaCard({
           </form>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(pendingDeleteDoc)}
+        title="Usunąć dokument z Fakturowni?"
+        description={
+          pendingDeleteDoc
+            ? `Dokument ${pendingDeleteDoc.number} zostanie usunięty z Fakturowni oraz z listy w CRM.`
+            : ""
+        }
+        confirmLabel="Tak, usuń"
+        variant="danger"
+        loading={deletingDoc}
+        onConfirm={() => void confirmDeleteDocument()}
+        onCancel={() => {
+          if (!deletingDoc) setPendingDeleteDoc(null);
+        }}
+      />
     </section>
   );
 }

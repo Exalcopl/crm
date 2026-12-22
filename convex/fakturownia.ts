@@ -350,3 +350,64 @@ export const createOrderInFakturownia = action({
     };
   },
 });
+
+export const deleteDocumentInFakturownia = action({
+  args: {
+    documentId: v.id("fakturowniaDocuments"),
+  },
+  handler: async (ctx, { documentId }): Promise<{ deleted: true }> => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      throw new ConvexError("Brak autoryzacji.");
+    }
+
+    const check = await ctx.runQuery(
+      internal.fakturowniaDocuments.getDocumentForDelete,
+      { id: documentId, userId }
+    );
+    if (!check.allowed) {
+      throw new ConvexError("Tylko Super Admin może usuwać dokumenty Fakturowni.");
+    }
+    if (!check.doc) {
+      throw new ConvexError("Dokument nie istnieje.");
+    }
+
+    const apiToken = process.env.FAKTUROWNIA_API_TOKEN?.trim();
+    const rawDomain = process.env.FAKTUROWNIA_DOMAIN?.trim();
+    if (!apiToken || !rawDomain) {
+      throw new ConvexError("Brak konfiguracji FAKTUROWNIA_API_TOKEN lub FAKTUROWNIA_DOMAIN w Convex.");
+    }
+    const subdomain = normalizeSubdomain(rawDomain);
+
+    const endpoint = `https://${subdomain}.fakturownia.pl/invoices/${check.doc.fakturowniaId}.json?api_token=${encodeURIComponent(apiToken)}`;
+    const response = await fetch(endpoint, {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+    });
+
+    // 404 oznacza, że dokument został już wcześniej usunięty w Fakturowni — czyścimy wpis w CRM
+    if (!response.ok && response.status !== 404) {
+      const responseText = await response.text();
+      let parsed: Record<string, unknown> = {};
+      try {
+        parsed = responseText ? (JSON.parse(responseText) as Record<string, unknown>) : {};
+      } catch {
+        parsed = {};
+      }
+      const errMsg =
+        (typeof parsed.message === "string" && parsed.message.trim()) ||
+        (parsed.message && typeof parsed.message === "object"
+          ? `Błąd Fakturowni: ${JSON.stringify(parsed.message)}`
+          : null) ||
+        (typeof parsed.error === "string" && parsed.error.trim()) ||
+        `Nie udało się usunąć dokumentu w Fakturowni (HTTP ${response.status}).`;
+      throw new ConvexError(errMsg);
+    }
+
+    await ctx.runMutation(internal.fakturowniaDocuments.removeDocument, {
+      id: documentId,
+    });
+
+    return { deleted: true };
+  },
+});
