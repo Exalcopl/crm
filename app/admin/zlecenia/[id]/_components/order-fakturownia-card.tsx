@@ -138,6 +138,10 @@ export function OrderFakturowniaCard({
   // Kreator zamówienia (Etap 1)
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [createdOrderResult, setCreatedOrderResult] = useState<{
+    number: string;
+    viewUrl: string;
+  } | null>(null);
   const [savingPresetKey, setSavingPresetKey] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [editingBuyer, setEditingBuyer] = useState(false);
@@ -163,6 +167,10 @@ export function OrderFakturowniaCard({
   const [savingInvoicePreset, setSavingInvoicePreset] = useState(false);
   const [invoiceNotes, setInvoiceNotes] = useState("");
   const [submittingInvoice, setSubmittingInvoice] = useState(false);
+  const [createdInvoiceResult, setCreatedInvoiceResult] = useState<{
+    number: string;
+    viewUrl: string;
+  } | null>(null);
 
   const presetsByVat = useMemo(() => {
     const map = new Map<string, NonNullable<typeof presets>>();
@@ -197,10 +205,9 @@ export function OrderFakturowniaCard({
 
   function openCreateOrderModal() {
     const defaultVat = String(order.vatRate ?? 23);
-    const matchingPresets = presetsByVat.get(defaultVat) ?? [];
-    const firstPreset = matchingPresets[0];
 
     const resolvedName = client?.name || order.clientName || "";
+    setCreatedOrderResult(null);
     setNotes("");
     setBuyerName(resolvedName);
     setBuyerNip(client?.nip || "");
@@ -213,8 +220,8 @@ export function OrderFakturowniaCard({
       {
         key: `pos-${Date.now()}`,
         vatRate: defaultVat,
-        name: firstPreset?.name ?? "",
-        unit: firstPreset?.unit || "szt.",
+        name: "",
+        unit: "szt.",
         quantity: "1",
         priceNetto: String(order.valueNetto ?? 0),
       },
@@ -244,6 +251,7 @@ export function OrderFakturowniaCard({
           )
         : 0;
     setInvoiceSourceDoc(sourceDoc);
+    setCreatedInvoiceResult(null);
     setInvoiceKind(initialKind);
     setInvoiceStep(1);
     setAdvanceMode("percent");
@@ -257,21 +265,19 @@ export function OrderFakturowniaCard({
     setPaymentDuePreset("14");
     setCustomDueDays("10");
     setCustomDueDate(defaultDatePlusDays(14));
-    setInvoicePositionName(sourceDoc.positions[0]?.name ?? "");
+    setInvoicePositionName("");
     setInvoiceNotes("");
   }
 
   function addPositionRow() {
     const lastVat = positions[positions.length - 1]?.vatRate ?? String(order.vatRate ?? 23);
-    const matching = presetsByVat.get(lastVat) ?? [];
-    const firstPreset = matching[0];
     setPositions((prev) => [
       ...prev,
       {
         key: `pos-${Date.now()}-${prev.length}`,
         vatRate: lastVat,
-        name: firstPreset?.name ?? "",
-        unit: firstPreset?.unit || "szt.",
+        name: "",
+        unit: "szt.",
         quantity: "1",
         priceNetto: "0",
       },
@@ -293,13 +299,11 @@ export function OrderFakturowniaCard({
           (p) => p.vatRate === row.vatRate && p.name === row.name
         );
         const stillMatches = matching.some((p) => p.name === row.name);
-        const nextPreset = stillMatches ? undefined : matching[0];
 
         return {
           ...row,
           vatRate: newVatRate,
-          name: wasPreset && !stillMatches ? (nextPreset?.name ?? "") : row.name,
-          unit: wasPreset && !stillMatches ? (nextPreset?.unit || "szt.") : row.unit,
+          name: wasPreset && !stillMatches ? "" : row.name,
         };
       })
     );
@@ -414,7 +418,11 @@ export function OrderFakturowniaCard({
         positions: resolvedPositions,
       });
       toast.success(`Utworzono zamówienie w Fakturowni: ${res.number}`);
-      setOrderModalOpen(false);
+      setCreatedOrderResult({ number: res.number, viewUrl: res.viewUrl });
+      setTimeout(() => {
+        setOrderModalOpen(false);
+        setCreatedOrderResult(null);
+      }, 2200);
     } catch (err) {
       const convexData = (err as { data?: unknown })?.data;
       const message =
@@ -485,7 +493,11 @@ export function OrderFakturowniaCard({
         notes: invoiceNotes.trim() || undefined,
       });
       toast.success(`Wystawiono w Fakturowni: ${res.number}`);
-      setInvoiceSourceDoc(null);
+      setCreatedInvoiceResult({ number: res.number, viewUrl: res.viewUrl });
+      setTimeout(() => {
+        setInvoiceSourceDoc(null);
+        setCreatedInvoiceResult(null);
+      }, 2200);
     } catch (err) {
       const convexData = (err as { data?: unknown })?.data;
       const message =
@@ -1352,76 +1364,144 @@ export function OrderFakturowniaCard({
               placeholder={`Uwagi na dokumencie (opcjonalnie, np. Dotyczy zlecenia ${order.orderNumber})`}
             />
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                paddingTop: 10,
-                borderTop: "1px solid var(--border-subtle)",
-                flexWrap: "wrap",
-              }}
-            >
+            {createdOrderResult ? (
               <div
                 style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: 11.5,
-                  color: "var(--text-secondary)",
+                  padding: "16px 14px",
+                  borderRadius: 8,
+                  background: "var(--tone-success-bg)",
+                  border: "1px solid var(--tone-success-border)",
                   display: "flex",
-                  flexWrap: "wrap",
-                  gap: "2px 10px",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
                 }}
               >
-                <span style={{ whiteSpace: "nowrap" }}>
-                  Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(orderTotals.netto)}</strong>
-                </span>
-                <span style={{ whiteSpace: "nowrap" }}>
-                  VAT: <strong>{formatPLN(orderTotals.vat)}</strong>
-                </span>
-                <span style={{ whiteSpace: "nowrap" }}>
-                  Brutto: <strong style={{ color: "var(--text-accent)" }}>{formatPLN(orderTotals.brutto)}</strong>
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <CheckCircle2 size={20} style={{ color: "var(--tone-success)", flexShrink: 0 }} />
+                  <div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--tone-success)" }}>
+                      Utworzono w Fakturowni: {createdOrderResult.number}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                      Dokument został zapisany w procesie Fakturowania.
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <a
+                    href={createdOrderResult.viewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "6px 11px",
+                      borderRadius: 6,
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-default)",
+                      color: "var(--text-primary)",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      textDecoration: "none",
+                    }}
+                  >
+                    Otwórz ↗
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderModalOpen(false);
+                      setCreatedOrderResult(null);
+                    }}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: 6,
+                      border: "none",
+                      background: "var(--accent-primary)",
+                      color: "var(--text-on-primary)",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Zamknij
+                  </button>
+                </div>
               </div>
+            ) : (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  paddingTop: 10,
+                  borderTop: "1px solid var(--border-subtle)",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div
+                  style={{
+                    fontFamily: "var(--mono)",
+                    fontSize: 11.5,
+                    color: "var(--text-secondary)",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "2px 10px",
+                  }}
+                >
+                  <span style={{ whiteSpace: "nowrap" }}>
+                    Netto: <strong style={{ color: "var(--text-primary)" }}>{formatPLN(orderTotals.netto)}</strong>
+                  </span>
+                  <span style={{ whiteSpace: "nowrap" }}>
+                    VAT: <strong>{formatPLN(orderTotals.vat)}</strong>
+                  </span>
+                  <span style={{ whiteSpace: "nowrap" }}>
+                    Brutto: <strong style={{ color: "var(--text-accent)" }}>{formatPLN(orderTotals.brutto)}</strong>
+                  </span>
+                </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: "auto" }}>
-                <button
-                  type="button"
-                  disabled={submittingOrder}
-                  onClick={() => setOrderModalOpen(false)}
-                  style={{
-                    background: "transparent",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 6,
-                    color: "var(--text-muted)",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: "7px 14px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Anuluj
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingOrder}
-                  style={{
-                    background: "#a6142e",
-                    border: "none",
-                    borderRadius: 6,
-                    color: "#ffffff",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    padding: "7px 16px",
-                    cursor: submittingOrder ? "not-allowed" : "pointer",
-                    opacity: submittingOrder ? 0.7 : 1,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {submittingOrder ? "Wysyłanie..." : "Utwórz w Fakturowni"}
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, marginLeft: "auto" }}>
+                  <button
+                    type="button"
+                    disabled={submittingOrder}
+                    onClick={() => setOrderModalOpen(false)}
+                    style={{
+                      background: "transparent",
+                      border: "1px solid var(--border-default)",
+                      borderRadius: 6,
+                      color: "var(--text-muted)",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      padding: "7px 14px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Anuluj
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingOrder}
+                    style={{
+                      background: "#a6142e",
+                      border: "none",
+                      borderRadius: 6,
+                      color: "#ffffff",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "7px 16px",
+                      cursor: submittingOrder ? "not-allowed" : "pointer",
+                      opacity: submittingOrder ? 0.7 : 1,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {submittingOrder ? "Wysyłanie..." : "Utwórz w Fakturowni"}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </form>
         </div>
       )}
@@ -1984,99 +2064,167 @@ export function OrderFakturowniaCard({
                 </div>
               )}
 
-              {/* Stopka nawigacji kroków */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  paddingTop: 10,
-                  borderTop: "1px solid var(--border-subtle)",
-                }}
-              >
-                {invoiceStep === 2 ? (
-                  <button
-                    type="button"
-                    disabled={submittingInvoice}
-                    onClick={() => setInvoiceStep(1)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      background: "transparent",
-                      border: "1px solid var(--border-default)",
-                      borderRadius: 6,
-                      color: "var(--text-secondary)",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      padding: "7px 12px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <ArrowLeft size={13} /> Wstecz
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setInvoiceSourceDoc(null)}
-                    style={{
-                      background: "transparent",
-                      border: "1px solid var(--border-default)",
-                      borderRadius: 6,
-                      color: "var(--text-muted)",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      padding: "7px 14px",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Anuluj
-                  </button>
-                )}
+              {/* Stopka nawigacji kroków lub status sukcesu */}
+              {createdInvoiceResult ? (
+                <div
+                  style={{
+                    padding: "14px 12px",
+                    borderRadius: 8,
+                    background: "var(--tone-success-bg)",
+                    border: "1px solid var(--tone-success-border)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <CheckCircle2 size={20} style={{ color: "var(--tone-success)", flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--tone-success)" }}>
+                        Wystawiono w Fakturowni: {createdInvoiceResult.number}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 2 }}>
+                        Faktura i plik PDF zostały zapisane.
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <a
+                      href={createdInvoiceResult.viewUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "6px 10px",
+                        borderRadius: 6,
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border-default)",
+                        color: "var(--text-primary)",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        textDecoration: "none",
+                      }}
+                    >
+                      Otwórz ↗
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInvoiceSourceDoc(null);
+                        setCreatedInvoiceResult(null);
+                      }}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 6,
+                        border: "none",
+                        background: "var(--accent-primary)",
+                        color: "var(--text-on-primary)",
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Zamknij
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    paddingTop: 10,
+                    borderTop: "1px solid var(--border-subtle)",
+                  }}
+                >
+                  {invoiceStep === 2 ? (
+                    <button
+                      type="button"
+                      disabled={submittingInvoice}
+                      onClick={() => setInvoiceStep(1)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        background: "transparent",
+                        border: "1px solid var(--border-default)",
+                        borderRadius: 6,
+                        color: "var(--text-secondary)",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        padding: "7px 12px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <ArrowLeft size={13} /> Wstecz
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setInvoiceSourceDoc(null)}
+                      style={{
+                        background: "transparent",
+                        border: "1px solid var(--border-default)",
+                        borderRadius: 6,
+                        color: "var(--text-muted)",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        padding: "7px 14px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Anuluj
+                    </button>
+                  )}
 
-                {invoiceStep === 1 ? (
-                  <button
-                    type="button"
-                    disabled={Boolean(advanceValidationError)}
-                    onClick={() => setInvoiceStep(2)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      background: "var(--accent-primary)",
-                      border: "none",
-                      borderRadius: 6,
-                      color: "var(--text-on-primary)",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      padding: "7px 16px",
-                      cursor: advanceValidationError ? "not-allowed" : "pointer",
-                      opacity: advanceValidationError ? 0.5 : 1,
-                    }}
-                  >
-                    Dalej: Płatność <ArrowRight size={13} />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={submittingInvoice || Boolean(advanceValidationError)}
-                    style={{
-                      background: "#a6142e",
-                      border: "none",
-                      borderRadius: 6,
-                      color: "#ffffff",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      padding: "7px 16px",
-                      cursor: submittingInvoice || advanceValidationError ? "not-allowed" : "pointer",
-                      opacity: submittingInvoice || advanceValidationError ? 0.7 : 1,
-                    }}
-                  >
-                    {submittingInvoice ? "Wystawianie..." : "Wystaw w Fakturowni"}
-                  </button>
-                )}
-              </div>
+                  {invoiceStep === 1 ? (
+                    <button
+                      type="button"
+                      disabled={Boolean(advanceValidationError)}
+                      onClick={() => setInvoiceStep(2)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        background: "var(--accent-primary)",
+                        border: "none",
+                        borderRadius: 6,
+                        color: "var(--text-on-primary)",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: "7px 16px",
+                        cursor: advanceValidationError ? "not-allowed" : "pointer",
+                        opacity: advanceValidationError ? 0.5 : 1,
+                      }}
+                    >
+                      Dalej: Płatność <ArrowRight size={13} />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={submittingInvoice || Boolean(advanceValidationError)}
+                      style={{
+                        background: "#a6142e",
+                        border: "none",
+                        borderRadius: 6,
+                        color: "#ffffff",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: "7px 16px",
+                        cursor: submittingInvoice || advanceValidationError ? "not-allowed" : "pointer",
+                        opacity: submittingInvoice || advanceValidationError ? 0.7 : 1,
+                      }}
+                    >
+                      {submittingInvoice ? "Wystawianie..." : "Wystaw w Fakturowni"}
+                    </button>
+                  )}
+                </div>
+              )}
             </form>
           </div>
         );
