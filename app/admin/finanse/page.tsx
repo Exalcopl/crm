@@ -410,83 +410,120 @@ function FinanseContent() {
 
           {viewTab === "invoices" ? (
             <>
-              {/* Uproszczony pasek filtrów */}
+              {/* Jednoklikowy pasek filtrów */}
               <div
                 style={{
                   background: "var(--bg-surface)",
                   border: "1px solid var(--border-default)",
                   borderRadius: 9,
-                  padding: "10px 12px",
+                  padding: "8px 10px",
                   display: "flex",
                   alignItems: "center",
+                  justifyContent: "space-between",
                   gap: 8,
                   flexWrap: "wrap",
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    padding: "5px 10px",
-                    borderRadius: 6,
-                    background: "var(--bg-input)",
-                    border: "1px solid var(--border-default)",
-                    minWidth: 220,
-                    flex: "1 1 240px",
-                  }}
-                >
-                  <Search size={13.5} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Szukaj faktury, klienta, NIP, zlecenia..."
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  {/* One-click: Status */}
+                  <div
                     style={{
-                      width: "100%",
-                      border: "none",
-                      outline: "none",
-                      background: "transparent",
-                      color: "var(--text-primary)",
-                      fontSize: 12,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                      padding: 2,
+                      borderRadius: 7,
+                      background: "var(--bg-nested)",
+                      border: "1px solid var(--border-subtle)",
                     }}
-                  />
+                  >
+                    {(
+                      [
+                        ["all", "Wszystkie"],
+                        ["unpaid", "Nieopłacone"],
+                        ["overdue", "Po terminie"],
+                        ["needs_review", "Do potwierdzenia"],
+                        ["verified", "Opłacone"],
+                      ] as const
+                    ).map(([key, label]) => {
+                      const active = statusFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setStatusFilter(key)}
+                          style={{
+                            padding: "4px 9px",
+                            borderRadius: 5,
+                            border: "none",
+                            fontSize: 11.5,
+                            fontWeight: active ? 700 : 500,
+                            cursor: "pointer",
+                            background: active ? "var(--accent-primary)" : "transparent",
+                            color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* One-click: Typ faktury */}
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                      padding: 2,
+                      borderRadius: 7,
+                      background: "var(--bg-nested)",
+                      border: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    {(
+                      [
+                        ["all", "Wszystkie typy"],
+                        ["vat", "VAT"],
+                        ["advance", "Zaliczka"],
+                        ["final", "Końcowa"],
+                        ["proforma", "Proforma"],
+                      ] as const
+                    ).map(([key, label]) => {
+                      const active = kindFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setKindFilter(key)}
+                          style={{
+                            padding: "4px 9px",
+                            borderRadius: 5,
+                            border: "none",
+                            fontSize: 11.5,
+                            fontWeight: active ? 700 : 500,
+                            cursor: "pointer",
+                            background: active ? "var(--accent-primary)" : "transparent",
+                            color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as FilterStatus)}
-                  className="fluent-input"
-                  style={{ padding: "5px 8px", fontSize: 12 }}
-                >
-                  <option value="all">Wszystkie statusy</option>
-                  <option value="unpaid">Nieopłacone</option>
-                  <option value="overdue">Po terminie</option>
-                  <option value="needs_review">Do potwierdzenia</option>
-                  <option value="verified">Opłacone</option>
-                </select>
-
-                <select
-                  value={kindFilter}
-                  onChange={(e) => setKindFilter(e.target.value as KindFilter)}
-                  className="fluent-input"
-                  style={{ padding: "5px 8px", fontSize: 12 }}
-                >
-                  <option value="all">Wszystkie typy</option>
-                  <option value="vat">Faktura VAT</option>
-                  <option value="advance">Zaliczka</option>
-                  <option value="final">Faktura końcowa</option>
-                  <option value="proforma">Proforma</option>
-                </select>
-
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Od:</span>
                   <input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
                     className="fluent-input"
-                    style={{ padding: "4px 8px", fontSize: 12, width: 132 }}
+                    style={{ padding: "4px 7px", fontSize: 11.5, width: 122 }}
                   />
                   <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Do:</span>
                   <input
@@ -494,30 +531,60 @@ function FinanseContent() {
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
                     className="fluent-input"
-                    style={{ padding: "4px 8px", fontSize: 12, width: 132 }}
+                    style={{ padding: "4px 7px", fontSize: 11.5, width: 122 }}
                   />
-                </div>
 
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
+                  <div
                     style={{
-                      display: "inline-flex",
+                      display: "flex",
                       alignItems: "center",
-                      gap: 4,
-                      padding: "5px 9px",
+                      gap: 6,
+                      padding: "4px 9px",
                       borderRadius: 6,
+                      background: "var(--bg-input)",
                       border: "1px solid var(--border-default)",
-                      background: "var(--bg-nested)",
-                      color: "var(--text-secondary)",
-                      fontSize: 11.5,
-                      cursor: "pointer",
+                      width: 230,
                     }}
                   >
-                    <X size={12} /> Wyczyść
-                  </button>
-                )}
+                    <Search size={13} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Szukaj faktury, klienta, NIP..."
+                      style={{
+                        width: "100%",
+                        border: "none",
+                        outline: "none",
+                        background: "transparent",
+                        color: "var(--text-primary)",
+                        fontSize: 11.5,
+                      }}
+                    />
+                  </div>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 8px",
+                        borderRadius: 6,
+                        border: "1px solid var(--border-default)",
+                        background: "var(--bg-nested)",
+                        color: "var(--text-secondary)",
+                        fontSize: 11.5,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <X size={12} /> Wyczyść
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Tabela faktur */}
