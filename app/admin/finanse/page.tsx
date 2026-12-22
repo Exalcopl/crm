@@ -438,8 +438,16 @@ function FinanseContent() {
         </RibbonGroup>
       </div>
 
-      <main className="fluent-content">
-        <div style={{ padding: "16px 24px 80px", display: "flex", flexDirection: "column", gap: 14 }}>
+      <main
+        className="fluent-content"
+        style={{
+          width: "100%",
+          padding: "12px 14px 80px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
           {/* Nagłówek sekcji */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
             <div>
@@ -1124,7 +1132,6 @@ function FinanseContent() {
               </div>
             </div>
           )}
-        </div>
       </main>
 
       <ConnectBankModal isOpen={connectOpen} onClose={() => setConnectOpen(false)} />
