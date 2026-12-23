@@ -606,6 +606,7 @@ export const createInvoiceFromOrderInFakturownia = action({
 
     const sellerInfo = await resolveSellerInfo(apiToken, subdomain);
     const today = new Date().toISOString().slice(0, 10);
+    const cleanCustomName = args.customPositionName?.trim();
 
     const invoiceBody: Record<string, unknown> = {
       kind: args.kind,
@@ -635,6 +636,9 @@ export const createInvoiceFromOrderInFakturownia = action({
     if (args.kind === "advance") {
       invoiceBody.advance_creation_mode = args.advanceCreationMode ?? "percent";
       invoiceBody.advance_value = String(args.advanceValue);
+      if (cleanCustomName) {
+        invoiceBody.position_name = cleanCustomName;
+      }
     }
 
     if (
@@ -652,13 +656,17 @@ export const createInvoiceFromOrderInFakturownia = action({
       sellerInfo
     );
 
-    // Jeśli użytkownik wybrał niestandardową nazwę pozycji na fakturze, zaktualizuj nazwę pierwszej pozycji
-    const cleanCustomName = args.customPositionName?.trim();
-    if (cleanCustomName && result.parsedPositions && result.parsedPositions.length > 0) {
+    // Dla faktury VAT / końcowej zaktualizuj nazwę pierwszej pozycji (zaliczka używa position_name przy tworzeniu)
+    if (
+      args.kind !== "advance" &&
+      cleanCustomName &&
+      result.parsedPositions &&
+      result.parsedPositions.length > 0
+    ) {
       const firstPos = result.parsedPositions[0] as { id?: number; name?: string } | undefined;
       if (firstPos?.id && firstPos.name !== cleanCustomName) {
         try {
-          await fetch(
+          const putRes = await fetch(
             `https://${subdomain}.fakturownia.pl/invoices/${result.fakturowniaId}.json`,
             {
               method: "PUT",
@@ -674,6 +682,13 @@ export const createInvoiceFromOrderInFakturownia = action({
               }),
             }
           );
+          if (!putRes.ok) {
+            const errText = await putRes.text().catch(() => "");
+            console.error(
+              `Failed to update custom position name on Fakturownia invoice (${putRes.status}):`,
+              errText
+            );
+          }
         } catch (err) {
           console.error("Failed to update custom position name on Fakturownia invoice:", err);
         }
