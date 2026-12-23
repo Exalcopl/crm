@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   Check,
   ChevronDown,
-  Columns3,
-  List,
   Plus,
   Tag,
   Users,
@@ -16,8 +14,6 @@ import { toast } from "sonner";
 import { getProjectTypeStyle } from "../_lib/quotes";
 import { getInitials, getUserColor } from "../_lib/users";
 import type { ProjectTypeFilter } from "./project-type-filter";
-
-export type BoardViewMode = "kanban" | "lista";
 
 export type BoardToolbarUser = {
   _id: string;
@@ -44,9 +40,6 @@ export interface BoardToolbarProps {
   itemLabelPluralFew: string;
   itemLabelPluralMany: string;
 
-  view: BoardViewMode;
-  onViewChange: (view: BoardViewMode) => void;
-  extraActions?: ReactNode;
   newActionLabel: string;
   onNewAction: () => void;
   onArchive: () => void;
@@ -83,9 +76,6 @@ export function BoardToolbar({
   itemLabelSingular,
   itemLabelPluralFew,
   itemLabelPluralMany,
-  view,
-  onViewChange,
-  extraActions,
   newActionLabel,
   onNewAction,
   onArchive,
@@ -477,31 +467,6 @@ export function BoardToolbar({
       </div>
 
       <div className="board-toolbar-right">
-        {extraActions}
-
-        <div className="board-view-toggle" role="group" aria-label="Tryb widoku">
-          <button
-            type="button"
-            className={view === "kanban" ? "active" : ""}
-            aria-pressed={view === "kanban"}
-            onClick={() => onViewChange("kanban")}
-          >
-            <Columns3 size={13} />
-            <span>Kanban</span>
-          </button>
-          <button
-            type="button"
-            className={view === "lista" ? "active" : ""}
-            aria-pressed={view === "lista"}
-            onClick={() => onViewChange("lista")}
-          >
-            <List size={13} />
-            <span>Lista</span>
-          </button>
-        </div>
-
-        <div className="board-toolbar-divider" aria-hidden />
-
         <button
           type="button"
           className="board-action-btn"

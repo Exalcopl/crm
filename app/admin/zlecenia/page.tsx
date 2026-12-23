@@ -7,7 +7,6 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "../_lib/icons";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   DndContext,
   DragOverlay,
@@ -29,14 +28,13 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   getProjectTypeStyle,
-  formatDeadline,
   ownerInitials,
 } from "../_lib/quotes";
 import {
   computeProjectTypeCounts,
   type ProjectTypeFilter,
 } from "../_components/project-type-filter";
-import { BoardToolbar, type BoardViewMode } from "../_components/board-toolbar";
+import { BoardToolbar } from "../_components/board-toolbar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
 import {
   needsPartnerAcceptance,
@@ -53,19 +51,10 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; bg: str
   gotowe: { label: "Zrealizowane", color: "#3fb950", bg: "rgba(63, 185, 80, 0.15)" },
 };
 
-const LEGACY_STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  ...STATUS_CONFIG,
-  akceptacja: { label: "Akceptacja", color: "#8250df", bg: "rgba(130, 80, 223, 0.15)" },
-};
-
 function toBoardStatus(status: string): OrderStatus | undefined {
   if (status === "akceptacja") return "nowe";
   if (status in STATUS_CONFIG) return status as OrderStatus;
   return undefined;
-}
-
-function formatCurrency(val: number) {
-  return val.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
 }
 
 function localTodayIso(): string {
@@ -111,7 +100,6 @@ function compareOrdersByProductionDate(
 
 export default function ZleceniaPage() {
   const router = useRouter();
-  const [view, setView] = useState<BoardViewMode>("kanban");
   const convexOrders = useQuery(api.orders.list) ?? [];
   const quotes = useQuery(api.quotes.listSummary) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
@@ -225,210 +213,25 @@ export default function ZleceniaPage() {
         itemLabelSingular="zlecenie"
         itemLabelPluralFew="zlecenia"
         itemLabelPluralMany="zleceń"
-        view={view}
-        onViewChange={setView}
         newActionLabel="Nowe zlecenie"
         onNewAction={() => router.push("/admin/zlecenia/nowe")}
         onArchive={() => router.push("/admin/archiwum?tab=zlecenia")}
       />
-      <main
-        className={`fluent-content board-main ${
-          view === "kanban" ? "board-main--kanban" : "board-main--list"
-        }`}
-      >
-        {view === "kanban" ? (
-          <ZleceniaKanbanBoard
-            orders={localOrders}
-            setOrders={setLocalOrders}
-            filteredOrders={filteredOrders}
-            onStatusChange={handleStatusChange}
-            onArchive={handleArchiveOrder}
-            archivingId={archivingId}
-            projectTypes={projectTypes}
-            quotesMap={quotesMap}
-            usersMap={usersMap}
-            checklistProgressMap={checklistProgressMap}
-            onDragStart={() => { isDraggingRef.current = true; }}
-            onDragEnd={() => { isDraggingRef.current = false; }}
-          />
-        ) : (
-          <div>
-            <div className="qvm-items-wrap" style={{ border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden" }}>
-              <table className="qvm-items-table">
-                <thead>
-                  <tr>
-                    <th className="qvm-th">Numer zlecenia</th>
-                    <th className="qvm-th">Klient</th>
-                    <th className="qvm-th">Wartość netto</th>
-                    <th className="qvm-th">Produkcja</th>
-                    <th className="qvm-th">Status</th>
-                    <th className="qvm-th" style={{ width: 100 }}>Akcja</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredOrders.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} style={{ textAlign: "center", padding: 24, color: "var(--text-muted)" }}>
-                        Brak zleceń do wyświetlenia
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredOrders.map((order) => (
-                      <tr key={order._id} className="qvm-tr">
-                        <td className="qvm-td" style={{ fontWeight: 600 }}>
-                          {(() => {
-                            const q = quotesMap.get(order.quoteId);
-                            const label = order.customLabel || q?.customLabel;
-                            if (label) {
-                              return (
-                                <Link
-                                  href={`/admin/zlecenia/${order._id}`}
-                                  style={{ textDecoration: "none", display: "block" }}
-                                >
-                                  <div
-                                    style={{
-                                      fontSize: "13.5px",
-                                      fontWeight: 700,
-                                      color: "var(--text-primary)",
-                                      borderLeft: "2.5px solid var(--accent-primary)",
-                                      paddingLeft: "7px",
-                                      lineHeight: 1.3,
-                                    }}
-                                  >
-                                    {label}
-                                  </div>
-                                  <div
-                                    style={{
-                                      fontFamily: "var(--mono)",
-                                      fontSize: "11px",
-                                      fontWeight: 500,
-                                      color: "var(--text-muted)",
-                                      marginTop: 2,
-                                      paddingLeft: "9.5px",
-                                    }}
-                                  >
-                                    {order.orderNumber}
-                                  </div>
-                                </Link>
-                              );
-                            }
-                            return (
-                              <Link
-                                href={`/admin/zlecenia/${order._id}`}
-                                style={{
-                                  fontFamily: "var(--mono)",
-                                  fontSize: "12.5px",
-                                  color: "var(--text-secondary)",
-                                  textDecoration: "none",
-                                }}
-                              >
-                                {order.orderNumber}
-                              </Link>
-                            );
-                          })()}
-                        </td>
-                        <td className="qvm-td">
-                          <div>{order.clientName}</div>
-                          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>{order.clientPhone || order.clientEmail}</div>
-                        </td>
-                        <td className="qvm-td">{formatCurrency(order.valueNetto)}</td>
-
-                        <td className="qvm-td" style={{ fontSize: 11 }}>
-                          {order.productionStartDate || order.productionEndDate ? (
-                            `${order.productionStartDate ? formatDeadline(order.productionStartDate) : "—"} do ${order.productionEndDate ? formatDeadline(order.productionEndDate) : "—"}`
-                          ) : order.deadline ? (
-                            formatDeadline(order.deadline)
-                          ) : "—"}
-                        </td>
-                        <td className="qvm-td">
-                          {(() => {
-                            const cfg = LEGACY_STATUS_LABELS[order.status] ?? {
-                              label: order.status,
-                              color: "var(--text-muted)",
-                              bg: "rgba(139, 148, 158, 0.15)",
-                            };
-                            const isLocked = needsPartnerAcceptance(order);
-                            return (
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                                <span
-                                  style={{
-                                    padding: "2px 8px",
-                                    borderRadius: 99,
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                    background: cfg.bg,
-                                    color: cfg.color,
-                                  }}
-                                >
-                                  {cfg.label}
-                                </span>
-                                {isLocked && (
-                                  <span
-                                    className="kanban-card-lock-badge kanban-card-lock-badge--inline"
-                                    title={PARTNER_ACCEPTANCE_REQUIRED_ERROR}
-                                  >
-                                    <I.lock s={10} />
-                                    Wymaga akceptacji
-                                  </span>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </td>
-                        <td className="qvm-td">
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            {(() => {
-                              const isLocked = needsPartnerAcceptance(order);
-                              const selectVal = order.status === "akceptacja" ? "nowe" : order.status;
-                              return (
-                                <select
-                                  value={selectVal}
-                                  disabled={isLocked}
-                                  title={isLocked ? PARTNER_ACCEPTANCE_REQUIRED_ERROR : "Zmień status zlecenia"}
-                                  onChange={(e) => void handleStatusChange(order._id, e.target.value as OrderStatus)}
-                                  style={{
-                                    padding: "4px 8px",
-                                    background: "var(--bg-input)",
-                                    border: "1px solid var(--border-subtle)",
-                                    borderRadius: 4,
-                                    color: "var(--text-primary)",
-                                    outline: "none",
-                                    fontSize: 12,
-                                    cursor: isLocked ? "not-allowed" : "pointer",
-                                    opacity: isLocked ? 0.55 : 1,
-                                  }}
-                                >
-                                  {Object.entries(STATUS_CONFIG).map(([k, val]) => (
-                                    <option key={k} value={k}>
-                                      {val.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              );
-                            })()}
-                            {order.status === "gotowe" && (
-                              <button
-                                type="button"
-                                className="kanban-card-archive-btn"
-                                style={{ marginTop: 0, width: "auto", padding: "4px 8px", whiteSpace: "nowrap" }}
-                                disabled={archivingId === order._id}
-                                onClick={() => void handleArchiveOrder(order)}
-                                title="Przenieś zlecenie do archiwum"
-                              >
-                                <I.archive s={12} />
-                                {archivingId === order._id ? "Archiwizowanie..." : "Archiwizuj"}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+      <main className="fluent-content board-main board-main--kanban">
+        <ZleceniaKanbanBoard
+          orders={localOrders}
+          setOrders={setLocalOrders}
+          filteredOrders={filteredOrders}
+          onStatusChange={handleStatusChange}
+          onArchive={handleArchiveOrder}
+          archivingId={archivingId}
+          projectTypes={projectTypes}
+          quotesMap={quotesMap}
+          usersMap={usersMap}
+          checklistProgressMap={checklistProgressMap}
+          onDragStart={() => { isDraggingRef.current = true; }}
+          onDragEnd={() => { isDraggingRef.current = false; }}
+        />
       </main>
     </>
   );

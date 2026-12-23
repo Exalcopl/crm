@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useMutation } from "convex/react";
-import { Layers } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -40,22 +39,13 @@ import {
   computeProjectTypeCounts,
   type ProjectTypeFilter,
 } from "../_components/project-type-filter";
-import { BoardToolbar, type BoardViewMode } from "../_components/board-toolbar";
-import { QuoteListView } from "../_components/quote-list";
+import { BoardToolbar } from "../_components/board-toolbar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
 
 function WycenyView({
-  view,
-  onViewChange,
-  groupByStatus,
-  onToggleGroupByStatus,
   onNewQuote,
   onArchive,
 }: {
-  view: BoardViewMode;
-  onViewChange: (v: BoardViewMode) => void;
-  groupByStatus: boolean;
-  onToggleGroupByStatus: () => void;
   onNewQuote: () => void;
   onArchive: () => void;
 }) {
@@ -151,50 +141,22 @@ function WycenyView({
         itemLabelSingular="wycena"
         itemLabelPluralFew="wyceny"
         itemLabelPluralMany="wycen"
-        view={view}
-        onViewChange={onViewChange}
-        extraActions={
-          view === "lista" ? (
-            <button
-              type="button"
-              className={`board-action-btn${groupByStatus ? " is-active" : ""}`}
-              aria-pressed={groupByStatus}
-              onClick={onToggleGroupByStatus}
-            >
-              <Layers size={13} />
-              <span>{groupByStatus ? "Rozgrupuj" : "Grupuj wg statusu"}</span>
-            </button>
-          ) : undefined
-        }
         newActionLabel="Nowa wycena"
         onNewAction={onNewQuote}
         onArchive={onArchive}
       />
-      <main
-        className={`fluent-content board-main ${
-          view === "kanban" ? "board-main--kanban" : "board-main--list"
-        }`}
-      >
-        {view === "kanban" ? (
-          <WycenyKanbanBoard
-            quotes={localQuotes}
-            setQuotes={setLocalQuotes}
-            filteredQuotes={finalFilteredQuotes}
-            projectTypes={projectTypes}
-            onStatusChange={handleStatusChange}
-            onArchive={handleArchiveQuote}
-            archivingId={archivingId}
-            onDragStart={() => { isDraggingRef.current = true; }}
-            onDragEnd={() => { isDraggingRef.current = false; }}
-          />
-        ) : (
-          <QuoteListView
-            quotes={finalFilteredQuotes}
-            groupByStatus={groupByStatus}
-            onArchive={handleArchiveQuote}
-            archivingId={archivingId}
-          />
-        )}
+      <main className="fluent-content board-main board-main--kanban">
+        <WycenyKanbanBoard
+          quotes={localQuotes}
+          setQuotes={setLocalQuotes}
+          filteredQuotes={finalFilteredQuotes}
+          projectTypes={projectTypes}
+          onStatusChange={handleStatusChange}
+          onArchive={handleArchiveQuote}
+          archivingId={archivingId}
+          onDragStart={() => { isDraggingRef.current = true; }}
+          onDragEnd={() => { isDraggingRef.current = false; }}
+        />
       </main>
     </OwnerNamesProvider>
   );
@@ -631,15 +593,9 @@ function KanbanCardContent({
 
 export default function WycenyPage() {
   const router = useRouter();
-  const [wycenyView, setWycenyView] = useState<BoardViewMode>("kanban");
-  const [groupByStatus, setGroupByStatus] = useState<boolean>(true);
 
   return (
     <WycenyView
-      view={wycenyView}
-      onViewChange={setWycenyView}
-      groupByStatus={groupByStatus}
-      onToggleGroupByStatus={() => setGroupByStatus((prev) => !prev)}
       onNewQuote={() => router.push("/admin/wyceny/nowa")}
       onArchive={() => router.push("/admin/archiwum")}
     />

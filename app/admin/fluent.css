@@ -1068,42 +1068,6 @@
   border-color: var(--border-subtle);
 }
 
-.board-view-toggle {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 2px;
-  gap: 2px;
-  border-radius: 7px;
-  background: var(--bg-base);
-  border: 1px solid var(--border-subtle);
-}
-
-.fluent-shell .board-view-toggle button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  transition: background 140ms ease, color 140ms ease;
-  white-space: nowrap;
-}
-
-.fluent-shell .board-view-toggle button:hover {
-  color: var(--text-primary);
-}
-
-.fluent-shell .board-view-toggle button.active,
-.fluent-shell .board-view-toggle button.active:hover {
-  background: var(--cta-bg);
-  color: var(--cta-fg);
-  font-weight: 600;
-}
-
 .board-toolbar-divider {
   width: 1px;
   height: 18px;
@@ -11106,15 +11070,6 @@ select.fluent-input {
   background: var(--bg-surface);
   border-color: var(--border-hover);
   box-shadow: var(--shadow-modal);
-}
-
-:root[data-theme="light"] .board-view-toggle {
-  background: var(--bg-muted);
-  border-color: var(--border-default);
-}
-
-:root[data-theme="light"] .fluent-shell .board-view-toggle button.active {
-  box-shadow: var(--shadow-tab-dark);
 }
 
 :root[data-theme="light"] .fluent-shell .board-action-btn {
