@@ -38,17 +38,31 @@ import {
 } from "../_components/project-type-filter";
 import { BoardToolbar, type BoardViewMode } from "../_components/board-toolbar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
+import {
+  needsPartnerAcceptance,
+  PARTNER_ACCEPTANCE_REQUIRED_ERROR,
+} from "@/convex/_lib/partnerAcceptance";
 
-type OrderStatus = "nowe" | "akceptacja" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
+type OrderStatus = "nowe" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; bg: string }> = {
   nowe: { label: "Nowe", color: "#58a6ff", bg: "rgba(88, 166, 255, 0.15)" },
-  akceptacja: { label: "Akceptacja", color: "#8250df", bg: "rgba(130, 80, 223, 0.15)" },
   kompletacja: { label: "W kompletacji", color: "#f0883e", bg: "rgba(240, 136, 62, 0.15)" },
   produkcja: { label: "W produkcji", color: "#58a6ff", bg: "rgba(88, 166, 255, 0.15)" },
   montaz: { label: "Do montażu", color: "#d29922", bg: "rgba(210, 153, 34, 0.15)" },
   gotowe: { label: "Zrealizowane", color: "#3fb950", bg: "rgba(63, 185, 80, 0.15)" },
 };
+
+const LEGACY_STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
+  ...STATUS_CONFIG,
+  akceptacja: { label: "Akceptacja", color: "#8250df", bg: "rgba(130, 80, 223, 0.15)" },
+};
+
+function toBoardStatus(status: string): OrderStatus | undefined {
+  if (status === "akceptacja") return "nowe";
+  if (status in STATUS_CONFIG) return status as OrderStatus;
+  return undefined;
+}
 
 function formatCurrency(val: number) {
   return val.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
@@ -328,49 +342,70 @@ export default function ZleceniaPage() {
                         </td>
                         <td className="qvm-td">
                           {(() => {
-                            const cfg = STATUS_CONFIG[order.status as OrderStatus] ?? {
+                            const cfg = LEGACY_STATUS_LABELS[order.status] ?? {
                               label: order.status,
                               color: "var(--text-muted)",
                               bg: "rgba(139, 148, 158, 0.15)",
                             };
+                            const isLocked = needsPartnerAcceptance(order);
                             return (
-                              <span
-                                style={{
-                                  padding: "2px 8px",
-                                  borderRadius: 99,
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  background: cfg.bg,
-                                  color: cfg.color,
-                                }}
-                              >
-                                {cfg.label}
-                              </span>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                <span
+                                  style={{
+                                    padding: "2px 8px",
+                                    borderRadius: 99,
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                    background: cfg.bg,
+                                    color: cfg.color,
+                                  }}
+                                >
+                                  {cfg.label}
+                                </span>
+                                {isLocked && (
+                                  <span
+                                    className="kanban-card-lock-badge kanban-card-lock-badge--inline"
+                                    title={PARTNER_ACCEPTANCE_REQUIRED_ERROR}
+                                  >
+                                    <I.lock s={10} />
+                                    Wymaga akceptacji
+                                  </span>
+                                )}
+                              </div>
                             );
                           })()}
                         </td>
                         <td className="qvm-td">
                           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <select
-                              value={order.status}
-                              onChange={(e) => void handleStatusChange(order._id, e.target.value as OrderStatus)}
-                              style={{
-                                padding: "4px 8px",
-                                background: "var(--bg-input)",
-                                border: "1px solid var(--border-subtle)",
-                                borderRadius: 4,
-                                color: "var(--text-primary)",
-                                outline: "none",
-                                fontSize: 12,
-                                cursor: "pointer",
-                              }}
-                            >
-                              {Object.entries(STATUS_CONFIG).map(([k, val]) => (
-                                <option key={k} value={k}>
-                                  {val.label}
-                                </option>
-                              ))}
-                            </select>
+                            {(() => {
+                              const isLocked = needsPartnerAcceptance(order);
+                              const selectVal = order.status === "akceptacja" ? "nowe" : order.status;
+                              return (
+                                <select
+                                  value={selectVal}
+                                  disabled={isLocked}
+                                  title={isLocked ? PARTNER_ACCEPTANCE_REQUIRED_ERROR : "Zmień status zlecenia"}
+                                  onChange={(e) => void handleStatusChange(order._id, e.target.value as OrderStatus)}
+                                  style={{
+                                    padding: "4px 8px",
+                                    background: "var(--bg-input)",
+                                    border: "1px solid var(--border-subtle)",
+                                    borderRadius: 4,
+                                    color: "var(--text-primary)",
+                                    outline: "none",
+                                    fontSize: 12,
+                                    cursor: isLocked ? "not-allowed" : "pointer",
+                                    opacity: isLocked ? 0.55 : 1,
+                                  }}
+                                >
+                                  {Object.entries(STATUS_CONFIG).map(([k, val]) => (
+                                    <option key={k} value={k}>
+                                      {val.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              );
+                            })()}
                             {order.status === "gotowe" && (
                               <button
                                 type="button"
@@ -439,15 +474,15 @@ function ZleceniaKanbanBoard({
   const byStatus = useMemo(() => {
     const map: Record<OrderStatus, any[]> = {
       nowe: [],
-      akceptacja: [],
       kompletacja: [],
       produkcja: [],
       montaz: [],
       gotowe: [],
     };
     filteredOrders.forEach((o) => {
-      if (map[o.status as OrderStatus]) {
-        map[o.status as OrderStatus].push(o);
+      const col = toBoardStatus(o.status);
+      if (col) {
+        map[col].push(o);
       }
     });
     return map;
@@ -458,16 +493,21 @@ function ZleceniaKanbanBoard({
   const findContainer = (id: string): OrderStatus | undefined => {
     const statuses = Object.keys(STATUS_CONFIG) as OrderStatus[];
     if (statuses.includes(id as OrderStatus)) return id as OrderStatus;
-    return orders.find((o) => o._id === id)?.status;
+    const found = orders.find((o) => o._id === id);
+    return found ? toBoardStatus(found.status) : undefined;
   };
 
   function handleDragStart(e: DragStartEvent) {
     const actId = String(e.active.id);
+    const found = orders.find((o) => o._id === actId);
+    if (found && needsPartnerAcceptance(found)) {
+      toast.warning(PARTNER_ACCEPTANCE_REQUIRED_ERROR);
+      return;
+    }
     setActiveId(actId);
     onDragStart();
-    const found = orders.find((o) => o._id === actId);
     if (found) {
-      originalStatusRef.current = found.status;
+      originalStatusRef.current = toBoardStatus(found.status) ?? null;
     }
   }
 
@@ -475,6 +515,8 @@ function ZleceniaKanbanBoard({
     const { active, over } = e;
     if (!over) return;
     const activeId = String(active.id);
+    const movedCheck = orders.find((o) => o._id === activeId);
+    if (movedCheck && needsPartnerAcceptance(movedCheck)) return;
     const overId = String(over.id);
     const activeContainer = findContainer(activeId);
     const overContainer = findContainer(overId);
@@ -484,7 +526,7 @@ function ZleceniaKanbanBoard({
     setOrders((prev) => {
       const next = prev.filter((o) => o._id !== activeId);
       const moved = prev.find((o) => o._id === activeId);
-      if (!moved) return prev;
+      if (!moved || needsPartnerAcceptance(moved)) return prev;
       const updated = { ...moved, status: overContainer };
 
       const statuses = Object.keys(STATUS_CONFIG) as OrderStatus[];
@@ -511,10 +553,15 @@ function ZleceniaKanbanBoard({
     const activeId = String(active.id);
     const overId = String(over.id);
 
+    const movedOrder = orders.find((o) => o._id === activeId);
+    if (movedOrder && needsPartnerAcceptance(movedOrder)) {
+      toast.warning(PARTNER_ACCEPTANCE_REQUIRED_ERROR);
+      return;
+    }
+
     const container = findContainer(overId);
     if (!container) return;
 
-    const movedOrder = orders.find((o) => o._id === activeId);
     if (movedOrder && originalStatus && originalStatus !== container) {
       onStatusChange(movedOrder._id, container);
     }
@@ -522,8 +569,8 @@ function ZleceniaKanbanBoard({
     if (activeId === overId) return;
 
     setOrders((prev) => {
-      const inContainer = prev.filter((o) => o.status === container);
-      const others = prev.filter((o) => o.status !== container);
+      const inContainer = prev.filter((o) => toBoardStatus(o.status) === container);
+      const others = prev.filter((o) => toBoardStatus(o.status) !== container);
       const oldIndex = inContainer.findIndex((o) => o._id === activeId);
       const newIndex = inContainer.findIndex((o) => o._id === overId);
       if (oldIndex === -1 || newIndex === -1) return prev;
@@ -548,7 +595,7 @@ function ZleceniaKanbanBoard({
     >
       <div
         className="kanban-board kanban-board--fullheight"
-        style={{ "--kanban-cols": 6, "--kanban-col-min": "205px" } as CSSProperties}
+        style={{ "--kanban-cols": 5, "--kanban-col-min": "225px" } as CSSProperties}
       >
         {(Object.keys(STATUS_CONFIG) as OrderStatus[]).map((status) => (
           <KanbanColumn
@@ -650,8 +697,9 @@ function SortableKanbanCard({
   isArchiving?: boolean;
 }) {
   const router = useRouter();
+  const isLocked = needsPartnerAcceptance(order);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: order._id });
+    useSortable({ id: order._id, disabled: isLocked });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -662,11 +710,12 @@ function SortableKanbanCard({
     <div
       ref={setNodeRef}
       style={style}
-      {...attributes}
-      {...listeners}
-      className={`kanban-card${isDragging ? " is-dragging" : ""}`}
+      {...(isLocked ? {} : attributes)}
+      {...(isLocked ? {} : listeners)}
+      className={`kanban-card${isDragging ? " is-dragging" : ""}${isLocked ? " kanban-card--locked" : ""}`}
       role="button"
       tabIndex={0}
+      title={isLocked ? PARTNER_ACCEPTANCE_REQUIRED_ERROR : undefined}
       onClick={() => {
         if (isDragging) return;
         router.push(`/admin/zlecenia/${order._id}`);
@@ -750,6 +799,7 @@ function KanbanCardContent({
     ? Math.round((checklistProgress.done / checklistProgress.total) * 100)
     : 0;
   const isProgressComplete = hasProgress && checklistProgress.done === checklistProgress.total;
+  const isPartnerAcceptanceLocked = needsPartnerAcceptance(order);
 
   return (
     <>
@@ -791,6 +841,15 @@ function KanbanCardContent({
       <div className={`kanban-card-client${customLabel ? " kanban-card-client--secondary" : ""}`}>
         {order.clientName}
       </div>
+      {isPartnerAcceptanceLocked && (
+        <div
+          className="kanban-card-lock-badge"
+          title={PARTNER_ACCEPTANCE_REQUIRED_ERROR}
+        >
+          <I.lock s={11} />
+          <span>Wymaga akceptacji</span>
+        </div>
+      )}
       {(order.groupId || quote?.groupId) && (
         <div style={{ marginTop: 4, display: "flex", alignItems: "center" }}>
           <span

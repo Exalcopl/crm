@@ -14,6 +14,7 @@ import type * as _lib_gusBir from "../_lib/gusBir.js";
 import type * as _lib_itemSchema from "../_lib/itemSchema.js";
 import type * as _lib_ocrNormalize from "../_lib/ocrNormalize.js";
 import type * as _lib_orderChecklistProgress from "../_lib/orderChecklistProgress.js";
+import type * as _lib_partnerAcceptance from "../_lib/partnerAcceptance.js";
 import type * as _lib_partnerSender from "../_lib/partnerSender.js";
 import type * as _lib_phone from "../_lib/phone.js";
 import type * as _lib_pzOrderMatcher from "../_lib/pzOrderMatcher.js";
@@ -110,6 +111,7 @@ import type * as testing_order_stage_kompletacja from "../testing_order_stage_ko
 import type * as testing_orders from "../testing_orders.js";
 import type * as testing_paint_shop_ocr from "../testing_paint_shop_ocr.js";
 import type * as testing_paint_shop_orders from "../testing_paint_shop_orders.js";
+import type * as testing_partner_acceptance from "../testing_partner_acceptance.js";
 import type * as testing_partner_note_sender from "../testing_partner_note_sender.js";
 import type * as testing_partners from "../testing_partners.js";
 import type * as testing_perf_projections from "../testing_perf_projections.js";
@@ -143,6 +145,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/itemSchema": typeof _lib_itemSchema;
   "_lib/ocrNormalize": typeof _lib_ocrNormalize;
   "_lib/orderChecklistProgress": typeof _lib_orderChecklistProgress;
+  "_lib/partnerAcceptance": typeof _lib_partnerAcceptance;
   "_lib/partnerSender": typeof _lib_partnerSender;
   "_lib/phone": typeof _lib_phone;
   "_lib/pzOrderMatcher": typeof _lib_pzOrderMatcher;
@@ -239,6 +242,7 @@ declare const fullApi: ApiFromModules<{
   testing_orders: typeof testing_orders;
   testing_paint_shop_ocr: typeof testing_paint_shop_ocr;
   testing_paint_shop_orders: typeof testing_paint_shop_orders;
+  testing_partner_acceptance: typeof testing_partner_acceptance;
   testing_partner_note_sender: typeof testing_partner_note_sender;
   testing_partners: typeof testing_partners;
   testing_perf_projections: typeof testing_perf_projections;

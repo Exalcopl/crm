@@ -7,8 +7,12 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { I } from "../../_lib/icons";
 import { usePermissions } from "../../_lib/permissions";
-import { CheckSquare, Square, Package, Eye, EyeOff, GripVertical, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Plus } from "lucide-react";
+import { CheckCircle2, CheckSquare, Square, Package, Eye, EyeOff, GripVertical, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Plus, Lock } from "lucide-react";
 import { RibbonBtn, RibbonGroup } from "../../_components/ribbon";
+import {
+  needsPartnerAcceptance,
+  PARTNER_ACCEPTANCE_REQUIRED_ERROR,
+} from "@/convex/_lib/partnerAcceptance";
 import { toast } from "sonner";
 import Link from "next/link";
 import { QuoteFileBrowser } from "../../wyceny/[id]/_components/quote-file-browser";
@@ -34,11 +38,10 @@ import {
   type QuoteItem,
 } from "../../_lib/quotes";
 
-type OrderStatus = "nowe" | "akceptacja" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
+type OrderStatus = "nowe" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; bg: string }> = {
   nowe: { label: "Nowe", color: "#58a6ff", bg: "rgba(88, 166, 255, 0.15)" },
-  akceptacja: { label: "Akceptacja", color: "#8250df", bg: "rgba(130, 80, 223, 0.15)" },
   kompletacja: { label: "W kompletacji", color: "#f0883e", bg: "rgba(240, 136, 62, 0.15)" },
   produkcja: { label: "W produkcji", color: "#58a6ff", bg: "rgba(88, 166, 255, 0.15)" },
   montaz: { label: "Do montażu", color: "#d29922", bg: "rgba(210, 153, 34, 0.15)" },
@@ -201,12 +204,14 @@ function OrderLocationNoteCard({
 function OrderStatusPipeline({
   currentIndex,
   disabled,
+  lockedReason,
   onStatusChange,
   isCompact,
   isMinimal,
 }: {
   currentIndex: number;
   disabled?: boolean;
+  lockedReason?: string;
   onStatusChange?: (status: OrderStatus) => void;
   isCompact?: boolean;
   isMinimal?: boolean;
@@ -233,7 +238,13 @@ function OrderStatusPipeline({
                 disabled={!clickable}
                 onClick={clickable ? () => onStatusChange?.(status) : undefined}
                 className={`order-pipeline-step${current ? " is-current" : ""}${done ? " is-done" : ""}${clickable ? " is-clickable" : ""}`}
-                title={clickable ? `Ustaw status: ${config.label}` : config.label}
+                title={
+                  clickable
+                    ? `Ustaw status: ${config.label}`
+                    : lockedReason && !current
+                      ? lockedReason
+                      : config.label
+                }
               >
                 {done ? (
                   <span className="order-pipeline-done-check" aria-hidden>
@@ -264,6 +275,12 @@ function OrderStatusPipeline({
             </div>
           );
         })}
+        {lockedReason && (
+          <span className="order-pipeline-locked-hint" title={lockedReason}>
+            <Lock size={11} />
+            <span>Wymaga akceptacji</span>
+          </span>
+        )}
       </div>
     );
   }
@@ -669,7 +686,10 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
   const nextDate = nextEventDate(events);
   const tone = nextDate ? deadlineTone(nextDate) : "ok";
   const statuses = Object.keys(STATUS_CONFIG) as OrderStatus[];
-  const statusIndex = statuses.indexOf(order.status as OrderStatus);
+  const normalizedStatus: OrderStatus =
+    order.status === "akceptacja" ? "nowe" : (order.status as OrderStatus);
+  const statusIndex = statuses.indexOf(normalizedStatus);
+  const requiresPartnerAcceptance = needsPartnerAcceptance(order);
 
   async function copyNumber() {
     try {
@@ -867,7 +887,8 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
         statusPipeline={
           <OrderStatusPipeline
             currentIndex={statusIndex}
-            disabled={updating}
+            disabled={updating || requiresPartnerAcceptance}
+            lockedReason={requiresPartnerAcceptance ? PARTNER_ACCEPTANCE_REQUIRED_ERROR : undefined}
             onStatusChange={onStatusChange}
             isMinimal={true}
           />
@@ -2556,8 +2577,10 @@ export default function OrderDetailPage({
   const restoreOrder = useMutation(api.orders.restore);
   const removeOrder = useMutation(api.orders.remove);
   const setHideInGantt = useMutation(api.orders.setHideInGantt);
+  const acceptPartnerOrder = useMutation(api.orders.acceptPartnerOrder);
 
   const [updating, setUpdating] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const [isInvestmentOpen, setIsInvestmentOpen] = useState(false);
 
   // Rozciągana szerokość kolumny plików zapamiętywana osobno dla każdego zlecenia
@@ -2670,6 +2693,19 @@ export default function OrderDetailPage({
     }
   }
 
+  async function handleAcceptPartnerOrder() {
+    if (!order) return;
+    setAccepting(true);
+    try {
+      await acceptPartnerOrder({ id: order._id });
+      toast.success("Zlecenie partnerskie zostało zaakceptowane — możesz już zmieniać jego status");
+    } catch (err: any) {
+      toast.error(err.message || "Nie udało się zaakceptować zlecenia");
+    } finally {
+      setAccepting(false);
+    }
+  }
+
   async function confirmDelete() {
     if (!order) return;
     try {
@@ -2730,6 +2766,8 @@ export default function OrderDetailPage({
   const statuses = Object.keys(STATUS_CONFIG) as OrderStatus[];
   const statusIndex = statuses.indexOf(currentStatus);
 
+  const requiresPartnerAcceptance = needsPartnerAcceptance(order);
+
   const handleBack = () => {
     if (fromGantt) {
       router.push("/admin/harmonogram-etapow");
@@ -2756,6 +2794,18 @@ export default function OrderDetailPage({
             onClick={handleBack}
           />
         </RibbonGroup>
+        {requiresPartnerAcceptance && (
+          <RibbonGroup label="Partner">
+            <RibbonBtn
+              className="ribbon-btn--accept-cta"
+              icon={<CheckCircle2 size={22} />}
+              label={accepting ? "Akceptowanie…" : "Akceptacja"}
+              disabled={accepting}
+              title="Zaakceptuj zlecenie od zewnętrznego partnera, aby odblokować zmianę statusu"
+              onClick={() => void handleAcceptPartnerOrder()}
+            />
+          </RibbonGroup>
+        )}
         <RibbonGroup label="Widok">
           <RibbonBtn
             icon={<I.doc s={22} />}

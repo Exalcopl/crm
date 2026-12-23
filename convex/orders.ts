@@ -13,6 +13,10 @@ import {
   type OfferItemData,
   type DrawingBbox,
 } from "./_lib/itemSchema";
+import {
+  needsPartnerAcceptance,
+  PARTNER_ACCEPTANCE_REQUIRED_ERROR,
+} from "./_lib/partnerAcceptance";
 
 
 const CONTACT_VALUE = v.object({
@@ -310,6 +314,165 @@ export const create = mutation({
   },
 });
 
+type OrderStatusValue =
+  | "nowe"
+  | "akceptacja"
+  | "kompletacja"
+  | "produkcja"
+  | "montaz"
+  | "gotowe";
+
+function getWarsawTodayIso(): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Warsaw",
+  }).format(new Date());
+}
+
+export async function updateOrderStatusCore(
+  ctx: MutationCtx,
+  args: {
+    id: Id<"orders">;
+    status: OrderStatusValue;
+  },
+  userId: Id<"users">,
+) {
+  const order = await ctx.db.get(args.id);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+
+  if (
+    args.status !== "nowe" &&
+    args.status !== "akceptacja" &&
+    needsPartnerAcceptance(order)
+  ) {
+    throw new Error(PARTNER_ACCEPTANCE_REQUIRED_ERROR);
+  }
+
+  const patch: Partial<{
+    status: OrderStatusValue;
+    acceptanceDate: string;
+    partnerAcceptedAt: number;
+    partnerAcceptedBy: Id<"users">;
+  }> = { status: args.status };
+
+  if (args.status === "akceptacja") {
+    if (!order.acceptanceDate) {
+      patch.acceptanceDate = getWarsawTodayIso();
+    }
+    if (order.partnerId && !order.partnerAcceptedAt) {
+      patch.partnerAcceptedAt = Date.now();
+      patch.partnerAcceptedBy = userId;
+    }
+  }
+
+  await ctx.db.patch(args.id, patch);
+
+  // Wyślij webhook do partnera o zmianie statusu
+  if (order.partnerId && order.status !== args.status) {
+    const partner = await ctx.db.get(order.partnerId);
+    if (partner?.webhookUrl && partner.isActive) {
+      await ctx.scheduler.runAfter(0, internal.webhooks.triggerPartnerWebhook, {
+        partnerId: partner._id,
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        oldStatus: order.status || "nowe",
+        newStatus: args.status,
+      });
+    }
+  }
+
+  // Dodanie aktywności do powiązanej wyceny
+  const user = await ctx.db.get(userId);
+  const statusLabels: Record<OrderStatusValue, string> = {
+    nowe: "Nowe",
+    akceptacja: "Akceptacja",
+    kompletacja: "W kompletacji",
+    produkcja: "W produkcji",
+    montaz: "Do montażu",
+    gotowe: "Zrealizowane",
+  };
+
+  if (order.quoteId) {
+    await ctx.db.insert("quoteActivity", {
+      quoteId: order.quoteId,
+      type: "order_status_updated",
+      title: "Zmiana statusu zlecenia",
+      detail: `Zmieniono status zlecenia ${order.orderNumber} na: ${statusLabels[args.status]}`,
+      authorId: userId,
+      authorName: user?.name || "System",
+      createdAt: Date.now(),
+    });
+  }
+
+  await ctx.db.insert("orderActivity", {
+    orderId: args.id,
+    type: "order_status_updated",
+    title: "Zmiana statusu zlecenia",
+    detail: `Zmieniono status na: ${statusLabels[args.status]}`,
+    authorId: userId,
+    authorName: user?.name || "System",
+    createdAt: Date.now(),
+  });
+
+  return args.id;
+}
+
+export async function acceptPartnerOrderCore(
+  ctx: MutationCtx,
+  orderId: Id<"orders">,
+  userId: Id<"users">,
+) {
+  const order = await ctx.db.get(orderId);
+  if (!order) throw new Error("Zlecenie nie istnieje.");
+  if (!order.partnerId) {
+    throw new Error("Tylko zlecenia od zewnętrznych partnerów wymagają akceptacji.");
+  }
+  if (order.status !== "nowe") {
+    throw new Error("Akceptacja jest dostępna wyłącznie dla zleceń w statusie Nowe.");
+  }
+  if (!needsPartnerAcceptance(order)) {
+    throw new Error("To zlecenie zostało już zaakceptowane.");
+  }
+
+  const now = Date.now();
+  const acceptanceDate = order.acceptanceDate || getWarsawTodayIso();
+
+  await ctx.db.patch(orderId, {
+    acceptanceDate,
+    partnerAcceptedAt: now,
+    partnerAcceptedBy: userId,
+  });
+
+  // Wyślij webhook do partnera z potwierdzeniem akceptacji (newStatus: "akceptacja")
+  const partner = await ctx.db.get(order.partnerId);
+  if (partner?.webhookUrl && partner.isActive) {
+    await ctx.scheduler.runAfter(0, internal.webhooks.triggerPartnerWebhook, {
+      partnerId: partner._id,
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      oldStatus: order.status || "nowe",
+      newStatus: "akceptacja",
+      deliveryDate: order.deliveryDate || acceptanceDate,
+    });
+  }
+
+  const user = await ctx.db.get(userId);
+  await ctx.db.insert("orderActivity", {
+    orderId,
+    type: "order_partner_accepted",
+    title: "Zaakceptowano zlecenie partnerskie",
+    detail: `Data akceptacji: ${acceptanceDate}${partner ? ` | Partner: ${partner.name}` : ""}`,
+    authorId: userId,
+    authorName: user?.name || "System",
+    createdAt: now,
+  });
+
+  return {
+    orderId,
+    acceptanceDate,
+    partnerAcceptedAt: now,
+  };
+}
+
 export const updateStatus = mutation({
   args: {
     id: v.id("orders"),
@@ -325,65 +488,18 @@ export const updateStatus = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return await updateOrderStatusCore(ctx, args, userId);
+  },
+});
 
-    const order = await ctx.db.get(args.id);
-    if (!order) throw new Error("Zlecenie nie istnieje.");
-
-    const patch: any = { status: args.status };
-    if (args.status === "akceptacja" && !order.acceptanceDate) {
-      const d = new Date();
-      patch.acceptanceDate = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
-    }
-    
-    await ctx.db.patch(args.id, patch);
-
-    // Wyślij webhook do partnera o zmianie statusu
-    if (order.partnerId && order.status !== args.status) {
-      const partner = await ctx.db.get(order.partnerId);
-      if (partner?.webhookUrl && partner.isActive) {
-        await ctx.scheduler.runAfter(0, internal.webhooks.triggerPartnerWebhook, {
-          partnerId: partner._id,
-          orderId: order._id,
-          orderNumber: order.orderNumber,
-          oldStatus: order.status || "nowe",
-          newStatus: args.status,
-        });
-      }
-    }
-
-    // Dodanie aktywności do powiązanej wyceny
-    const user = await ctx.db.get(userId);
-    const statusLabels: Record<string, string> = {
-      nowe: "Nowe",
-      akceptacja: "Akceptacja",
-      produkcja: "W produkcji",
-      montaz: "Do montażu",
-      gotowe: "Zrealizowane",
-    };
-
-    if (order.quoteId) {
-      await ctx.db.insert("quoteActivity", {
-        quoteId: order.quoteId,
-        type: "order_status_updated",
-        title: "Zmiana statusu zlecenia",
-        detail: `Zmieniono status zlecenia ${order.orderNumber} na: ${statusLabels[args.status]}`,
-        authorId: userId,
-        authorName: user?.name || "System",
-        createdAt: Date.now(),
-      });
-    }
-
-    await ctx.db.insert("orderActivity", {
-      orderId: args.id,
-      type: "order_status_updated",
-      title: "Zmiana statusu zlecenia",
-      detail: `Zmieniono status na: ${statusLabels[args.status]}`,
-      authorId: userId,
-      authorName: user?.name || "System",
-      createdAt: Date.now(),
-    });
-
-    return args.id;
+export const acceptPartnerOrder = mutation({
+  args: {
+    id: v.id("orders"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Niezalogowany użytkownik.");
+    return await acceptPartnerOrderCore(ctx, args.id, userId);
   },
 });
 

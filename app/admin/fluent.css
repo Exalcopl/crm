@@ -667,6 +667,32 @@
   color: var(--text-primary);
 }
 
+/* Highlighted Ribbon CTA for external partner order acceptance */
+.fluent-shell .ribbon-btn.ribbon-btn--accept-cta {
+  background: #059669;
+  border-color: #047857;
+  color: #ffffff;
+  font-weight: 600;
+  min-width: 86px;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.28);
+}
+
+.fluent-shell .ribbon-btn.ribbon-btn--accept-cta:hover {
+  background: #047857;
+  border-color: #065f46;
+  color: #ffffff;
+}
+
+.fluent-shell .ribbon-btn.ribbon-btn--accept-cta .ribbon-icon,
+.fluent-shell .ribbon-btn.ribbon-btn--accept-cta .ribbon-label {
+  color: #ffffff;
+}
+
+.fluent-shell .ribbon-btn.ribbon-btn--accept-cta[disabled] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .ribbon-btn-sm {
   display: inline-flex;
   align-items: center;
@@ -1385,6 +1411,52 @@
 
 .kanban-card:active {
   cursor: grabbing;
+}
+
+.kanban-card.kanban-card--locked {
+  cursor: pointer;
+  border-color: rgba(217, 119, 6, 0.42);
+}
+
+.kanban-card.kanban-card--locked:active {
+  cursor: pointer;
+}
+
+.kanban-card-lock-badge {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fbbf24;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.38);
+  width: fit-content;
+}
+
+.kanban-card-lock-badge--inline {
+  margin-top: 0;
+  padding: 2px 7px;
+  font-size: 10px;
+}
+
+.order-pipeline-locked-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fbbf24;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  white-space: nowrap;
 }
 
 .kanban-card.is-dragging {
@@ -11221,6 +11293,17 @@ select.fluent-input {
   background: var(--bg-surface);
   border-color: var(--cta-bg);
   box-shadow: var(--shadow-modal);
+}
+
+:root[data-theme="light"] .kanban-card.kanban-card--locked {
+  border-color: var(--tone-warning-border);
+}
+
+:root[data-theme="light"] .kanban-card-lock-badge,
+:root[data-theme="light"] .order-pipeline-locked-hint {
+  color: var(--tone-warning);
+  background: var(--tone-warning-bg);
+  border-color: var(--tone-warning-border);
 }
 
 :root[data-theme="light"] .kanban-card-custom-label {

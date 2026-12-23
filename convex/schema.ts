@@ -687,6 +687,8 @@ export default defineSchema({
     archived: v.optional(v.boolean()),
     hideInGantt: v.optional(v.boolean()),
     partnerId: v.optional(v.id("partners")),
+    partnerAcceptedAt: v.optional(v.number()),
+    partnerAcceptedBy: v.optional(v.id("users")),
     createdAt: v.number(),
   })
     .index("by_status", ["status"])
