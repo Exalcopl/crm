@@ -429,11 +429,11 @@ export function StageProductionDrawer({
           width: "min(860px, 95vw)",
           height: "100%",
           backgroundColor: "var(--bg-surface)",
-          borderLeft: "1px solid rgba(255, 255, 255, 0.1)",
+          borderLeft: "1px solid var(--border-default)",
           boxShadow: "-16px 0 48px rgba(0, 0, 0, 0.55)",
           display: "flex",
           flexDirection: "column",
-          color: "#f8fafc",
+          color: "var(--text-primary)",
           transform: isVisible ? "translateX(0)" : "translateX(100%)",
           transition: prefersReducedMotion
             ? "none"
@@ -477,9 +477,9 @@ export function StageProductionDrawer({
                 width: 30,
                 height: 30,
                 borderRadius: 8,
-                border: "1px solid rgba(255, 255, 255, 0.1)",
+                border: "1px solid var(--overlay-border)",
                 background: "var(--overlay-subtle)",
-                color: "#94a3b8",
+                color: "var(--text-muted)",
                 cursor: "pointer",
               }}
             >
@@ -502,7 +502,7 @@ export function StageProductionDrawer({
                 margin: 0,
                 fontSize: 19,
                 fontWeight: 700,
-                color: "#f8fafc",
+                color: "var(--text-primary)",
                 lineHeight: 1.25,
               }}
             >
@@ -517,14 +517,14 @@ export function StageProductionDrawer({
               alignItems: "center",
               gap: 8,
               fontSize: 12.5,
-              color: "#94a3b8",
+              color: "var(--text-muted)",
             }}
           >
             <span
               style={{
                 fontFamily: "var(--font-mono), monospace",
                 fontWeight: 600,
-                color: "#e2e8f0",
+                color: "var(--text-primary)",
                 background: "var(--overlay-subtle)",
                 padding: "2px 7px",
                 borderRadius: 5,
@@ -533,7 +533,7 @@ export function StageProductionDrawer({
               {order.orderNumber}
             </span>
             <span>·</span>
-            <span style={{ color: "#cbd5e1", fontWeight: 500 }}>{order.clientName}</span>
+            <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>{order.clientName}</span>
             {dateLabel && (
               <>
                 <span>·</span>
@@ -556,9 +556,9 @@ export function StageProductionDrawer({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12.5 }}>
-              <span style={{ color: "#cbd5e1" }}>
+              <span style={{ color: "var(--text-secondary)" }}>
                 Wyprodukowano:{" "}
-                <strong style={{ color: allProduced ? "var(--tone-success)" : "#f8fafc" }}>
+                <strong style={{ color: allProduced ? "var(--tone-success)" : "var(--text-primary)" }}>
                   {producedCount} / {totalCount}
                 </strong>{" "}
                 {totalCount === 1 ? "pozycja" : totalCount >= 2 && totalCount <= 4 ? "pozycje" : "pozycji"}
@@ -618,12 +618,12 @@ export function StageProductionDrawer({
                     padding: "5px 10px",
                     borderRadius: 7,
                     border: anyDrawingPresent
-                      ? "1px solid rgba(148, 163, 184, 0.22)"
+                      ? "1px solid var(--overlay-border)"
                       : "1px solid rgba(56, 189, 248, 0.35)",
                     background: anyDrawingPresent
-                      ? "rgba(255, 255, 255, 0.03)"
+                      ? "var(--overlay-subtle)"
                       : "rgba(56, 189, 248, 0.12)",
-                    color: anyDrawingPresent ? "#94a3b8" : "var(--tone-info)",
+                    color: anyDrawingPresent ? "var(--text-muted)" : "var(--tone-info)",
                     cursor: fetchingDrawings || hydratingDrawings ? "wait" : "pointer",
                     opacity: fetchingDrawings || hydratingDrawings ? 0.7 : 1,
                   }}
@@ -655,12 +655,12 @@ export function StageProductionDrawer({
                     padding: "5px 10px",
                     borderRadius: 7,
                     border: allProduced
-                      ? "1px solid rgba(148, 163, 184, 0.25)"
+                      ? "1px solid var(--overlay-border)"
                       : "1px solid rgba(251, 146, 60, 0.35)",
                     background: allProduced
-                      ? "rgba(255, 255, 255, 0.04)"
+                      ? "var(--overlay-subtle)"
                       : "rgba(249, 115, 22, 0.14)",
-                    color: allProduced ? "#cbd5e1" : "var(--tone-orange)",
+                    color: allProduced ? "var(--text-secondary)" : "var(--tone-orange)",
                     cursor: bulkBusy || busyLp !== null ? "wait" : "pointer",
                     opacity: bulkBusy || busyLp !== null ? 0.65 : 1,
                   }}
@@ -692,7 +692,7 @@ export function StageProductionDrawer({
                 borderRadius: 12,
                 border: "1px dashed var(--overlay-border)",
                 background: "var(--overlay-subtle)",
-                color: "#94a3b8",
+                color: "var(--text-muted)",
                 fontSize: 13,
                 lineHeight: 1.5,
               }}
@@ -713,10 +713,10 @@ export function StageProductionDrawer({
                     borderRadius: 11,
                     border: isProduced
                       ? "1px solid rgba(34, 197, 94, 0.35)"
-                      : "1px solid rgba(255, 255, 255, 0.08)",
+                      : "1px solid var(--border-subtle)",
                     background: isProduced
                       ? "rgba(34, 197, 94, 0.08)"
-                      : "rgba(255, 255, 255, 0.025)",
+                      : "var(--overlay-subtle)",
                     display: "flex",
                     alignItems: "stretch",
                     gap: 14,
@@ -758,8 +758,8 @@ export function StageProductionDrawer({
                         justifyContent: "center",
                         border: isProduced
                           ? "1px solid #22c55e"
-                          : "1.5px solid rgba(148, 163, 184, 0.45)",
-                        background: isProduced ? "#22c55e" : "rgba(15, 23, 42, 0.8)",
+                          : "1.5px solid var(--border-default)",
+                        background: isProduced ? "#22c55e" : "var(--bg-elevated)",
                         color: "#052e16",
                         transition: "all 150ms ease",
                       }}
@@ -794,7 +794,7 @@ export function StageProductionDrawer({
                               padding: "2px 6px",
                               borderRadius: 5,
                               background: "var(--overlay-hover)",
-                              color: "#e2e8f0",
+                              color: "var(--text-primary)",
                             }}
                           >
                             Lp. {item.lp}
@@ -803,7 +803,7 @@ export function StageProductionDrawer({
                             style={{
                               fontSize: 11.5,
                               fontWeight: 600,
-                              color: "#94a3b8",
+                              color: "var(--text-muted)",
                             }}
                           >
                             {item.quantity ?? 1} {item.unit}
@@ -833,7 +833,7 @@ export function StageProductionDrawer({
                         style={{
                           fontSize: 13.5,
                           lineHeight: 1.45,
-                          color: isProduced ? "#cbd5e1" : "#f1f5f9",
+                          color: isProduced ? "var(--text-muted)" : "var(--text-primary)",
                           textDecoration: isProduced ? "line-through" : "none",
                           textDecorationColor: "rgba(74, 222, 128, 0.45)",
                           wordBreak: "break-word",
@@ -950,7 +950,7 @@ export function StageProductionDrawer({
             <div
               style={{
                 padding: "12px 16px",
-                borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
+                borderBottom: "1px solid var(--overlay-border)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -968,7 +968,7 @@ export function StageProductionDrawer({
                 >
                   Lp. {zoomedItem.lp}
                 </span>
-                <span style={{ fontSize: 13, color: "#e2e8f0" }}>
+                <span style={{ fontSize: 13, color: "var(--text-primary)" }}>
                   {zoomedItem.description}
                 </span>
               </div>
@@ -982,7 +982,7 @@ export function StageProductionDrawer({
                   borderRadius: 8,
                   border: "1px solid var(--overlay-border)",
                   background: "var(--overlay-subtle)",
-                  color: "#cbd5e1",
+                  color: "var(--text-muted)",
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
