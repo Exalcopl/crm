@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { CheckSquare, Square, Plus, Trash2, Edit2, BookmarkPlus, Check, X, FolderOpen, AlertTriangle, RotateCcw, Calendar, Clock } from "lucide-react";
@@ -171,9 +171,38 @@ export function CustomChecklistsHeader({
   const singleTemplates = useMemo(() => userTemplates.filter((t: any) => t.scope === "single"), [userTemplates]);
   const fullSetTemplates = useMemo(() => userTemplates.filter((t: any) => t.scope !== "single"), [userTemplates]);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     setLists(normalized);
   }, [normalized]);
+
+  useEffect(() => {
+    const hasOpenDropdown =
+      isPresetDropdownOpen || activeSingleLoadSlotIndex !== null || activeSingleLoadListId !== null;
+    if (!hasOpenDropdown || deletingTemplate) return;
+
+    function handleClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsPresetDropdownOpen(false);
+        setActiveSingleLoadSlotIndex(null);
+        setActiveSingleLoadListId(null);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setIsPresetDropdownOpen(false);
+        setActiveSingleLoadSlotIndex(null);
+        setActiveSingleLoadListId(null);
+      }
+    }
+    window.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isPresetDropdownOpen, activeSingleLoadSlotIndex, activeSingleLoadListId, deletingTemplate]);
 
   async function updateAndSave(nextLists: CustomList[]) {
     setLists(nextLists);
@@ -420,145 +449,435 @@ export function CustomChecklistsHeader({
   }
 
   const remainingSlots = Math.max(0, 3 - lists.length);
+  const isEmpty = lists.length === 0;
 
-  return (
-    <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-default)", borderRadius: 12, padding: "16px 18px", marginTop: 12, boxShadow: "var(--shadow-card)" }}>
-      {/* Bar top control: Header title & Presets */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, padding: "0 2px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-primary)", display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <CheckSquare size={17} style={{ color: "var(--tone-info)" }} />
-            <span>Listy zadań i weryfikacji</span>
-            <span style={{ fontSize: 11, fontWeight: 700, background: "var(--tone-info-bg)", color: "var(--tone-info)", border: "1px solid var(--tone-info-border)", padding: "2px 8px", borderRadius: 12 }}>
-              {lists.length} {lists.length === 1 ? "lista" : lists.length >= 2 && lists.length <= 4 ? "listy" : "list"}
+  const renderPresetDropdown = () => (
+    <div
+      style={{
+        position: "absolute",
+        top: "100%",
+        right: 0,
+        marginTop: 6,
+        width: 270,
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
+        borderRadius: 8,
+        padding: 8,
+        boxShadow: "var(--shadow-modal)",
+        zIndex: 100,
+      }}
+    >
+      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
+        Dostępne zestawy 3 list
+      </div>
+
+      {fullSetTemplates.length > 0 ? (
+        fullSetTemplates.map((t) => (
+          <div
+            key={t._id}
+            onClick={() => handleApplyPreset(t.lists ?? [])}
+            style={{
+              width: "100%",
+              borderRadius: 6,
+              padding: "7px 10px",
+              fontSize: 12,
+              color: "var(--text-secondary)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              transition: "background 0.15s",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            <span style={{ fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {t.name}
             </span>
-          </span>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {lists.length > 0 && !disabled && (
             <button
               type="button"
-              onClick={() => setIsSaveTemplateModalOpen(true)}
-              style={{
-                background: "var(--tone-warning-bg)",
-                border: "1px solid var(--tone-warning-border)",
-                borderRadius: 6,
-                color: "var(--tone-warning)",
-                fontSize: 12,
-                fontWeight: 600,
-                padding: "6px 12px",
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                transition: "all 0.15s ease",
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeletingTemplate({ id: t._id, name: t.name });
               }}
-              title="Zapisz obecny zestaw 3 list jako szablon"
+              style={{ background: "none", border: "none", color: "var(--tone-danger)", cursor: "pointer", padding: "3px 6px", borderRadius: 4 }}
+              title="Usuń ten szablon"
+              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(248, 81, 73, 0.18)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
             >
-              <BookmarkPlus size={14} style={{ color: "#f59e0b" }} />
-              <span>Zapisz zestaw jako szablon</span>
+              <Trash2 size={13} />
             </button>
-          )}
+          </div>
+        ))
+      ) : (
+        <div style={{ padding: "10px 8px", fontStyle: "italic", fontSize: 12, color: "var(--text-muted)", textAlign: "center" }}>
+          Brak zapisanych zestawów
+        </div>
+      )}
+    </div>
+  );
 
-          {/* Load template dropdown */}
-          {!disabled && (
-            <div style={{ position: "relative" }}>
-              <button
-                type="button"
-                onClick={() => setIsPresetDropdownOpen(!isPresetDropdownOpen)}
+  const renderSingleTemplateDropdown = (slotIndex: number, headerText: string) => (
+    <div
+      style={{
+        position: "absolute",
+        top: "100%",
+        right: 0,
+        marginTop: 6,
+        width: 240,
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-subtle)",
+        borderRadius: 8,
+        padding: 8,
+        boxShadow: "var(--shadow-modal)",
+        zIndex: 100,
+      }}
+    >
+      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
+        {headerText}
+      </div>
+      {singleTemplates.length > 0 ? (
+        singleTemplates.map((st) => (
+          <div
+            key={st._id}
+            onClick={() => handleSelectSingleTemplate(st, slotIndex)}
+            style={{
+              width: "100%",
+              borderRadius: 6,
+              padding: "6px 8px",
+              fontSize: 12,
+              color: "var(--text-secondary)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              transition: "background 0.15s",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {st.name}
+            </span>
+            <span style={{ fontSize: 10, color: "var(--text-muted)", background: "var(--overlay-subtle)", padding: "1px 5px", borderRadius: 4, flexShrink: 0 }}>
+              {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
+            </span>
+          </div>
+        ))
+      ) : (
+        <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
+          Brak szablonów 1 kolumny
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      ref={containerRef}
+      style={
+        isEmpty
+          ? {
+              background: "var(--bg-nested)",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: 10,
+              padding: "8px 14px",
+              marginTop: 2,
+            }
+          : {
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border-default)",
+              borderRadius: 12,
+              padding: "16px 18px",
+              marginTop: 12,
+              boxShadow: "var(--shadow-card)",
+            }
+      }
+    >
+      {isEmpty ? (
+        <>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <CheckSquare size={14} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
+              <span
                 style={{
-                  background: "var(--tone-info-bg)",
-                  border: "1px solid var(--tone-info-border)",
-                  borderRadius: 6,
-                  color: "var(--tone-info)",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  padding: "6px 12px",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  transition: "all 0.15s ease",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  color: "var(--text-muted)",
                 }}
               >
-                <FolderOpen size={14} />
-                <span>Wczytaj zestaw list</span>
-              </button>
+                Listy zadań i weryfikacji
+              </span>
+              <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
+                · Brak dodanych list zadań
+              </span>
+            </div>
 
-              {isPresetDropdownOpen && (
-                <div
+            {!disabled && (
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPresetDropdownOpen(false);
+                    setActiveSingleLoadSlotIndex(null);
+                    setIsAddingList((prev) => !prev);
+                    setNewListTitle("");
+                  }}
                   style={{
-                    position: "absolute",
-                    top: "100%",
-                    right: 0,
-                    marginTop: 6,
-                    width: 270,
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border-subtle)",
-                    borderRadius: 8,
-                    padding: 8,
-                    boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
-                    zIndex: 100,
+                    background: "var(--tone-info-bg)",
+                    border: "1px solid var(--tone-info-border)",
+                    borderRadius: 6,
+                    color: "var(--tone-info)",
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    padding: "4px 10px",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    transition: "all 0.15s ease",
                   }}
                 >
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
-                    Dostępne zestawy 3 list
-                  </div>
+                  <Plus size={13} />
+                  <span>Nowa lista</span>
+                </button>
 
-                  {fullSetTemplates.length > 0 ? (
-                    fullSetTemplates.map((t: any) => (
-                      <div
-                        key={t._id}
-                        onClick={() => handleApplyPreset(t.lists)}
-                        style={{
-                          width: "100%",
-                          borderRadius: 6,
-                          padding: "7px 10px",
-                          fontSize: 12,
-                          color: "var(--text-secondary)",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 8,
-                          transition: "background 0.15s",
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                      >
-                        <span style={{ fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {t.name}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeletingTemplate({ id: t._id, name: t.name });
-                          }}
-                          style={{ background: "none", border: "none", color: "var(--tone-danger)", cursor: "pointer", padding: "3px 6px", borderRadius: 4 }}
-                          title="Usuń ten szablon"
-                          onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(248, 81, 73, 0.18)")}
-                          onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    ))
-                  ) : (
-                    <div style={{ padding: "10px 8px", fontStyle: "italic", fontSize: 12, color: "var(--text-muted)", textAlign: "center" }}>
-                      Brak zapisanych zestawów
-                    </div>
-                  )}
+                <div style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPresetDropdownOpen(false);
+                      setActiveSingleLoadSlotIndex(activeSingleLoadSlotIndex === 0 ? null : 0);
+                    }}
+                    style={{
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-default)",
+                      borderRadius: 6,
+                      color: "var(--text-secondary)",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      padding: "4px 10px",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    <FolderOpen size={13} />
+                    <span>Wczytaj szablon</span>
+                  </button>
+                  {activeSingleLoadSlotIndex === 0 &&
+                    renderSingleTemplateDropdown(0, "Szablony pojedynczej listy")}
+                </div>
+
+                <div style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSingleLoadSlotIndex(null);
+                      setIsPresetDropdownOpen((prev) => !prev);
+                    }}
+                    style={{
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border-default)",
+                      borderRadius: 6,
+                      color: "var(--text-secondary)",
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      padding: "4px 10px",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    <FolderOpen size={13} />
+                    <span>Wczytaj zestaw list</span>
+                  </button>
+                  {isPresetDropdownOpen && renderPresetDropdown()}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {isAddingList && !disabled && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
+                marginTop: 8,
+                paddingTop: 8,
+                borderTop: "1px solid var(--border-subtle)",
+              }}
+            >
+              <input
+                type="text"
+                value={newListTitle}
+                onChange={(e) => setNewListTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleCreateList();
+                  if (e.key === "Escape") setIsAddingList(false);
+                }}
+                placeholder="Nazwa listy (np. Pomiary, Dokumentacja)…"
+                autoFocus
+                style={{
+                  background: "var(--bg-input)",
+                  border: "1px solid var(--border-default)",
+                  borderRadius: 6,
+                  padding: "5px 10px",
+                  fontSize: 12,
+                  color: "var(--text-primary)",
+                  outline: "none",
+                  flex: "1 1 220px",
+                  minWidth: 180,
+                }}
+              />
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Kolor:</span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {COLOR_PALETTE.map((c) => (
+                    <button
+                      key={c.hex}
+                      type="button"
+                      onClick={() => setNewListColor(c.hex)}
+                      title={c.name}
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: "50%",
+                        background: c.hex,
+                        border: "none",
+                        outline: newListColor === c.hex ? "2px solid var(--text-primary)" : "none",
+                        outlineOffset: 1,
+                        cursor: "pointer",
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={handleCreateList}
+                  style={{
+                    background: "var(--cta-bg)",
+                    border: "none",
+                    borderRadius: 6,
+                    color: "var(--cta-fg)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    padding: "5px 12px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Stwórz listę
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingList(false)}
+                  style={{
+                    background: "transparent",
+                    border: "1px solid var(--border-default)",
+                    borderRadius: 6,
+                    color: "var(--text-muted)",
+                    fontSize: 12,
+                    padding: "4px 10px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Anuluj
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Bar top control: Header title & Presets */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, padding: "0 2px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-primary)", display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <CheckSquare size={17} style={{ color: "var(--tone-info)" }} />
+                <span>Listy zadań i weryfikacji</span>
+                <span style={{ fontSize: 11, fontWeight: 700, background: "var(--tone-info-bg)", color: "var(--tone-info)", border: "1px solid var(--tone-info-border)", padding: "2px 8px", borderRadius: 12 }}>
+                  {lists.length} {lists.length === 1 ? "lista" : lists.length >= 2 && lists.length <= 4 ? "listy" : "list"}
+                </span>
+              </span>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {lists.length > 0 && !disabled && (
+                <button
+                  type="button"
+                  onClick={() => setIsSaveTemplateModalOpen(true)}
+                  style={{
+                    background: "var(--tone-warning-bg)",
+                    border: "1px solid var(--tone-warning-border)",
+                    borderRadius: 6,
+                    color: "var(--tone-warning)",
+                    fontSize: 12,
+                    fontWeight: 600,
+                    padding: "6px 12px",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    transition: "all 0.15s ease",
+                  }}
+                  title="Zapisz obecny zestaw 3 list jako szablon"
+                >
+                  <BookmarkPlus size={14} style={{ color: "#f59e0b" }} />
+                  <span>Zapisz zestaw jako szablon</span>
+                </button>
+              )}
+
+              {/* Load template dropdown */}
+              {!disabled && (
+                <div style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSingleLoadSlotIndex(null);
+                      setActiveSingleLoadListId(null);
+                      setIsPresetDropdownOpen(!isPresetDropdownOpen);
+                    }}
+                    style={{
+                      background: "var(--tone-info-bg)",
+                      border: "1px solid var(--tone-info-border)",
+                      borderRadius: 6,
+                      color: "var(--tone-info)",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      padding: "6px 12px",
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    <FolderOpen size={14} />
+                    <span>Wczytaj zestaw list</span>
+                  </button>
+
+                  {isPresetDropdownOpen && renderPresetDropdown()}
                 </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Grid of columns - kept in a single line */}
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(3, lists.length)}, minmax(0, 1fr))`, gap: 14 }}>
+          {/* Grid of columns - kept in a single line */}
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(3, lists.length)}, minmax(0, 1fr))`, gap: 14 }}>
         {/* Render Existing Custom Lists */}
         {lists.map((list, slotIdx) => {
           const doneCount = list.items.filter((i) => i.checked).length;
@@ -636,7 +955,7 @@ export function CustomChecklistsHeader({
                       style={{
                         fontSize: 13,
                         fontWeight: 700,
-                        color: "#ffffff",
+                        color: "var(--text-primary)",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -745,60 +1064,8 @@ export function CustomChecklistsHeader({
                           <FolderOpen size={14} />
                         </button>
 
-                        {isLoadSingleOpen && (
-                          <div
-                            style={{
-                              position: "absolute",
-                              top: "100%",
-                              right: 0,
-                              marginTop: 6,
-                              width: 240,
-                              background: "var(--bg-surface)",
-                              border: "1px solid var(--border-subtle)",
-                              borderRadius: 8,
-                              padding: 8,
-                              boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
-                              zIndex: 100,
-                            }}
-                          >
-                            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
-                              Szablony dla kolumny {slotIdx + 1}
-                            </div>
-                            {singleTemplates.length > 0 ? (
-                              singleTemplates.map((st: any) => (
-                                <div
-                                  key={st._id}
-                                  onClick={() => handleSelectSingleTemplate(st, slotIdx)}
-                                  style={{
-                                    width: "100%",
-                                    borderRadius: 6,
-                                    padding: "6px 8px",
-                                    fontSize: 12,
-                                    color: "var(--text-secondary)",
-                                    cursor: "pointer",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    transition: "background 0.15s",
-                                  }}
-                                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
-                                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                                >
-                                  <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                    {st.name}
-                                  </span>
-                                  <span style={{ fontSize: 10, color: "var(--text-muted)", background: "var(--overlay-subtle)", padding: "1px 5px", borderRadius: 4 }}>
-                                    {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
-                                  </span>
-                                </div>
-                              ))
-                            ) : (
-                              <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
-                                Brak szablonów 1 kolumny
-                              </div>
-                            )}
-                          </div>
-                        )}
+                        {isLoadSingleOpen &&
+                          renderSingleTemplateDropdown(slotIdx, `Szablony dla kolumny ${slotIdx + 1}`)}
                       </div>
 
 
@@ -1101,7 +1368,9 @@ export function CustomChecklistsHeader({
                           height: 20,
                           borderRadius: "50%",
                           background: c.hex,
-                          border: newListColor === c.hex ? "2px solid #fff" : "none",
+                          border: "none",
+                          outline: newListColor === c.hex ? "2px solid var(--text-primary)" : "none",
+                          outlineOffset: 1,
                           cursor: "pointer",
                         }}
                       />
@@ -1189,7 +1458,7 @@ export function CustomChecklistsHeader({
                   }}
                 >
                   <Plus size={14} />
-                  <span>+ Nowa lista</span>
+                  <span>Nowa lista</span>
                 </button>
 
                 <div style={{ position: "relative" }}>
@@ -1217,65 +1486,16 @@ export function CustomChecklistsHeader({
                     <span>Wczytaj szablon</span>
                   </button>
 
-                  {isLoadSingleSlotOpen && (
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: "100%",
-                        right: 0,
-                        marginTop: 6,
-                        width: 240,
-                        background: "var(--bg-surface)",
-                        border: "1px solid var(--border-subtle)",
-                        borderRadius: 8,
-                        padding: 8,
-                        boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
-                        zIndex: 100,
-                      }}
-                    >
-                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)", padding: "4px 6px", marginBottom: 4 }}>
-                        Szablony dla slotu {slotIndex + 1}
-                      </div>
-                      {singleTemplates.length > 0 ? (
-                        singleTemplates.map((st: any) => (
-                          <div
-                            key={st._id}
-                            onClick={() => handleSelectSingleTemplate(st, slotIndex)}
-                            style={{
-                              width: "100%",
-                              borderRadius: 6,
-                              padding: "6px 8px",
-                              fontSize: 12,
-                              color: "var(--text-secondary)",
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                            }}
-                            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
-                            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                          >
-                            <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {st.name}
-                            </span>
-                            <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
-                              {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
-                            </span>
-                          </div>
-                        ))
-                      ) : (
-                        <div style={{ padding: "8px", fontStyle: "italic", fontSize: 11, color: "var(--text-muted)", textAlign: "center" }}>
-                          Brak szablonów 1 kolumny
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {isLoadSingleSlotOpen &&
+                    renderSingleTemplateDropdown(slotIndex, `Szablony dla slotu ${slotIndex + 1}`)}
                 </div>
               </div>
             </div>
           );
         })}
-      </div>
+          </div>
+        </>
+      )}
 
       {/* Save Full Set Template Modal */}
       {isSaveTemplateModalOpen && (

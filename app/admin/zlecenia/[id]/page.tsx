@@ -333,7 +333,8 @@ function OrderClientStrip({ order, quote }: { order: Doc<"orders">; quote: Quote
 //   • Usunięcie checkboxa → usuwa krok z Gantt
 //   • Zmiana done → setDone na kroku Gantt
 function OrderGanttChecklists({ orderId }: { orderId: Id<"orders"> }) {
-  const steps = useQuery(api.orderPreProdSteps.list, { orderId }) ?? [];
+  const stepsQuery = useQuery(api.orderPreProdSteps.list, { orderId });
+  const steps = useMemo(() => stepsQuery ?? [], [stepsQuery]);
   const setDoneMut      = useMutation(api.orderPreProdSteps.setDone);
   const addMut          = useMutation(api.orderPreProdSteps.add);
   const removeMut       = useMutation(api.orderPreProdSteps.remove);
@@ -505,8 +506,8 @@ function OrderGanttChecklists({ orderId }: { orderId: Id<"orders"> }) {
   }
 
   // Pokaż komponent nawet gdy steps.length === 0 — żeby użytkownik mógł dodać pierwszą listę
-  // ale ukryj gdy jeszcze ładujemy (steps === undefined)
-  if (steps === undefined) return null;
+  // ale ukryj gdy jeszcze ładujemy (stepsQuery === undefined)
+  if (stepsQuery === undefined) return null;
 
   return (
     <CustomChecklistsHeader
