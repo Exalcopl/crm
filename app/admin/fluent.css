@@ -761,7 +761,7 @@
   position: relative;
 }
 
-.board-filter-trigger {
+.fluent-shell .board-filter-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -778,18 +778,18 @@
   max-width: 240px;
 }
 
-.board-filter-trigger:hover {
+.fluent-shell .board-filter-trigger:hover {
   background: var(--bg-hover);
   border-color: var(--border-hover);
   color: var(--text-primary);
 }
 
-.board-filter-trigger.is-open {
+.fluent-shell .board-filter-trigger.is-open {
   border-color: var(--border-focus);
   color: var(--text-primary);
 }
 
-.board-filter-trigger.is-active {
+.fluent-shell .board-filter-trigger.is-active {
   color: var(--text-primary);
   font-weight: 600;
   background: var(--accent-soft);
@@ -888,7 +888,7 @@
   color: var(--text-muted);
 }
 
-.board-filter-popover-reset {
+.fluent-shell .board-filter-popover-reset {
   font-size: 11px;
   font-weight: 500;
   text-transform: none;
@@ -899,7 +899,7 @@
   transition: background 120ms ease, color 120ms ease;
 }
 
-.board-filter-popover-reset:hover {
+.fluent-shell .board-filter-popover-reset:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
@@ -918,7 +918,7 @@
   margin: 4px;
 }
 
-.board-filter-option {
+.fluent-shell .board-filter-option {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -932,19 +932,19 @@
   transition: background 110ms ease, color 110ms ease, opacity 110ms ease;
 }
 
-.board-filter-option:hover {
+.fluent-shell .board-filter-option:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
   opacity: 1;
 }
 
-.board-filter-option.is-selected {
+.fluent-shell .board-filter-option.is-selected {
   background: var(--accent-soft);
   color: var(--text-primary);
   font-weight: 600;
 }
 
-.board-filter-option.is-empty {
+.fluent-shell .board-filter-option.is-empty {
   opacity: 0.6;
 }
 
@@ -1020,7 +1020,7 @@
   font-weight: 600;
 }
 
-.board-toolbar-clear-btn {
+.fluent-shell .board-toolbar-clear-btn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1036,7 +1036,7 @@
   white-space: nowrap;
 }
 
-.board-toolbar-clear-btn:hover {
+.fluent-shell .board-toolbar-clear-btn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
   border-color: var(--border-subtle);
@@ -1053,7 +1053,7 @@
   border: 1px solid var(--border-subtle);
 }
 
-.board-view-toggle button {
+.fluent-shell .board-view-toggle button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1067,11 +1067,12 @@
   white-space: nowrap;
 }
 
-.board-view-toggle button:hover {
+.fluent-shell .board-view-toggle button:hover {
   color: var(--text-primary);
 }
 
-.board-view-toggle button.active {
+.fluent-shell .board-view-toggle button.active,
+.fluent-shell .board-view-toggle button.active:hover {
   background: var(--cta-bg);
   color: var(--cta-fg);
   font-weight: 600;
@@ -1084,7 +1085,7 @@
   flex-shrink: 0;
 }
 
-.board-action-btn {
+.fluent-shell .board-action-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1094,26 +1095,26 @@
   font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
-  background: transparent;
+  background: var(--bg-base);
   border: 1px solid var(--border-subtle);
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
   white-space: nowrap;
 }
 
-.board-action-btn:hover {
+.fluent-shell .board-action-btn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
   border-color: var(--border-hover);
 }
 
-.board-action-btn.is-active {
+.fluent-shell .board-action-btn.is-active {
   background: var(--accent-soft);
   color: var(--text-primary);
   border-color: var(--accent-line);
   font-weight: 600;
 }
 
-.board-cta-btn {
+.fluent-shell .board-cta-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1129,11 +1130,13 @@
   white-space: nowrap;
 }
 
-.board-cta-btn:hover {
+.fluent-shell .board-cta-btn:hover,
+.fluent-shell .board-cta-btn:focus-visible {
   background: var(--cta-bg-hover);
+  color: var(--cta-fg);
 }
 
-.board-cta-btn:active {
+.fluent-shell .board-cta-btn:active {
   transform: translateY(0.5px);
 }
 
@@ -1153,49 +1156,6 @@
 .board-main--list {
   overflow: auto;
   padding: 12px 16px 80px;
-}
-
-.kanban-board--fullheight {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--kanban-cols, 6), minmax(var(--kanban-col-min, 205px), 1fr));
-  gap: 10px;
-  align-items: stretch;
-  overflow-x: auto;
-  overflow-y: hidden;
-  width: 100%;
-}
-
-.kanban-board--fullheight .kanban-column {
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding: 10px 8px 0;
-  gap: 8px;
-}
-
-.kanban-board--fullheight .kanban-column-header {
-  flex-shrink: 0;
-  padding: 2px 6px 6px;
-}
-
-.kanban-board--fullheight .kanban-column-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 4px 4px 68px 4px;
-  gap: 8px;
-  scrollbar-width: thin;
-}
-
-.kanban-board--fullheight .kanban-column-body::-webkit-scrollbar {
-  width: 5px;
-}
-
-.kanban-board--fullheight .kanban-column-body::-webkit-scrollbar-thumb {
-  border-radius: 999px;
 }
 
 /* === Kanban filter strip === */
@@ -1332,6 +1292,50 @@
 
 .kanban-column-body.is-over {
   background: var(--accent-soft);
+}
+
+/* Full-viewport Kanban variant (placed after base .kanban-board rules) */
+.kanban-board.kanban-board--fullheight {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--kanban-cols, 6), minmax(var(--kanban-col-min, 205px), 1fr));
+  gap: 10px;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  width: 100%;
+}
+
+.kanban-board.kanban-board--fullheight .kanban-column {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px 8px 0;
+  gap: 8px;
+}
+
+.kanban-board.kanban-board--fullheight .kanban-column-header {
+  flex-shrink: 0;
+  padding: 2px 6px 6px;
+}
+
+.kanban-board.kanban-board--fullheight .kanban-column-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 4px 68px 4px;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+
+.kanban-board.kanban-board--fullheight .kanban-column-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.kanban-board.kanban-board--fullheight .kanban-column-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
 }
 
 .kanban-card {
@@ -1797,20 +1801,20 @@
     padding: 10px;
   }
 
-  .kanban-board--fullheight {
+  .kanban-board.kanban-board--fullheight {
     flex: none;
     grid-template-columns: 1fr;
     overflow: visible;
     align-items: start;
   }
 
-  .kanban-board--fullheight .kanban-column {
+  .kanban-board.kanban-board--fullheight .kanban-column {
     height: auto;
     overflow: visible;
     padding: 10px;
   }
 
-  .kanban-board--fullheight .kanban-column-body {
+  .kanban-board.kanban-board--fullheight .kanban-column-body {
     overflow: visible;
     padding: 2px 0 6px;
   }
@@ -11014,13 +11018,13 @@ select.fluent-input {
   box-shadow: 0 1px 2px rgba(38, 33, 27, 0.04);
 }
 
-:root[data-theme="light"] .board-filter-trigger {
+:root[data-theme="light"] .fluent-shell .board-filter-trigger {
   background: var(--bg-input);
   border-color: var(--border-default);
   color: var(--text-secondary);
 }
 
-:root[data-theme="light"] .board-filter-trigger:hover {
+:root[data-theme="light"] .fluent-shell .board-filter-trigger:hover {
   background: var(--bg-hover);
   border-color: var(--border-hover);
   color: var(--text-primary);
@@ -11037,20 +11041,31 @@ select.fluent-input {
   border-color: var(--border-default);
 }
 
-:root[data-theme="light"] .board-view-toggle button.active {
+:root[data-theme="light"] .fluent-shell .board-view-toggle button.active {
   box-shadow: var(--shadow-tab-dark);
 }
 
-:root[data-theme="light"] .board-action-btn {
+:root[data-theme="light"] .fluent-shell .board-action-btn {
   background: var(--bg-input);
   border-color: var(--border-default);
   color: var(--text-secondary);
 }
 
-:root[data-theme="light"] .board-action-btn:hover {
+:root[data-theme="light"] .fluent-shell .board-action-btn:hover {
   background: var(--bg-hover);
   border-color: var(--border-hover);
   color: var(--text-primary);
+}
+
+:root[data-theme="light"] .fluent-shell .board-cta-btn {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+}
+
+:root[data-theme="light"] .fluent-shell .board-cta-btn:hover,
+:root[data-theme="light"] .fluent-shell .board-cta-btn:focus-visible {
+  background: var(--cta-bg-hover);
+  color: var(--cta-fg);
 }
 
 :root[data-theme="light"] .fluent-shell input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
