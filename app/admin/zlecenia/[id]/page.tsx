@@ -355,7 +355,6 @@ function OrderClientStrip({ order, quote }: { order: Doc<"orders">; quote: Quote
     }
   }
 
-  const metaParts = [nip ? `NIP ${nip}` : typeLabel, address, phone, email].filter(Boolean);
   const fullTooltip = [name, typeLabel, nip ? `NIP: ${nip}` : null, address, phone, email]
     .filter(Boolean)
     .join(" · ");
@@ -372,9 +371,6 @@ function OrderClientStrip({ order, quote }: { order: Doc<"orders">; quote: Quote
         {ownerInitials(name)}
       </span>
       <span className="order-header-client-name">{name}</span>
-      {metaParts.length > 0 && (
-        <span className="order-header-client-meta">{metaParts.join(" · ")}</span>
-      )}
       <span className="order-header-client-arrow" aria-hidden>
         <I.arrow s={10} sw={2} />
       </span>
@@ -708,7 +704,9 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
     }
   }
 
-  const investmentLabel = quote?.investment?.name || quote?.investment?.address || order.investment?.address || "Ustaw lokalizację";
+  const rawInvestment = quote?.investment?.name || quote?.investment?.address || order.investment?.address;
+  const hasInvestment = Boolean(rawInvestment?.trim());
+  const investmentLabel = rawInvestment?.trim() || "Ustaw lokalizację";
   const pTypes = order.projectType && order.projectType.length > 0 ? order.projectType : (quote?.projectType || []);
 
   return (
@@ -733,39 +731,39 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
           <OrderClientStrip order={order} quote={quote ?? null} />
 
           {(quote || order.investment?.address) && (
-            <button
-              type="button"
-              className="order-header-ghost-btn"
-              onClick={() => {
-                if (onOpenInvestmentModal) onOpenInvestmentModal();
-                else if (quote) setIsInvestmentOpen(true);
-              }}
-              title="Pokaż lokalizację inwestycji"
-              aria-label="Lokalizacja inwestycji"
-              style={{
-                cursor: quote || onOpenInvestmentModal ? "pointer" : "default",
-                maxWidth: 220,
-              }}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
-                <I.pin s={12} sw={2} />
-              </span>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {investmentLabel}
-              </span>
-              {(order.investment?.notes || quote?.investment?.notes)?.trim() && (
-                <span
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: "50%",
-                    background: "var(--tone-warning)",
-                    flexShrink: 0,
-                  }}
-                  title="Lokalizacja ma notatkę"
-                />
-              )}
-            </button>
+            <>
+              <span className="order-header-sep" aria-hidden />
+              <button
+                type="button"
+                className={`order-header-location${hasInvestment ? " is-set" : " is-empty"}`}
+                onClick={() => {
+                  if (onOpenInvestmentModal) onOpenInvestmentModal();
+                  else if (quote) setIsInvestmentOpen(true);
+                }}
+                title={hasInvestment ? `Lokalizacja inwestycji: ${investmentLabel}` : "Kliknij, aby ustawić lokalizację inwestycji"}
+                aria-label="Lokalizacja inwestycji"
+                style={{
+                  cursor: quote || onOpenInvestmentModal ? "pointer" : "default",
+                }}
+              >
+                <span className="order-header-location-icon" aria-hidden>
+                  <I.pin s={13} sw={2} />
+                </span>
+                <span className="order-header-location-text">{investmentLabel}</span>
+                {(order.investment?.notes || quote?.investment?.notes)?.trim() && (
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      background: "var(--tone-warning)",
+                      flexShrink: 0,
+                    }}
+                    title="Lokalizacja ma notatkę"
+                  />
+                )}
+              </button>
+            </>
           )}
 
           {isEditingLabel ? (
