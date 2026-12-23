@@ -1769,13 +1769,27 @@ export default defineSchema({
     currency: v.string(),
     totalBrutto: v.number(),
     paidAmount: v.number(),
+    priceNetto: v.optional(v.number()),
+    priceTax: v.optional(v.number()),
+    sellDate: v.optional(v.string()),
+    paymentType: v.optional(v.string()),
+    description: v.optional(v.string()),
+    // Dane KSeF (z Fakturowni)
+    ksefId: v.optional(v.string()),
+    ksefKind: v.optional(v.string()),
+    ksefStatus: v.optional(v.string()),
+    ksefLink: v.optional(v.string()),
+    ksefVerificationLink: v.optional(v.string()),
+    ksefSyncedAt: v.optional(v.number()),
     fakturowniaStatus: v.string(), // "issued" | "sent" | "partial" | "paid"
     viewUrl: v.optional(v.string()),
     syncedAt: v.number(),
   })
     .index("by_fakturownia_id", ["fakturowniaId"])
     .index("by_issue_date", ["issueDate"])
-    .index("by_category", ["invoiceCategory", "issueDate"]),
+    .index("by_category", ["invoiceCategory", "issueDate"])
+    .index("by_ksef_id", ["ksefId"])
+    .index("by_ksef_status", ["ksefStatus", "issueDate"]),
 
   // Wyniki weryfikacji płatności faktur na podstawie wpływów bankowych
   invoicePaymentVerifications: defineTable({

@@ -14,14 +14,21 @@ import {
   type UnmatchedCreditTx,
 } from "./_components/ManualMatchModal";
 import { LinkOrderModal } from "./_components/LinkOrderModal";
+import { FinanceKpiStrip } from "./_components/FinanceKpiStrip";
+import {
+  InvoiceDetailDrawer,
+  type FinanceDrawerRow,
+} from "./_components/InvoiceDetailDrawer";
 import {
   Building2,
   CheckCircle2,
+  Copy,
   ExternalLink,
   FileText,
   FolderOpen,
   Landmark,
   Link2,
+  QrCode,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -31,6 +38,12 @@ import {
 type ViewTab = "invoices" | "bank";
 type CategoryFilter = "all" | "sales" | "purchase" | "cost";
 type FilterStatus = "all" | "needs_review" | "unpaid" | "overdue" | "verified";
+type KsefFilter = "all" | "in_ksef" | "missing" | "error";
+
+function shortenKsefId(id: string): string {
+  if (id.length <= 16) return id;
+  return `${id.slice(0, 8)}…${id.slice(-6)}`;
+}
 
 function getCategoryMeta(category?: string): {
   label: string;
@@ -208,10 +221,12 @@ function FinanseContent() {
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
+  const [ksefFilter, setKsefFilter] = useState<KsefFilter>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
 
   useEffect(() => {
     getConfigStatus()
@@ -229,6 +244,7 @@ function FinanseContent() {
   const hasActiveFilters =
     categoryFilter !== "all" ||
     statusFilter !== "all" ||
+    ksefFilter !== "all" ||
     dateFrom !== "" ||
     dateTo !== "" ||
     search.trim() !== "";
@@ -236,6 +252,7 @@ function FinanseContent() {
   function resetFilters() {
     setCategoryFilter("all");
     setStatusFilter("all");
+    setKsefFilter("all");
     setDateFrom("");
     setDateTo("");
     setSearch("");
@@ -273,16 +290,33 @@ function FinanseContent() {
       if (statusFilter === "unpaid" && r.verificationStatus !== "unpaid") return false;
       if (statusFilter === "overdue" && !r.isOverdue) return false;
 
+      if (ksefFilter !== "all") {
+        const ks = r.ksefStatus?.toLowerCase();
+        const inKsef = ks === "ok" || (Boolean(r.ksefId) && !ks);
+        const isErr = Boolean(ks) && ks !== "ok" && ks !== "processing";
+        if (ksefFilter === "in_ksef" && !inKsef) return false;
+        if (ksefFilter === "missing" && (inKsef || isErr || ks === "processing")) return false;
+        if (ksefFilter === "error" && !isErr && ks !== "processing") return false;
+      }
+
       if (dateFrom && (!r.issueDate || r.issueDate < dateFrom)) return false;
       if (dateTo && (!r.issueDate || r.issueDate > dateTo)) return false;
 
       if (q) {
-        const hay = `${r.number} ${r.buyerName} ${r.buyerTaxNo ?? ""} ${r.orderNumber ?? ""}`.toLowerCase();
+        const hay = `${r.number} ${r.buyerName} ${r.buyerTaxNo ?? ""} ${r.orderNumber ?? ""} ${r.ksefId ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [dashboard?.rows, categoryFilter, statusFilter, dateFrom, dateTo, search]);
+  }, [dashboard?.rows, categoryFilter, statusFilter, ksefFilter, dateFrom, dateTo, search]);
+
+  const selectedRow = useMemo(
+    () =>
+      selectedRowKey
+        ? (dashboard?.rows.find((r) => r.rowKey === selectedRowKey) ?? null)
+        : null,
+    [dashboard?.rows, selectedRowKey]
+  );
 
   async function handleSyncBank() {
     try {
@@ -485,6 +519,26 @@ function FinanseContent() {
 
           {viewTab === "invoices" ? (
             <>
+              {/* Pasek KPI */}
+              <FinanceKpiStrip
+                summary={dashboard?.summary}
+                activeCategory={categoryFilter}
+                activeStatus={statusFilter}
+                activeKsef={ksefFilter}
+                onFilterSales={() =>
+                  setCategoryFilter((c) => (c === "sales" ? "all" : "sales"))
+                }
+                onFilterExpenses={() =>
+                  setCategoryFilter((c) => (c === "cost" ? "purchase" : c === "purchase" ? "all" : "cost"))
+                }
+                onFilterOverdue={() =>
+                  setStatusFilter((s) => (s === "overdue" ? "all" : "overdue"))
+                }
+                onFilterKsef={() =>
+                  setKsefFilter((k) => (k === "in_ksef" ? "missing" : k === "missing" ? "all" : "in_ksef"))
+                }
+              />
+
               {/* Jednoklikowy pasek filtrów */}
               <div
                 style={{
@@ -588,6 +642,49 @@ function FinanseContent() {
                       );
                     })}
                   </div>
+                  {/* One-click: KSeF */}
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                      padding: 2,
+                      borderRadius: 7,
+                      background: "var(--bg-nested)",
+                      border: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    {(
+                      [
+                        ["all", "KSeF: Wszystkie"],
+                        ["in_ksef", "W KSeF"],
+                        ["missing", "Poza KSeF"],
+                        ["error", "Błędy"],
+                      ] as const
+                    ).map(([key, label]) => {
+                      const active = ksefFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setKsefFilter(key)}
+                          style={{
+                            padding: "4px 9px",
+                            borderRadius: 5,
+                            border: "none",
+                            fontSize: 11.5,
+                            fontWeight: active ? 700 : 500,
+                            cursor: "pointer",
+                            background: active ? "#1d4ed8" : "transparent",
+                            color: active ? "#fff" : "var(--text-secondary)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -625,7 +722,7 @@ function FinanseContent() {
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Szukaj faktury, klienta, NIP..."
+                      placeholder="Szukaj faktury, klienta, NIP, nr KSeF..."
                       style={{
                         width: "100%",
                         border: "none",
@@ -685,11 +782,12 @@ function FinanseContent() {
                         }}
                       >
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Dokument</th>
+                        <th style={{ padding: "10px 12px", fontWeight: 700 }}>KSeF</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Powiązane zlecenie</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Kontrahent</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Wystawiono</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Termin płatności</th>
-                        <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Kwota brutto</th>
+                        <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Kwota</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Status</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Akcje</th>
                       </tr>
@@ -697,23 +795,33 @@ function FinanseContent() {
                     <tbody>
                       {!dashboard ? (
                         <tr>
-                          <td colSpan={8} style={{ padding: 28, textAlign: "center", color: "var(--text-dim)" }}>
+                          <td colSpan={9} style={{ padding: 28, textAlign: "center", color: "var(--text-dim)" }}>
                             Ładowanie zestawienia faktur…
                           </td>
                         </tr>
                       ) : filteredRows.length === 0 ? (
                         <tr>
-                          <td colSpan={8} style={{ padding: 32, textAlign: "center", color: "var(--text-dim)" }}>
+                          <td colSpan={9} style={{ padding: 32, textAlign: "center", color: "var(--text-dim)" }}>
                             Brak faktur spełniających wybrane kryteria. Użyj przycisku <strong>Synchronizuj faktury</strong> w wstążce, aby pobrać dokumenty z Fakturowni.
                           </td>
                         </tr>
                       ) : (
                         filteredRows.map((row) => {
                           const overdueDays = row.isOverdue ? daysOverdue(row.paymentTo) : 0;
+                          const ks = row.ksefStatus?.toLowerCase();
+                          const inKsef = ks === "ok" || (Boolean(row.ksefId) && !ks);
+                          const isKsefProcessing = ks === "processing";
+                          const isKsefError = Boolean(ks) && ks !== "ok" && ks !== "processing";
+                          const isSelected = selectedRowKey === row.rowKey;
                           return (
                             <tr
                               key={row.rowKey}
-                              style={{ borderBottom: "1px solid var(--border-subtle)" }}
+                              onClick={() => setSelectedRowKey(row.rowKey)}
+                              style={{
+                                borderBottom: "1px solid var(--border-subtle)",
+                                cursor: "pointer",
+                                background: isSelected ? "rgba(37, 99, 235, 0.05)" : undefined,
+                              }}
                             >
                               <td style={{ padding: "10px 12px" }}>
                                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -722,6 +830,7 @@ function FinanseContent() {
                                       href={row.viewUrl}
                                       target="_blank"
                                       rel="noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
                                       style={{
                                         fontWeight: 700,
                                         color: "var(--text-primary)",
@@ -760,12 +869,13 @@ function FinanseContent() {
                                         <button
                                           type="button"
                                           disabled={busyAction !== null}
-                                          onClick={() =>
+                                          onClick={(e) => {
+                                            e.stopPropagation();
                                             handleToggleExpenseCategory(
                                               row.financeInvoiceId!,
                                               row.invoiceCategory ?? "cost"
-                                            )
-                                          }
+                                            );
+                                          }}
                                           title="Kliknij, aby przełączyć między Zakupowa a Kosztowa"
                                           style={{
                                             fontSize: 10,
@@ -804,6 +914,7 @@ function FinanseContent() {
                                     href={row.sharepointWebUrl}
                                     target="_blank"
                                     rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
@@ -822,6 +933,115 @@ function FinanseContent() {
                               </td>
 
                               <td style={{ padding: "10px 12px" }}>
+                                {inKsef ? (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                                    <span
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 4,
+                                        width: "fit-content",
+                                        padding: "1px 6px",
+                                        borderRadius: 4,
+                                        fontSize: 10.5,
+                                        fontWeight: 700,
+                                        background: "rgba(37, 99, 235, 0.10)",
+                                        color: "#1d4ed8",
+                                        border: "1px solid rgba(37, 99, 235, 0.28)",
+                                      }}
+                                    >
+                                      <ShieldCheck size={10.5} /> KSeF
+                                    </span>
+                                    {row.ksefId && (
+                                      <div
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 4,
+                                          fontFamily: "var(--mono)",
+                                          fontSize: 10.5,
+                                          color: "var(--text-dim)",
+                                        }}
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <span title={row.ksefId}>
+                                          {shortenKsefId(row.ksefId)}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          title="Kopiuj numer KSeF"
+                                          onClick={() => {
+                                            navigator.clipboard
+                                              .writeText(row.ksefId!)
+                                              .then(() => toast.success("Skopiowano numer KSeF"))
+                                              .catch(() => toast.error("Nie udało się skopiować."));
+                                          }}
+                                          style={{
+                                            background: "none",
+                                            border: "none",
+                                            padding: 0,
+                                            cursor: "pointer",
+                                            color: "var(--text-muted)",
+                                            display: "inline-flex",
+                                          }}
+                                        >
+                                          <Copy size={10.5} />
+                                        </button>
+                                        {row.ksefLink && (
+                                          <a
+                                            href={row.ksefLink}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            title="Weryfikuj fakturę w KSeF (MF)"
+                                            style={{
+                                              color: "#1d4ed8",
+                                              display: "inline-flex",
+                                            }}
+                                          >
+                                            <QrCode size={10.5} />
+                                          </a>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : isKsefProcessing ? (
+                                  <span
+                                    style={{
+                                      padding: "1px 6px",
+                                      borderRadius: 4,
+                                      fontSize: 10.5,
+                                      fontWeight: 700,
+                                      background: "rgba(217, 119, 6, 0.12)",
+                                      color: "#b45309",
+                                      border: "1px solid rgba(217, 119, 6, 0.35)",
+                                    }}
+                                  >
+                                    Przetw.
+                                  </span>
+                                ) : isKsefError ? (
+                                  <span
+                                    title={row.ksefStatus}
+                                    style={{
+                                      padding: "1px 6px",
+                                      borderRadius: 4,
+                                      fontSize: 10.5,
+                                      fontWeight: 700,
+                                      background: "rgba(166, 20, 46, 0.12)",
+                                      color: "var(--text-accent)",
+                                      border: "1px solid rgba(166, 20, 46, 0.35)",
+                                    }}
+                                  >
+                                    Błąd
+                                  </span>
+                                ) : (
+                                  <span style={{ fontSize: 11, color: "var(--text-dim)" }}>—</span>
+                                )}
+                              </td>
+
+                              <td
+                                style={{ padding: "10px 12px" }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
                                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                                   {row.orderId && row.orderNumber ? (
                                     <Link
@@ -907,6 +1127,11 @@ function FinanseContent() {
                                 <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
                                   {formatPLN(row.totalBrutto, row.currency)}
                                 </div>
+                                {row.priceNetto !== undefined && (
+                                  <div style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
+                                    Netto: {formatPLN(row.priceNetto, row.currency)}
+                                  </div>
+                                )}
                                 {row.paidAmount > 0 && row.paidAmount < row.totalBrutto && (
                                   <div style={{ fontSize: 10.5, color: "var(--tone-success)" }}>
                                     Wpłacono: {formatPLN(row.paidAmount, row.currency)}
@@ -918,7 +1143,10 @@ function FinanseContent() {
                                 <StatusPill status={row.verificationStatus} isOverdue={row.isOverdue} />
                               </td>
 
-                              <td style={{ padding: "10px 12px", textAlign: "right" }}>
+                              <td
+                                style={{ padding: "10px 12px", textAlign: "right" }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
                                 <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
                                   {row.financeInvoiceId && row.verificationStatus === "suggested" && (
                                     <button
@@ -1076,6 +1304,32 @@ function FinanseContent() {
             </div>
           )}
       </main>
+
+      <InvoiceDetailDrawer
+        row={selectedRow as FinanceDrawerRow | null}
+        onClose={() => setSelectedRowKey(null)}
+        onOpenLinkOrder={(r) => {
+          if (!r.financeInvoiceId) return;
+          setLinkingInvoice({
+            financeInvoiceId: r.financeInvoiceId,
+            number: r.number,
+            currentOrderId: r.orderId,
+          });
+        }}
+        onOpenMatch={(r) => {
+          if (!r.financeInvoiceId) return;
+          setManualInvoice({
+            _id: r.financeInvoiceId,
+            number: r.number,
+            buyerName: r.buyerName,
+            totalBrutto: r.totalBrutto,
+            currency: r.currency,
+          });
+        }}
+        onMarkPaid={handleMarkPaidInFakturownia}
+        busyAction={busyAction}
+        canMatch={(dashboard?.unmatchedCredits.length ?? 0) > 0}
+      />
 
       <ConnectBankModal isOpen={connectOpen} onClose={() => setConnectOpen(false)} />
 

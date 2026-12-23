@@ -125,6 +125,17 @@ export async function upsertFinanceInvoicesCore(
     currency: string;
     totalBrutto: number;
     paidAmount: number;
+    priceNetto?: number;
+    priceTax?: number;
+    sellDate?: string;
+    paymentType?: string;
+    description?: string;
+    ksefId?: string;
+    ksefKind?: string;
+    ksefStatus?: string;
+    ksefLink?: string;
+    ksefVerificationLink?: string;
+    ksefSyncedAt?: number;
     fakturowniaStatus: string;
     viewUrl?: string;
   }>
@@ -182,6 +193,21 @@ export async function upsertFinanceInvoicesCore(
       currency: inv.currency,
       totalBrutto: inv.totalBrutto,
       paidAmount: inv.paidAmount,
+      priceNetto: inv.priceNetto ?? existing?.priceNetto,
+      priceTax: inv.priceTax ?? existing?.priceTax,
+      sellDate: inv.sellDate ?? existing?.sellDate,
+      paymentType: inv.paymentType ?? existing?.paymentType,
+      description: inv.description ?? existing?.description,
+      ksefId: inv.ksefId ?? existing?.ksefId,
+      ksefKind: inv.ksefKind ?? existing?.ksefKind,
+      ksefStatus: inv.ksefStatus ?? existing?.ksefStatus,
+      ksefLink: inv.ksefLink ?? existing?.ksefLink,
+      ksefVerificationLink:
+        inv.ksefVerificationLink ?? existing?.ksefVerificationLink,
+      ksefSyncedAt:
+        inv.ksefId || inv.ksefStatus || inv.ksefLink
+          ? inv.ksefSyncedAt ?? now
+          : existing?.ksefSyncedAt,
       fakturowniaStatus: inv.fakturowniaStatus,
       viewUrl: inv.viewUrl ?? linkedDoc?.viewUrl,
       syncedAt: now,

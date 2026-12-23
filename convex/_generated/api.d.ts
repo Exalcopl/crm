@@ -96,6 +96,7 @@ import type * as testing_fakturownia_documents from "../testing_fakturownia_docu
 import type * as testing_finance_categories from "../testing_finance_categories.js";
 import type * as testing_gantt_calendar from "../testing_gantt_calendar.js";
 import type * as testing_invoice_item_presets from "../testing_invoice_item_presets.js";
+import type * as testing_ksef_finance from "../testing_ksef_finance.js";
 import type * as testing_machining_orders from "../testing_machining_orders.js";
 import type * as testing_machining_templates from "../testing_machining_templates.js";
 import type * as testing_notifications from "../testing_notifications.js";
@@ -227,6 +228,7 @@ declare const fullApi: ApiFromModules<{
   testing_finance_categories: typeof testing_finance_categories;
   testing_gantt_calendar: typeof testing_gantt_calendar;
   testing_invoice_item_presets: typeof testing_invoice_item_presets;
+  testing_ksef_finance: typeof testing_ksef_finance;
   testing_machining_orders: typeof testing_machining_orders;
   testing_machining_templates: typeof testing_machining_templates;
   testing_notifications: typeof testing_notifications;

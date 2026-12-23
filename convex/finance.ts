@@ -26,14 +26,47 @@ type FakturowniaInvoiceApiRow = {
   seller_name?: string | null;
   seller_tax_no?: string | null;
   issue_date?: string | null;
+  sell_date?: string | null;
   payment_to?: string | null;
+  payment_type?: string | null;
+  description?: string | null;
   currency?: string | null;
+  price_net?: string | number | null;
+  price_tax?: string | number | null;
   price_gross?: string | number | null;
   paid?: string | number | null;
   status?: string | null;
   view_url?: string | null;
   token?: string | null;
+  gov_id?: string | null;
+  gov_kind?: string | null;
+  gov_status?: string | null;
+  gov_link?: string | null;
+  gov_verification_link?: string | null;
+  seller_ksef_taxpayer_status?: string | null;
 };
+
+type FakturowniaPositionApiRow = {
+  id?: number;
+  name?: string | null;
+  description?: string | null;
+  code?: string | null;
+  gtu_code?: string | null;
+  quantity?: string | number | null;
+  quantity_unit?: string | null;
+  tax?: string | number | null;
+  price_net?: string | number | null;
+  price_gross?: string | number | null;
+  total_price_net?: string | number | null;
+  total_price_tax?: string | number | null;
+  total_price_gross?: string | number | null;
+};
+
+function parseOptionalNumber(val: string | number | null | undefined): number | undefined {
+  if (val === null || val === undefined || val === "") return undefined;
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : undefined;
+}
 
 export const upsertSyncedInvoices = internalMutation({
   args: {
@@ -48,10 +81,20 @@ export const upsertSyncedInvoices = internalMutation({
         buyerName: v.string(),
         buyerTaxNo: v.optional(v.string()),
         issueDate: v.string(),
+        sellDate: v.optional(v.string()),
         paymentTo: v.optional(v.string()),
+        paymentType: v.optional(v.string()),
+        description: v.optional(v.string()),
         currency: v.string(),
+        priceNetto: v.optional(v.number()),
+        priceTax: v.optional(v.number()),
         totalBrutto: v.number(),
         paidAmount: v.number(),
+        ksefId: v.optional(v.string()),
+        ksefKind: v.optional(v.string()),
+        ksefStatus: v.optional(v.string()),
+        ksefLink: v.optional(v.string()),
+        ksefVerificationLink: v.optional(v.string()),
         fakturowniaStatus: v.string(),
         viewUrl: v.optional(v.string()),
       })
@@ -175,10 +218,20 @@ export const syncFakturowniaInvoices = action({
       buyerName: string;
       buyerTaxNo?: string;
       issueDate: string;
+      sellDate?: string;
       paymentTo?: string;
+      paymentType?: string;
+      description?: string;
       currency: string;
+      priceNetto?: number;
+      priceTax?: number;
       totalBrutto: number;
       paidAmount: number;
+      ksefId?: string;
+      ksefKind?: string;
+      ksefStatus?: string;
+      ksefLink?: string;
+      ksefVerificationLink?: string;
       fakturowniaStatus: string;
       viewUrl?: string;
     }> = [];
@@ -241,10 +294,20 @@ export const syncFakturowniaInvoices = action({
             buyerName: counterpartyName,
             buyerTaxNo: counterpartyTaxNo,
             issueDate: row.issue_date?.slice(0, 10) || "",
+            sellDate: row.sell_date?.slice(0, 10) || undefined,
             paymentTo: row.payment_to?.slice(0, 10) || undefined,
+            paymentType: row.payment_type?.trim() || undefined,
+            description: row.description?.trim() || undefined,
             currency: (row.currency ?? "PLN").toUpperCase(),
+            priceNetto: parseOptionalNumber(row.price_net),
+            priceTax: parseOptionalNumber(row.price_tax),
             totalBrutto: Number.isFinite(totalBrutto) ? totalBrutto : 0,
             paidAmount: Number.isFinite(paidAmount) ? paidAmount : 0,
+            ksefId: row.gov_id?.trim() || undefined,
+            ksefKind: row.gov_kind?.trim() || undefined,
+            ksefStatus: row.gov_status?.trim() || undefined,
+            ksefLink: row.gov_link?.trim() || undefined,
+            ksefVerificationLink: row.gov_verification_link?.trim() || undefined,
             fakturowniaStatus: row.status?.trim() || "issued",
             viewUrl,
           });
@@ -324,6 +387,228 @@ export const markInvoicePaidInFakturownia = action({
     });
 
     return { ok: true, paidAmount: targetPaid };
+  },
+});
+
+export const updateInvoiceKsefMetadata = internalMutation({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+    priceNetto: v.optional(v.number()),
+    priceTax: v.optional(v.number()),
+    sellDate: v.optional(v.string()),
+    paymentType: v.optional(v.string()),
+    description: v.optional(v.string()),
+    ksefId: v.optional(v.string()),
+    ksefKind: v.optional(v.string()),
+    ksefStatus: v.optional(v.string()),
+    ksefLink: v.optional(v.string()),
+    ksefVerificationLink: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.financeInvoiceId);
+    if (!existing) return;
+    await ctx.db.patch(args.financeInvoiceId, {
+      ...(args.priceNetto !== undefined ? { priceNetto: args.priceNetto } : {}),
+      ...(args.priceTax !== undefined ? { priceTax: args.priceTax } : {}),
+      ...(args.sellDate ? { sellDate: args.sellDate } : {}),
+      ...(args.paymentType ? { paymentType: args.paymentType } : {}),
+      ...(args.description !== undefined ? { description: args.description } : {}),
+      ...(args.ksefId ? { ksefId: args.ksefId } : {}),
+      ...(args.ksefKind ? { ksefKind: args.ksefKind } : {}),
+      ...(args.ksefStatus ? { ksefStatus: args.ksefStatus } : {}),
+      ...(args.ksefLink ? { ksefLink: args.ksefLink } : {}),
+      ...(args.ksefVerificationLink
+        ? { ksefVerificationLink: args.ksefVerificationLink }
+        : {}),
+      ...(args.ksefId || args.ksefStatus || args.ksefLink
+        ? { ksefSyncedAt: Date.now() }
+        : {}),
+    });
+  },
+});
+
+export const getFakturowniaInvoiceDetails = action({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+  },
+  handler: async (
+    ctx,
+    { financeInvoiceId }
+  ): Promise<{
+    description?: string;
+    sellDate?: string;
+    paymentType?: string;
+    priceNetto?: number;
+    priceTax?: number;
+    totalBrutto?: number;
+    ksefId?: string;
+    ksefKind?: string;
+    ksefStatus?: string;
+    ksefLink?: string;
+    ksefVerificationLink?: string;
+    sellerKsefTaxpayerStatus?: string;
+    positions: Array<{
+      name: string;
+      description?: string;
+      code?: string;
+      gtuCode?: string;
+      quantity: number;
+      unit: string;
+      vatRate: string;
+      priceNetto?: number;
+      priceGross?: number;
+      totalNetto?: number;
+      totalTax?: number;
+      totalGross?: number;
+    }>;
+  }> => {
+    await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
+      action: "read",
+    });
+
+    const invoice = (await ctx.runQuery(internal.finance.getInvoiceForMarkPaid, {
+      financeInvoiceId,
+    })) as {
+      _id: Id<"financeInvoices">;
+      fakturowniaId: number;
+    } | null;
+    if (!invoice) {
+      throw new ConvexError("Faktura nie istnieje.");
+    }
+
+    const { apiToken, subdomain } = getFakturowniaCredentials();
+    const res = await fetch(
+      `https://${subdomain}.fakturownia.pl/invoices/${invoice.fakturowniaId}.json?api_token=${encodeURIComponent(apiToken)}`,
+      { headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) {
+      const text = await res.text();
+      throw new ConvexError(
+        `Nie udało się pobrać szczegółów faktury z Fakturowni (${res.status}): ${text.slice(0, 200)}`
+      );
+    }
+
+    const data = (await res.json()) as FakturowniaInvoiceApiRow & {
+      positions?: FakturowniaPositionApiRow[] | null;
+    };
+
+    const priceNetto = parseOptionalNumber(data.price_net);
+    const priceTax = parseOptionalNumber(data.price_tax);
+    const totalBrutto = parseOptionalNumber(data.price_gross);
+    const sellDate = data.sell_date?.slice(0, 10) || undefined;
+    const paymentType = data.payment_type?.trim() || undefined;
+    const description = data.description?.trim() || undefined;
+    const ksefId = data.gov_id?.trim() || undefined;
+    const ksefKind = data.gov_kind?.trim() || undefined;
+    const ksefStatus = data.gov_status?.trim() || undefined;
+    const ksefLink = data.gov_link?.trim() || undefined;
+    const ksefVerificationLink = data.gov_verification_link?.trim() || undefined;
+    const sellerKsefTaxpayerStatus =
+      data.seller_ksef_taxpayer_status?.trim() || undefined;
+
+    await ctx.runMutation(internal.finance.updateInvoiceKsefMetadata, {
+      financeInvoiceId,
+      priceNetto,
+      priceTax,
+      sellDate,
+      paymentType,
+      description,
+      ksefId,
+      ksefKind,
+      ksefStatus,
+      ksefLink,
+      ksefVerificationLink,
+    });
+
+    const positions = Array.isArray(data.positions)
+      ? data.positions.map((p) => ({
+          name: p.name?.trim() || "Pozycja",
+          description: p.description?.trim() || undefined,
+          code: p.code?.trim() || undefined,
+          gtuCode: p.gtu_code?.trim() || undefined,
+          quantity: parseOptionalNumber(p.quantity) ?? 1,
+          unit: p.quantity_unit?.trim() || "szt.",
+          vatRate:
+            p.tax !== null && p.tax !== undefined && String(p.tax).trim() !== ""
+              ? String(p.tax)
+              : "—",
+          priceNetto: parseOptionalNumber(p.price_net),
+          priceGross: parseOptionalNumber(p.price_gross),
+          totalNetto: parseOptionalNumber(p.total_price_net),
+          totalTax: parseOptionalNumber(p.total_price_tax),
+          totalGross: parseOptionalNumber(p.total_price_gross),
+        }))
+      : [];
+
+    return {
+      description,
+      sellDate,
+      paymentType,
+      priceNetto,
+      priceTax,
+      totalBrutto,
+      ksefId,
+      ksefKind,
+      ksefStatus,
+      ksefLink,
+      ksefVerificationLink,
+      sellerKsefTaxpayerStatus,
+      positions,
+    };
+  },
+});
+
+export const getKsefInvoiceXml = action({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+  },
+  handler: async (
+    ctx,
+    { financeInvoiceId }
+  ): Promise<{
+    fileName: string;
+    contentType: string;
+    xml: string;
+  }> => {
+    await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
+      action: "read",
+    });
+
+    const invoice = (await ctx.runQuery(internal.finance.getInvoiceForMarkPaid, {
+      financeInvoiceId,
+    })) as {
+      _id: Id<"financeInvoices">;
+      fakturowniaId: number;
+      number: string;
+      ksefId?: string;
+    } | null;
+    if (!invoice) {
+      throw new ConvexError("Faktura nie istnieje.");
+    }
+
+    const { apiToken, subdomain } = getFakturowniaCredentials();
+    const res = await fetch(
+      `https://${subdomain}.fakturownia.pl/invoices/${invoice.fakturowniaId}/attachment?kind=gov&api_token=${encodeURIComponent(apiToken)}`
+    );
+    if (!res.ok) {
+      const text = await res.text();
+      throw new ConvexError(
+        `Nie udało się pobrać pliku XML KSeF (${res.status}): ${text.slice(0, 200)}`
+      );
+    }
+
+    const xml = await res.text();
+    const contentType = res.headers.get("content-type") || "text/xml";
+    const safeBase = (invoice.ksefId || invoice.number || String(invoice.fakturowniaId)).replace(
+      /[/\\:*?"<>|]+/g,
+      "_"
+    );
+
+    return {
+      fileName: `${safeBase}.xml`,
+      contentType,
+      xml,
+    };
   },
 });
 
@@ -410,10 +695,21 @@ export const getFinanceDashboardData = query({
         buyerName: inv.buyerName,
         buyerTaxNo: inv.buyerTaxNo,
         issueDate: inv.issueDate,
+        sellDate: inv.sellDate,
         paymentTo: inv.paymentTo,
+        paymentType: inv.paymentType,
+        description: inv.description,
         currency: inv.currency,
+        priceNetto: inv.priceNetto,
+        priceTax: inv.priceTax,
         totalBrutto: inv.totalBrutto,
         paidAmount: inv.paidAmount,
+        ksefId: inv.ksefId,
+        ksefKind: inv.ksefKind,
+        ksefStatus: inv.ksefStatus,
+        ksefLink: inv.ksefLink,
+        ksefVerificationLink: inv.ksefVerificationLink,
+        ksefSyncedAt: inv.ksefSyncedAt,
         fakturowniaStatus: inv.fakturowniaStatus,
         viewUrl: inv.viewUrl ?? crmDoc?.viewUrl,
         sharepointWebUrl: crmDoc?.sharepointWebUrl,
@@ -479,10 +775,21 @@ export const getFinanceDashboardData = query({
           buyerName: linkedOrder?.clientName ?? "Kontrahent",
           buyerTaxNo: undefined as string | undefined,
           issueDate,
+          sellDate: undefined as string | undefined,
           paymentTo,
+          paymentType: d.paymentType,
+          description: undefined as string | undefined,
           currency: "PLN",
+          priceNetto: d.totalNetto as number | undefined,
+          priceTax: Math.round((d.totalBrutto - d.totalNetto) * 100) / 100 as number | undefined,
           totalBrutto: d.totalBrutto,
           paidAmount: isPaid ? d.totalBrutto : 0,
+          ksefId: undefined as string | undefined,
+          ksefKind: undefined as string | undefined,
+          ksefStatus: undefined as string | undefined,
+          ksefLink: undefined as string | undefined,
+          ksefVerificationLink: undefined as string | undefined,
+          ksefSyncedAt: undefined as number | undefined,
           fakturowniaStatus: d.status ?? "issued",
           viewUrl: d.viewUrl,
           sharepointWebUrl: d.sharepointWebUrl,
@@ -517,6 +824,54 @@ export const getFinanceDashboardData = query({
         clientName: o.clientName,
       }));
 
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    let salesBrutto = 0;
+    let salesNetto = 0;
+    let salesCount = 0;
+    let expenseBrutto = 0;
+    let expenseNetto = 0;
+    let expenseCount = 0;
+    let purchaseBrutto = 0;
+    let costBrutto = 0;
+    let overdueBrutto = 0;
+    let ksefSyncedCount = 0;
+    let ksefMissingCount = 0;
+    let ksefErrorCount = 0;
+    let ksefProcessingCount = 0;
+
+    for (const r of rows) {
+      const isPln = r.currency === "PLN";
+      if (r.direction === "expense") {
+        expenseCount += 1;
+        if (isPln) {
+          expenseBrutto += r.totalBrutto;
+          expenseNetto += r.priceNetto ?? 0;
+          if (r.invoiceCategory === "purchase") purchaseBrutto += r.totalBrutto;
+          else costBrutto += r.totalBrutto;
+        }
+      } else {
+        salesCount += 1;
+        if (isPln) {
+          salesBrutto += r.totalBrutto;
+          salesNetto += r.priceNetto ?? 0;
+        }
+      }
+      if (r.isOverdue && isPln) {
+        overdueBrutto += Math.max(0, r.totalBrutto - r.paidAmount);
+      }
+
+      const ks = r.ksefStatus?.toLowerCase();
+      if (ks === "ok" || (r.ksefId && !ks)) {
+        ksefSyncedCount += 1;
+      } else if (ks === "processing") {
+        ksefProcessingCount += 1;
+      } else if (ks && ks !== "ok") {
+        ksefErrorCount += 1;
+      } else {
+        ksefMissingCount += 1;
+      }
+    }
+
     const summary = {
       totalInvoices: rows.length,
       verifiedCount: rows.filter((r) => r.verificationStatus === "verified").length,
@@ -528,6 +883,20 @@ export const getFinanceDashboardData = query({
       unpaidCount: rows.filter((r) => r.verificationStatus === "unpaid").length,
       overdueCount: rows.filter((r) => r.isOverdue).length,
       unmatchedCreditsCount: unmatchedCredits.length,
+      salesBrutto: round2(salesBrutto),
+      salesNetto: round2(salesNetto),
+      salesCount,
+      expenseBrutto: round2(expenseBrutto),
+      expenseNetto: round2(expenseNetto),
+      expenseCount,
+      purchaseBrutto: round2(purchaseBrutto),
+      costBrutto: round2(costBrutto),
+      balanceBrutto: round2(salesBrutto - expenseBrutto),
+      overdueBrutto: round2(overdueBrutto),
+      ksefSyncedCount,
+      ksefMissingCount,
+      ksefErrorCount,
+      ksefProcessingCount,
     };
 
     return {
