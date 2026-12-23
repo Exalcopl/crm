@@ -2795,11 +2795,11 @@ export function StagesGanttPanelContent({
                     justifyContent: "center",
                     padding: "0 10px 0 15px",
                     background: isAxisTarget
-                      ? "#11222e"
+                      ? "rgba(249, 115, 22, 0.12)"
                       : isSelectionTarget
-                        ? "#101d27"
+                        ? "rgba(56, 189, 248, 0.12)"
                         : isGroupHighlighted
-                          ? "#132237"
+                          ? "rgba(88, 166, 255, 0.12)"
                           : "var(--bg-base)",
                     opacity: isAxisOther ? 0.4 : isGroupDimmed ? 0.55 : 1,
                     cursor: "pointer",
@@ -2903,9 +2903,9 @@ export function StagesGanttPanelContent({
                       type="button"
                       title="Otwórz szczegóły zlecenia"
                       onClick={(e) => { e.stopPropagation(); onOpenOrder(order._id); }}
-                      style={{ flexShrink: 0, background: "transparent", border: "none", padding: "1px 3px", cursor: "pointer", color: "#374151", borderRadius: 3 }}
+                      style={{ flexShrink: 0, background: "transparent", border: "none", padding: "1px 3px", cursor: "pointer", color: "var(--text-muted)", borderRadius: 3 }}
                       onMouseEnter={e => { e.currentTarget.style.color = "#58a6ff"; }}
-                      onMouseLeave={e => { e.currentTarget.style.color = "#374151"; }}
+                      onMouseLeave={e => { e.currentTarget.style.color = "var(--text-muted)"; }}
                     >
                       ↗
                     </button>
@@ -3010,9 +3010,9 @@ export function StagesGanttPanelContent({
                           type="button"
                           title="Pokaż na osi"
                           onClick={(e) => { e.stopPropagation(); centerTimelineOn(addDays(earliestStageDate, -5)); }}
-                          style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: 10, padding: "1px 3px", color: "#475569", fontWeight: 600 }}
+                          style={{ background: "transparent", border: "none", cursor: "pointer", fontSize: 10, padding: "1px 3px", color: "var(--text-muted)", fontWeight: 600 }}
                           onMouseEnter={(ev) => (ev.currentTarget.style.color = "#38bdf8")}
-                          onMouseLeave={(ev) => (ev.currentTarget.style.color = "#475569")}
+                          onMouseLeave={(ev) => (ev.currentTarget.style.color = "var(--text-muted)")}
                         >
                           Pokaż
                         </button>
