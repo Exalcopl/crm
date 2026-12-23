@@ -203,13 +203,71 @@ function OrderStatusPipeline({
   disabled,
   onStatusChange,
   isCompact,
+  isMinimal,
 }: {
   currentIndex: number;
   disabled?: boolean;
   onStatusChange?: (status: OrderStatus) => void;
   isCompact?: boolean;
+  isMinimal?: boolean;
 }) {
   const statuses = Object.keys(STATUS_CONFIG) as OrderStatus[];
+
+  if (isMinimal) {
+    return (
+      <div className="order-pipeline-minimal" aria-label="Status zlecenia">
+        {statuses.map((status, idx) => {
+          const done = idx < currentIndex;
+          const current = idx === currentIndex;
+          const config = STATUS_CONFIG[status];
+          const clickable = !disabled && !current;
+          return (
+            <div
+              key={status}
+              style={{
+                display: "contents",
+              }}
+            >
+              <button
+                type="button"
+                disabled={!clickable}
+                onClick={clickable ? () => onStatusChange?.(status) : undefined}
+                className={`order-pipeline-step${current ? " is-current" : ""}${done ? " is-done" : ""}${clickable ? " is-clickable" : ""}`}
+                title={clickable ? `Ustaw status: ${config.label}` : config.label}
+              >
+                {done ? (
+                  <span className="order-pipeline-done-check" aria-hidden>
+                    <I.check s={8} sw={2.6} />
+                  </span>
+                ) : (
+                  <span
+                    className="order-pipeline-dot"
+                    aria-hidden
+                    style={
+                      current
+                        ? {
+                            background: config.color,
+                            boxShadow: `0 0 0 3px ${config.bg}`,
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+                <span>{config.label}</span>
+              </button>
+              {idx < statuses.length - 1 && (
+                <span
+                  className={`order-pipeline-connector${idx < currentIndex ? " is-done" : ""}`}
+                  aria-hidden
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div className={`quote-detail-pipeline${isCompact ? " is-compact" : ""}`} aria-label="Status pipeline">
       {statuses.map((status, idx) => {
@@ -297,27 +355,28 @@ function OrderClientStrip({ order, quote }: { order: Doc<"orders">; quote: Quote
     }
   }
 
+  const metaParts = [nip ? `NIP ${nip}` : typeLabel, address, phone, email].filter(Boolean);
+  const fullTooltip = [name, typeLabel, nip ? `NIP: ${nip}` : null, address, phone, email]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <button type="button" className="quote-detail-client-strip is-clickable" onClick={() => void openClient()} title="Otwórz szczegóły klienta" disabled={linking} style={{ padding: "4px 8px" }}>
-      <span className="quote-detail-client-avatar" aria-hidden style={{ width: 26, height: 26, fontSize: 11 }}>{ownerInitials(name)}</span>
-      <span className="quote-detail-client-info" style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-        <span className="quote-detail-client-name" style={{ fontSize: 13, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
-          {name}
-          {typeLabel && (
-            <span style={{ fontSize: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 4, padding: "0 5px", color: "var(--text-muted)", fontWeight: 500 }}>
-              {typeLabel}
-            </span>
-          )}
-          <span className="quote-detail-client-arrow" aria-hidden><I.arrow s={10} sw={2} /></span>
-        </span>
-        {(nip || phone || address || email) && (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--text-muted)", flexWrap: "wrap", fontWeight: 400 }}>
-            {nip && <span>NIP: {nip}</span>}
-            {address && <span>📍 {address}</span>}
-            {phone && <span>📞 {phone}</span>}
-            {email && <span>✉️ {email}</span>}
-          </span>
-        )}
+    <button
+      type="button"
+      className="order-header-client"
+      onClick={() => void openClient()}
+      title={`Otwórz szczegóły klienta: ${fullTooltip}`}
+      disabled={linking}
+    >
+      <span className="quote-detail-client-avatar" aria-hidden style={{ width: 20, height: 20, fontSize: 9 }}>
+        {ownerInitials(name)}
+      </span>
+      <span className="order-header-client-name">{name}</span>
+      {metaParts.length > 0 && (
+        <span className="order-header-client-meta">{metaParts.join(" · ")}</span>
+      )}
+      <span className="order-header-client-arrow" aria-hidden>
+        <I.arrow s={10} sw={2} />
       </span>
     </button>
   );
@@ -332,7 +391,13 @@ function OrderClientStrip({ order, quote }: { order: Doc<"orders">; quote: Quote
 //   • Zmiana tytułu checkboxa → aktualizuje tytuł kroku w Gantt
 //   • Usunięcie checkboxa → usuwa krok z Gantt
 //   • Zmiana done → setDone na kroku Gantt
-function OrderGanttChecklists({ orderId }: { orderId: Id<"orders"> }) {
+function OrderGanttChecklists({
+  orderId,
+  statusPipeline,
+}: {
+  orderId: Id<"orders">;
+  statusPipeline?: React.ReactNode;
+}) {
   const stepsQuery = useQuery(api.orderPreProdSteps.list, { orderId });
   const steps = useMemo(() => stepsQuery ?? [], [stepsQuery]);
   const setDoneMut      = useMutation(api.orderPreProdSteps.setDone);
@@ -505,15 +570,19 @@ function OrderGanttChecklists({ orderId }: { orderId: Id<"orders"> }) {
     }
   }
 
-  // Pokaż komponent nawet gdy steps.length === 0 — żeby użytkownik mógł dodać pierwszą listę
-  // ale ukryj gdy jeszcze ładujemy (stepsQuery === undefined)
-  if (stepsQuery === undefined) return null;
+  // Pokaż pasek statusów od razu podczas ładowania, bez migania pustych list
+  if (stepsQuery === undefined) {
+    return statusPipeline ? (
+      <div className="order-header-status-row">{statusPipeline}</div>
+    ) : null;
+  }
 
   return (
     <CustomChecklistsHeader
       key={syncKey}
       initialChecklists={ganttChecklists}
       onSave={handleSave}
+      statusPipeline={statusPipeline}
     />
   );
 }
@@ -544,10 +613,17 @@ function OrderOwnerEditor({ order, ownerName }: { order: Doc<"orders">; ownerNam
 
   return (
     <div className="quote-detail-meta-owner-wrap" ref={wrapperRef}>
-      <button type="button" className="quote-detail-meta-value quote-detail-meta-owner quote-detail-meta-owner-trigger"
-        onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open} style={{ padding: "2px 4px" }}>
-        <span className="kanban-card-owner-avatar" style={{ width: 22, height: 22, fontSize: 9 }}>{ownerInitials(ownerName)}</span>
-        <span className="quote-detail-meta-num" style={{ fontSize: 13 }}>{ownerName}</span>
+      <button
+        type="button"
+        className="quote-detail-meta-value quote-detail-meta-owner quote-detail-meta-owner-trigger"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={`Opiekun zlecenia: ${ownerName}`}
+        style={{ padding: "3px 7px", gap: 6 }}
+      >
+        <span className="kanban-card-owner-avatar" style={{ width: 20, height: 20, fontSize: 9 }}>{ownerInitials(ownerName)}</span>
+        <span className="quote-detail-meta-num" style={{ fontSize: 12, fontWeight: 500 }}>{ownerName}</span>
         <span className="quote-detail-meta-owner-caret" aria-hidden>▾</span>
       </button>
       {open && (
@@ -636,150 +712,169 @@ function OrderDetailHeader({ order, quote, onStatusChange, updating, onOpenInves
   const pTypes = order.projectType && order.projectType.length > 0 ? order.projectType : (quote?.projectType || []);
 
   return (
-    <div className="quote-detail-header" style={{ padding: "12px 16px 10px", gap: 10 }}>
-      <div className="quote-detail-header-row" style={{ gap: 12, alignItems: "center" }}>
-        <div className="quote-detail-header-main" style={{ gap: 4 }}>
-          <div className="quote-detail-hero" style={{ alignItems: "center", gap: 8 }}>
-            <button type="button" className={`quote-detail-id-pill${copied ? " is-copied" : ""}`}
-              onClick={() => void copyNumber()} title="Kliknij, aby skopiować numer zlecenia"
-              aria-label={`Skopiuj numer zlecenia ${order.orderNumber}`}
-              style={{ padding: "4px 8px" }}>
-              <span className="quote-detail-id-label" style={{ fontSize: 9 }}>Numer zlecenia</span>
-              <span className="quote-detail-id-value" style={{ fontSize: 13, fontWeight: 700 }}>{order.orderNumber}</span>
-              <span className="quote-detail-id-icon" aria-hidden>{copied ? <I.check s={12} sw={2.4} /> : <I.doc s={12} />}</span>
-            </button>
-            <OrderClientStrip order={order} quote={quote ?? null} />
-            {(quote || order.investment?.address) && (
-              <button type="button" className="quote-detail-investment-trigger" onClick={() => {
+    <div className="order-header-card">
+      <div className="order-header-top">
+        <div className="order-header-identity">
+          <button
+            type="button"
+            className={`order-header-number${copied ? " is-copied" : ""}`}
+            onClick={() => void copyNumber()}
+            title="Kliknij, aby skopiować numer zlecenia"
+            aria-label={`Skopiuj numer zlecenia ${order.orderNumber}`}
+          >
+            <span>{order.orderNumber}</span>
+            <span className="order-header-number-icon" aria-hidden>
+              {copied ? <I.check s={12} sw={2.4} /> : <I.doc s={12} />}
+            </span>
+          </button>
+
+          <span className="order-header-sep" aria-hidden />
+
+          <OrderClientStrip order={order} quote={quote ?? null} />
+
+          {(quote || order.investment?.address) && (
+            <button
+              type="button"
+              className="order-header-ghost-btn"
+              onClick={() => {
                 if (onOpenInvestmentModal) onOpenInvestmentModal();
                 else if (quote) setIsInvestmentOpen(true);
               }}
-                title="Pokaż lokalizację inwestycji" aria-label="Lokalizacja inwestycji"
-                style={{ cursor: (quote || onOpenInvestmentModal) ? "pointer" : "default", padding: "4px 8px", fontSize: 12 }}>
-                <span className="quote-detail-investment-trigger-icon"><I.pin s={13} sw={2} /></span>
-                <span className="quote-detail-investment-trigger-value">{investmentLabel}</span>
-                {(order.investment?.notes || quote?.investment?.notes)?.trim() && (
-                  <span
-                    style={{
-                      fontSize: "10px",
-                      fontWeight: 600,
-                      background: "rgba(245, 158, 11, 0.2)",
-                      color: "var(--tone-warning)",
-                      border: "1px solid rgba(245, 158, 11, 0.4)",
-                      padding: "1px 5px",
-                      borderRadius: "4px",
-                      marginLeft: "4px",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "2px",
-                    }}
-                  >
-                    📝 z notatką
-                  </span>
-                )}
-              </button>
-            )}
-            {isEditingLabel ? (
-              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                <input
-                  type="text"
-                  value={tempLabel}
-                  onChange={(e) => setTempLabel(e.target.value)}
-                  onBlur={() => {
-                    if (ignoreBlurLabelRef.current) return;
-                    void handleSaveLabel();
+              title="Pokaż lokalizację inwestycji"
+              aria-label="Lokalizacja inwestycji"
+              style={{
+                cursor: quote || onOpenInvestmentModal ? "pointer" : "default",
+                maxWidth: 220,
+              }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", flexShrink: 0 }}>
+                <I.pin s={12} sw={2} />
+              </span>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {investmentLabel}
+              </span>
+              {(order.investment?.notes || quote?.investment?.notes)?.trim() && (
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: "50%",
+                    background: "var(--tone-warning)",
+                    flexShrink: 0,
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      ignoreBlurLabelRef.current = true;
-                      void handleSaveLabel();
-                    } else if (e.key === "Escape") {
-                      e.preventDefault();
-                      ignoreBlurLabelRef.current = true;
-                      setIsEditingLabel(false);
-                    }
-                  }}
-                  placeholder="Wpisz wyróżnik B2B / tekst własny..."
-                  className="fluent-input"
-                  style={{ padding: "3px 8px", fontSize: "11px", width: "200px", borderLeft: "3px solid var(--accent-primary)" }}
-                  autoFocus
+                  title="Lokalizacja ma notatkę"
                 />
-              </div>
-            ) : (
-              <div
-                onClick={() => {
-                  ignoreBlurLabelRef.current = false;
-                  setTempLabel(customLabel || "");
-                  setIsEditingLabel(true);
-                }}
-                style={{ cursor: "pointer", display: "inline-flex", alignItems: "center" }}
-                title="Kliknij, aby edytować tekst własny"
-              >
-                {customLabel ? (
-                  <span
-                    style={{
-                      fontSize: "10.5px",
-                      fontWeight: "bold",
+              )}
+            </button>
+          )}
+
+          {isEditingLabel ? (
+            <input
+              type="text"
+              value={tempLabel}
+              onChange={(e) => setTempLabel(e.target.value)}
+              onBlur={() => {
+                if (ignoreBlurLabelRef.current) return;
+                void handleSaveLabel();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  ignoreBlurLabelRef.current = true;
+                  void handleSaveLabel();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  ignoreBlurLabelRef.current = true;
+                  setIsEditingLabel(false);
+                }
+              }}
+              placeholder="Wyróżnik / etykieta…"
+              className="fluent-input"
+              style={{ padding: "2px 8px", fontSize: 11, width: 170 }}
+              autoFocus
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                ignoreBlurLabelRef.current = false;
+                setTempLabel(customLabel || "");
+                setIsEditingLabel(true);
+              }}
+              title="Kliknij, aby edytować etykietę"
+              style={
+                customLabel
+                  ? {
+                      appearance: "none",
+                      fontSize: 10.5,
+                      fontWeight: 600,
                       textTransform: "uppercase",
-                      color: "var(--accent-primary)",
-                      background: "var(--accent-soft)",
-                      border: "1px solid var(--accent-line)",
-                      padding: "2px 8px",
-                      borderRadius: "5px",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      boxShadow: "0 1px 2px rgba(0,0,0,0.15)",
-                      transition: "all 0.15s ease"
-                    }}
-                  >
-                    <strong>{customLabel}</strong>
-                  </span>
-                ) : (
-                  <span
-                    style={{
-                      fontSize: "10.5px",
-                      color: "var(--text-muted)",
-                      fontStyle: "italic",
+                      letterSpacing: "0.03em",
+                      color: "var(--text-secondary)",
+                      background: "var(--overlay-subtle)",
+                      border: "1px solid var(--border-subtle)",
+                      padding: "2px 7px",
+                      borderRadius: 5,
+                      cursor: "pointer",
+                      lineHeight: 1.35,
+                    }
+                  : {
+                      appearance: "none",
+                      fontSize: 11,
+                      color: "var(--text-faint)",
+                      background: "transparent",
+                      border: "1px solid transparent",
                       padding: "2px 6px",
-                      border: "1px dashed var(--border-color)",
-                      borderRadius: "5px",
-                      background: "rgba(0,0,0,0.02)",
-                      transition: "all 0.15s ease"
+                      borderRadius: 5,
+                      cursor: "pointer",
+                    }
+              }
+            >
+              {customLabel || "+ Etykieta"}
+            </button>
+          )}
+
+          {pTypes.length > 0 && (
+            <div className="quote-detail-hero-types" style={{ gap: 5 }}>
+              {pTypes.map((t) => {
+                const s = getProjectTypeStyle(projectTypes, t);
+                return (
+                  <span
+                    key={t}
+                    className="kanban-chip kanban-chip-type"
+                    style={{
+                      background: s.bg,
+                      color: s.fg,
+                      borderColor: s.border,
+                      fontSize: 10.5,
+                      padding: "2px 7px",
                     }}
                   >
-                    🏷️ + Tekst własny (B2B)
+                    <span className="kanban-chip-dot" style={{ background: s.fg }} />
+                    {t}
                   </span>
-                )}
-              </div>
-            )}
-            {pTypes.length > 0 && (
-              <div className="quote-detail-hero-types">
-                {pTypes.map((t) => {
-                  const s = getProjectTypeStyle(projectTypes, t);
-                  return (
-                    <span key={t} className="kanban-chip kanban-chip-type" style={{ background: s.bg, color: s.fg, borderColor: s.border, fontSize: 11, padding: "2px 7px" }}>
-                      <span className="kanban-chip-dot" style={{ background: s.fg }} />
-                      {t}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
-        <div className="quote-detail-header-meta" style={{ gap: 12, alignItems: "center" }}>
-          <div className="quote-detail-meta-item">
-            <div className="quote-detail-meta-label" style={{ fontSize: 10 }}>Opiekun</div>
-            <OrderOwnerEditor order={order} ownerName={ownerName} />
-          </div>
+
+        <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
+          <OrderOwnerEditor order={order} ownerName={ownerName} />
         </div>
       </div>
 
-      <OrderStatusPipeline currentIndex={statusIndex} disabled={updating} onStatusChange={onStatusChange} isCompact={true} />
-
-      <OrderGanttChecklists orderId={order._id} />
+      <OrderGanttChecklists
+        orderId={order._id}
+        statusPipeline={
+          <OrderStatusPipeline
+            currentIndex={statusIndex}
+            disabled={updating}
+            onStatusChange={onStatusChange}
+            isMinimal={true}
+          />
+        }
+      />
 
       {isInvestmentOpen && quote && (
         <InvestmentModal quote={quote} archived={false} onClose={() => setIsInvestmentOpen(false)} />
@@ -2727,7 +2822,7 @@ export default function OrderDetailPage({
           <OrderSubOrdersView orderId={orderId} order={order} quote={quote} />
         </main>
       )}
-      <main className="fluent-content" style={{ padding: "16px 24px", display: activeView === "szczegoly" ? "flex" : "none", flexDirection: "column", gap: 20 }}>
+      <main className="fluent-content" style={{ padding: "12px 24px 16px", display: activeView === "szczegoly" ? "flex" : "none", flexDirection: "column", gap: 12 }}>
         <OrderDetailHeader
           order={order}
           quote={quote as unknown as Quote | null | undefined}

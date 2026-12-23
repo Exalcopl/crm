@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery, useMutation } from "convex/react";
+import { Layers } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -35,19 +36,15 @@ import {
   type QuoteStatus,
 } from "../_lib/quotes";
 import { OwnerNamesProvider, useOwnerName } from "../_lib/owner-names";
-import { RibbonBtn, RibbonGroup, RibbonToggleGroup } from "../_components/ribbon";
 import {
-  ProjectTypeFilterStrip,
   computeProjectTypeCounts,
   type ProjectTypeFilter,
 } from "../_components/project-type-filter";
+import { BoardToolbar, type BoardViewMode } from "../_components/board-toolbar";
 import { QuoteListView } from "../_components/quote-list";
-import { UserFilterBar } from "../_components/user-filter-bar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
 
-type WycenyViewMode = "kanban" | "lista";
-
-function WycenyRibbon({
+function WycenyView({
   view,
   onViewChange,
   groupByStatus,
@@ -55,56 +52,12 @@ function WycenyRibbon({
   onNewQuote,
   onArchive,
 }: {
-  view: WycenyViewMode;
-  onViewChange: (v: WycenyViewMode) => void;
-  groupByStatus?: boolean;
-  onToggleGroupByStatus?: () => void;
+  view: BoardViewMode;
+  onViewChange: (v: BoardViewMode) => void;
+  groupByStatus: boolean;
+  onToggleGroupByStatus: () => void;
   onNewQuote: () => void;
   onArchive: () => void;
-}) {
-  return (
-    <div className="fluent-ribbon">
-      <RibbonGroup label="Główna">
-        <RibbonBtn
-          icon={<I.plus s={22} />}
-          label="Nowa wycena"
-          primary
-          onClick={onNewQuote}
-        />
-        <RibbonBtn
-          icon={<I.archive s={22} />}
-          label="Archiwum"
-          onClick={onArchive}
-        />
-      </RibbonGroup>
-      <RibbonGroup label="Widok">
-        <RibbonToggleGroup
-          value={view}
-          onChange={onViewChange}
-          options={[
-            { value: "kanban", label: "Kanban" },
-            { value: "lista", label: "Lista" },
-          ]}
-        />
-        {view === "lista" && onToggleGroupByStatus && (
-          <RibbonBtn
-            icon={<I.layers s={22} />}
-            label={groupByStatus ? "Rozgrupuj" : "Grupuj wg statusu"}
-            active={groupByStatus}
-            onClick={onToggleGroupByStatus}
-          />
-        )}
-      </RibbonGroup>
-    </div>
-  );
-}
-
-function WycenyView({
-  view,
-  groupByStatus = true,
-}: {
-  view: WycenyViewMode;
-  groupByStatus?: boolean;
 }) {
   const convexQuotes = useQuery(api.quotes.listSummary) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
@@ -179,43 +132,70 @@ function WycenyView({
 
   return (
     <OwnerNamesProvider quotes={localQuotes}>
-      <ProjectTypeFilterStrip allTypes={projectTypes} value={filter} counts={counts} onChange={setFilter} />
-      <UserFilterBar
-        users={allUsers as { _id: string; name: string | null; email: string | null }[]}
+      <BoardToolbar
+        projectTypes={projectTypes}
+        selectedCategory={filter}
+        categoryCounts={counts}
+        onCategoryChange={setFilter}
+        users={allUsers as { _id: string; name?: string | null; email?: string | null }[]}
         selectedUserIds={selectedUserIds}
         currentUserId={currentUserId as string | undefined}
-        onToggle={(id) => {
-          setSelectedUserIds((prev) => {
-            if (prev.includes(id)) {
-              return prev.filter((pid) => pid !== id);
-            } else {
-              return [...prev, id];
-            }
-          });
+        onToggleUser={(id) => {
+          setSelectedUserIds((prev) =>
+            prev.includes(id) ? prev.filter((pid) => pid !== id) : [...prev, id],
+          );
         }}
-        label="Filtruj przypisane wyceny"
-        variant="chip"
+        onClearUsers={() => setSelectedUserIds([])}
+        filteredCount={finalFilteredQuotes.length}
+        totalCount={localQuotes.length}
+        itemLabelSingular="wycena"
+        itemLabelPluralFew="wyceny"
+        itemLabelPluralMany="wycen"
+        view={view}
+        onViewChange={onViewChange}
+        extraActions={
+          view === "lista" ? (
+            <button
+              type="button"
+              className={`board-action-btn${groupByStatus ? " is-active" : ""}`}
+              aria-pressed={groupByStatus}
+              onClick={onToggleGroupByStatus}
+            >
+              <Layers size={13} />
+              <span>{groupByStatus ? "Rozgrupuj" : "Grupuj wg statusu"}</span>
+            </button>
+          ) : undefined
+        }
+        newActionLabel="Nowa wycena"
+        onNewAction={onNewQuote}
+        onArchive={onArchive}
       />
-      {view === "kanban" ? (
-        <WycenyKanbanBoard
-          quotes={localQuotes}
-          setQuotes={setLocalQuotes}
-          filteredQuotes={finalFilteredQuotes}
-          projectTypes={projectTypes}
-          onStatusChange={handleStatusChange}
-          onArchive={handleArchiveQuote}
-          archivingId={archivingId}
-          onDragStart={() => { isDraggingRef.current = true; }}
-          onDragEnd={() => { isDraggingRef.current = false; }}
-        />
-      ) : (
-        <QuoteListView
-          quotes={finalFilteredQuotes}
-          groupByStatus={groupByStatus}
-          onArchive={handleArchiveQuote}
-          archivingId={archivingId}
-        />
-      )}
+      <main
+        className={`fluent-content board-main ${
+          view === "kanban" ? "board-main--kanban" : "board-main--list"
+        }`}
+      >
+        {view === "kanban" ? (
+          <WycenyKanbanBoard
+            quotes={localQuotes}
+            setQuotes={setLocalQuotes}
+            filteredQuotes={finalFilteredQuotes}
+            projectTypes={projectTypes}
+            onStatusChange={handleStatusChange}
+            onArchive={handleArchiveQuote}
+            archivingId={archivingId}
+            onDragStart={() => { isDraggingRef.current = true; }}
+            onDragEnd={() => { isDraggingRef.current = false; }}
+          />
+        ) : (
+          <QuoteListView
+            quotes={finalFilteredQuotes}
+            groupByStatus={groupByStatus}
+            onArchive={handleArchiveQuote}
+            archivingId={archivingId}
+          />
+        )}
+      </main>
     </OwnerNamesProvider>
   );
 }
@@ -364,7 +344,10 @@ function WycenyKanbanBoard({
       onDragEnd={handleDragEnd}
       onDragCancel={() => { setActiveId(null); onDragEnd(); originalStatusRef.current = null; }}
     >
-      <div className="kanban-board">
+      <div
+        className="kanban-board kanban-board--fullheight"
+        style={{ "--kanban-cols": 4, "--kanban-col-min": "240px" } as CSSProperties}
+      >
         {QUOTE_STATUSES.map((status) => (
           <KanbanColumn
             key={status}
@@ -648,23 +631,18 @@ function KanbanCardContent({
 
 export default function WycenyPage() {
   const router = useRouter();
-  const [wycenyView, setWycenyView] = useState<WycenyViewMode>("kanban");
+  const [wycenyView, setWycenyView] = useState<BoardViewMode>("kanban");
   const [groupByStatus, setGroupByStatus] = useState<boolean>(true);
 
   return (
-    <>
-      <WycenyRibbon
-        view={wycenyView}
-        onViewChange={setWycenyView}
-        groupByStatus={groupByStatus}
-        onToggleGroupByStatus={() => setGroupByStatus((prev) => !prev)}
-        onNewQuote={() => router.push("/admin/wyceny/nowa")}
-        onArchive={() => router.push("/admin/archiwum")}
-      />
-      <main className="fluent-content">
-        <WycenyView view={wycenyView} groupByStatus={groupByStatus} />
-      </main>
-    </>
+    <WycenyView
+      view={wycenyView}
+      onViewChange={setWycenyView}
+      groupByStatus={groupByStatus}
+      onToggleGroupByStatus={() => setGroupByStatus((prev) => !prev)}
+      onNewQuote={() => router.push("/admin/wyceny/nowa")}
+      onArchive={() => router.push("/admin/archiwum")}
+    />
   );
 }
 

@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef, useId } from "react";
+import { useState, useMemo, useEffect, useRef, useId, type CSSProperties } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import type { Id, Doc } from "@/convex/_generated/dataModel";
+import type { Id } from "@/convex/_generated/dataModel";
 import { I } from "../_lib/icons";
-import { RibbonBtn, RibbonGroup, RibbonToggleGroup } from "../_components/ribbon";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -33,15 +32,13 @@ import {
   formatDeadline,
   ownerInitials,
 } from "../_lib/quotes";
-import { UserFilterBar } from "../_components/user-filter-bar";
 import {
-  ProjectTypeFilterStrip,
   computeProjectTypeCounts,
   type ProjectTypeFilter,
 } from "../_components/project-type-filter";
+import { BoardToolbar, type BoardViewMode } from "../_components/board-toolbar";
 import { KanbanCustomLabel } from "../_components/kanban-custom-label";
 
-type ZleceniaViewMode = "kanban" | "lista";
 type OrderStatus = "nowe" | "akceptacja" | "kompletacja" | "produkcja" | "montaz" | "gotowe";
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; bg: string }> = {
@@ -98,48 +95,9 @@ function compareOrdersByProductionDate(
   return (b._creationTime ?? 0) - (a._creationTime ?? 0);
 }
 
-function ZleceniaRibbon({
-  view,
-  onViewChange,
-}: {
-  view: ZleceniaViewMode;
-  onViewChange: (v: ZleceniaViewMode) => void;
-}) {
-  const router = useRouter();
-  return (
-    <div className="fluent-ribbon">
-      <RibbonGroup label="Nawigacja">
-        <RibbonBtn
-          icon={<I.plus s={22} />}
-          label="Nowe zlecenie"
-          onClick={() => {
-            router.push("/admin/zlecenia/nowe");
-          }}
-        />
-        <RibbonBtn
-          icon={<I.archive s={22} />}
-          label="Archiwum"
-          onClick={() => {
-            router.push("/admin/archiwum?tab=zlecenia");
-          }}
-        />
-      </RibbonGroup>
-      <RibbonGroup label="Widok">
-        <RibbonToggleGroup
-          value={view}
-          onChange={onViewChange}
-          options={[
-            { value: "kanban", label: "Kanban" },
-            { value: "lista", label: "Lista" },
-          ]}
-        />
-      </RibbonGroup>
-    </div>
-  );
-}
-
 export default function ZleceniaPage() {
-  const [view, setView] = useState<ZleceniaViewMode>("kanban");
+  const router = useRouter();
+  const [view, setView] = useState<BoardViewMode>("kanban");
   const convexOrders = useQuery(api.orders.list) ?? [];
   const quotes = useQuery(api.quotes.listSummary) ?? [];
   const projectTypes = (useQuery(api.projectTypes.list) ?? []) as Array<{ name: string; color: string }>;
@@ -234,11 +192,36 @@ export default function ZleceniaPage() {
 
   return (
     <>
-      <ZleceniaRibbon view={view} onViewChange={setView} />
-      <ProjectTypeFilterStrip allTypes={projectTypes} value={filter} counts={counts} onChange={setFilter} />
-      <main className="fluent-content" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-
-
+      <BoardToolbar
+        projectTypes={projectTypes}
+        selectedCategory={filter}
+        categoryCounts={counts}
+        onCategoryChange={setFilter}
+        users={allUsers as { _id: string; name?: string | null; email?: string | null }[]}
+        selectedUserIds={selectedUserIds}
+        currentUserId={currentUserId}
+        onToggleUser={(id) => {
+          setSelectedUserIds((prev) =>
+            prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id],
+          );
+        }}
+        onClearUsers={() => setSelectedUserIds([])}
+        filteredCount={filteredOrders.length}
+        totalCount={ordersWithTypes.length}
+        itemLabelSingular="zlecenie"
+        itemLabelPluralFew="zlecenia"
+        itemLabelPluralMany="zleceń"
+        view={view}
+        onViewChange={setView}
+        newActionLabel="Nowe zlecenie"
+        onNewAction={() => router.push("/admin/zlecenia/nowe")}
+        onArchive={() => router.push("/admin/archiwum?tab=zlecenia")}
+      />
+      <main
+        className={`fluent-content board-main ${
+          view === "kanban" ? "board-main--kanban" : "board-main--list"
+        }`}
+      >
         {view === "kanban" ? (
           <ZleceniaKanbanBoard
             orders={localOrders}
@@ -251,28 +234,12 @@ export default function ZleceniaPage() {
             quotesMap={quotesMap}
             usersMap={usersMap}
             checklistProgressMap={checklistProgressMap}
-            allUsers={allUsers}
-            selectedUserIds={selectedUserIds}
-            setSelectedUserIds={setSelectedUserIds}
-            currentUserId={currentUserId}
             onDragStart={() => { isDraggingRef.current = true; }}
             onDragEnd={() => { isDraggingRef.current = false; }}
           />
         ) : (
-          <div style={{ padding: "0 16px" }}>
-            <UserFilterBar
-              users={allUsers as any}
-              selectedUserIds={selectedUserIds}
-              currentUserId={currentUserId}
-              onToggle={(id) => {
-                setSelectedUserIds((prev) =>
-                  prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-                );
-              }}
-              label="Filtruj przypisane zlecenia"
-              variant="chip"
-            />
-            <div className="qvm-items-wrap" style={{ border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden", marginTop: 14 }}>
+          <div>
+            <div className="qvm-items-wrap" style={{ border: "1px solid var(--border-subtle)", borderRadius: 8, overflow: "hidden" }}>
               <table className="qvm-items-table">
                 <thead>
                   <tr>
@@ -389,10 +356,10 @@ export default function ZleceniaPage() {
                               onChange={(e) => void handleStatusChange(order._id, e.target.value as OrderStatus)}
                               style={{
                                 padding: "4px 8px",
-                                background: "var(--bg-base)",
+                                background: "var(--bg-input)",
                                 border: "1px solid var(--border-subtle)",
                                 borderRadius: 4,
-                                color: "white",
+                                color: "var(--text-primary)",
                                 outline: "none",
                                 fontSize: 12,
                                 cursor: "pointer",
@@ -445,10 +412,6 @@ function ZleceniaKanbanBoard({
   quotesMap,
   usersMap,
   checklistProgressMap,
-  allUsers,
-  selectedUserIds,
-  setSelectedUserIds,
-  currentUserId,
   onDragStart,
   onDragEnd,
 }: {
@@ -462,10 +425,6 @@ function ZleceniaKanbanBoard({
   quotesMap: Map<string, any>;
   usersMap: Map<string, string>;
   checklistProgressMap: ChecklistProgressMap;
-  allUsers: any[];
-  selectedUserIds: string[];
-  setSelectedUserIds: (updater: string[] | ((prev: string[]) => string[])) => void;
-  currentUserId?: string;
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
@@ -587,21 +546,10 @@ function ZleceniaKanbanBoard({
         originalStatusRef.current = null;
       }}
     >
-      <div style={{ padding: "0 16px" }}>
-        <UserFilterBar
-          users={allUsers as any}
-          selectedUserIds={selectedUserIds}
-          currentUserId={currentUserId}
-          onToggle={(id) => {
-            setSelectedUserIds((prev) =>
-              prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-            );
-          }}
-          label="Filtruj przypisane zlecenia"
-          variant="chip"
-        />
-      </div>
-      <div className="kanban-board">
+      <div
+        className="kanban-board kanban-board--fullheight"
+        style={{ "--kanban-cols": 6, "--kanban-col-min": "205px" } as CSSProperties}
+      >
         {(Object.keys(STATUS_CONFIG) as OrderStatus[]).map((status) => (
           <KanbanColumn
             key={status}

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { CheckSquare, Square, Plus, Trash2, Edit2, BookmarkPlus, Check, X, FolderOpen, AlertTriangle, RotateCcw, Calendar, Clock } from "lucide-react";
+import { CheckSquare, Square, Plus, Trash2, Edit2, BookmarkPlus, Check, X, FolderOpen, AlertTriangle, RotateCcw, Calendar, Clock, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 export type ChecklistItem = {
@@ -112,16 +112,23 @@ interface CustomChecklistsHeaderProps {
   initialChecklists: any;
   onSave: (updatedLists: CustomList[]) => Promise<void>;
   disabled?: boolean;
+  /** Optional inline status pipeline rendered in the same slim row as the minimal checklist trigger/toggle */
+  statusPipeline?: React.ReactNode;
 }
 
 export function CustomChecklistsHeader({
   initialChecklists,
   onSave,
   disabled = false,
+  statusPipeline,
 }: CustomChecklistsHeaderProps) {
   const normalized = useMemo(() => normalizeChecklists(initialChecklists), [initialChecklists]);
   const [lists, setLists] = useState<CustomList[]>(normalized);
   const [newItemText, setNewItemText] = useState<{ [listId: string]: string }>({});
+
+  // Minimalist empty popover & collapse state
+  const [isEmptyMenuOpen, setIsEmptyMenuOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   
   // New list creation state
   const [isAddingList, setIsAddingList] = useState(false);
@@ -179,11 +186,15 @@ export function CustomChecklistsHeader({
 
   useEffect(() => {
     const hasOpenDropdown =
-      isPresetDropdownOpen || activeSingleLoadSlotIndex !== null || activeSingleLoadListId !== null;
+      isEmptyMenuOpen ||
+      isPresetDropdownOpen ||
+      activeSingleLoadSlotIndex !== null ||
+      activeSingleLoadListId !== null;
     if (!hasOpenDropdown || deletingTemplate) return;
 
     function handleClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsEmptyMenuOpen(false);
         setIsPresetDropdownOpen(false);
         setActiveSingleLoadSlotIndex(null);
         setActiveSingleLoadListId(null);
@@ -191,6 +202,7 @@ export function CustomChecklistsHeader({
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        setIsEmptyMenuOpen(false);
         setIsPresetDropdownOpen(false);
         setActiveSingleLoadSlotIndex(null);
         setActiveSingleLoadListId(null);
@@ -202,7 +214,7 @@ export function CustomChecklistsHeader({
       window.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isPresetDropdownOpen, activeSingleLoadSlotIndex, activeSingleLoadListId, deletingTemplate]);
+  }, [isEmptyMenuOpen, isPresetDropdownOpen, activeSingleLoadSlotIndex, activeSingleLoadListId, deletingTemplate]);
 
   async function updateAndSave(nextLists: CustomList[]) {
     setLists(nextLists);
@@ -300,6 +312,8 @@ export function CustomChecklistsHeader({
     };
     const next = [...lists, newList];
     setIsAddingList(false);
+    setIsEmptyMenuOpen(false);
+    setIsCollapsed(false);
     setNewListTitle("");
     void updateAndSave(next);
     toast.success(`Utworzono listę: „${title}”`);
@@ -343,6 +357,8 @@ export function CustomChecklistsHeader({
       })),
     }));
     setIsPresetDropdownOpen(false);
+    setIsEmptyMenuOpen(false);
+    setIsCollapsed(false);
     void updateAndSave(freshLists);
     toast.success("Wczytano zestaw list z szablonu");
   }
@@ -368,6 +384,8 @@ export function CustomChecklistsHeader({
 
     setActiveSingleLoadListId(null);
     setActiveSingleLoadSlotIndex(null);
+    setIsEmptyMenuOpen(false);
+    setIsCollapsed(false);
   }
 
   function applySingleTemplateToSlot(slotIndex: number, incoming: CustomList, mode: "replace" | "append") {
@@ -450,6 +468,15 @@ export function CustomChecklistsHeader({
 
   const remainingSlots = Math.max(0, 3 - lists.length);
   const isEmpty = lists.length === 0;
+  const totalItemsDone = useMemo(
+    () => lists.reduce((sum, l) => sum + l.items.filter((i) => i.checked).length, 0),
+    [lists],
+  );
+  const totalItemsAll = useMemo(
+    () => lists.reduce((sum, l) => sum + l.items.length, 0),
+    [lists],
+  );
+  const isIntegrated = Boolean(statusPipeline);
 
   const renderPresetDropdown = () => (
     <div
@@ -574,248 +601,315 @@ export function CustomChecklistsHeader({
     </div>
   );
 
+  const renderEmptyPopover = () => (
+    <div
+      style={{
+        position: "absolute",
+        top: "calc(100% + 6px)",
+        right: 0,
+        width: 288,
+        background: "var(--bg-surface)",
+        border: "1px solid var(--border-default)",
+        borderRadius: 10,
+        padding: 10,
+        boxShadow: "var(--shadow-modal)",
+        zIndex: 120,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+      }}
+    >
+      {/* Quick create new list */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)" }}>
+          Nowa lista
+        </div>
+        <input
+          type="text"
+          value={newListTitle}
+          onChange={(e) => setNewListTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleCreateList();
+            if (e.key === "Escape") setIsEmptyMenuOpen(false);
+          }}
+          placeholder="Nazwa listy (np. Pomiary)…"
+          autoFocus
+          style={{
+            background: "var(--bg-input)",
+            border: "1px solid var(--border-default)",
+            borderRadius: 6,
+            padding: "6px 9px",
+            fontSize: 12,
+            color: "var(--text-primary)",
+            outline: "none",
+            width: "100%",
+          }}
+        />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+            {COLOR_PALETTE.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                onClick={() => setNewListColor(c.hex)}
+                title={c.name}
+                style={{
+                  width: 15,
+                  height: 15,
+                  borderRadius: "50%",
+                  background: c.hex,
+                  border: "none",
+                  outline: newListColor === c.hex ? "2px solid var(--text-primary)" : "none",
+                  outlineOffset: 1,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={handleCreateList}
+            style={{
+              background: "var(--cta-bg)",
+              border: "none",
+              borderRadius: 6,
+              color: "var(--cta-fg)",
+              fontSize: 11.5,
+              fontWeight: 600,
+              padding: "4px 11px",
+              cursor: "pointer",
+            }}
+          >
+            Dodaj
+          </button>
+        </div>
+      </div>
+
+      {/* Single list templates */}
+      <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 4 }}>
+          Szablon listy
+        </div>
+        {singleTemplates.length > 0 ? (
+          <div style={{ maxHeight: 132, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
+            {singleTemplates.map((st) => (
+              <button
+                key={st._id}
+                type="button"
+                onClick={() => handleSelectSingleTemplate(st, 0)}
+                style={{
+                  width: "100%",
+                  background: "transparent",
+                  border: "none",
+                  borderRadius: 6,
+                  padding: "5px 7px",
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  textAlign: "left",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              >
+                <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {st.name}
+                </span>
+                <span style={{ fontSize: 10, color: "var(--text-muted)", flexShrink: 0 }}>
+                  {(st.singleList?.items?.length ?? st.lists?.[0]?.items?.length ?? 0)} pkt
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div style={{ fontSize: 11, color: "var(--text-faint)", padding: "2px 2px" }}>
+            Brak zapisanych szablonów listy
+          </div>
+        )}
+      </div>
+
+      {/* Full set templates */}
+      <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 4 }}>
+          Zestaw list
+        </div>
+        {fullSetTemplates.length > 0 ? (
+          <div style={{ maxHeight: 132, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
+            {fullSetTemplates.map((t) => (
+              <div
+                key={t._id}
+                onClick={() => handleApplyPreset(t.lists ?? [])}
+                style={{
+                  width: "100%",
+                  borderRadius: 6,
+                  padding: "5px 7px",
+                  fontSize: 12,
+                  color: "var(--text-secondary)",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 6,
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--overlay-hover)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              >
+                <span style={{ fontWeight: 500, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {t.name}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeletingTemplate({ id: t._id, name: t.name });
+                  }}
+                  style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: "2px 4px", borderRadius: 4, display: "inline-flex" }}
+                  title="Usuń ten szablon"
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.color = "var(--tone-danger)";
+                    e.currentTarget.style.background = "var(--tone-danger-bg)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.color = "var(--text-muted)";
+                    e.currentTarget.style.background = "none";
+                  }}
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ fontSize: 11, color: "var(--text-faint)", padding: "2px 2px" }}>
+            Brak zapisanych zestawów
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div
       ref={containerRef}
       style={
-        isEmpty
-          ? {
-              background: "var(--bg-nested)",
-              border: "1px solid var(--border-subtle)",
-              borderRadius: 10,
-              padding: "8px 14px",
-              marginTop: 2,
-            }
-          : {
-              background: "var(--bg-surface)",
-              border: "1px solid var(--border-default)",
-              borderRadius: 12,
-              padding: "16px 18px",
-              marginTop: 12,
-              boxShadow: "var(--shadow-card)",
-            }
-      }
-    >
-      {isEmpty ? (
-        <>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <CheckSquare size={14} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
-                  color: "var(--text-muted)",
-                }}
-              >
-                Listy zadań i weryfikacji
-              </span>
-              <span style={{ fontSize: 12, color: "var(--text-dim)" }}>
-                · Brak dodanych list zadań
-              </span>
-            </div>
-
-            {!disabled && (
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsPresetDropdownOpen(false);
-                    setActiveSingleLoadSlotIndex(null);
-                    setIsAddingList((prev) => !prev);
-                    setNewListTitle("");
-                  }}
-                  style={{
-                    background: "var(--tone-info-bg)",
-                    border: "1px solid var(--tone-info-border)",
-                    borderRadius: 6,
-                    color: "var(--tone-info)",
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    padding: "4px 10px",
-                    cursor: "pointer",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  <Plus size={13} />
-                  <span>Nowa lista</span>
-                </button>
-
-                <div style={{ position: "relative" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsPresetDropdownOpen(false);
-                      setActiveSingleLoadSlotIndex(activeSingleLoadSlotIndex === 0 ? null : 0);
-                    }}
-                    style={{
-                      background: "var(--bg-surface)",
-                      border: "1px solid var(--border-default)",
-                      borderRadius: 6,
-                      color: "var(--text-secondary)",
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      padding: "4px 10px",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    <FolderOpen size={13} />
-                    <span>Wczytaj szablon</span>
-                  </button>
-                  {activeSingleLoadSlotIndex === 0 &&
-                    renderSingleTemplateDropdown(0, "Szablony pojedynczej listy")}
-                </div>
-
-                <div style={{ position: "relative" }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSingleLoadSlotIndex(null);
-                      setIsPresetDropdownOpen((prev) => !prev);
-                    }}
-                    style={{
-                      background: "var(--bg-surface)",
-                      border: "1px solid var(--border-default)",
-                      borderRadius: 6,
-                      color: "var(--text-secondary)",
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      padding: "4px 10px",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    <FolderOpen size={13} />
-                    <span>Wczytaj zestaw list</span>
-                  </button>
-                  {isPresetDropdownOpen && renderPresetDropdown()}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {isAddingList && !disabled && (
-            <div
-              style={{
+        isIntegrated
+          ? undefined
+          : isEmpty
+            ? {
                 display: "flex",
                 alignItems: "center",
-                gap: 10,
-                flexWrap: "wrap",
-                marginTop: 8,
-                paddingTop: 8,
-                borderTop: "1px solid var(--border-subtle)",
-              }}
-            >
-              <input
-                type="text"
-                value={newListTitle}
-                onChange={(e) => setNewListTitle(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleCreateList();
-                  if (e.key === "Escape") setIsAddingList(false);
-                }}
-                placeholder="Nazwa listy (np. Pomiary, Dokumentacja)…"
-                autoFocus
-                style={{
-                  background: "var(--bg-input)",
-                  border: "1px solid var(--border-default)",
-                  borderRadius: 6,
-                  padding: "5px 10px",
-                  fontSize: 12,
-                  color: "var(--text-primary)",
-                  outline: "none",
-                  flex: "1 1 220px",
-                  minWidth: 180,
-                }}
-              />
+                justifyContent: "flex-end",
+                marginTop: 6,
+              }
+            : {
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-default)",
+                borderRadius: 12,
+                padding: "16px 18px",
+                marginTop: 12,
+                boxShadow: "var(--shadow-card)",
+              }
+      }
+    >
+      {/* Integrated slim status bar row with minimal checklist trigger/toggle on the right */}
+      {isIntegrated && (
+        <div className="order-header-status-row">
+          {statusPipeline}
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 11, color: "var(--text-muted)" }}>Kolor:</span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  {COLOR_PALETTE.map((c) => (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      onClick={() => setNewListColor(c.hex)}
-                      title={c.name}
-                      style={{
-                        width: 18,
-                        height: 18,
-                        borderRadius: "50%",
-                        background: c.hex,
-                        border: "none",
-                        outline: newListColor === c.hex ? "2px solid var(--text-primary)" : "none",
-                        outlineOffset: 1,
-                        cursor: "pointer",
-                      }}
-                    />
-                  ))}
+          {isEmpty ? (
+            !disabled && (
+              <>
+                <span className="order-header-sep" aria-hidden />
+                <div style={{ position: "relative", flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className={`order-header-ghost-btn${isEmptyMenuOpen ? " is-active" : ""}`}
+                    onClick={() => {
+                      setIsEmptyMenuOpen((prev) => !prev);
+                      setNewListTitle("");
+                    }}
+                    title="Dodaj listę zadań lub wczytaj szablon"
+                  >
+                    <Plus size={12} />
+                    <span>Lista zadań</span>
+                    <ChevronDown size={11} style={{ opacity: 0.65 }} />
+                  </button>
+                  {isEmptyMenuOpen && renderEmptyPopover()}
                 </div>
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button
-                  type="button"
-                  onClick={handleCreateList}
-                  style={{
-                    background: "var(--cta-bg)",
-                    border: "none",
-                    borderRadius: 6,
-                    color: "var(--cta-fg)",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    padding: "5px 12px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Stwórz listę
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingList(false)}
-                  style={{
-                    background: "transparent",
-                    border: "1px solid var(--border-default)",
-                    borderRadius: 6,
-                    color: "var(--text-muted)",
-                    fontSize: 12,
-                    padding: "4px 10px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Anuluj
-                </button>
-              </div>
-            </div>
+              </>
+            )
+          ) : (
+            <>
+              <span className="order-header-sep" aria-hidden />
+              <button
+                type="button"
+                className="order-header-ghost-btn"
+                onClick={() => setIsCollapsed((prev) => !prev)}
+                title={isCollapsed ? "Rozwiń listy zadań" : "Zwiń listy zadań"}
+                style={{ flexShrink: 0 }}
+              >
+                <CheckSquare size={12} style={{ color: "var(--tone-info)" }} />
+                <span>
+                  Zadania{" "}
+                  <strong style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                    {totalItemsAll > 0 ? `${totalItemsDone}/${totalItemsAll}` : `${lists.length}`}
+                  </strong>
+                </span>
+                {isCollapsed ? <ChevronDown size={11} /> : <ChevronUp size={11} />}
+              </button>
+            </>
           )}
-        </>
-      ) : (
-        <>
+        </div>
+      )}
+
+      {/* Standalone empty fallback (when used without statusPipeline) */}
+      {!isIntegrated && isEmpty && !disabled && (
+        <div style={{ position: "relative" }}>
+          <button
+            type="button"
+            className={`order-header-ghost-btn${isEmptyMenuOpen ? " is-active" : ""}`}
+            onClick={() => {
+              setIsEmptyMenuOpen((prev) => !prev);
+              setNewListTitle("");
+            }}
+          >
+            <Plus size={12} />
+            <span>Lista zadań</span>
+            <ChevronDown size={11} style={{ opacity: 0.65 }} />
+          </button>
+          {isEmptyMenuOpen && renderEmptyPopover()}
+        </div>
+      )}
+
+      {/* Populated checklist grid */}
+      {!isEmpty && !isCollapsed && (
+        <div
+          style={
+            isIntegrated
+              ? {
+                  borderTop: "1px solid var(--border-subtle)",
+                  padding: "12px 14px 14px",
+                }
+              : undefined
+          }
+        >
           {/* Bar top control: Header title & Presets */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, padding: "0 2px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.6px", color: "var(--text-primary)", display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <CheckSquare size={17} style={{ color: "var(--tone-info)" }} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, padding: "0 2px", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 7 }}>
+                <CheckSquare size={14} style={{ color: "var(--tone-info)" }} />
                 <span>Listy zadań i weryfikacji</span>
-                <span style={{ fontSize: 11, fontWeight: 700, background: "var(--tone-info-bg)", color: "var(--tone-info)", border: "1px solid var(--tone-info-border)", padding: "2px 8px", borderRadius: 12 }}>
+                <span style={{ fontSize: 10.5, fontWeight: 600, background: "var(--tone-info-bg)", color: "var(--tone-info)", border: "1px solid var(--tone-info-border)", padding: "1px 7px", borderRadius: 10 }}>
                   {lists.length} {lists.length === 1 ? "lista" : lists.length >= 2 && lists.length <= 4 ? "listy" : "list"}
                 </span>
               </span>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               {lists.length > 0 && !disabled && (
                 <button
                   type="button"
@@ -825,18 +919,18 @@ export function CustomChecklistsHeader({
                     border: "1px solid var(--tone-warning-border)",
                     borderRadius: 6,
                     color: "var(--tone-warning)",
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: 600,
-                    padding: "6px 12px",
+                    padding: "4px 10px",
                     cursor: "pointer",
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 6,
+                    gap: 5,
                     transition: "all 0.15s ease",
                   }}
                   title="Zapisz obecny zestaw 3 list jako szablon"
                 >
-                  <BookmarkPlus size={14} style={{ color: "#f59e0b" }} />
+                  <BookmarkPlus size={13} style={{ color: "#f59e0b" }} />
                   <span>Zapisz zestaw jako szablon</span>
                 </button>
               )}
@@ -856,17 +950,17 @@ export function CustomChecklistsHeader({
                       border: "1px solid var(--tone-info-border)",
                       borderRadius: 6,
                       color: "var(--tone-info)",
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: 600,
-                      padding: "6px 12px",
+                      padding: "4px 10px",
                       cursor: "pointer",
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: 6,
+                      gap: 5,
                       transition: "all 0.15s ease",
                     }}
                   >
-                    <FolderOpen size={14} />
+                    <FolderOpen size={13} />
                     <span>Wczytaj zestaw list</span>
                   </button>
 
@@ -877,7 +971,7 @@ export function CustomChecklistsHeader({
           </div>
 
           {/* Grid of columns - kept in a single line */}
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(3, lists.length)}, minmax(0, 1fr))`, gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(3, lists.length)}, minmax(0, 1fr))`, gap: 12 }}>
         {/* Render Existing Custom Lists */}
         {lists.map((list, slotIdx) => {
           const doneCount = list.items.filter((i) => i.checked).length;
@@ -1494,7 +1588,7 @@ export function CustomChecklistsHeader({
           );
         })}
           </div>
-        </>
+        </div>
       )}
 
       {/* Save Full Set Template Modal */}
