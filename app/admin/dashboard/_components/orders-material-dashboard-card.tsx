@@ -428,6 +428,7 @@ function ProductionTimingBadge({
 
 export function OrdersMaterialDashboardCard() {
   const groups = useQuery(api.orderMaterialOrders.listForDashboard, {});
+  const orderCategories = useQuery(api.orderCategories.list, {});
   const updateExpectedPickupDateMut = useMutation(
     api.orderMaterialOrders.updateExpectedPickupDate
   );
@@ -443,6 +444,16 @@ export function OrdersMaterialDashboardCard() {
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
   const groupsList = useMemo(() => groups ?? [], [groups]);
+
+  const categoryColorMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cat of orderCategories ?? []) {
+      if (cat.color) {
+        map.set(cat.nameNormalized, cat.color);
+      }
+    }
+    return map;
+  }, [orderCategories]);
 
   const pickupCounts = useMemo(() => {
     const counts = {
@@ -823,6 +834,7 @@ export function OrdersMaterialDashboardCard() {
           >
             <div style={{ flex: 1, minWidth: 0, paddingLeft: 22 }}>Zlecenie</div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+              <div style={{ width: 185 }}>Kategoria</div>
               <div style={{ width: 170 }}>Dostawa materiału</div>
               <div style={{ width: 210 }}>Harmonogram (start)</div>
               <div style={{ width: 92, textAlign: "right" }}>Odebrano</div>
@@ -1031,7 +1043,7 @@ export function OrdersMaterialDashboardCard() {
                     )}
                   </div>
 
-                  {/* Right Summary: Aligned Columns (Dostawa materiału | Harmonogram | Odebrano) */}
+                  {/* Right Summary: Aligned Columns (Kategoria | Dostawa materiału | Harmonogram | Odebrano) */}
                   <div
                     style={{
                       display: "flex",
@@ -1041,6 +1053,89 @@ export function OrdersMaterialDashboardCard() {
                       flexWrap: "wrap",
                     }}
                   >
+                    {/* Col 0: Kategoria zamówienia */}
+                    <div
+                      style={{
+                        width: 185,
+                        display: "flex",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 4,
+                      }}
+                    >
+                      {(() => {
+                        const catCounts = new Map<string, number>();
+                        for (const mo of group.visibleOrders) {
+                          const label = mo.materialName.trim();
+                          if (!label) continue;
+                          catCounts.set(label, (catCounts.get(label) ?? 0) + 1);
+                        }
+                        if (catCounts.size === 0) {
+                          return (
+                            <span style={{ fontSize: 11, color: "var(--text-dim)" }}>
+                              — brak kategorii
+                            </span>
+                          );
+                        }
+                        return Array.from(catCounts.entries()).map(([catName, count]) => {
+                          const catColor = categoryColorMap.get(catName.toLowerCase());
+                          return (
+                            <span
+                              key={catName}
+                              title={count > 1 ? `${catName} (${count} zamówienia)` : catName}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                padding: "2px 7px",
+                                borderRadius: 5,
+                                fontSize: 10.5,
+                                fontWeight: 600,
+                                color: catColor ?? "var(--text-secondary)",
+                                background: catColor ? `${catColor}1f` : "var(--overlay-subtle)",
+                                border: `1px solid ${catColor ? `${catColor}44` : "var(--overlay-border)"}`,
+                                whiteSpace: "nowrap",
+                                maxWidth: "100%",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                              }}
+                            >
+                              {catColor && (
+                                <span
+                                  style={{
+                                    width: 5,
+                                    height: 5,
+                                    borderRadius: "50%",
+                                    background: catColor,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                              )}
+                              <span
+                                style={{
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                }}
+                              >
+                                {catName}
+                              </span>
+                              {count > 1 && (
+                                <span
+                                  style={{
+                                    opacity: 0.75,
+                                    fontFamily: "var(--mono)",
+                                    fontSize: 10,
+                                  }}
+                                >
+                                  ×{count}
+                                </span>
+                              )}
+                            </span>
+                          );
+                        });
+                      })()}
+                    </div>
+
                     {/* Col 1: Dostawa materiału */}
                     <div style={{ width: 170, display: "flex", alignItems: "center" }}>
                       {group.earliestPendingPickupDate && earliestPickupTone ? (
