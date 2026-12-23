@@ -68,6 +68,84 @@ function formatPlDate(iso?: string): string {
   return `${parts[2]}.${parts[1]}.${parts[0]}`;
 }
 
+interface ParsedItemDescription {
+  title: string;
+  specs: string[];
+  attributes: Array<{ label: string; value: string }>;
+  details: string[];
+}
+
+function parseItemDescription(raw: string): ParsedItemDescription {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { title: "", specs: [], attributes: [], details: [] };
+  }
+
+  // Split by comma+space so decimal commas (e.g. "1,1") remain intact
+  const commaParts = trimmed
+    .split(/,\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (commaParts.length <= 1) {
+    // Fallback: try splitting by semicolon+space if no commas
+    const semiParts = trimmed
+      .split(/;\s+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (semiParts.length <= 1) {
+      return { title: trimmed, specs: [], attributes: [], details: [] };
+    }
+    return {
+      title: semiParts[0]!,
+      specs: [],
+      attributes: [],
+      details: semiParts.slice(1),
+    };
+  }
+
+  const title = commaParts[0]!;
+  const specs: string[] = [];
+  const attributes: Array<{ label: string; value: string }> = [];
+  const details: string[] = [];
+
+  for (const part of commaParts.slice(1)) {
+    // Check for "key: value" (e.g. "kolor profili: ...", "kolor okuć: ...; ...")
+    const colonIdx = part.indexOf(":");
+    if (colonIdx > 0 && colonIdx <= 32) {
+      const label = part.slice(0, colonIdx).trim();
+      const value = part.slice(colonIdx + 1).trim();
+      if (label && value && !/^https?$/i.test(label)) {
+        attributes.push({
+          label: label.charAt(0).toUpperCase() + label.slice(1),
+          value,
+        });
+        continue;
+      }
+    }
+
+    // Otherwise split by semicolon+space for individual items/specs
+    const subParts = part
+      .split(/;\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    for (const sub of subParts) {
+      if (
+        /^[BHL]\s*=\s*\d+/i.test(sub) ||
+        /\bUw\s*[<>=]/i.test(sub) ||
+        /\bRw\s*[<>=]/i.test(sub)
+      ) {
+        specs.push(sub);
+      } else {
+        details.push(sub);
+      }
+    }
+  }
+
+  return { title, specs, attributes, details };
+}
+
 export function StageProductionDrawer({
   stage,
   order,
@@ -829,18 +907,147 @@ export function StageProductionDrawer({
                         </span>
                       </div>
 
-                      <div
-                        style={{
-                          fontSize: 13.5,
-                          lineHeight: 1.45,
-                          color: isProduced ? "var(--text-muted)" : "var(--text-primary)",
-                          textDecoration: isProduced ? "line-through" : "none",
-                          textDecorationColor: "rgba(74, 222, 128, 0.45)",
-                          wordBreak: "break-word",
-                        }}
-                      >
-                        {item.description}
-                      </div>
+                      {(() => {
+                        const parsed = parseItemDescription(item.description);
+                        const struck = isProduced ? "line-through" : "none";
+                        return (
+                          <div
+                            style={{
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 8,
+                              textDecoration: struck,
+                              textDecorationColor: "rgba(74, 222, 128, 0.45)",
+                              wordBreak: "break-word",
+                            }}
+                          >
+                            {/* Tytuł pozycji */}
+                            <div
+                              style={{
+                                fontSize: 13.5,
+                                fontWeight: 600,
+                                lineHeight: 1.35,
+                                color: isProduced ? "var(--text-muted)" : "var(--text-primary)",
+                              }}
+                            >
+                              {parsed.title}
+                            </div>
+
+                            {/* Pigułki wymiarów i parametrów (B, H, Uw...) */}
+                            {parsed.specs.length > 0 && (
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                                {parsed.specs.map((spec, idx) => (
+                                  <span
+                                    key={idx}
+                                    style={{
+                                      fontFamily: "var(--font-mono), monospace",
+                                      fontSize: 11,
+                                      fontWeight: 600,
+                                      padding: "2px 7px",
+                                      borderRadius: 5,
+                                      background: "var(--overlay-hover)",
+                                      border: "1px solid var(--border-subtle)",
+                                      color: isProduced
+                                        ? "var(--text-muted)"
+                                        : "var(--text-primary)",
+                                    }}
+                                  >
+                                    {spec}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Pary klucz: wartość (np. Kolor profili, Kolor okuć) */}
+                            {parsed.attributes.length > 0 && (
+                              <div
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 4,
+                                  padding: "7px 10px",
+                                  borderRadius: 7,
+                                  background: "var(--bg-elevated)",
+                                  border: "1px solid var(--border-subtle)",
+                                  fontSize: 12,
+                                  lineHeight: 1.4,
+                                }}
+                              >
+                                {parsed.attributes.map((attr, idx) => (
+                                  <div
+                                    key={idx}
+                                    style={{
+                                      display: "flex",
+                                      flexWrap: "wrap",
+                                      gap: "2px 6px",
+                                    }}
+                                  >
+                                    <span
+                                      style={{
+                                        fontWeight: 600,
+                                        color: "var(--text-muted)",
+                                      }}
+                                    >
+                                      {attr.label}:
+                                    </span>
+                                    <span
+                                      style={{
+                                        color: isProduced
+                                          ? "var(--text-muted)"
+                                          : "var(--text-primary)",
+                                      }}
+                                    >
+                                      {attr.value}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Lista składowych i wyposażenia */}
+                            {parsed.details.length > 0 && (
+                              <ul
+                                style={{
+                                  margin: 0,
+                                  padding: 0,
+                                  listStyle: "none",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: 3,
+                                  fontSize: 12.5,
+                                  lineHeight: 1.4,
+                                  color: isProduced
+                                    ? "var(--text-muted)"
+                                    : "var(--text-secondary)",
+                                }}
+                              >
+                                {parsed.details.map((detail, idx) => (
+                                  <li
+                                    key={idx}
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "baseline",
+                                      gap: 7,
+                                    }}
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      style={{
+                                        color: "var(--text-dim)",
+                                        fontSize: 11,
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      •
+                                    </span>
+                                    <span>{detail}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </button>
 
