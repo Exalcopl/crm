@@ -22,12 +22,16 @@ import {
 import {
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Copy,
   ExternalLink,
   FileText,
   FolderOpen,
   Landmark,
+  Layers,
   Link2,
+  List,
   QrCode,
   RefreshCw,
   Search,
@@ -227,6 +231,15 @@ function FinanseContent() {
   const [search, setSearch] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
+  const [groupByOrder, setGroupByOrder] = useState(true);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  function toggleGroup(groupKey: string) {
+    setCollapsedGroups((prev) => ({
+      ...prev,
+      [groupKey]: !prev[groupKey],
+    }));
+  }
 
   useEffect(() => {
     getConfigStatus()
@@ -309,6 +322,75 @@ function FinanseContent() {
       return true;
     });
   }, [dashboard?.rows, categoryFilter, statusFilter, ksefFilter, dateFrom, dateTo, search]);
+
+  const groupedOrders = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        orderId: Id<"orders"> | null;
+        orderNumber: string | null;
+        rows: typeof filteredRows;
+        latestIssueDate: string;
+        totalByCurrency: Record<string, { brutto: number; netto: number; paid: number }>;
+        verifiedCount: number;
+        unpaidCount: number;
+        reviewCount: number;
+        overdueCount: number;
+        buyerNames: Set<string>;
+        buyerTaxNos: Set<string>;
+      }
+    >();
+
+    for (const row of filteredRows) {
+      const key = row.orderId ? String(row.orderId) : "__unassigned__";
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          key,
+          orderId: row.orderId ?? null,
+          orderNumber: row.orderNumber ?? null,
+          rows: [],
+          latestIssueDate: row.issueDate ?? "",
+          totalByCurrency: {},
+          verifiedCount: 0,
+          unpaidCount: 0,
+          reviewCount: 0,
+          overdueCount: 0,
+          buyerNames: new Set<string>(),
+          buyerTaxNos: new Set<string>(),
+        };
+        groups.set(key, group);
+      }
+      group.rows.push(row);
+      if (row.issueDate && row.issueDate > group.latestIssueDate) {
+        group.latestIssueDate = row.issueDate;
+      }
+      const cur = row.currency || "PLN";
+      if (!group.totalByCurrency[cur]) {
+        group.totalByCurrency[cur] = { brutto: 0, netto: 0, paid: 0 };
+      }
+      group.totalByCurrency[cur].brutto += row.totalBrutto || 0;
+      group.totalByCurrency[cur].netto += row.priceNetto || 0;
+      group.totalByCurrency[cur].paid += row.paidAmount || 0;
+
+      if (row.verificationStatus === "verified") group.verifiedCount += 1;
+      else if (row.verificationStatus === "suggested" || row.verificationStatus === "discrepancy") {
+        group.reviewCount += 1;
+      } else {
+        group.unpaidCount += 1;
+      }
+      if (row.isOverdue) group.overdueCount += 1;
+      if (row.buyerName) group.buyerNames.add(row.buyerName);
+      if (row.buyerTaxNo) group.buyerTaxNos.add(row.buyerTaxNo);
+    }
+
+    return Array.from(groups.values()).sort((a, b) => {
+      if (a.orderId && !b.orderId) return -1;
+      if (!a.orderId && b.orderId) return 1;
+      return b.latestIssueDate.localeCompare(a.latestIssueDate);
+    });
+  }, [filteredRows]);
 
   const selectedRow = useMemo(
     () =>
@@ -409,6 +491,430 @@ function FinanseContent() {
     } finally {
       setBusyAction(null);
     }
+  }
+
+  function renderInvoiceRow(row: (typeof filteredRows)[number], indented = false) {
+    const overdueDays = row.isOverdue ? daysOverdue(row.paymentTo) : 0;
+    const ks = row.ksefStatus?.toLowerCase();
+    const inKsef = ks === "ok" || (Boolean(row.ksefId) && !ks);
+    const isKsefProcessing = ks === "processing";
+    const isKsefError = Boolean(ks) && ks !== "ok" && ks !== "processing";
+    const isSelected = selectedRowKey === row.rowKey;
+    return (
+      <tr
+        key={row.rowKey}
+        onClick={() => setSelectedRowKey(row.rowKey)}
+        style={{
+          borderBottom: "1px solid var(--border-subtle)",
+          cursor: "pointer",
+          background: isSelected ? "rgba(37, 99, 235, 0.05)" : undefined,
+        }}
+      >
+        <td
+          style={{
+            padding: indented ? "10px 12px 10px 28px" : "10px 12px",
+            borderLeft: indented ? "3px solid transparent" : undefined,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            {row.viewUrl ? (
+              <a
+                href={row.viewUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  fontWeight: 700,
+                  color: "var(--text-primary)",
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {row.number}
+                <ExternalLink size={11} style={{ color: "var(--text-muted)" }} />
+              </a>
+            ) : (
+              <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+                {row.number}
+              </span>
+            )}
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                padding: "1px 6px",
+                borderRadius: 4,
+                background: "var(--bg-elevated)",
+                color: "var(--text-secondary)",
+                border: "1px solid var(--border-default)",
+              }}
+            >
+              {getKindLabel(row.kind)}
+            </span>
+            {(() => {
+              const catMeta = getCategoryMeta(row.invoiceCategory);
+              const isExpense = row.direction === "expense" && row.financeInvoiceId;
+              if (isExpense && row.financeInvoiceId) {
+                return (
+                  <button
+                    type="button"
+                    disabled={busyAction !== null}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleToggleExpenseCategory(
+                        row.financeInvoiceId!,
+                        row.invoiceCategory ?? "cost"
+                      );
+                    }}
+                    title="Kliknij, aby przełączyć między Zakupowa a Kosztowa"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: "1px 6px",
+                      borderRadius: 4,
+                      background: catMeta.bg,
+                      color: catMeta.color,
+                      border: `1px solid ${catMeta.border}`,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {catMeta.label} ⇄
+                  </button>
+                );
+              }
+              return (
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: "1px 6px",
+                    borderRadius: 4,
+                    background: catMeta.bg,
+                    color: catMeta.color,
+                    border: `1px solid ${catMeta.border}`,
+                  }}
+                >
+                  {catMeta.label}
+                </span>
+              );
+            })()}
+          </div>
+          {row.sharepointWebUrl && (
+            <a
+              href={row.sharepointWebUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: "var(--tone-info-strong)",
+                textDecoration: "none",
+                marginTop: 2,
+              }}
+            >
+              <FolderOpen size={10.5} />
+              PDF (Dysk)
+            </a>
+          )}
+        </td>
+
+        <td style={{ padding: "10px 12px" }}>
+          {inKsef ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  width: "fit-content",
+                  padding: "1px 6px",
+                  borderRadius: 4,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  background: "rgba(37, 99, 235, 0.10)",
+                  color: "#1d4ed8",
+                  border: "1px solid rgba(37, 99, 235, 0.28)",
+                }}
+              >
+                <ShieldCheck size={10.5} /> KSeF
+              </span>
+              {row.ksefId && (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    fontFamily: "var(--mono)",
+                    fontSize: 10.5,
+                    color: "var(--text-dim)",
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <span title={row.ksefId}>
+                    {shortenKsefId(row.ksefId)}
+                  </span>
+                  <button
+                    type="button"
+                    title="Kopiuj numer KSeF"
+                    onClick={() => {
+                      navigator.clipboard
+                        .writeText(row.ksefId!)
+                        .then(() => toast.success("Skopiowano numer KSeF"))
+                        .catch(() => toast.error("Nie udało się skopiować."));
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: 0,
+                      cursor: "pointer",
+                      color: "var(--text-muted)",
+                      display: "inline-flex",
+                    }}
+                  >
+                    <Copy size={10.5} />
+                  </button>
+                  {row.ksefLink && (
+                    <a
+                      href={row.ksefLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Weryfikuj fakturę w KSeF (MF)"
+                      style={{
+                        color: "#1d4ed8",
+                        display: "inline-flex",
+                      }}
+                    >
+                      <QrCode size={10.5} />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : isKsefProcessing ? (
+            <span
+              style={{
+                padding: "1px 6px",
+                borderRadius: 4,
+                fontSize: 10.5,
+                fontWeight: 700,
+                background: "rgba(217, 119, 6, 0.12)",
+                color: "#b45309",
+                border: "1px solid rgba(217, 119, 6, 0.35)",
+              }}
+            >
+              Przetw.
+            </span>
+          ) : isKsefError ? (
+            <span
+              title={row.ksefStatus}
+              style={{
+                padding: "1px 6px",
+                borderRadius: 4,
+                fontSize: 10.5,
+                fontWeight: 700,
+                background: "rgba(166, 20, 46, 0.12)",
+                color: "var(--text-accent)",
+                border: "1px solid rgba(166, 20, 46, 0.35)",
+              }}
+            >
+              Błąd
+            </span>
+          ) : (
+            <span style={{ fontSize: 11, color: "var(--text-dim)" }}>—</span>
+          )}
+        </td>
+
+        <td
+          style={{ padding: "10px 12px" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {row.orderId && row.orderNumber ? (
+              <Link
+                href={`/admin/zlecenia/${row.orderId}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "2px 8px",
+                  borderRadius: 5,
+                  background: "var(--bg-nested)",
+                  border: "1px solid var(--border-default)",
+                  color: "var(--text-primary)",
+                  fontFamily: "var(--mono)",
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  textDecoration: "none",
+                }}
+              >
+                {row.orderNumber}
+              </Link>
+            ) : (
+              <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Brak</span>
+            )}
+
+            {row.financeInvoiceId && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLinkingInvoice({
+                    financeInvoiceId: row.financeInvoiceId!,
+                    number: row.number,
+                    currentOrderId: row.orderId,
+                  })
+                }
+                title={row.orderId ? "Zmień powiązane zlecenie" : "Powiąż ze zleceniem"}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 3,
+                  padding: "2px 6px",
+                  borderRadius: 4,
+                  border: "1px solid var(--border-default)",
+                  background: "var(--bg-input)",
+                  color: "var(--text-secondary)",
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                <Link2 size={10.5} />
+                {!row.orderId && "Powiąż"}
+              </button>
+            )}
+          </div>
+        </td>
+
+        <td style={{ padding: "10px 12px" }}>
+          <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{row.buyerName}</div>
+          {row.buyerTaxNo && (
+            <div style={{ fontSize: 10.5, color: "var(--text-dim)", fontFamily: "var(--mono)" }}>
+              NIP: {row.buyerTaxNo}
+            </div>
+          )}
+        </td>
+
+        <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-secondary)" }}>
+          {row.issueDate || "—"}
+        </td>
+
+        <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontSize: 12 }}>
+          <div style={{ color: row.isOverdue ? "var(--text-accent)" : "var(--text-secondary)", fontWeight: row.isOverdue ? 700 : 400 }}>
+            {row.paymentTo || "—"}
+          </div>
+          {overdueDays > 0 && (
+            <div style={{ fontSize: 10, color: "var(--text-accent)" }}>
+              +{overdueDays} dni po terminie
+            </div>
+          )}
+        </td>
+
+        <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "var(--mono)" }}>
+          <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
+            {formatPLN(row.totalBrutto, row.currency)}
+          </div>
+          {row.priceNetto !== undefined && (
+            <div style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
+              Netto: {formatPLN(row.priceNetto, row.currency)}
+            </div>
+          )}
+          {row.paidAmount > 0 && row.paidAmount < row.totalBrutto && (
+            <div style={{ fontSize: 10.5, color: "var(--tone-success)" }}>
+              Wpłacono: {formatPLN(row.paidAmount, row.currency)}
+            </div>
+          )}
+        </td>
+
+        <td style={{ padding: "10px 12px" }}>
+          <StatusPill status={row.verificationStatus} isOverdue={row.isOverdue} />
+        </td>
+
+        <td
+          style={{ padding: "10px 12px", textAlign: "right" }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {row.financeInvoiceId && row.verificationStatus === "suggested" && (
+              <button
+                type="button"
+                onClick={() =>
+                  confirmVerification({ financeInvoiceId: row.financeInvoiceId! }).then(() =>
+                    toast.success(`Potwierdzono opłacenie ${row.number}`)
+                  )
+                }
+                style={{
+                  padding: "4px 8px",
+                  borderRadius: 5,
+                  border: "none",
+                  background: "var(--accent-primary)",
+                  color: "var(--text-on-primary)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Potwierdź
+              </button>
+            )}
+
+            {row.financeInvoiceId &&
+              row.verificationStatus !== "verified" &&
+              (dashboard?.unmatchedCredits.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setManualInvoice({
+                      _id: row.financeInvoiceId!,
+                      number: row.number,
+                      buyerName: row.buyerName,
+                      totalBrutto: row.totalBrutto,
+                      currency: row.currency,
+                    })
+                  }
+                  style={{
+                    padding: "4px 8px",
+                    borderRadius: 5,
+                    border: "1px solid var(--border-default)",
+                    background: "var(--bg-nested)",
+                    color: "var(--text-primary)",
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Dopasuj
+                </button>
+              )}
+
+            {row.financeInvoiceId && row.fakturowniaStatus !== "paid" && (
+              <button
+                type="button"
+                disabled={busyAction === `paid-${row.financeInvoiceId}`}
+                onClick={() => handleMarkPaidInFakturownia(row.financeInvoiceId!)}
+                style={{
+                  padding: "4px 8px",
+                  borderRadius: 5,
+                  border: "1px solid var(--border-default)",
+                  background: "var(--bg-input)",
+                  color: "var(--text-secondary)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {busyAction === `paid-${row.financeInvoiceId}` ? "..." : "Opłacona"}
+              </button>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
   }
 
   return (
@@ -755,6 +1261,62 @@ function FinanseContent() {
                       <X size={12} /> Wyczyść
                     </button>
                   )}
+
+                  {/* Przełącznik grupowania po zleceniu */}
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                      padding: 2,
+                      borderRadius: 7,
+                      background: "var(--bg-nested)",
+                      border: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setGroupByOrder(true)}
+                      title="Grupuj faktury po zleceniu"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 8px",
+                        borderRadius: 5,
+                        border: "none",
+                        fontSize: 11.5,
+                        fontWeight: groupByOrder ? 700 : 500,
+                        cursor: "pointer",
+                        background: groupByOrder ? "var(--accent-primary)" : "transparent",
+                        color: groupByOrder ? "var(--text-on-primary)" : "var(--text-secondary)",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <Layers size={12} /> Po zleceniu
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGroupByOrder(false)}
+                      title="Płaska lista faktur"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 8px",
+                        borderRadius: 5,
+                        border: "none",
+                        fontSize: 11.5,
+                        fontWeight: !groupByOrder ? 700 : 500,
+                        cursor: "pointer",
+                        background: !groupByOrder ? "var(--accent-primary)" : "transparent",
+                        color: !groupByOrder ? "var(--text-on-primary)" : "var(--text-secondary)",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <List size={12} /> Lista
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -805,425 +1367,213 @@ function FinanseContent() {
                             Brak faktur spełniających wybrane kryteria. Użyj przycisku <strong>Synchronizuj faktury</strong> w wstążce, aby pobrać dokumenty z Fakturowni.
                           </td>
                         </tr>
-                      ) : (
-                        filteredRows.map((row) => {
-                          const overdueDays = row.isOverdue ? daysOverdue(row.paymentTo) : 0;
-                          const ks = row.ksefStatus?.toLowerCase();
-                          const inKsef = ks === "ok" || (Boolean(row.ksefId) && !ks);
-                          const isKsefProcessing = ks === "processing";
-                          const isKsefError = Boolean(ks) && ks !== "ok" && ks !== "processing";
-                          const isSelected = selectedRowKey === row.rowKey;
-                          return (
-                            <tr
-                              key={row.rowKey}
-                              onClick={() => setSelectedRowKey(row.rowKey)}
-                              style={{
-                                borderBottom: "1px solid var(--border-subtle)",
-                                cursor: "pointer",
-                                background: isSelected ? "rgba(37, 99, 235, 0.05)" : undefined,
-                              }}
-                            >
-                              <td style={{ padding: "10px 12px" }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                                  {row.viewUrl ? (
-                                    <a
-                                      href={row.viewUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      style={{
-                                        fontWeight: 700,
-                                        color: "var(--text-primary)",
-                                        textDecoration: "none",
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: 4,
-                                      }}
-                                    >
-                                      {row.number}
-                                      <ExternalLink size={11} style={{ color: "var(--text-muted)" }} />
-                                    </a>
-                                  ) : (
-                                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>
-                                      {row.number}
-                                    </span>
-                                  )}
-                                  <span
-                                    style={{
-                                      fontSize: 10,
-                                      fontWeight: 700,
-                                      padding: "1px 6px",
-                                      borderRadius: 4,
-                                      background: "var(--bg-elevated)",
-                                      color: "var(--text-secondary)",
-                                      border: "1px solid var(--border-default)",
-                                    }}
-                                  >
-                                    {getKindLabel(row.kind)}
-                                  </span>
-                                  {(() => {
-                                    const catMeta = getCategoryMeta(row.invoiceCategory);
-                                    const isExpense = row.direction === "expense" && row.financeInvoiceId;
-                                    if (isExpense && row.financeInvoiceId) {
-                                      return (
-                                        <button
-                                          type="button"
-                                          disabled={busyAction !== null}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleToggleExpenseCategory(
-                                              row.financeInvoiceId!,
-                                              row.invoiceCategory ?? "cost"
-                                            );
-                                          }}
-                                          title="Kliknij, aby przełączyć między Zakupowa a Kosztowa"
-                                          style={{
-                                            fontSize: 10,
-                                            fontWeight: 700,
-                                            padding: "1px 6px",
-                                            borderRadius: 4,
-                                            background: catMeta.bg,
-                                            color: catMeta.color,
-                                            border: `1px solid ${catMeta.border}`,
-                                            cursor: "pointer",
-                                          }}
-                                        >
-                                          {catMeta.label} ⇄
-                                        </button>
-                                      );
-                                    }
-                                    return (
-                                      <span
-                                        style={{
-                                          fontSize: 10,
-                                          fontWeight: 700,
-                                          padding: "1px 6px",
-                                          borderRadius: 4,
-                                          background: catMeta.bg,
-                                          color: catMeta.color,
-                                          border: `1px solid ${catMeta.border}`,
-                                        }}
-                                      >
-                                        {catMeta.label}
-                                      </span>
-                                    );
-                                  })()}
-                                </div>
-                                {row.sharepointWebUrl && (
-                                  <a
-                                    href={row.sharepointWebUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    onClick={(e) => e.stopPropagation()}
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 4,
-                                      fontSize: 10.5,
-                                      fontWeight: 600,
-                                      color: "var(--tone-info-strong)",
-                                      textDecoration: "none",
-                                      marginTop: 2,
-                                    }}
-                                  >
-                                    <FolderOpen size={10.5} />
-                                    PDF (Dysk)
-                                  </a>
-                                )}
-                              </td>
+                      ) : groupByOrder ? (
+                        groupedOrders.map((group) => {
+                          const isCollapsed = Boolean(collapsedGroups[group.key]);
+                          const currencyEntries = Object.entries(group.totalByCurrency);
+                          const singleBuyer =
+                            group.buyerNames.size === 1 ? Array.from(group.buyerNames)[0] : null;
+                          const singleTaxNo =
+                            group.buyerTaxNos.size === 1 ? Array.from(group.buyerTaxNos)[0] : null;
+                          const totalDocs = group.rows.length;
+                          const allPaid = group.verifiedCount === totalDocs;
 
-                              <td style={{ padding: "10px 12px" }}>
-                                {inKsef ? (
-                                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          return (
+                            <React.Fragment key={group.key}>
+                              <tr
+                                onClick={() => toggleGroup(group.key)}
+                                style={{
+                                  background: "var(--bg-nested)",
+                                  borderTop: "1px solid var(--border-default)",
+                                  borderBottom: "1px solid var(--border-default)",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                <td
+                                  colSpan={3}
+                                  style={{
+                                    padding: "9px 12px",
+                                    borderLeft: group.orderId
+                                      ? "3px solid var(--accent-primary)"
+                                      : "3px solid var(--border-default)",
+                                  }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                                     <span
                                       style={{
                                         display: "inline-flex",
                                         alignItems: "center",
-                                        gap: 4,
-                                        width: "fit-content",
-                                        padding: "1px 6px",
-                                        borderRadius: 4,
-                                        fontSize: 10.5,
-                                        fontWeight: 700,
-                                        background: "rgba(37, 99, 235, 0.10)",
-                                        color: "#1d4ed8",
-                                        border: "1px solid rgba(37, 99, 235, 0.28)",
+                                        color: "var(--text-muted)",
                                       }}
                                     >
-                                      <ShieldCheck size={10.5} /> KSeF
+                                      {isCollapsed ? (
+                                        <ChevronRight size={15} />
+                                      ) : (
+                                        <ChevronDown size={15} />
+                                      )}
                                     </span>
-                                    {row.ksefId && (
-                                      <div
+
+                                    {group.orderId && group.orderNumber ? (
+                                      <Link
+                                        href={`/admin/zlecenia/${group.orderId}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 5,
+                                          padding: "2px 9px",
+                                          borderRadius: 5,
+                                          background: "var(--bg-surface)",
+                                          border: "1px solid var(--border-default)",
+                                          color: "var(--text-primary)",
+                                          fontFamily: "var(--mono)",
+                                          fontSize: 12,
+                                          fontWeight: 700,
+                                          textDecoration: "none",
+                                        }}
+                                      >
+                                        {group.orderNumber}
+                                      </Link>
+                                    ) : (
+                                      <span
+                                        style={{
+                                          fontSize: 12,
+                                          fontWeight: 700,
+                                          color: "var(--text-secondary)",
+                                        }}
+                                      >
+                                        Bez powiązanego zlecenia
+                                      </span>
+                                    )}
+
+                                    <span
+                                      style={{
+                                        fontSize: 11,
+                                        fontWeight: 600,
+                                        padding: "1px 7px",
+                                        borderRadius: 999,
+                                        background: "var(--bg-surface)",
+                                        color: "var(--text-secondary)",
+                                        border: "1px solid var(--border-subtle)",
+                                      }}
+                                    >
+                                      {totalDocs} dok.
+                                    </span>
+                                  </div>
+                                </td>
+
+                                <td style={{ padding: "9px 12px" }}>
+                                  {singleBuyer ? (
+                                    <div>
+                                      <div style={{ fontWeight: 600, fontSize: 12, color: "var(--text-primary)" }}>
+                                        {singleBuyer}
+                                      </div>
+                                      {singleTaxNo && (
+                                        <div
+                                          style={{
+                                            fontSize: 10.5,
+                                            color: "var(--text-dim)",
+                                            fontFamily: "var(--mono)",
+                                          }}
+                                        >
+                                          NIP: {singleTaxNo}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>
+                                      {group.buyerNames.size} kontrahentów
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td
+                                  colSpan={2}
+                                  style={{
+                                    padding: "9px 12px",
+                                    fontFamily: "var(--mono)",
+                                    fontSize: 11,
+                                    color: "var(--text-dim)",
+                                  }}
+                                >
+                                  {group.latestIssueDate ? `Ostatni: ${group.latestIssueDate}` : ""}
+                                </td>
+
+                                <td style={{ padding: "9px 12px", textAlign: "right", fontFamily: "var(--mono)" }}>
+                                  {currencyEntries.map(([cur, totals]) => (
+                                    <div key={cur}>
+                                      <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 12.5 }}>
+                                        {formatPLN(totals.brutto, cur)}
+                                      </div>
+                                      {totals.paid > 0 && totals.paid < totals.brutto && (
+                                        <div style={{ fontSize: 10.5, color: "var(--tone-success)" }}>
+                                          Opłacono: {formatPLN(totals.paid, cur)}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </td>
+
+                                <td colSpan={2} style={{ padding: "9px 12px" }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                    {allPaid ? (
+                                      <span
                                         style={{
                                           display: "inline-flex",
                                           alignItems: "center",
                                           gap: 4,
-                                          fontFamily: "var(--mono)",
-                                          fontSize: 10.5,
-                                          color: "var(--text-dim)",
-                                        }}
-                                        onClick={(e) => e.stopPropagation()}
-                                      >
-                                        <span title={row.ksefId}>
-                                          {shortenKsefId(row.ksefId)}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          title="Kopiuj numer KSeF"
-                                          onClick={() => {
-                                            navigator.clipboard
-                                              .writeText(row.ksefId!)
-                                              .then(() => toast.success("Skopiowano numer KSeF"))
-                                              .catch(() => toast.error("Nie udało się skopiować."));
-                                          }}
-                                          style={{
-                                            background: "none",
-                                            border: "none",
-                                            padding: 0,
-                                            cursor: "pointer",
-                                            color: "var(--text-muted)",
-                                            display: "inline-flex",
-                                          }}
-                                        >
-                                          <Copy size={10.5} />
-                                        </button>
-                                        {row.ksefLink && (
-                                          <a
-                                            href={row.ksefLink}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            title="Weryfikuj fakturę w KSeF (MF)"
-                                            style={{
-                                              color: "#1d4ed8",
-                                              display: "inline-flex",
-                                            }}
-                                          >
-                                            <QrCode size={10.5} />
-                                          </a>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                ) : isKsefProcessing ? (
-                                  <span
-                                    style={{
-                                      padding: "1px 6px",
-                                      borderRadius: 4,
-                                      fontSize: 10.5,
-                                      fontWeight: 700,
-                                      background: "rgba(217, 119, 6, 0.12)",
-                                      color: "#b45309",
-                                      border: "1px solid rgba(217, 119, 6, 0.35)",
-                                    }}
-                                  >
-                                    Przetw.
-                                  </span>
-                                ) : isKsefError ? (
-                                  <span
-                                    title={row.ksefStatus}
-                                    style={{
-                                      padding: "1px 6px",
-                                      borderRadius: 4,
-                                      fontSize: 10.5,
-                                      fontWeight: 700,
-                                      background: "rgba(166, 20, 46, 0.12)",
-                                      color: "var(--text-accent)",
-                                      border: "1px solid rgba(166, 20, 46, 0.35)",
-                                    }}
-                                  >
-                                    Błąd
-                                  </span>
-                                ) : (
-                                  <span style={{ fontSize: 11, color: "var(--text-dim)" }}>—</span>
-                                )}
-                              </td>
-
-                              <td
-                                style={{ padding: "10px 12px" }}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                  {row.orderId && row.orderNumber ? (
-                                    <Link
-                                      href={`/admin/zlecenia/${row.orderId}`}
-                                      style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: 4,
-                                        padding: "2px 8px",
-                                        borderRadius: 5,
-                                        background: "var(--bg-nested)",
-                                        border: "1px solid var(--border-default)",
-                                        color: "var(--text-primary)",
-                                        fontFamily: "var(--mono)",
-                                        fontSize: 11.5,
-                                        fontWeight: 700,
-                                        textDecoration: "none",
-                                      }}
-                                    >
-                                      {row.orderNumber}
-                                    </Link>
-                                  ) : (
-                                    <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Brak</span>
-                                  )}
-
-                                  {row.financeInvoiceId && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setLinkingInvoice({
-                                          financeInvoiceId: row.financeInvoiceId!,
-                                          number: row.number,
-                                          currentOrderId: row.orderId,
-                                        })
-                                      }
-                                      title={row.orderId ? "Zmień powiązane zlecenie" : "Powiąż ze zleceniem"}
-                                      style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: 3,
-                                        padding: "2px 6px",
-                                        borderRadius: 4,
-                                        border: "1px solid var(--border-default)",
-                                        background: "var(--bg-input)",
-                                        color: "var(--text-secondary)",
-                                        fontSize: 10.5,
-                                        fontWeight: 600,
-                                        cursor: "pointer",
-                                      }}
-                                    >
-                                      <Link2 size={10.5} />
-                                      {!row.orderId && "Powiąż"}
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-
-                              <td style={{ padding: "10px 12px" }}>
-                                <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{row.buyerName}</div>
-                                {row.buyerTaxNo && (
-                                  <div style={{ fontSize: 10.5, color: "var(--text-dim)", fontFamily: "var(--mono)" }}>
-                                    NIP: {row.buyerTaxNo}
-                                  </div>
-                                )}
-                              </td>
-
-                              <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontSize: 12, color: "var(--text-secondary)" }}>
-                                {row.issueDate || "—"}
-                              </td>
-
-                              <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontSize: 12 }}>
-                                <div style={{ color: row.isOverdue ? "var(--text-accent)" : "var(--text-secondary)", fontWeight: row.isOverdue ? 700 : 400 }}>
-                                  {row.paymentTo || "—"}
-                                </div>
-                                {overdueDays > 0 && (
-                                  <div style={{ fontSize: 10, color: "var(--text-accent)" }}>
-                                    +{overdueDays} dni po terminie
-                                  </div>
-                                )}
-                              </td>
-
-                              <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "var(--mono)" }}>
-                                <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
-                                  {formatPLN(row.totalBrutto, row.currency)}
-                                </div>
-                                {row.priceNetto !== undefined && (
-                                  <div style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                                    Netto: {formatPLN(row.priceNetto, row.currency)}
-                                  </div>
-                                )}
-                                {row.paidAmount > 0 && row.paidAmount < row.totalBrutto && (
-                                  <div style={{ fontSize: 10.5, color: "var(--tone-success)" }}>
-                                    Wpłacono: {formatPLN(row.paidAmount, row.currency)}
-                                  </div>
-                                )}
-                              </td>
-
-                              <td style={{ padding: "10px 12px" }}>
-                                <StatusPill status={row.verificationStatus} isOverdue={row.isOverdue} />
-                              </td>
-
-                              <td
-                                style={{ padding: "10px 12px", textAlign: "right" }}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                                  {row.financeInvoiceId && row.verificationStatus === "suggested" && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        confirmVerification({ financeInvoiceId: row.financeInvoiceId! }).then(() =>
-                                          toast.success(`Potwierdzono opłacenie ${row.number}`)
-                                        )
-                                      }
-                                      style={{
-                                        padding: "4px 8px",
-                                        borderRadius: 5,
-                                        border: "none",
-                                        background: "var(--accent-primary)",
-                                        color: "var(--text-on-primary)",
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        cursor: "pointer",
-                                      }}
-                                    >
-                                      Potwierdź
-                                    </button>
-                                  )}
-
-                                  {row.financeInvoiceId &&
-                                    row.verificationStatus !== "verified" &&
-                                    (dashboard?.unmatchedCredits.length ?? 0) > 0 && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setManualInvoice({
-                                            _id: row.financeInvoiceId!,
-                                            number: row.number,
-                                            buyerName: row.buyerName,
-                                            totalBrutto: row.totalBrutto,
-                                            currency: row.currency,
-                                          })
-                                        }
-                                        style={{
-                                          padding: "4px 8px",
+                                          padding: "2px 8px",
                                           borderRadius: 5,
-                                          border: "1px solid var(--border-default)",
-                                          background: "var(--bg-nested)",
-                                          color: "var(--text-primary)",
                                           fontSize: 11,
-                                          fontWeight: 600,
-                                          cursor: "pointer",
+                                          fontWeight: 700,
+                                          background: "var(--tone-success-bg)",
+                                          color: "var(--tone-success)",
+                                          border: "1px solid var(--tone-success-border)",
                                         }}
                                       >
-                                        Dopasuj
-                                      </button>
+                                        <CheckCircle2 size={11} /> Wszystkie opłacone
+                                      </span>
+                                    ) : (
+                                      <span
+                                        style={{
+                                          padding: "2px 8px",
+                                          borderRadius: 5,
+                                          fontSize: 11,
+                                          fontWeight: 700,
+                                          background: "var(--bg-surface)",
+                                          color: "var(--text-secondary)",
+                                          border: "1px solid var(--border-default)",
+                                        }}
+                                      >
+                                        {group.verifiedCount}/{totalDocs} opłaconych
+                                      </span>
                                     )}
+                                    {group.overdueCount > 0 && (
+                                      <span
+                                        style={{
+                                          padding: "2px 7px",
+                                          borderRadius: 5,
+                                          fontSize: 10.5,
+                                          fontWeight: 700,
+                                          background: "rgba(166, 20, 46, 0.12)",
+                                          color: "var(--text-accent)",
+                                          border: "1px solid rgba(166, 20, 46, 0.35)",
+                                        }}
+                                      >
+                                        {group.overdueCount} po terminie
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
 
-                                  {row.financeInvoiceId && row.fakturowniaStatus !== "paid" && (
-                                    <button
-                                      type="button"
-                                      disabled={busyAction === `paid-${row.financeInvoiceId}`}
-                                      onClick={() => handleMarkPaidInFakturownia(row.financeInvoiceId!)}
-                                      style={{
-                                        padding: "4px 8px",
-                                        borderRadius: 5,
-                                        border: "1px solid var(--border-default)",
-                                        background: "var(--bg-input)",
-                                        color: "var(--text-secondary)",
-                                        fontSize: 11,
-                                        fontWeight: 600,
-                                        cursor: "pointer",
-                                      }}
-                                    >
-                                      {busyAction === `paid-${row.financeInvoiceId}` ? "..." : "Opłacona"}
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
+                              {!isCollapsed &&
+                                group.rows.map((row) => renderInvoiceRow(row, true))}
+                            </React.Fragment>
                           );
                         })
+                      ) : (
+                        filteredRows.map((row) => renderInvoiceRow(row, false))
                       )}
                     </tbody>
                   </table>
