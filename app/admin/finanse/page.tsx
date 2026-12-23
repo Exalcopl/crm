@@ -31,7 +31,6 @@ import {
 type ViewTab = "invoices" | "bank";
 type CategoryFilter = "all" | "sales" | "purchase" | "cost";
 type FilterStatus = "all" | "needs_review" | "unpaid" | "overdue" | "verified";
-type KindFilter = "all" | "vat" | "advance" | "final" | "proforma";
 
 function getCategoryMeta(category?: string): {
   label: string;
@@ -209,7 +208,6 @@ function FinanseContent() {
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
-  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
@@ -231,7 +229,6 @@ function FinanseContent() {
   const hasActiveFilters =
     categoryFilter !== "all" ||
     statusFilter !== "all" ||
-    kindFilter !== "all" ||
     dateFrom !== "" ||
     dateTo !== "" ||
     search.trim() !== "";
@@ -239,7 +236,6 @@ function FinanseContent() {
   function resetFilters() {
     setCategoryFilter("all");
     setStatusFilter("all");
-    setKindFilter("all");
     setDateFrom("");
     setDateTo("");
     setSearch("");
@@ -277,8 +273,6 @@ function FinanseContent() {
       if (statusFilter === "unpaid" && r.verificationStatus !== "unpaid") return false;
       if (statusFilter === "overdue" && !r.isOverdue) return false;
 
-      if (kindFilter !== "all" && r.kind.toLowerCase() !== kindFilter) return false;
-
       if (dateFrom && (!r.issueDate || r.issueDate < dateFrom)) return false;
       if (dateTo && (!r.issueDate || r.issueDate > dateTo)) return false;
 
@@ -288,7 +282,7 @@ function FinanseContent() {
       }
       return true;
     });
-  }, [dashboard?.rows, categoryFilter, statusFilter, kindFilter, dateFrom, dateTo, search]);
+  }, [dashboard?.rows, categoryFilter, statusFilter, dateFrom, dateTo, search]);
 
   async function handleSyncBank() {
     try {
@@ -577,51 +571,6 @@ function FinanseContent() {
                           key={key}
                           type="button"
                           onClick={() => setStatusFilter(key)}
-                          style={{
-                            padding: "4px 9px",
-                            borderRadius: 5,
-                            border: "none",
-                            fontSize: 11.5,
-                            fontWeight: active ? 700 : 500,
-                            cursor: "pointer",
-                            background: active ? "var(--accent-primary)" : "transparent",
-                            color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* One-click: Typ faktury */}
-                  <div
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 2,
-                      padding: 2,
-                      borderRadius: 7,
-                      background: "var(--bg-nested)",
-                      border: "1px solid var(--border-subtle)",
-                    }}
-                  >
-                    {(
-                      [
-                        ["all", "Wszystkie typy"],
-                        ["vat", "VAT"],
-                        ["advance", "Zaliczka"],
-                        ["final", "Końcowa"],
-                        ["proforma", "Proforma"],
-                      ] as const
-                    ).map(([key, label]) => {
-                      const active = kindFilter === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setKindFilter(key)}
                           style={{
                             padding: "4px 9px",
                             borderRadius: 5,
