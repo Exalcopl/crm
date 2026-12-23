@@ -1327,6 +1327,7 @@ function FinanseContent() {
                   border: "1px solid var(--border-default)",
                   borderRadius: 9,
                   overflow: "hidden",
+                  flexShrink: 0,
                 }}
               >
                 <div style={{ overflowX: "auto" }}>
@@ -1582,7 +1583,7 @@ function FinanseContent() {
             </>
           ) : (
             /* Widok Wpływy bankowe i połączenia Enable Banking */
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12, flexShrink: 0 }}>
               {configStatus && !configStatus.configured && (
                 <div
                   style={{
