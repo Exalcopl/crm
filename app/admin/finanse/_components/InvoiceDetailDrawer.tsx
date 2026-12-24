@@ -373,6 +373,7 @@ export function InvoiceDetailDrawer({
         <div
           style={{
             flex: 1,
+            minHeight: 0,
             overflowY: "auto",
             padding: "14px 18px 24px",
             display: "flex",
@@ -383,6 +384,7 @@ export function InvoiceDetailDrawer({
           {/* Sekcja KSeF */}
           <section
             style={{
+              flexShrink: 0,
               borderRadius: 9,
               border: isInKsef
                 ? "1px solid rgba(37, 99, 235, 0.30)"
@@ -712,6 +714,7 @@ export function InvoiceDetailDrawer({
           {/* Pozycje z faktury */}
           <section
             style={{
+              flexShrink: 0,
               borderRadius: 9,
               border: "1px solid var(--border-default)",
               overflow: "hidden",
