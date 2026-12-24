@@ -346,7 +346,7 @@ function FinanseContent() {
       if (dateTo && (!r.issueDate || r.issueDate > dateTo)) return false;
 
       if (q) {
-        const hay = `${r.number} ${r.buyerName} ${r.buyerTaxNo ?? ""} ${r.orderNumber ?? ""} ${r.ksefId ?? ""}`.toLowerCase();
+        const hay = `${r.number} ${r.buyerName} ${r.buyerTaxNo ?? ""} ${r.orderNumber ?? ""} ${r.orderCustomLabel ?? ""} ${r.ksefId ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -360,6 +360,7 @@ function FinanseContent() {
         key: string;
         orderId: Id<"orders"> | null;
         orderNumber: string | null;
+        orderCustomLabel: string | null;
         rows: typeof filteredRows;
         latestIssueDate: string;
         totalByCurrency: Record<string, { brutto: number; netto: number; paid: number }>;
@@ -380,6 +381,7 @@ function FinanseContent() {
           key,
           orderId: row.orderId ?? null,
           orderNumber: row.orderNumber ?? null,
+          orderCustomLabel: row.orderCustomLabel ?? null,
           rows: [],
           latestIssueDate: row.issueDate ?? "",
           totalByCurrency: {},
@@ -758,59 +760,73 @@ function FinanseContent() {
           style={{ padding: "10px 12px" }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            {row.orderId && row.orderNumber ? (
-              <Link
-                href={`/admin/zlecenia/${row.orderId}`}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "2px 8px",
-                  borderRadius: 5,
-                  background: "var(--bg-nested)",
-                  border: "1px solid var(--border-default)",
-                  color: "var(--text-primary)",
-                  fontFamily: "var(--mono)",
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  textDecoration: "none",
-                }}
-              >
-                {row.orderNumber}
-              </Link>
-            ) : (
-              <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Brak</span>
-            )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {row.orderId && row.orderNumber ? (
+                <Link
+                  href={`/admin/zlecenia/${row.orderId}`}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "2px 8px",
+                    borderRadius: 5,
+                    background: "var(--bg-nested)",
+                    border: "1px solid var(--border-default)",
+                    color: "var(--text-primary)",
+                    fontFamily: "var(--mono)",
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    textDecoration: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {row.orderNumber}
+                </Link>
+              ) : (
+                <span style={{ fontSize: 11.5, color: "var(--text-dim)" }}>Brak</span>
+              )}
 
-            {row.financeInvoiceId && (
-              <button
-                type="button"
-                onClick={() =>
-                  setLinkingInvoice({
-                    financeInvoiceId: row.financeInvoiceId!,
-                    number: row.number,
-                    currentOrderId: row.orderId,
-                  })
-                }
-                title={row.orderId ? "Zmień powiązane zlecenie" : "Powiąż ze zleceniem"}
+              {row.financeInvoiceId && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLinkingInvoice({
+                      financeInvoiceId: row.financeInvoiceId!,
+                      number: row.number,
+                      currentOrderId: row.orderId,
+                    })
+                  }
+                  title={row.orderId ? "Zmień powiązane zlecenie" : "Powiąż ze zleceniem"}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 3,
+                    padding: "2px 6px",
+                    borderRadius: 4,
+                    border: "1px solid var(--border-default)",
+                    background: "var(--bg-input)",
+                    color: "var(--text-secondary)",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Link2 size={10.5} />
+                  {!row.orderId && "Powiąż"}
+                </button>
+              )}
+            </div>
+            {row.orderCustomLabel && (
+              <div
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 3,
-                  padding: "2px 6px",
-                  borderRadius: 4,
-                  border: "1px solid var(--border-default)",
-                  background: "var(--bg-input)",
-                  color: "var(--text-secondary)",
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: 600,
-                  cursor: "pointer",
+                  color: "var(--text-secondary)",
                 }}
               >
-                <Link2 size={10.5} />
-                {!row.orderId && "Powiąż"}
-              </button>
+                {row.orderCustomLabel}
+              </div>
             )}
           </div>
         </td>
@@ -1416,6 +1432,7 @@ function FinanseContent() {
                                           fontSize: 12,
                                           fontWeight: 700,
                                           textDecoration: "none",
+                                          whiteSpace: "nowrap",
                                         }}
                                       >
                                         {group.orderNumber}
@@ -1429,6 +1446,18 @@ function FinanseContent() {
                                         }}
                                       >
                                         Bez powiązanego zlecenia
+                                      </span>
+                                    )}
+
+                                    {group.orderCustomLabel && (
+                                      <span
+                                        style={{
+                                          fontSize: 12.5,
+                                          fontWeight: 700,
+                                          color: "var(--text-primary)",
+                                        }}
+                                      >
+                                        {group.orderCustomLabel}
                                       </span>
                                     )}
 

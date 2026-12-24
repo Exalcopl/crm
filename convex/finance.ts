@@ -710,6 +710,36 @@ export const getFinanceDashboardData = query({
       ])
     );
 
+    // Dziedziczenie tekstu własnego (customLabel) z powiązanej wyceny, jeśli zlecenie nie ma własnego
+    const missingQuoteIds = Array.from(
+      new Set(
+        orders
+          .filter((o) => !o.customLabel && o.quoteId)
+          .map((o) => o.quoteId!)
+      )
+    );
+    const quoteCustomLabelById = new Map<string, string>();
+    if (missingQuoteIds.length > 0) {
+      const linkedQuotes = await Promise.all(
+        missingQuoteIds.map((id) => ctx.db.get(id))
+      );
+      for (const q of linkedQuotes) {
+        if (q?.customLabel) {
+          quoteCustomLabelById.set(q._id as string, q.customLabel);
+        }
+      }
+    }
+    const orderCustomLabelById = new Map<string, string>();
+    for (const o of orders) {
+      const label =
+        o.customLabel?.trim() ||
+        (o.quoteId ? quoteCustomLabelById.get(o.quoteId as string) : undefined) ||
+        "";
+      if (label) {
+        orderCustomLabelById.set(o._id as string, label);
+      }
+    }
+
     const crmDocs = await ctx.db.query("fakturowniaDocuments").collect();
     const crmDocByFakturowniaId = new Map(
       crmDocs.map((d) => [d.fakturowniaId, d])
@@ -779,6 +809,9 @@ export const getFinanceDashboardData = query({
         orderId: resolvedOrderId,
         orderNumber: resolvedOrderId
           ? orderNumberById.get(resolvedOrderId as string) ?? null
+          : null,
+        orderCustomLabel: resolvedOrderId
+          ? orderCustomLabelById.get(resolvedOrderId as string) ?? null
           : null,
         verificationStatus,
         matchMethod: ver?.matchMethod ?? "none",
@@ -862,6 +895,8 @@ export const getFinanceDashboardData = query({
             orderNumberById.get(d.orderId as string) ??
             linkedOrder?.orderNumber ??
             null,
+          orderCustomLabel:
+            orderCustomLabelById.get(d.orderId as string) ?? null,
           verificationStatus,
           matchMethod: "none",
           matchedAmount: 0,
