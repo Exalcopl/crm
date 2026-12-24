@@ -136,7 +136,9 @@ export function InvoiceDetailDrawer({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const invoiceId = row?.financeInvoiceId ?? null;
-  const loadingDetails = Boolean(invoiceId) && loadedForId !== invoiceId;
+  const hasFakturowniaId = row?.fakturowniaId !== undefined;
+  const loadingDetails =
+    Boolean(invoiceId && hasFakturowniaId) && loadedForId !== invoiceId;
 
   useEffect(() => {
     if (!row) return;
@@ -148,7 +150,7 @@ export function InvoiceDetailDrawer({
   }, [row, onClose]);
 
   useEffect(() => {
-    if (!invoiceId) return;
+    if (!invoiceId || !hasFakturowniaId) return;
     let cancelled = false;
 
     getDetails({ financeInvoiceId: invoiceId })
@@ -174,7 +176,7 @@ export function InvoiceDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [invoiceId, getDetails]);
+  }, [invoiceId, hasFakturowniaId, getDetails]);
 
   if (!row) return null;
 
@@ -697,6 +699,10 @@ export function InvoiceDetailDrawer({
               <div style={{ padding: 14, fontSize: 12, color: "var(--text-dim)" }}>
                 Zsynchronizuj faktury, aby pobrać szczegółowe pozycje z Fakturowni.
               </div>
+            ) : !hasFakturowniaId ? (
+              <div style={{ padding: 14, fontSize: 12, color: "var(--text-dim)" }}>
+                Ta faktura została pobrana bezpośrednio z KSeF (brak powiązania z Fakturownią) — pozycje z Fakturowni nie są dostępne.
+              </div>
             ) : loadingDetails ? (
               <div
                 style={{
@@ -872,7 +878,9 @@ export function InvoiceDetailDrawer({
                 Dopasuj przelew
               </button>
             )}
-            {row.financeInvoiceId && row.fakturowniaStatus !== "paid" && (
+            {row.financeInvoiceId &&
+              hasFakturowniaId &&
+              row.fakturowniaStatus !== "paid" && (
               <button
                 type="button"
                 disabled={busyAction === `paid-${row.financeInvoiceId}`}
