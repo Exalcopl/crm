@@ -544,3 +544,250 @@ export const syncKsefInvoices = action({
     };
   },
 });
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+function getXmlTagValue(xml: string, tag: string): string | undefined {
+  // Obsługuje opcjonalny prefiks namespace np. <tns:P_7>...</tns:P_7> oraz atrybuty
+  const re = new RegExp(`<(?:[\\w-]+:)?${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`, "i");
+  const m = xml.match(re);
+  if (!m) return undefined;
+  const cleaned = decodeXmlEntities(m[1].trim());
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function parseXmlNumber(val?: string): number | undefined {
+  if (!val) return undefined;
+  const normalized = val.replace(/\s+/g, "").replace(",", ".");
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function mapFaPaymentType(code?: string): string | undefined {
+  switch (code?.trim()) {
+    case "1":
+      return "cash";
+    case "2":
+      return "card";
+    case "4":
+      return "check";
+    case "6":
+      return "transfer";
+    case "7":
+      return "mobilna";
+    default:
+      return undefined;
+  }
+}
+
+export function parseFaInvoiceXml(xml: string): {
+  sellDate?: string;
+  paymentType?: string;
+  priceNetto?: number;
+  priceTax?: number;
+  totalBrutto?: number;
+  description?: string;
+  positions: Array<{
+    name: string;
+    code?: string;
+    gtuCode?: string;
+    quantity: number;
+    unit: string;
+    vatRate: string;
+    priceNetto?: number;
+    priceGross?: number;
+    totalNetto?: number;
+    totalTax?: number;
+    totalGross?: number;
+  }>;
+} {
+  const sellDate = getXmlTagValue(xml, "P_6")?.slice(0, 10);
+  const paymentType = mapFaPaymentType(getXmlTagValue(xml, "FormaPlatnosci"));
+  const totalBrutto = parseXmlNumber(getXmlTagValue(xml, "P_15"));
+
+  // Suma netto / VAT ze standardowych stawek (P_13_1..P_13_11 i P_14_1..P_14_5)
+  const netTags = ["P_13_1", "P_13_2", "P_13_3", "P_13_4", "P_13_5", "P_13_6_1", "P_13_6_2", "P_13_6_3", "P_13_7", "P_13_8", "P_13_9", "P_13_10", "P_13_11"];
+  const vatTags = ["P_14_1", "P_14_2", "P_14_3", "P_14_4", "P_14_5"];
+  let netSum = 0;
+  let hasNet = false;
+  for (const t of netTags) {
+    const n = parseXmlNumber(getXmlTagValue(xml, t));
+    if (n !== undefined) {
+      netSum += n;
+      hasNet = true;
+    }
+  }
+  let vatSum = 0;
+  let hasVat = false;
+  for (const t of vatTags) {
+    const n = parseXmlNumber(getXmlTagValue(xml, t));
+    if (n !== undefined) {
+      vatSum += n;
+      hasVat = true;
+    }
+  }
+
+  const rowRegex = /<(?:[\w-]+:)?FaWiersz(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?FaWiersz>/gi;
+  const positions: Array<{
+    name: string;
+    code?: string;
+    gtuCode?: string;
+    quantity: number;
+    unit: string;
+    vatRate: string;
+    priceNetto?: number;
+    priceGross?: number;
+    totalNetto?: number;
+    totalTax?: number;
+    totalGross?: number;
+  }> = [];
+
+  let match: RegExpExecArray | null;
+  while ((match = rowRegex.exec(xml)) !== null) {
+    const block = match[1];
+    const name = getXmlTagValue(block, "P_7") || "Pozycja";
+    const unit = getXmlTagValue(block, "P_8A") || "szt.";
+    const quantity = parseXmlNumber(getXmlTagValue(block, "P_8B")) ?? 1;
+    const priceNetto = parseXmlNumber(getXmlTagValue(block, "P_9A"));
+    const priceGross = parseXmlNumber(getXmlTagValue(block, "P_9B"));
+    const totalNetto = parseXmlNumber(getXmlTagValue(block, "P_11"));
+    const totalTax = parseXmlNumber(getXmlTagValue(block, "P_11Vat"));
+    const vatRate = getXmlTagValue(block, "P_12") || "";
+    const gtuCode = getXmlTagValue(block, "GTU");
+    const code = getXmlTagValue(block, "Indeks") || getXmlTagValue(block, "PKWiU");
+
+    let totalGross = parseXmlNumber(getXmlTagValue(block, "P_11A"));
+    if (totalGross === undefined && totalNetto !== undefined) {
+      if (totalTax !== undefined) {
+        totalGross = Math.round((totalNetto + totalTax) * 100) / 100;
+      } else if (/^\d+(\.\d+)?$/.test(vatRate)) {
+        const rate = Number(vatRate);
+        totalGross = Math.round(totalNetto * (1 + rate / 100) * 100) / 100;
+      } else {
+        totalGross = totalNetto;
+      }
+    }
+
+    positions.push({
+      name,
+      code,
+      gtuCode,
+      quantity,
+      unit,
+      vatRate: vatRate || "—",
+      priceNetto,
+      priceGross,
+      totalNetto,
+      totalTax,
+      totalGross,
+    });
+  }
+
+  return {
+    sellDate,
+    paymentType,
+    priceNetto: hasNet ? Math.round(netSum * 100) / 100 : undefined,
+    priceTax: hasVat ? Math.round(vatSum * 100) / 100 : undefined,
+    totalBrutto,
+    positions,
+  };
+}
+
+export const getKsefInvoiceDetails = action({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+  },
+  handler: async (
+    ctx,
+    { financeInvoiceId }
+  ): Promise<{
+    description?: string;
+    sellDate?: string;
+    paymentType?: string;
+    priceNetto?: number;
+    priceTax?: number;
+    totalBrutto?: number;
+    ksefId?: string;
+    ksefKind?: string;
+    ksefStatus?: string;
+    ksefLink?: string;
+    positions: Array<{
+      name: string;
+      code?: string;
+      gtuCode?: string;
+      quantity: number;
+      unit: string;
+      vatRate: string;
+      priceNetto?: number;
+      priceGross?: number;
+      totalNetto?: number;
+      totalTax?: number;
+      totalGross?: number;
+    }>;
+  }> => {
+    await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
+      action: "read",
+    });
+
+    const invoice = (await ctx.runQuery(internal.finance.getInvoiceForMarkPaid, {
+      financeInvoiceId,
+    })) as {
+      _id: string;
+      ksefId?: string;
+      ksefLink?: string;
+      ksefStatus?: string;
+    } | null;
+
+    if (!invoice || !invoice.ksefId) {
+      throw new ConvexError("Ta faktura nie posiada numeru KSeF.");
+    }
+
+    const { nip, token, env } = getRequiredKsefConfig();
+    const baseUrl = getKsefBaseUrl(env);
+    const accessToken = await authenticateWithKsefToken(baseUrl, nip, token);
+
+    let res: Response;
+    try {
+      res = await fetch(
+        `${baseUrl}/invoices/ksef/${encodeURIComponent(invoice.ksefId)}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            Accept: "application/xml",
+            "X-Error-Format": "problem-details",
+          },
+        }
+      );
+    } catch (err) {
+      throw new ConvexError(
+        `Błąd pobierania faktury XML z KSeF: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new ConvexError(
+        `Błąd KSeF API (${res.status}) podczas pobierania XML: ${text.slice(0, 300) || res.statusText}`
+      );
+    }
+
+    const xml = await res.text();
+    const parsed = parseFaInvoiceXml(xml);
+
+    return {
+      ...parsed,
+      ksefId: invoice.ksefId,
+      ksefKind: "ksef",
+      ksefStatus: invoice.ksefStatus ?? "ok",
+      ksefLink: invoice.ksefLink,
+    };
+  },
+});

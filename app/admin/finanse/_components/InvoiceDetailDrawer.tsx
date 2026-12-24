@@ -127,6 +127,7 @@ export function InvoiceDetailDrawer({
   canMatch: boolean;
 }) {
   const getDetails = useAction(api.finance.getFakturowniaInvoiceDetails);
+  const getKsefDetails = useAction(api.ksef.getKsefInvoiceDetails);
   const getXml = useAction(api.finance.getKsefInvoiceXml);
 
   const [details, setDetails] = useState<InvoiceDetailPayload | null>(null);
@@ -137,8 +138,9 @@ export function InvoiceDetailDrawer({
 
   const invoiceId = row?.financeInvoiceId ?? null;
   const hasFakturowniaId = row?.fakturowniaId !== undefined;
-  const loadingDetails =
-    Boolean(invoiceId && hasFakturowniaId) && loadedForId !== invoiceId;
+  const hasDirectKsefId = !hasFakturowniaId && Boolean(row?.ksefId);
+  const canLoadDetails = Boolean(invoiceId && (hasFakturowniaId || hasDirectKsefId));
+  const loadingDetails = canLoadDetails && loadedForId !== invoiceId;
 
   useEffect(() => {
     if (!row) return;
@@ -150,10 +152,14 @@ export function InvoiceDetailDrawer({
   }, [row, onClose]);
 
   useEffect(() => {
-    if (!invoiceId || !hasFakturowniaId) return;
+    if (!invoiceId || !canLoadDetails) return;
     let cancelled = false;
 
-    getDetails({ financeInvoiceId: invoiceId })
+    const req = hasFakturowniaId
+      ? getDetails({ financeInvoiceId: invoiceId })
+      : getKsefDetails({ financeInvoiceId: invoiceId });
+
+    req
       .then((res) => {
         if (!cancelled) {
           setDetails(res);
@@ -176,7 +182,7 @@ export function InvoiceDetailDrawer({
     return () => {
       cancelled = true;
     };
-  }, [invoiceId, hasFakturowniaId, getDetails]);
+  }, [invoiceId, canLoadDetails, hasFakturowniaId, getDetails, getKsefDetails]);
 
   if (!row) return null;
 
@@ -699,9 +705,9 @@ export function InvoiceDetailDrawer({
               <div style={{ padding: 14, fontSize: 12, color: "var(--text-dim)" }}>
                 Zsynchronizuj faktury, aby pobrać szczegółowe pozycje z Fakturowni.
               </div>
-            ) : !hasFakturowniaId ? (
+            ) : !canLoadDetails ? (
               <div style={{ padding: 14, fontSize: 12, color: "var(--text-dim)" }}>
-                Ta faktura została pobrana bezpośrednio z KSeF (brak powiązania z Fakturownią) — pozycje z Fakturowni nie są dostępne.
+                Brak identyfikatora Fakturowni i numeru KSeF do pobrania pozycji.
               </div>
             ) : loadingDetails ? (
               <div
@@ -715,7 +721,9 @@ export function InvoiceDetailDrawer({
                 }}
               >
                 <Loader2 size={14} className="animate-spin" />
-                Pobieranie pozycji z Fakturowni…
+                {hasFakturowniaId
+                  ? "Pobieranie pozycji z Fakturowni…"
+                  : "Pobieranie pozycji z KSeF…"}
               </div>
             ) : activeDetailsError ? (
               <div style={{ padding: 14, fontSize: 12, color: "var(--text-accent)" }}>
