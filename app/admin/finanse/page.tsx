@@ -333,13 +333,17 @@ function FinanseContent() {
     return { all: rows.length, sales, purchase, cost };
   }, [dashboard?.rows]);
 
-  const unassignedCount = useMemo(() => {
+  const { assignedCount, unassignedCount } = useMemo(() => {
     const rows = dashboard?.rows ?? [];
-    return rows.filter((r) => {
+    let assigned = 0;
+    let unassigned = 0;
+    for (const r of rows) {
       const rowCategory = r.invoiceCategory ?? "sales";
-      if (categoryFilter !== "all" && rowCategory !== categoryFilter) return false;
-      return !r.orderId;
-    }).length;
+      if (categoryFilter !== "all" && rowCategory !== categoryFilter) continue;
+      if (r.orderId) assigned += 1;
+      else unassigned += 1;
+    }
+    return { assignedCount: assigned, unassignedCount: unassigned };
   }, [dashboard?.rows, categoryFilter]);
 
   const filteredRows = useMemo(() => {
@@ -1171,7 +1175,7 @@ function FinanseContent() {
                   >
                     {(
                       [
-                        ["all", "Wszystkie"],
+                        ["all", `Przypisane (${assignedCount})`],
                         ["unpaid", "Nieopłacone"],
                         ["overdue", "Po terminie"],
                         ["unassigned", `Do przypisania (${unassignedCount})`],
@@ -1432,7 +1436,33 @@ function FinanseContent() {
                       ) : filteredRows.length === 0 ? (
                         <tr>
                           <td colSpan={9} style={{ padding: 32, textAlign: "center", color: "var(--text-dim)" }}>
-                            Brak faktur spełniających wybrane kryteria. Użyj przycisku <strong>Synchronizuj faktury</strong> w wstążce, aby pobrać dokumenty z Fakturowni.
+                            {statusFilter === "all" && unassignedCount > 0 ? (
+                              <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+                                <span>
+                                  Brak faktur przypisanych do zlecenia w tej kategorii ({unassignedCount} czeka na przypisanie).
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setStatusFilter("unassigned")}
+                                  style={{
+                                    padding: "6px 12px",
+                                    borderRadius: 6,
+                                    border: "none",
+                                    background: "var(--accent-primary)",
+                                    color: "var(--text-on-primary)",
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Pokaż Do przypisania ({unassignedCount})
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                Brak faktur spełniających wybrane kryteria. Użyj przycisku <strong>Synchronizuj faktury</strong> w wstążce, aby pobrać dokumenty z Fakturowni.
+                              </>
+                            )}
                           </td>
                         </tr>
                       ) : groupByOrder ? (
