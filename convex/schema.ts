@@ -1752,6 +1752,13 @@ export default defineSchema({
     .index("by_connection", ["connectionId", "bookingDate"])
     .index("by_credit_debit", ["creditDebitIndicator", "bookingDate"]),
 
+  // Własne kategorie faktur tworzone w procesie powiązania faktury w /admin/finanse
+  financeInvoiceCategories: defineTable({
+    name: v.string(),
+    color: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_name", ["name"]),
+
   // Zsynchronizowane faktury z Fakturowni lub bezpośrednio z KSeF
   financeInvoices: defineTable({
     fakturowniaId: v.optional(v.number()),
@@ -1760,6 +1767,7 @@ export default defineSchema({
     kind: v.string(), // "vat", "advance", "final", itp. (bez "estimate")
     direction: v.optional(v.string()), // "income" | "expense" (domyślnie "income")
     invoiceCategory: v.optional(v.string()), // "sales" | "purchase" | "cost"
+    customCategoryId: v.optional(v.id("financeInvoiceCategories")),
     fakturowniaCategoryId: v.optional(v.number()),
     orderId: v.optional(v.id("orders")),
     fakturowniaDocumentId: v.optional(v.id("fakturowniaDocuments")),

@@ -745,6 +745,14 @@ export const getFinanceDashboardData = query({
       crmDocs.map((d) => [d.fakturowniaId, d])
     );
 
+    const categories = await ctx.db
+      .query("financeInvoiceCategories")
+      .withIndex("by_name")
+      .collect();
+    const categoryById = new Map(
+      categories.map((c) => [c._id as string, c])
+    );
+
     const today = new Date().toISOString().slice(0, 10);
     const seenFakturowniaIds = new Set<number>();
 
@@ -812,6 +820,13 @@ export const getFinanceDashboardData = query({
           : null,
         orderCustomLabel: resolvedOrderId
           ? orderCustomLabelById.get(resolvedOrderId as string) ?? null
+          : null,
+        customCategoryId: inv.customCategoryId ?? null,
+        customCategoryName: inv.customCategoryId
+          ? categoryById.get(inv.customCategoryId as string)?.name ?? null
+          : null,
+        customCategoryColor: inv.customCategoryId
+          ? categoryById.get(inv.customCategoryId as string)?.color ?? null
           : null,
         verificationStatus,
         matchMethod: ver?.matchMethod ?? "none",
@@ -897,6 +912,9 @@ export const getFinanceDashboardData = query({
             null,
           orderCustomLabel:
             orderCustomLabelById.get(d.orderId as string) ?? null,
+          customCategoryId: null as Id<"financeInvoiceCategories"> | null,
+          customCategoryName: null as string | null,
+          customCategoryColor: null as string | null,
           verificationStatus,
           matchMethod: "none",
           matchedAmount: 0,
@@ -921,6 +939,7 @@ export const getFinanceDashboardData = query({
         _id: o._id,
         orderNumber: o.orderNumber,
         clientName: o.clientName,
+        customLabel: orderCustomLabelById.get(o._id as string) ?? null,
       }));
 
     const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -1002,8 +1021,38 @@ export const getFinanceDashboardData = query({
       rows,
       unmatchedCredits,
       orderOptions,
+      categories,
       summary,
     };
+  },
+});
+
+export const createInvoiceCategory = mutation({
+  args: {
+    name: v.string(),
+    color: v.optional(v.string()),
+  },
+  handler: async (ctx, { name, color }) => {
+    await requireFinanseAuth(ctx, "update");
+    const clean = name.trim();
+    if (!clean) {
+      throw new Error("Nazwa kategorii nie może być pusta.");
+    }
+    const existingAll = await ctx.db
+      .query("financeInvoiceCategories")
+      .collect();
+    const match = existingAll.find(
+      (c) => c.name.trim().toLowerCase() === clean.toLowerCase()
+    );
+    if (match) {
+      return match;
+    }
+    const id = await ctx.db.insert("financeInvoiceCategories", {
+      name: clean,
+      color: color?.trim() || undefined,
+      createdAt: Date.now(),
+    });
+    return await ctx.db.get(id);
   },
 });
 
@@ -1011,8 +1060,11 @@ export const linkInvoiceToOrder = mutation({
   args: {
     financeInvoiceId: v.id("financeInvoices"),
     orderId: v.union(v.id("orders"), v.null()),
+    customCategoryId: v.optional(
+      v.union(v.id("financeInvoiceCategories"), v.null())
+    ),
   },
-  handler: async (ctx, { financeInvoiceId, orderId }) => {
+  handler: async (ctx, { financeInvoiceId, orderId, customCategoryId }) => {
     await requireFinanseAuth(ctx, "update");
     const inv = await ctx.db.get(financeInvoiceId);
     if (!inv) throw new Error("Faktura nie istnieje.");
@@ -1021,15 +1073,23 @@ export const linkInvoiceToOrder = mutation({
       const order = await ctx.db.get(orderId);
       if (!order) throw new Error("Zlecenie nie istnieje.");
     }
+    if (customCategoryId) {
+      const cat = await ctx.db.get(customCategoryId);
+      if (!cat) throw new Error("Wybrana kategoria nie istnieje.");
+    }
 
     const patch: {
       orderId: Id<"orders"> | undefined;
       invoiceCategory?: string;
+      customCategoryId?: Id<"financeInvoiceCategories"> | undefined;
     } = {
       orderId: orderId ?? undefined,
     };
     if (orderId && inv.direction === "expense") {
       patch.invoiceCategory = "purchase";
+    }
+    if (customCategoryId !== undefined) {
+      patch.customCategoryId = customCategoryId ?? undefined;
     }
 
     await ctx.db.patch(financeInvoiceId, patch);

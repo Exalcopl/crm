@@ -95,6 +95,7 @@ import type * as testing_client_gantt from "../testing_client_gantt.js";
 import type * as testing_dashboard_paint_shop from "../testing_dashboard_paint_shop.js";
 import type * as testing_fakturownia_documents from "../testing_fakturownia_documents.js";
 import type * as testing_finance_categories from "../testing_finance_categories.js";
+import type * as testing_finance_custom_categories from "../testing_finance_custom_categories.js";
 import type * as testing_gantt_calendar from "../testing_gantt_calendar.js";
 import type * as testing_invoice_item_presets from "../testing_invoice_item_presets.js";
 import type * as testing_ksef_direct from "../testing_ksef_direct.js";
@@ -229,6 +230,7 @@ declare const fullApi: ApiFromModules<{
   testing_dashboard_paint_shop: typeof testing_dashboard_paint_shop;
   testing_fakturownia_documents: typeof testing_fakturownia_documents;
   testing_finance_categories: typeof testing_finance_categories;
+  testing_finance_custom_categories: typeof testing_finance_custom_categories;
   testing_gantt_calendar: typeof testing_gantt_calendar;
   testing_invoice_item_presets: typeof testing_invoice_item_presets;
   testing_ksef_direct: typeof testing_ksef_direct;

@@ -203,6 +203,7 @@ function FinanseContent() {
   const runVerification = useMutation(api.finance.runVerification);
   const confirmVerification = useMutation(api.finance.confirmVerification);
   const linkInvoiceToOrder = useMutation(api.finance.linkInvoiceToOrder);
+  const createInvoiceCategory = useMutation(api.finance.createInvoiceCategory);
   const updateInvoiceCategory = useMutation(api.finance.updateInvoiceCategory);
   const revokeConnection = useMutation(api.enableBankingDb.revokeConnection);
 
@@ -232,6 +233,7 @@ function FinanseContent() {
     financeInvoiceId: Id<"financeInvoices">;
     number: string;
     currentOrderId?: Id<"orders"> | null;
+    currentCategoryId?: Id<"financeInvoiceCategories"> | null;
   } | null>(null);
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
@@ -681,6 +683,21 @@ function FinanseContent() {
                 </span>
               );
             })()}
+            {row.customCategoryName && (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: "1px 6px",
+                  borderRadius: 4,
+                  background: "rgba(37, 99, 235, 0.10)",
+                  color: "#1d4ed8",
+                  border: "1px solid rgba(37, 99, 235, 0.28)",
+                }}
+              >
+                {row.customCategoryName}
+              </span>
+            )}
           </div>
           {row.sharepointWebUrl && (
             <a
@@ -822,6 +839,7 @@ function FinanseContent() {
                       financeInvoiceId: row.financeInvoiceId!,
                       number: row.number,
                       currentOrderId: row.orderId,
+                      currentCategoryId: row.customCategoryId,
                     })
                   }
                   title={row.orderId ? "Zmień powiązane zlecenie" : "Powiąż ze zleceniem"}
@@ -1775,6 +1793,7 @@ function FinanseContent() {
             financeInvoiceId: r.financeInvoiceId,
             number: r.number,
             currentOrderId: r.orderId,
+            currentCategoryId: r.customCategoryId,
           });
         }}
         onOpenMatch={(r) => {
@@ -1806,16 +1825,22 @@ function FinanseContent() {
         <LinkOrderModal
           invoiceNumber={linkingInvoice.number}
           currentOrderId={linkingInvoice.currentOrderId}
+          currentCategoryId={linkingInvoice.currentCategoryId}
           orders={dashboard?.orderOptions ?? []}
-          onSelect={async (orderId) => {
+          categories={dashboard?.categories ?? []}
+          onCreateCategory={async (name) => {
+            return await createInvoiceCategory({ name });
+          }}
+          onSave={async ({ orderId, customCategoryId }) => {
             await linkInvoiceToOrder({
               financeInvoiceId: linkingInvoice.financeInvoiceId,
               orderId,
+              customCategoryId,
             });
             toast.success(
               orderId
-                ? `Powiązano fakturę ${linkingInvoice.number} ze zleceniem`
-                : `Odpięto zlecenie od faktury ${linkingInvoice.number}`
+                ? `Zapisano powiązanie faktury ${linkingInvoice.number}`
+                : `Zaktualizowano fakturę ${linkingInvoice.number}`
             );
           }}
           onClose={() => setLinkingInvoice(null)}

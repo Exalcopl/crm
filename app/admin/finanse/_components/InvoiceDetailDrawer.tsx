@@ -50,6 +50,9 @@ export interface FinanceDrawerRow {
   sharepointWebUrl?: string;
   orderId?: Id<"orders"> | null;
   orderNumber?: string | null;
+  orderCustomLabel?: string | null;
+  customCategoryId?: Id<"financeInvoiceCategories"> | null;
+  customCategoryName?: string | null;
   verificationStatus: string;
   isOverdue: boolean;
 }
@@ -110,7 +113,7 @@ function getPaymentTypeLabel(pt?: string): string {
 }
 
 export function InvoiceDetailDrawer({
-  row,
+  row: rowProp,
   onClose,
   onOpenLinkOrder,
   onOpenMatch,
@@ -135,21 +138,35 @@ export function InvoiceDetailDrawer({
   const [loadedForId, setLoadedForId] = useState<string | null>(null);
   const [downloadingXml, setDownloadingXml] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [renderedRow, setRenderedRow] = useState<FinanceDrawerRow | null>(rowProp);
+  const [isVisible, setIsVisible] = useState(Boolean(rowProp));
 
-  const invoiceId = row?.financeInvoiceId ?? null;
-  const hasFakturowniaId = row?.fakturowniaId !== undefined;
-  const hasDirectKsefId = !hasFakturowniaId && Boolean(row?.ksefId);
+  useEffect(() => {
+    if (rowProp) {
+      setRenderedRow(rowProp);
+      const raf = requestAnimationFrame(() => setIsVisible(true));
+      return () => cancelAnimationFrame(raf);
+    }
+    setIsVisible(false);
+    const timer = window.setTimeout(() => setRenderedRow(null), 280);
+    return () => window.clearTimeout(timer);
+  }, [rowProp]);
+
+  const row = rowProp ?? renderedRow;
+  const invoiceId = rowProp?.financeInvoiceId ?? null;
+  const hasFakturowniaId = rowProp?.fakturowniaId !== undefined;
+  const hasDirectKsefId = !hasFakturowniaId && Boolean(rowProp?.ksefId);
   const canLoadDetails = Boolean(invoiceId && (hasFakturowniaId || hasDirectKsefId));
   const loadingDetails = canLoadDetails && loadedForId !== invoiceId;
 
   useEffect(() => {
-    if (!row) return;
+    if (!rowProp) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [row, onClose]);
+  }, [rowProp, onClose]);
 
   useEffect(() => {
     if (!invoiceId || !canLoadDetails) return;
@@ -250,7 +267,9 @@ export function InvoiceDetailDrawer({
         zIndex: 80,
         display: "flex",
         justifyContent: "flex-end",
-        background: "rgba(0, 0, 0, 0.35)",
+        background: isVisible ? "rgba(0, 0, 0, 0.35)" : "rgba(0, 0, 0, 0)",
+        pointerEvents: isVisible ? "auto" : "none",
+        transition: "background 260ms ease",
       }}
       onClick={onClose}
     >
@@ -264,6 +283,9 @@ export function InvoiceDetailDrawer({
           display: "flex",
           flexDirection: "column",
           boxShadow: "-8px 0 32px rgba(0,0,0,0.18)",
+          transform: isVisible ? "translateX(0)" : "translateX(100%)",
+          transition: "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
+          willChange: "transform",
         }}
       >
         {/* Nagłówek */}
@@ -307,6 +329,21 @@ export function InvoiceDetailDrawer({
                     : "Kosztowa"
                   : "Sprzedażowa"}
               </span>
+              {row.customCategoryName && (
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    padding: "2px 7px",
+                    borderRadius: 4,
+                    background: "rgba(37, 99, 235, 0.10)",
+                    color: "#1d4ed8",
+                    border: "1px solid rgba(37, 99, 235, 0.28)",
+                  }}
+                >
+                  {row.customCategoryName}
+                </span>
+              )}
             </div>
             <div style={{ fontSize: 12, color: "var(--text-dim)", marginTop: 2 }}>
               {row.buyerName}
