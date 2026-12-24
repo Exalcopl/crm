@@ -10371,6 +10371,12 @@ select.fluent-input {
   border: 1px solid rgba(46, 160, 67, 0.3);
 }
 
+.badge-invoice {
+  background: rgba(217, 119, 6, 0.15);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
 .search-row-content {
   flex: 1;
   min-width: 0;

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -241,6 +242,36 @@ function FinanseContent() {
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
   const [groupByOrder, setGroupByOrder] = useState(true);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const searchParams = useSearchParams();
+  const deepLinkInvoiceId = searchParams.get("invoice");
+  const handledDeepLinkRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!deepLinkInvoiceId || !dashboard?.rows) return;
+    if (handledDeepLinkRef.current === deepLinkInvoiceId) return;
+
+    const target = dashboard.rows.find(
+      (r) =>
+        r.financeInvoiceId === deepLinkInvoiceId ||
+        r.rowKey === `inv-${deepLinkInvoiceId}`
+    );
+    if (target) {
+      handledDeepLinkRef.current = deepLinkInvoiceId;
+      setViewTab("invoices");
+      setCategoryFilter("all");
+      setStatusFilter("all");
+      setKsefFilter("all");
+      setDateFrom("");
+      setDateTo("");
+      setSearch("");
+      setSelectedRowKey(target.rowKey);
+      if (target.orderId) {
+        setCollapsedGroups((prev) => ({ ...prev, [String(target.orderId)]: false }));
+      } else {
+        setCollapsedGroups((prev) => ({ ...prev, __unassigned__: false }));
+      }
+    }
+  }, [deepLinkInvoiceId, dashboard?.rows]);
 
   function toggleGroup(groupKey: string) {
     setCollapsedGroups((prev) => ({
@@ -1744,7 +1775,9 @@ export default function FinansePage() {
   return (
     <PermissionGate resource="finanse" action="read">
       <FinansePinGate>
-        <FinanseContent />
+        <Suspense fallback={null}>
+          <FinanseContent />
+        </Suspense>
       </FinansePinGate>
     </PermissionGate>
   );

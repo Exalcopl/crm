@@ -5,17 +5,20 @@ import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { api } from "../../../convex/_generated/api";
 import { I } from "../_lib/icons";
+import { usePermissions } from "../_lib/permissions";
 
 interface SearchCommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+type SearchType = "wyceny" | "zlecenia" | "faktury";
+
 interface RecentSearch {
   id: string;
   title: string;
   subtitle?: string;
-  type: "wyceny" | "zlecenia";
+  type: SearchType;
   url: string;
   timestamp: number;
 }
@@ -54,8 +57,11 @@ function clearRecentSearches() {
 
 export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPaletteProps) {
   const router = useRouter();
+  const { has } = usePermissions();
+  const canReadQuotes = has("wyceny", "read");
+  const canReadFinanse = has("finanse", "read");
   const [query, setQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"all" | "wyceny" | "zlecenia">("all");
+  const [activeTab, setActiveTab] = useState<"all" | SearchType>("all");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [recentItems, setRecentItems] = useState<RecentSearch[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +75,11 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
   }, [query]);
 
   // Determine query types arg
-  const typesArg = activeTab === "all" ? ["wyceny", "zlecenia"] : [activeTab];
+  const availableAllTypes: SearchType[] = [
+    ...(canReadQuotes ? (["wyceny", "zlecenia"] as SearchType[]) : []),
+    ...(canReadFinanse ? (["faktury"] as SearchType[]) : []),
+  ];
+  const typesArg = activeTab === "all" ? availableAllTypes : [activeTab];
 
   // Convex Query
   const searchResults = useQuery(
@@ -113,10 +123,14 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
 
       if (e.key === "Tab") {
         e.preventDefault();
+        const tabOrder: Array<"all" | SearchType> = [
+          "all",
+          ...(canReadQuotes ? (["wyceny", "zlecenia"] as SearchType[]) : []),
+          ...(canReadFinanse ? (["faktury"] as SearchType[]) : []),
+        ];
         setActiveTab((prev) => {
-          if (prev === "all") return "wyceny";
-          if (prev === "wyceny") return "zlecenia";
-          return "all";
+          const idx = tabOrder.indexOf(prev);
+          return tabOrder[(idx + 1) % tabOrder.length];
         });
         return;
       }
@@ -141,7 +155,7 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, totalItems, selectedIndex, items, recentItems, query, onClose, router]);
+  }, [isOpen, totalItems, selectedIndex, items, recentItems, query, onClose, router, canReadQuotes, canReadFinanse]);
 
   // Scroll active item into view
   useEffect(() => {
@@ -158,7 +172,7 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
     id: string;
     title: string;
     subtitle?: string;
-    type: "wyceny" | "zlecenia";
+    type: SearchType;
     url: string;
   }) {
     // Normalize URL if stored in legacy query string format (?id= -> /id)
@@ -200,7 +214,7 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
             ref={inputRef}
             type="text"
             className="search-modal-input"
-            placeholder="Szukaj wycen, zleceń, klientów, numerów..."
+            placeholder="Szukaj wycen, zleceń, faktur, klientów, NIP, KSeF..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -229,24 +243,37 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
             >
               Wszystko
             </button>
-            <button
-              type="button"
-              className={`search-tab-btn ${activeTab === "wyceny" ? "active" : ""}`}
-              onClick={() => setActiveTab("wyceny")}
-            >
-              Wyceny
-            </button>
-            <button
-              type="button"
-              className={`search-tab-btn ${activeTab === "zlecenia" ? "active" : ""}`}
-              onClick={() => setActiveTab("zlecenia")}
-            >
-              Zlecenia
-            </button>
+            {canReadQuotes && (
+              <>
+                <button
+                  type="button"
+                  className={`search-tab-btn ${activeTab === "wyceny" ? "active" : ""}`}
+                  onClick={() => setActiveTab("wyceny")}
+                >
+                  Wyceny
+                </button>
+                <button
+                  type="button"
+                  className={`search-tab-btn ${activeTab === "zlecenia" ? "active" : ""}`}
+                  onClick={() => setActiveTab("zlecenia")}
+                >
+                  Zlecenia
+                </button>
+              </>
+            )}
+            {canReadFinanse && (
+              <button
+                type="button"
+                className={`search-tab-btn ${activeTab === "faktury" ? "active" : ""}`}
+                onClick={() => setActiveTab("faktury")}
+              >
+                Faktury
+              </button>
+            )}
           </div>
 
           <div className="search-quick-hint">
-            Użyj <code>w:</code> dla wycen, <code>z:</code> dla zleceń
+            Użyj <code>w:</code> dla wycen, <code>z:</code> dla zleceń{canReadFinanse && (<>, <code>f:</code> dla faktur</>)}
           </div>
         </div>
 
@@ -272,7 +299,18 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
             query.trim().length > 0 &&
             items.map((item, index) => {
               const isSelected = index === selectedIndex;
-              const isQuote = item.type === "wyceny";
+              const badgeClass =
+                item.type === "wyceny"
+                  ? "badge-quote"
+                  : item.type === "faktury"
+                    ? "badge-invoice"
+                    : "badge-order";
+              const badgeLabel =
+                item.type === "wyceny"
+                  ? "WYCENA"
+                  : item.type === "faktury"
+                    ? "FAKTURA"
+                    : "ZLECENIE";
 
               return (
                 <div
@@ -281,10 +319,8 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
                   onClick={() => handleSelectResult(item)}
                   onMouseEnter={() => setSelectedIndex(index)}
                 >
-                  <div
-                    className={`search-type-badge ${isQuote ? "badge-quote" : "badge-order"}`}
-                  >
-                    {isQuote ? "WYCENA" : "ZLECENIE"}
+                  <div className={`search-type-badge ${badgeClass}`}>
+                    {badgeLabel}
                   </div>
 
                   <div className="search-row-content">
@@ -337,7 +373,18 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
 
               {recentItems.map((item, index) => {
                 const isSelected = index === selectedIndex;
-                const isQuote = item.type === "wyceny";
+                const badgeClass =
+                  item.type === "wyceny"
+                    ? "badge-quote"
+                    : item.type === "faktury"
+                      ? "badge-invoice"
+                      : "badge-order";
+                const badgeLabel =
+                  item.type === "wyceny"
+                    ? "WYCENA"
+                    : item.type === "faktury"
+                      ? "FAKTURA"
+                      : "ZLECENIE";
 
                 return (
                   <div
@@ -346,10 +393,8 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
                     onClick={() => handleSelectResult(item)}
                     onMouseEnter={() => setSelectedIndex(index)}
                   >
-                    <div
-                      className={`search-type-badge ${isQuote ? "badge-quote" : "badge-order"}`}
-                    >
-                      {isQuote ? "WYCENA" : "ZLECENIE"}
+                    <div className={`search-type-badge ${badgeClass}`}>
+                      {badgeLabel}
                     </div>
 
                     <div className="search-row-content">
@@ -369,7 +414,7 @@ export function SearchCommandPalette({ isOpen, onClose }: SearchCommandPalettePr
           {!query.trim() && recentItems.length === 0 && (
             <div className="search-state-message hint">
               <p>Zacznij pisać, aby wyszukać</p>
-              <span>Szukaj po numerze wyceny/zlecenia, tekście własnym, nazwie klienta, telefonie, NIP lub notatkach</span>
+              <span>Szukaj po numerze wyceny/zlecenia/faktury, KSeF, nazwie klienta, telefonie, NIP lub notatkach</span>
             </div>
           )}
         </div>

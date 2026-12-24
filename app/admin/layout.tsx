@@ -194,7 +194,7 @@ function AdminShell({ children }: { children: ReactNode }) {
           <I.search s={14} />
           <input
             readOnly
-            placeholder="Wyszukaj zlecenia, wyceny, klientów… (⌘K)"
+            placeholder="Wyszukaj zlecenia, wyceny, faktury… (⌘K)"
             style={{ cursor: "pointer" }}
           />
           <span className="kbd">⌘K</span>

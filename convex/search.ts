@@ -4,7 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { hasPermission } from "./permissions";
 
-export type SearchEntityType = "wyceny" | "zlecenia";
+export type SearchEntityType = "wyceny" | "zlecenia" | "faktury";
 
 export interface SearchResultItem {
   id: string;
@@ -138,13 +138,19 @@ function getOrderStatusVariant(
   }
 }
 
-function formatCurrency(value: number | null | undefined): string {
+function formatCurrency(value: number | null | undefined, currency = "PLN"): string {
   if (value === null || value === undefined) return "";
   return new Intl.NumberFormat("pl-PL", {
     style: "currency",
-    currency: "PLN",
-    maximumFractionDigits: 0,
+    currency: currency || "PLN",
+    maximumFractionDigits: currency === "PLN" ? 0 : 2,
   }).format(value);
+}
+
+function getInvoiceCategoryLabel(category?: string, direction?: string): string {
+  if (category === "purchase") return "Zakupowa";
+  if (category === "cost" || direction === "expense") return "Kosztowa";
+  return "Sprzedażowa";
 }
 
 export const querySearch = query({
@@ -164,14 +170,19 @@ export const querySearch = query({
       return [];
     }
 
-    // Check permissions
+    // Check permissions independently for quotes/orders and finance
     const canReadQuotes = await hasPermission(ctx, "wyceny", "read");
-    if (!canReadQuotes) {
+    const canReadFinanse = await hasPermission(ctx, "finanse", "read");
+    if (!canReadQuotes && !canReadFinanse) {
       return [];
     }
 
-    // Check prefix filtering e.g. "w: pergola" or "z: 2026"
-    let searchTypes: string[] = args.types ?? ["wyceny", "zlecenia"];
+    // Check prefix filtering e.g. "w: pergola", "z: 2026", "f: FV/2026"
+    let searchTypes: string[] =
+      args.types ?? [
+        ...(canReadQuotes ? ["wyceny", "zlecenia"] : []),
+        ...(canReadFinanse ? ["faktury"] : []),
+      ];
     let cleanQuery = rawQuery;
 
     if (rawQuery.toLowerCase().startsWith("w:")) {
@@ -179,6 +190,9 @@ export const querySearch = query({
       cleanQuery = rawQuery.slice(2).trim();
     } else if (rawQuery.toLowerCase().startsWith("z:")) {
       searchTypes = ["zlecenia"];
+      cleanQuery = rawQuery.slice(2).trim();
+    } else if (rawQuery.toLowerCase().startsWith("f:")) {
+      searchTypes = ["faktury"];
       cleanQuery = rawQuery.slice(2).trim();
     }
 
@@ -192,9 +206,10 @@ export const querySearch = query({
 
     const results: SearchResultItem[] = [];
     let allQuotes: Doc<"quotes">[] | null = null;
+    const orderNumberById = new Map<string, string>();
 
     // 1. Search Quotes (including archived)
-    if (searchTypes.includes("wyceny")) {
+    if (canReadQuotes && searchTypes.includes("wyceny")) {
       allQuotes = await ctx.db.query("quotes").collect();
 
       for (const q of allQuotes) {
@@ -240,8 +255,13 @@ export const querySearch = query({
     }
 
     // 2. Search Orders (including archived)
-    if (searchTypes.includes("zlecenia")) {
+    if (canReadQuotes && searchTypes.includes("zlecenia")) {
       const orders = await ctx.db.query("orders").collect();
+      for (const o of orders) {
+        if (o.orderNumber) {
+          orderNumberById.set(o._id, o.orderNumber);
+        }
+      }
 
       // Orders inherit customLabel from their linked quote when o.customLabel is unset
       const quoteCustomLabelById = new Map<string, string>();
@@ -314,6 +334,104 @@ export const querySearch = query({
             snippet,
             sharepointWebUrl: o.sharepoint?.webUrl,
             archived: isArchived,
+          });
+        }
+      }
+    }
+
+    // 3. Search Finance Invoices (Fakturownia + direct KSeF)
+    if (canReadFinanse && searchTypes.includes("faktury")) {
+      const invoices = await ctx.db.query("financeInvoices").collect();
+      const verifications = await ctx.db
+        .query("invoicePaymentVerifications")
+        .collect();
+      const verificationByInvoiceId = new Map(
+        verifications.map((ver) => [ver.financeInvoiceId as string, ver])
+      );
+
+      // Resolve order numbers for linked invoices not yet in map
+      const missingOrderIds = Array.from(
+        new Set(
+          invoices
+            .map((inv) => inv.orderId)
+            .filter(
+              (id): id is NonNullable<typeof id> =>
+                Boolean(id) && !orderNumberById.has(id as string)
+            )
+        )
+      );
+      if (missingOrderIds.length > 0) {
+        const linkedOrders = await Promise.all(
+          missingOrderIds.map((id) => ctx.db.get(id))
+        );
+        for (const o of linkedOrders) {
+          if (o?.orderNumber) {
+            orderNumberById.set(o._id, o.orderNumber);
+          }
+        }
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+
+      for (const inv of invoices) {
+        const linkedOrderNumber = inv.orderId
+          ? orderNumberById.get(inv.orderId as string) ?? ""
+          : "";
+
+        const fields = [
+          { text: inv.number, weight: 10 },
+          { text: inv.ksefId ?? "", weight: 10 },
+          { text: inv.buyerName ?? "", weight: 9 },
+          { text: inv.buyerTaxNo ?? "", weight: 8, isDigits: true },
+          { text: linkedOrderNumber, weight: 7 },
+          { text: inv.description ?? "", weight: 3 },
+        ];
+
+        const { score, snippet } = calculateScore(queryNorm, digitsNorm, fields);
+        if (score > 0) {
+          const ver = verificationByInvoiceId.get(inv._id as string);
+          const verificationStatus =
+            ver?.verificationStatus ??
+            (inv.fakturowniaStatus === "paid" ? "verified" : "unpaid");
+          const isOverdue =
+            verificationStatus !== "verified" &&
+            Boolean(inv.paymentTo) &&
+            inv.paymentTo! < today;
+
+          let statusObj: SearchResultItem["status"];
+          if (verificationStatus === "verified") {
+            statusObj = { label: "Opłacona", variant: "success" };
+          } else if (isOverdue) {
+            statusObj = { label: "Po terminie", variant: "danger" };
+          } else if (verificationStatus === "suggested") {
+            statusObj = { label: "Do potwierdzenia", variant: "warning" };
+          } else {
+            statusObj = { label: "Nieopłacona", variant: "secondary" };
+          }
+
+          const categoryLabel = getInvoiceCategoryLabel(
+            inv.invoiceCategory,
+            inv.direction
+          );
+          const amountStr = formatCurrency(inv.totalBrutto, inv.currency);
+          const subtitleParts = [inv.buyerName || "Brak kontrahenta"];
+          if (inv.buyerTaxNo) subtitleParts.push(`NIP: ${inv.buyerTaxNo}`);
+          if (linkedOrderNumber) subtitleParts.push(linkedOrderNumber);
+
+          const detailParts = [`${amountStr} brutto`, categoryLabel];
+          if (inv.issueDate) detailParts.push(inv.issueDate);
+
+          results.push({
+            id: inv._id,
+            type: "faktury",
+            title: inv.number,
+            subtitle: subtitleParts.join(" • "),
+            details: detailParts.join(" • "),
+            status: statusObj,
+            url: `/admin/finanse?invoice=${inv._id}`,
+            updatedAt: inv.syncedAt,
+            score,
+            snippet,
           });
         }
       }
