@@ -1021,3 +1021,17 @@ export const updateInvoiceCategory = mutation({
     return { ok: true };
   },
 });
+
+export const verifyFinansePin = mutation({
+  args: {
+    pin: v.string(),
+  },
+  handler: async (ctx, { pin }) => {
+    await requireFinanseAuth(ctx, "read");
+    const expected = process.env.FINANSE_PIN?.trim() || "1919";
+    if (pin.trim() === expected) {
+      return { ok: true as const };
+    }
+    return { ok: false as const, error: "Nieprawidłowy kod PIN." };
+  },
+});

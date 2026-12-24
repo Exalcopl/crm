@@ -15,6 +15,7 @@ import {
 } from "./_components/ManualMatchModal";
 import { LinkOrderModal } from "./_components/LinkOrderModal";
 import { FinanceKpiStrip } from "./_components/FinanceKpiStrip";
+import { FinansePinGate } from "./_components/FinansePinGate";
 import {
   InvoiceDetailDrawer,
   type FinanceDrawerRow,
@@ -1764,7 +1765,9 @@ function FinanseContent() {
 export default function FinansePage() {
   return (
     <PermissionGate resource="finanse" action="read">
-      <FinanseContent />
+      <FinansePinGate>
+        <FinanseContent />
+      </FinansePinGate>
     </PermissionGate>
   );
 }
