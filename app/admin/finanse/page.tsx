@@ -21,6 +21,9 @@ import {
   type FinanceDrawerRow,
 } from "./_components/InvoiceDetailDrawer";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Building2,
   CheckCircle2,
   ChevronDown,
@@ -239,7 +242,14 @@ function FinanseContent() {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [selectedRowKey, setSelectedRowKey] = useState<string | null>(null);
   const [groupByOrder, setGroupByOrder] = useState(true);
+  const [amountSort, setAmountSort] = useState<"none" | "desc" | "asc">("none");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  function toggleAmountSort() {
+    setAmountSort((prev) =>
+      prev === "none" ? "desc" : prev === "desc" ? "asc" : "none"
+    );
+  }
   const searchParams = useSearchParams();
   const deepLinkInvoiceId = searchParams.get("invoice");
   const handledDeepLinkRef = useRef<string | null>(null);
@@ -352,6 +362,15 @@ function FinanseContent() {
       return true;
     });
   }, [dashboard?.rows, categoryFilter, statusFilter, dateFrom, dateTo, search]);
+
+  const sortedListRows = useMemo(() => {
+    if (amountSort === "none") return filteredRows;
+    return [...filteredRows].sort((a, b) =>
+      amountSort === "desc"
+        ? (b.totalBrutto || 0) - (a.totalBrutto || 0)
+        : (a.totalBrutto || 0) - (b.totalBrutto || 0)
+    );
+  }, [filteredRows, amountSort]);
 
   const groupedOrders = useMemo(() => {
     const groups = new Map<
@@ -855,7 +874,7 @@ function FinanseContent() {
           )}
         </td>
 
-        <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "var(--mono)" }}>
+        <td style={{ padding: "10px 12px", textAlign: "right", fontFamily: "var(--mono)", whiteSpace: "nowrap" }}>
           <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
             {formatPLN(row.totalBrutto, row.currency)}
           </div>
@@ -1351,7 +1370,50 @@ function FinanseContent() {
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Kontrahent</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Wystawiono</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Termin płatności</th>
-                        <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Kwota</th>
+                        <th
+                          style={{
+                            padding: "10px 12px",
+                            fontWeight: 700,
+                            textAlign: "right",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {!groupByOrder ? (
+                            <button
+                              type="button"
+                              onClick={toggleAmountSort}
+                              title="Sortuj po kwocie brutto"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4,
+                                background: "none",
+                                border: "none",
+                                padding: 0,
+                                font: "inherit",
+                                fontWeight: 700,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.03em",
+                                color:
+                                  amountSort !== "none"
+                                    ? "var(--text-primary)"
+                                    : "var(--text-muted)",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Kwota
+                              {amountSort === "desc" ? (
+                                <ArrowDown size={13} />
+                              ) : amountSort === "asc" ? (
+                                <ArrowUp size={13} />
+                              ) : (
+                                <ArrowUpDown size={13} style={{ opacity: 0.6 }} />
+                              )}
+                            </button>
+                          ) : (
+                            "Kwota"
+                          )}
+                        </th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Status</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700, textAlign: "right" }}>Akcje</th>
                       </tr>
@@ -1588,7 +1650,7 @@ function FinanseContent() {
                           );
                         })
                       ) : (
-                        filteredRows.map((row) => renderInvoiceRow(row, false))
+                        sortedListRows.map((row) => renderInvoiceRow(row, false))
                       )}
                     </tbody>
                   </table>
