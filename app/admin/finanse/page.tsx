@@ -676,106 +676,78 @@ function FinanseContent() {
           )}
         </td>
 
-        <td style={{ padding: "10px 12px" }}>
+        <td
+          style={{ padding: "10px 8px", textAlign: "center", width: 52 }}
+          onClick={(e) => e.stopPropagation()}
+        >
           {inKsef ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  width: "fit-content",
-                  padding: "1px 6px",
-                  borderRadius: 4,
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  background: "rgba(37, 99, 235, 0.10)",
-                  color: "#1d4ed8",
-                  border: "1px solid rgba(37, 99, 235, 0.28)",
-                }}
-              >
-                <ShieldCheck size={10.5} /> KSeF
-              </span>
-              {row.ksefId && (
-                <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    fontFamily: "var(--mono)",
-                    fontSize: 10.5,
-                    color: "var(--text-dim)",
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <span title={row.ksefId}>
-                    {shortenKsefId(row.ksefId)}
-                  </span>
-                  <button
-                    type="button"
-                    title="Kopiuj numer KSeF"
-                    onClick={() => {
-                      navigator.clipboard
-                        .writeText(row.ksefId!)
-                        .then(() => toast.success("Skopiowano numer KSeF"))
-                        .catch(() => toast.error("Nie udało się skopiować."));
-                    }}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      padding: 0,
-                      cursor: "pointer",
-                      color: "var(--text-muted)",
-                      display: "inline-flex",
-                    }}
-                  >
-                    <Copy size={10.5} />
-                  </button>
-                  {row.ksefLink && (
-                    <a
-                      href={row.ksefLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Weryfikuj fakturę w KSeF (MF)"
-                      style={{
-                        color: "#1d4ed8",
-                        display: "inline-flex",
-                      }}
-                    >
-                      <QrCode size={10.5} />
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              title={
+                row.ksefId
+                  ? `KSeF: ${row.ksefId} (kliknij, aby skopiować)`
+                  : "W KSeF"
+              }
+              onClick={() => {
+                if (!row.ksefId) return;
+                navigator.clipboard
+                  .writeText(row.ksefId)
+                  .then(() => toast.success("Skopiowano numer KSeF"))
+                  .catch(() => toast.error("Nie udało się skopiować."));
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                background: "rgba(37, 99, 235, 0.10)",
+                color: "#1d4ed8",
+                border: "1px solid rgba(37, 99, 235, 0.28)",
+                cursor: row.ksefId ? "pointer" : "default",
+                padding: 0,
+              }}
+            >
+              <ShieldCheck size={14} />
+            </button>
           ) : isKsefProcessing ? (
             <span
+              title="Przetwarzanie w KSeF"
               style={{
-                padding: "1px 6px",
-                borderRadius: 4,
-                fontSize: 10.5,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                fontSize: 10,
                 fontWeight: 700,
                 background: "rgba(217, 119, 6, 0.12)",
                 color: "#b45309",
                 border: "1px solid rgba(217, 119, 6, 0.35)",
               }}
             >
-              Przetw.
+              …
             </span>
           ) : isKsefError ? (
             <span
-              title={row.ksefStatus}
+              title={`Błąd KSeF: ${row.ksefStatus ?? ""}`}
               style={{
-                padding: "1px 6px",
-                borderRadius: 4,
-                fontSize: 10.5,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                fontSize: 11,
                 fontWeight: 700,
                 background: "rgba(166, 20, 46, 0.12)",
                 color: "var(--text-accent)",
                 border: "1px solid rgba(166, 20, 46, 0.35)",
               }}
             >
-              Błąd
+              !
             </span>
           ) : (
             <span style={{ fontSize: 11, color: "var(--text-dim)" }}>—</span>
@@ -1198,16 +1170,30 @@ function FinanseContent() {
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
                     className="fluent-input"
-                    style={{ padding: "4px 7px", fontSize: 11.5, width: 122 }}
+                    style={{ padding: "4px 7px", fontSize: 11.5, width: 128, cursor: "pointer" }}
                   />
                   <span style={{ fontSize: 11, color: "var(--text-dim)" }}>Do:</span>
                   <input
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
                     className="fluent-input"
-                    style={{ padding: "4px 7px", fontSize: 11.5, width: 122 }}
+                    style={{ padding: "4px 7px", fontSize: 11.5, width: 128, cursor: "pointer" }}
                   />
 
                   <div
@@ -1344,7 +1330,7 @@ function FinanseContent() {
                         }}
                       >
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Dokument</th>
-                        <th style={{ padding: "10px 12px", fontWeight: 700 }}>KSeF</th>
+                        <th style={{ padding: "10px 8px", fontWeight: 700, textAlign: "center", width: 52 }}>KSeF</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Powiązane zlecenie</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Kontrahent</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Wystawiono</th>

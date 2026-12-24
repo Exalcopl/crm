@@ -4341,7 +4341,7 @@
 }
 
 .fluent-input[type="date"] {
-  color-scheme: dark;
+  cursor: pointer;
 }
 
 select.fluent-input {
