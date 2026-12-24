@@ -43,7 +43,6 @@ import {
 type ViewTab = "invoices" | "bank";
 type CategoryFilter = "all" | "sales" | "purchase" | "cost";
 type FilterStatus = "all" | "needs_review" | "unpaid" | "overdue" | "verified";
-type KsefFilter = "all" | "in_ksef" | "missing" | "error";
 
 function shortenKsefId(id: string): string {
   if (id.length <= 16) return id;
@@ -234,7 +233,6 @@ function FinanseContent() {
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
-  const [ksefFilter, setKsefFilter] = useState<KsefFilter>("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
@@ -260,7 +258,6 @@ function FinanseContent() {
       setViewTab("invoices");
       setCategoryFilter("all");
       setStatusFilter("all");
-      setKsefFilter("all");
       setDateFrom("");
       setDateTo("");
       setSearch("");
@@ -301,7 +298,6 @@ function FinanseContent() {
   const hasActiveFilters =
     categoryFilter !== "all" ||
     statusFilter !== "all" ||
-    ksefFilter !== "all" ||
     dateFrom !== "" ||
     dateTo !== "" ||
     search.trim() !== "";
@@ -309,7 +305,6 @@ function FinanseContent() {
   function resetFilters() {
     setCategoryFilter("all");
     setStatusFilter("all");
-    setKsefFilter("all");
     setDateFrom("");
     setDateTo("");
     setSearch("");
@@ -347,15 +342,6 @@ function FinanseContent() {
       if (statusFilter === "unpaid" && r.verificationStatus !== "unpaid") return false;
       if (statusFilter === "overdue" && !r.isOverdue) return false;
 
-      if (ksefFilter !== "all") {
-        const ks = r.ksefStatus?.toLowerCase();
-        const inKsef = ks === "ok" || (Boolean(r.ksefId) && !ks);
-        const isErr = Boolean(ks) && ks !== "ok" && ks !== "processing";
-        if (ksefFilter === "in_ksef" && !inKsef) return false;
-        if (ksefFilter === "missing" && (inKsef || isErr || ks === "processing")) return false;
-        if (ksefFilter === "error" && !isErr && ks !== "processing") return false;
-      }
-
       if (dateFrom && (!r.issueDate || r.issueDate < dateFrom)) return false;
       if (dateTo && (!r.issueDate || r.issueDate > dateTo)) return false;
 
@@ -365,7 +351,7 @@ function FinanseContent() {
       }
       return true;
     });
-  }, [dashboard?.rows, categoryFilter, statusFilter, ksefFilter, dateFrom, dateTo, search]);
+  }, [dashboard?.rows, categoryFilter, statusFilter, dateFrom, dateTo, search]);
 
   const groupedOrders = useMemo(() => {
     const groups = new Map<
@@ -1196,49 +1182,6 @@ function FinanseContent() {
                             cursor: "pointer",
                             background: active ? "var(--accent-primary)" : "transparent",
                             color: active ? "var(--text-on-primary)" : "var(--text-secondary)",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/* One-click: KSeF */}
-                  <div
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 2,
-                      padding: 2,
-                      borderRadius: 7,
-                      background: "var(--bg-nested)",
-                      border: "1px solid var(--border-subtle)",
-                    }}
-                  >
-                    {(
-                      [
-                        ["all", "KSeF: Wszystkie"],
-                        ["in_ksef", "W KSeF"],
-                        ["missing", "Poza KSeF"],
-                        ["error", "Błędy"],
-                      ] as const
-                    ).map(([key, label]) => {
-                      const active = ksefFilter === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setKsefFilter(key)}
-                          style={{
-                            padding: "4px 9px",
-                            borderRadius: 5,
-                            border: "none",
-                            fontSize: 11.5,
-                            fontWeight: active ? 700 : 500,
-                            cursor: "pointer",
-                            background: active ? "#1d4ed8" : "transparent",
-                            color: active ? "#fff" : "var(--text-secondary)",
                             whiteSpace: "nowrap",
                           }}
                         >
