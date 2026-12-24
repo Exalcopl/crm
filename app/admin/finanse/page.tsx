@@ -460,9 +460,9 @@ function FinanseContent() {
     }
     try {
       setBusyAction("sync-ksef");
-      const res = await syncKsefInvoices({ daysBack: 90, includeExpenses: false });
+      const res = await syncKsefInvoices({ daysBack: 90, includeExpenses: true });
       toast.success(
-        `KSeF: pobrano ${res.salesFetched} faktur sprzedażowych (nowych: ${res.inserted}, zaktualizowanych: ${res.updated}).`
+        `KSeF: pobrano ${res.salesFetched} sprzedażowych i ${res.expensesFetched} zakupowych (nowych: ${res.inserted}, zaktualizowanych: ${res.updated}).`
       );
     } catch (err) {
       toast.error(
