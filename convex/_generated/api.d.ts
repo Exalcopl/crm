@@ -42,6 +42,7 @@ import type * as financeJwt from "../financeJwt.js";
 import type * as financeMatching from "../financeMatching.js";
 import type * as http from "../http.js";
 import type * as invoiceItemPresets from "../invoiceItemPresets.js";
+import type * as ksef from "../ksef.js";
 import type * as machiningOrders from "../machiningOrders.js";
 import type * as machiningTemplates from "../machiningTemplates.js";
 import type * as materials from "../materials.js";
@@ -96,6 +97,7 @@ import type * as testing_fakturownia_documents from "../testing_fakturownia_docu
 import type * as testing_finance_categories from "../testing_finance_categories.js";
 import type * as testing_gantt_calendar from "../testing_gantt_calendar.js";
 import type * as testing_invoice_item_presets from "../testing_invoice_item_presets.js";
+import type * as testing_ksef_direct from "../testing_ksef_direct.js";
 import type * as testing_ksef_finance from "../testing_ksef_finance.js";
 import type * as testing_machining_orders from "../testing_machining_orders.js";
 import type * as testing_machining_templates from "../testing_machining_templates.js";
@@ -174,6 +176,7 @@ declare const fullApi: ApiFromModules<{
   financeMatching: typeof financeMatching;
   http: typeof http;
   invoiceItemPresets: typeof invoiceItemPresets;
+  ksef: typeof ksef;
   machiningOrders: typeof machiningOrders;
   machiningTemplates: typeof machiningTemplates;
   materials: typeof materials;
@@ -228,6 +231,7 @@ declare const fullApi: ApiFromModules<{
   testing_finance_categories: typeof testing_finance_categories;
   testing_gantt_calendar: typeof testing_gantt_calendar;
   testing_invoice_item_presets: typeof testing_invoice_item_presets;
+  testing_ksef_direct: typeof testing_ksef_direct;
   testing_ksef_finance: typeof testing_ksef_finance;
   testing_machining_orders: typeof testing_machining_orders;
   testing_machining_templates: typeof testing_machining_templates;

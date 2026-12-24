@@ -1752,9 +1752,10 @@ export default defineSchema({
     .index("by_connection", ["connectionId", "bookingDate"])
     .index("by_credit_debit", ["creditDebitIndicator", "bookingDate"]),
 
-  // Zsynchronizowane faktury z Fakturowni (powiązane opcjonalnie z fakturowniaDocuments / orders)
+  // Zsynchronizowane faktury z Fakturowni lub bezpośrednio z KSeF
   financeInvoices: defineTable({
-    fakturowniaId: v.number(),
+    fakturowniaId: v.optional(v.number()),
+    source: v.optional(v.string()), // "fakturownia" | "ksef"
     number: v.string(),
     kind: v.string(), // "vat", "advance", "final", itp. (bez "estimate")
     direction: v.optional(v.string()), // "income" | "expense" (domyślnie "income")

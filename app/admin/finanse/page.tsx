@@ -192,8 +192,10 @@ function FinanseContent() {
   const connections = useQuery(api.enableBankingDb.listConnections);
 
   const getConfigStatus = useAction(api.enableBanking.getConfigStatus);
+  const getKsefConfigStatus = useAction(api.ksef.getKsefConfigStatus);
   const syncBankTransactions = useAction(api.enableBanking.syncBankTransactions);
   const syncFakturowniaInvoices = useAction(api.finance.syncFakturowniaInvoices);
+  const syncKsefInvoices = useAction(api.ksef.syncKsefInvoices);
   const markInvoicePaidInFakturownia = useAction(api.finance.markInvoicePaidInFakturownia);
   const runVerification = useMutation(api.finance.runVerification);
   const confirmVerification = useMutation(api.finance.confirmVerification);
@@ -206,6 +208,12 @@ function FinanseContent() {
     hasAppId: boolean;
     hasPrivateKey: boolean;
     redirectUrl: string | null;
+  } | null>(null);
+  const [ksefConfigStatus, setKsefConfigStatus] = useState<{
+    configured: boolean;
+    hasNip: boolean;
+    hasToken: boolean;
+    env: "prod" | "test";
   } | null>(null);
 
   const [viewTab, setViewTab] = useState<ViewTab>("invoices");
@@ -247,7 +255,12 @@ function FinanseContent() {
       .catch(() => {
         /* ignore */
       });
-  }, [getConfigStatus]);
+    getKsefConfigStatus()
+      .then(setKsefConfigStatus)
+      .catch(() => {
+        /* ignore */
+      });
+  }, [getConfigStatus, getKsefConfigStatus]);
 
   const activeConnections = useMemo(
     () => (connections ?? []).filter((c) => c.status === "active"),
@@ -433,6 +446,28 @@ function FinanseContent() {
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd weryfikacji płatności.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSyncKsef() {
+    if (ksefConfigStatus && !ksefConfigStatus.configured) {
+      toast.error(
+        "Ustaw zmienne środowiskowe KSEF_NIP oraz KSEF_TOKEN w Convex, aby pobierać faktury bezpośrednio z KSeF."
+      );
+      return;
+    }
+    try {
+      setBusyAction("sync-ksef");
+      const res = await syncKsefInvoices({ daysBack: 90, includeExpenses: false });
+      toast.success(
+        `KSeF: pobrano ${res.salesFetched} faktur sprzedażowych (nowych: ${res.inserted}, zaktualizowanych: ${res.updated}).`
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Błąd synchronizacji bezpośrednio z KSeF."
+      );
     } finally {
       setBusyAction(null);
     }
@@ -892,7 +927,9 @@ function FinanseContent() {
                 </button>
               )}
 
-            {row.financeInvoiceId && row.fakturowniaStatus !== "paid" && (
+            {row.financeInvoiceId &&
+              row.fakturowniaId !== undefined &&
+              row.fakturowniaStatus !== "paid" && (
               <button
                 type="button"
                 disabled={busyAction === `paid-${row.financeInvoiceId}`}
@@ -942,6 +979,15 @@ function FinanseContent() {
             label={busyAction === "sync-fk" ? "Pobieranie..." : "Synchronizuj faktury"}
             disabled={busyAction !== null}
             onClick={handleSyncFakturownia}
+          />
+        </RibbonGroup>
+
+        <RibbonGroup label="KSeF">
+          <RibbonBtn
+            icon={<ShieldCheck size={20} className={busyAction === "sync-ksef" ? "animate-spin" : ""} />}
+            label={busyAction === "sync-ksef" ? "Pobieranie KSeF..." : "Pobierz z KSeF"}
+            disabled={busyAction !== null}
+            onClick={handleSyncKsef}
           />
         </RibbonGroup>
 

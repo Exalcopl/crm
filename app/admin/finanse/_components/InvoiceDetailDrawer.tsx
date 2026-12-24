@@ -22,7 +22,8 @@ import {
 export interface FinanceDrawerRow {
   rowKey: string;
   financeInvoiceId: Id<"financeInvoices"> | null;
-  fakturowniaId: number;
+  fakturowniaId?: number;
+  source?: string;
   number: string;
   kind: string;
   direction: string;

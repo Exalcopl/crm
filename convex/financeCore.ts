@@ -178,6 +178,7 @@ export async function upsertFinanceInvoicesCore(
 
     const payload = {
       fakturowniaId: inv.fakturowniaId,
+      source: existing?.source ?? "fakturownia",
       number: inv.number,
       kind: inv.kind,
       direction,
@@ -223,6 +224,102 @@ export async function upsertFinanceInvoicesCore(
   }
 
   return { inserted, updated };
+}
+
+export interface KsefInvoiceUpsertInput {
+  ksefId: string;
+  number: string;
+  kind: string;
+  direction: "income" | "expense";
+  invoiceCategory: "sales" | "purchase" | "cost";
+  buyerName: string;
+  buyerTaxNo?: string;
+  issueDate: string;
+  sellDate?: string;
+  paymentTo?: string;
+  paymentType?: string;
+  description?: string;
+  currency: string;
+  priceNetto?: number;
+  priceTax?: number;
+  totalBrutto: number;
+  ksefLink?: string;
+  ksefVerificationLink?: string;
+}
+
+export async function upsertKsefInvoicesCore(
+  ctx: MutationCtx,
+  invoices: KsefInvoiceUpsertInput[]
+) {
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+  const now = Date.now();
+
+  for (const inv of invoices) {
+    const cleanKsefId = inv.ksefId.trim();
+    if (!cleanKsefId) {
+      skipped++;
+      continue;
+    }
+
+    const existing = await ctx.db
+      .query("financeInvoices")
+      .withIndex("by_ksef_id", (q) => q.eq("ksefId", cleanKsefId))
+      .first();
+
+    if (existing) {
+      // Jeśli faktura już istnieje (np. z Fakturowni), uzupełniamy tylko brakujące metadane KSeF i kwoty
+      await ctx.db.patch(existing._id, {
+        ksefId: cleanKsefId,
+        ksefKind: existing.ksefKind ?? "ksef",
+        ksefStatus: "ok",
+        ksefLink: inv.ksefLink ?? existing.ksefLink,
+        ksefVerificationLink:
+          inv.ksefVerificationLink ?? existing.ksefVerificationLink,
+        ksefSyncedAt: now,
+        priceNetto: existing.priceNetto ?? inv.priceNetto,
+        priceTax: existing.priceTax ?? inv.priceTax,
+        sellDate: existing.sellDate ?? inv.sellDate,
+        paymentTo: existing.paymentTo ?? inv.paymentTo,
+        buyerTaxNo: existing.buyerTaxNo ?? inv.buyerTaxNo,
+        syncedAt: now,
+      });
+      updated++;
+    } else {
+      await ctx.db.insert("financeInvoices", {
+        fakturowniaId: undefined,
+        source: "ksef",
+        number: inv.number || cleanKsefId,
+        kind: inv.kind || "vat",
+        direction: inv.direction,
+        invoiceCategory: inv.invoiceCategory,
+        buyerName: inv.buyerName || "Nieznany kontrahent",
+        buyerTaxNo: inv.buyerTaxNo,
+        issueDate: inv.issueDate,
+        sellDate: inv.sellDate,
+        paymentTo: inv.paymentTo,
+        paymentType: inv.paymentType,
+        description: inv.description,
+        currency: (inv.currency || "PLN").toUpperCase(),
+        priceNetto: inv.priceNetto,
+        priceTax: inv.priceTax,
+        totalBrutto: inv.totalBrutto,
+        paidAmount: 0,
+        ksefId: cleanKsefId,
+        ksefKind: "ksef",
+        ksefStatus: "ok",
+        ksefLink: inv.ksefLink,
+        ksefVerificationLink: inv.ksefVerificationLink,
+        ksefSyncedAt: now,
+        fakturowniaStatus: "issued",
+        syncedAt: now,
+      });
+      inserted++;
+    }
+  }
+
+  return { inserted, updated, skipped };
 }
 
 export async function runPaymentVerificationCore(ctx: MutationCtx) {

@@ -13,6 +13,7 @@ import { requireFinanseAuth } from "./enableBankingDb";
 import {
   runPaymentVerificationCore,
   upsertFinanceInvoicesCore,
+  upsertKsefInvoicesCore,
 } from "./financeCore";
 
 type FakturowniaInvoiceApiRow = {
@@ -161,6 +162,47 @@ export const confirmVerification = mutation({
     }
 
     return { ok: true };
+  },
+});
+
+export const upsertKsefInvoices = internalMutation({
+  args: {
+    invoices: v.array(
+      v.object({
+        ksefId: v.string(),
+        number: v.string(),
+        kind: v.string(),
+        direction: v.union(v.literal("income"), v.literal("expense")),
+        invoiceCategory: v.union(
+          v.literal("sales"),
+          v.literal("purchase"),
+          v.literal("cost")
+        ),
+        buyerName: v.string(),
+        buyerTaxNo: v.optional(v.string()),
+        issueDate: v.string(),
+        sellDate: v.optional(v.string()),
+        paymentTo: v.optional(v.string()),
+        paymentType: v.optional(v.string()),
+        description: v.optional(v.string()),
+        currency: v.string(),
+        priceNetto: v.optional(v.number()),
+        priceTax: v.optional(v.number()),
+        totalBrutto: v.number(),
+        ksefLink: v.optional(v.string()),
+        ksefVerificationLink: v.optional(v.string()),
+      })
+    ),
+  },
+  handler: async (ctx, { invoices }) => {
+    return await upsertKsefInvoicesCore(ctx, invoices);
+  },
+});
+
+export const runVerificationInternal = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    return await runPaymentVerificationCore(ctx);
   },
 });
 
@@ -346,11 +388,16 @@ export const markInvoicePaidInFakturownia = action({
       financeInvoiceId,
     })) as {
       _id: string;
-      fakturowniaId: number;
+      fakturowniaId?: number;
       totalBrutto: number;
     } | null;
     if (!invoice) {
       throw new ConvexError("Faktura nie istnieje.");
+    }
+    if (!invoice.fakturowniaId) {
+      throw new ConvexError(
+        "Ta faktura pochodzi bezpośrednio z KSeF (brak powiązania z Fakturownią)."
+      );
     }
 
     const { apiToken, subdomain } = getFakturowniaCredentials();
@@ -470,10 +517,15 @@ export const getFakturowniaInvoiceDetails = action({
       financeInvoiceId,
     })) as {
       _id: Id<"financeInvoices">;
-      fakturowniaId: number;
+      fakturowniaId?: number;
     } | null;
     if (!invoice) {
       throw new ConvexError("Faktura nie istnieje.");
+    }
+    if (!invoice.fakturowniaId) {
+      throw new ConvexError(
+        "Ta faktura pochodzi bezpośrednio z KSeF (brak szczegółów z Fakturowni)."
+      );
     }
 
     const { apiToken, subdomain } = getFakturowniaCredentials();
@@ -578,12 +630,17 @@ export const getKsefInvoiceXml = action({
       financeInvoiceId,
     })) as {
       _id: Id<"financeInvoices">;
-      fakturowniaId: number;
+      fakturowniaId?: number;
       number: string;
       ksefId?: string;
     } | null;
     if (!invoice) {
       throw new ConvexError("Faktura nie istnieje.");
+    }
+    if (!invoice.fakturowniaId) {
+      throw new ConvexError(
+        "Ta faktura pochodzi bezpośrednio z KSeF — pobieranie XML z Fakturowni jest niedostępne."
+      );
     }
 
     const { apiToken, subdomain } = getFakturowniaCredentials();
@@ -662,8 +719,13 @@ export const getFinanceDashboardData = query({
     const seenFakturowniaIds = new Set<number>();
 
     const syncedRows = invoices.map((inv) => {
-      seenFakturowniaIds.add(inv.fakturowniaId);
-      const crmDoc = crmDocByFakturowniaId.get(inv.fakturowniaId);
+      if (inv.fakturowniaId !== undefined) {
+        seenFakturowniaIds.add(inv.fakturowniaId);
+      }
+      const crmDoc =
+        inv.fakturowniaId !== undefined
+          ? crmDocByFakturowniaId.get(inv.fakturowniaId)
+          : undefined;
       const resolvedOrderId = inv.orderId ?? crmDoc?.orderId;
       const ver = verificationByInvoice.get(inv._id as string);
       const matchedTx = ver?.bankTransactionId
@@ -682,6 +744,7 @@ export const getFinanceDashboardData = query({
         _id: inv._id as string,
         financeInvoiceId: inv._id,
         fakturowniaId: inv.fakturowniaId,
+        source: inv.source ?? "fakturownia",
         number: inv.number,
         kind: inv.kind,
         direction: inv.direction ?? "income",
@@ -768,6 +831,7 @@ export const getFinanceDashboardData = query({
           _id: null as string | null,
           financeInvoiceId: null as Id<"financeInvoices"> | null,
           fakturowniaId: d.fakturowniaId,
+          source: "fakturownia",
           number: d.number,
           kind: d.kind,
           direction: "income",
