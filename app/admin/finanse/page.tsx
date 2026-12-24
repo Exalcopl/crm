@@ -1102,7 +1102,6 @@ function FinanseContent() {
                       [
                         ["all", `Wszystkie (${categoryCounts.all})`],
                         ["sales", `Sprzedażowe (${categoryCounts.sales})`],
-                        ["purchase", `Zakupowe (${categoryCounts.purchase})`],
                         ["cost", `Kosztowe (${categoryCounts.cost})`],
                       ] as const
                     ).map(([key, label]) => {
