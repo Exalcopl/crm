@@ -45,7 +45,7 @@ import {
 
 type ViewTab = "invoices" | "bank";
 type CategoryFilter = "all" | "sales" | "purchase" | "cost";
-type FilterStatus = "all" | "needs_review" | "unpaid" | "overdue" | "verified";
+type FilterStatus = "all" | "unassigned" | "unpaid" | "overdue" | "verified";
 
 function shortenKsefId(id: string): string {
   if (id.length <= 16) return id;
@@ -267,7 +267,7 @@ function FinanseContent() {
       handledDeepLinkRef.current = deepLinkInvoiceId;
       setViewTab("invoices");
       setCategoryFilter("all");
-      setStatusFilter("all");
+      setStatusFilter(target.orderId ? "all" : "unassigned");
       setDateFrom("");
       setDateTo("");
       setSearch("");
@@ -333,6 +333,15 @@ function FinanseContent() {
     return { all: rows.length, sales, purchase, cost };
   }, [dashboard?.rows]);
 
+  const unassignedCount = useMemo(() => {
+    const rows = dashboard?.rows ?? [];
+    return rows.filter((r) => {
+      const rowCategory = r.invoiceCategory ?? "sales";
+      if (categoryFilter !== "all" && rowCategory !== categoryFilter) return false;
+      return !r.orderId;
+    }).length;
+  }, [dashboard?.rows, categoryFilter]);
+
   const filteredRows = useMemo(() => {
     const rows = dashboard?.rows ?? [];
     const q = search.trim().toLowerCase();
@@ -341,14 +350,9 @@ function FinanseContent() {
       const rowCategory = r.invoiceCategory ?? "sales";
       if (categoryFilter !== "all" && rowCategory !== categoryFilter) return false;
 
+      if (statusFilter === "all" && !r.orderId) return false;
+      if (statusFilter === "unassigned" && Boolean(r.orderId)) return false;
       if (statusFilter === "verified" && r.verificationStatus !== "verified") return false;
-      if (
-        statusFilter === "needs_review" &&
-        r.verificationStatus !== "suggested" &&
-        r.verificationStatus !== "discrepancy"
-      ) {
-        return false;
-      }
       if (statusFilter === "unpaid" && r.verificationStatus !== "unpaid") return false;
       if (statusFilter === "overdue" && !r.isOverdue) return false;
 
@@ -1170,7 +1174,7 @@ function FinanseContent() {
                         ["all", "Wszystkie"],
                         ["unpaid", "Nieopłacone"],
                         ["overdue", "Po terminie"],
-                        ["needs_review", "Do potwierdzenia"],
+                        ["unassigned", `Do przypisania (${unassignedCount})`],
                         ["verified", "Opłacone"],
                       ] as const
                     ).map(([key, label]) => {
