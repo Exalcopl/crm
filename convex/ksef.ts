@@ -362,7 +362,7 @@ async function queryKsefInvoices(
       let shouldAdvanceRange = false;
       let lastPermanentDate: string | undefined;
 
-      for (let page = 0; page < 20; page++) {
+      for (let page = 0; page < 100; page++) {
         const url = `${baseUrl}/invoices/query/metadata?sortOrder=Asc&pageSize=100&pageOffset=${pageOffset}`;
         const res = await ksefJsonFetch<KsefMetadataQueryResponse>(url, {
           method: "POST",
@@ -390,7 +390,8 @@ async function queryKsefInvoices(
         }
 
         if (res.hasMore && rows.length > 0) {
-          pageOffset += rows.length;
+          // W KSeF API v2 pageOffset jest numerem strony (0, 1, 2...), nie offsetem rekordów
+          pageOffset += 1;
           continue;
         }
         if (res.isTruncated && lastPermanentDate && lastPermanentDate !== rangeFrom) {
