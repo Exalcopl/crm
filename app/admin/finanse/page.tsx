@@ -14,7 +14,6 @@ import {
   type UnmatchedCreditTx,
 } from "./_components/ManualMatchModal";
 import { LinkOrderModal } from "./_components/LinkOrderModal";
-import { FinanceKpiStrip } from "./_components/FinanceKpiStrip";
 import { FinansePinGate } from "./_components/FinansePinGate";
 import {
   InvoiceDetailDrawer,
@@ -1072,26 +1071,6 @@ function FinanseContent() {
 
           {viewTab === "invoices" ? (
             <>
-              {/* Pasek KPI */}
-              <FinanceKpiStrip
-                summary={dashboard?.summary}
-                activeCategory={categoryFilter}
-                activeStatus={statusFilter}
-                activeKsef={ksefFilter}
-                onFilterSales={() =>
-                  setCategoryFilter((c) => (c === "sales" ? "all" : "sales"))
-                }
-                onFilterExpenses={() =>
-                  setCategoryFilter((c) => (c === "cost" ? "purchase" : c === "purchase" ? "all" : "cost"))
-                }
-                onFilterOverdue={() =>
-                  setStatusFilter((s) => (s === "overdue" ? "all" : "overdue"))
-                }
-                onFilterKsef={() =>
-                  setKsefFilter((k) => (k === "in_ksef" ? "missing" : k === "missing" ? "all" : "in_ksef"))
-                }
-              />
-
               {/* Jednoklikowy pasek filtrów */}
               <div
                 style={{
