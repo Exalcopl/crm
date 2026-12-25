@@ -13,6 +13,7 @@ import { deleteDriveItem } from "./sharepoint";
 import { requireFinanseAuth } from "./enableBankingDb";
 import {
   markInvoicePaidLocallyCore,
+  markInvoiceUnpaidLocallyCore,
   normalizeCompanyName,
   normalizeTaxNoDigits,
   pruneDeletedFakturowniaInvoicesCore,
@@ -261,6 +262,15 @@ export const markInvoicePaidLocally = internalMutation({
   },
   handler: async (ctx, { financeInvoiceId, paidAmount }) => {
     await markInvoicePaidLocallyCore(ctx, { financeInvoiceId, paidAmount });
+  },
+});
+
+export const markInvoiceUnpaidLocally = internalMutation({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+  },
+  handler: async (ctx, { financeInvoiceId }) => {
+    await markInvoiceUnpaidLocallyCore(ctx, { financeInvoiceId });
   },
 });
 
@@ -579,6 +589,66 @@ export const markInvoicePaidInFakturownia = action({
     });
 
     return { ok: true, paidAmount: targetPaid, syncedWithFakturownia };
+  },
+});
+
+export const markInvoiceUnpaidInFakturownia = action({
+  args: {
+    financeInvoiceId: v.id("financeInvoices"),
+  },
+  handler: async (
+    ctx,
+    { financeInvoiceId }
+  ): Promise<{ ok: true; syncedWithFakturownia: boolean }> => {
+    await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
+      action: "update",
+    });
+
+    const invoice = (await ctx.runQuery(internal.finance.getInvoiceForMarkPaid, {
+      financeInvoiceId,
+    })) as {
+      _id: string;
+      fakturowniaId?: number;
+    } | null;
+    if (!invoice) {
+      throw new ConvexError("Faktura nie istnieje.");
+    }
+
+    let syncedWithFakturownia = false;
+    if (invoice.fakturowniaId) {
+      const { apiToken, subdomain } = getFakturowniaCredentials();
+      const res = await fetch(
+        `https://${subdomain}.fakturownia.pl/invoices/${invoice.fakturowniaId}.json`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            api_token: apiToken,
+            invoice: {
+              status: "issued",
+              paid: 0,
+            },
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new ConvexError(
+          `Nie udało się cofnąć opłacenia faktury w Fakturowni (${res.status}): ${text.slice(0, 300)}`
+        );
+      }
+      syncedWithFakturownia = true;
+    }
+
+    await ctx.runMutation(internal.finance.markInvoiceUnpaidLocally, {
+      financeInvoiceId,
+    });
+
+    return { ok: true, syncedWithFakturownia };
   },
 });
 

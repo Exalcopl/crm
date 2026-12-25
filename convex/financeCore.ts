@@ -672,3 +672,45 @@ export async function markInvoicePaidLocallyCore(
     await ctx.db.insert("invoicePaymentVerifications", verPayload);
   }
 }
+
+export async function markInvoiceUnpaidLocallyCore(
+  ctx: MutationCtx,
+  args: {
+    financeInvoiceId: Id<"financeInvoices">;
+  }
+) {
+  const inv = await ctx.db.get(args.financeInvoiceId);
+  if (!inv) return;
+
+  const now = Date.now();
+  await ctx.db.patch(args.financeInvoiceId, {
+    fakturowniaStatus: "issued",
+    paidAmount: 0,
+    syncedAt: now,
+  });
+
+  if (inv.fakturowniaDocumentId) {
+    await ctx.db.patch(inv.fakturowniaDocumentId, {
+      status: "issued",
+    });
+  }
+
+  const existingVer = await ctx.db
+    .query("invoicePaymentVerifications")
+    .withIndex("by_invoice", (q) =>
+      q.eq("financeInvoiceId", args.financeInvoiceId)
+    )
+    .first();
+
+  if (existingVer) {
+    await ctx.db.patch(existingVer._id, {
+      bankTransactionId: undefined,
+      verificationStatus: "unpaid",
+      matchMethod: "none",
+      matchedAmount: 0,
+      verifiedBy: undefined,
+      verifiedAt: undefined,
+      updatedAt: now,
+    });
+  }
+}

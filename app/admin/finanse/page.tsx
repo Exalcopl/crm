@@ -200,6 +200,7 @@ function FinanseContent() {
   const syncFakturowniaInvoices = useAction(api.finance.syncFakturowniaInvoices);
   const syncKsefInvoices = useAction(api.ksef.syncKsefInvoices);
   const markInvoicePaidInFakturownia = useAction(api.finance.markInvoicePaidInFakturownia);
+  const markInvoiceUnpaidInFakturownia = useAction(api.finance.markInvoiceUnpaidInFakturownia);
   const runVerification = useMutation(api.finance.runVerification);
   const confirmVerification = useMutation(api.finance.confirmVerification);
   const linkInvoiceToOrder = useMutation(api.finance.linkInvoiceToOrder);
@@ -554,6 +555,22 @@ function FinanseContent() {
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Nie udało się oznaczyć faktury jako opłaconej.");
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleMarkUnpaidInFakturownia(invoiceId: Id<"financeInvoices">) {
+    try {
+      setBusyAction(`unpaid-${invoiceId}`);
+      const res = await markInvoiceUnpaidInFakturownia({ financeInvoiceId: invoiceId });
+      toast.success(
+        res.syncedWithFakturownia
+          ? "Cofnięto opłacenie faktury w Fakturowni i CRM."
+          : "Cofnięto opłacenie faktury w CRM."
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Nie udało się cofnąć opłacenia faktury.");
     } finally {
       setBusyAction(null);
     }
@@ -1004,6 +1021,29 @@ function FinanseContent() {
                 }}
               >
                 {busyAction === `paid-${row.financeInvoiceId}` ? "..." : "Opłacona"}
+              </button>
+            )}
+
+            {row.financeInvoiceId &&
+              (row.fakturowniaStatus === "paid" ||
+                row.verificationStatus === "verified") && (
+              <button
+                type="button"
+                title="Cofnij oznaczenie faktury jako opłaconej"
+                disabled={busyAction === `unpaid-${row.financeInvoiceId}`}
+                onClick={() => handleMarkUnpaidInFakturownia(row.financeInvoiceId!)}
+                style={{
+                  padding: "4px 8px",
+                  borderRadius: 5,
+                  border: "1px solid var(--border-default)",
+                  background: "var(--bg-surface)",
+                  color: "var(--text-muted)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {busyAction === `unpaid-${row.financeInvoiceId}` ? "..." : "Cofnij"}
               </button>
             )}
           </div>
@@ -1929,6 +1969,7 @@ function FinanseContent() {
           });
         }}
         onMarkPaid={handleMarkPaidInFakturownia}
+        onMarkUnpaid={handleMarkUnpaidInFakturownia}
         busyAction={busyAction}
         canMatch={(dashboard?.unmatchedCredits.length ?? 0) > 0}
       />

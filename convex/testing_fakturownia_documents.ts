@@ -7,6 +7,7 @@ import {
 } from "./fakturowniaDocuments";
 import {
   markInvoicePaidLocallyCore,
+  markInvoiceUnpaidLocallyCore,
   pruneDeletedFakturowniaInvoicesCore,
   resolveFakturowniaExpenseCounterparty,
 } from "./financeCore";
@@ -729,6 +730,28 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
         );
       }
 
+      // Cofnięcie opłacenia faktury KSeF
+      await markInvoiceUnpaidLocallyCore(ctx, {
+        financeInvoiceId: ksefOnlyInvId,
+      });
+      const revertedKsefInv = await ctx.db.get(ksefOnlyInvId);
+      const revertedKsefVer = await ctx.db.get(ksefUnpaidVerId);
+      if (
+        !revertedKsefInv ||
+        revertedKsefInv.fakturowniaStatus !== "issued" ||
+        revertedKsefInv.paidAmount !== 0
+      ) {
+        throw new Error("Cofnięcie opłacenia faktury KSeF nie zresetowało statusu/kwoty.");
+      }
+      if (
+        !revertedKsefVer ||
+        revertedKsefVer.verificationStatus !== "unpaid" ||
+        revertedKsefVer.matchMethod !== "none" ||
+        revertedKsefVer.matchedAmount !== 0
+      ) {
+        throw new Error("Cofnięcie opłacenia faktury KSeF nie zresetowało weryfikacji.");
+      }
+
       return {
         ok: true,
         checks: [
@@ -741,6 +764,7 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
           "resolveFakturowniaExpenseCounterpartySwappedAndNormal",
           "appendOrderNumberToPositionNameWithoutDuplicates",
           "markKsefOnlyInvoicePaidLocallyUpdatesInvoiceAndVerification",
+          "markKsefOnlyInvoiceUnpaidLocallyResetsInvoiceAndVerification",
         ],
       };
     } finally {

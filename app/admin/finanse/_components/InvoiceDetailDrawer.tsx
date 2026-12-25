@@ -118,6 +118,7 @@ export function InvoiceDetailDrawer({
   onOpenLinkOrder,
   onOpenMatch,
   onMarkPaid,
+  onMarkUnpaid,
   busyAction,
   canMatch,
 }: {
@@ -126,6 +127,7 @@ export function InvoiceDetailDrawer({
   onOpenLinkOrder: (row: FinanceDrawerRow) => void;
   onOpenMatch: (row: FinanceDrawerRow) => void;
   onMarkPaid: (invoiceId: Id<"financeInvoices">) => void;
+  onMarkUnpaid?: (invoiceId: Id<"financeInvoices">) => void;
   busyAction: string | null;
   canMatch: boolean;
 }) {
@@ -947,6 +949,30 @@ export function InvoiceDetailDrawer({
                 {busyAction === `paid-${row.financeInvoiceId}`
                   ? "Zapisywanie…"
                   : "Oznacz jako opłaconą"}
+              </button>
+            )}
+            {row.financeInvoiceId &&
+              onMarkUnpaid &&
+              (row.fakturowniaStatus === "paid" ||
+                row.verificationStatus === "verified") && (
+              <button
+                type="button"
+                disabled={busyAction === `unpaid-${row.financeInvoiceId}`}
+                onClick={() => onMarkUnpaid(row.financeInvoiceId!)}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 6,
+                  border: "1px solid var(--border-default)",
+                  background: "var(--bg-nested)",
+                  color: "var(--text-secondary)",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {busyAction === `unpaid-${row.financeInvoiceId}`
+                  ? "Zapisywanie…"
+                  : "Cofnij opłacenie"}
               </button>
             )}
           </div>
