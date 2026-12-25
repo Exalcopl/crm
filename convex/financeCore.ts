@@ -232,29 +232,38 @@ export async function pruneDeletedFakturowniaInvoicesCore(
     seenFakturowniaIds: number[];
     pruneDirections: Array<"income" | "expense">;
     pruneSinceIssueDate: string;
+    confirmedDeletedFakturowniaIds?: number[];
   }
-): Promise<{ deleted: number }> {
-  if (args.pruneDirections.length === 0 || !args.pruneSinceIssueDate) {
-    return { deleted: 0 };
+): Promise<{
+  deleted: number;
+  deletedCrmDocuments: number;
+  sharepointItemsToDelete: Array<{
+    driveId: string;
+    itemId: string;
+    fileName?: string;
+  }>;
+}> {
+  const confirmedDeletedSet = new Set(args.confirmedDeletedFakturowniaIds ?? []);
+  const hasDateWindow =
+    args.pruneDirections.length > 0 && Boolean(args.pruneSinceIssueDate);
+
+  if (!hasDateWindow && confirmedDeletedSet.size === 0) {
+    return { deleted: 0, deletedCrmDocuments: 0, sharepointItemsToDelete: [] };
   }
 
   const seenSet = new Set(args.seenFakturowniaIds);
   const directionSet = new Set(args.pruneDirections);
+  const deletedFinanceInvoiceIds = new Set<string>();
+  const deletedFakturowniaIds = new Set<number>();
+  const deletedDocIdsFromFinance = new Set<string>();
 
-  const candidates = await ctx.db
-    .query("financeInvoices")
-    .withIndex("by_issue_date", (q) =>
-      q.gte("issueDate", args.pruneSinceIssueDate)
-    )
-    .collect();
-
-  let deleted = 0;
-  for (const inv of candidates) {
-    if (inv.fakturowniaId === undefined) continue;
-    if (inv.source === "ksef") continue;
-    const invDirection = inv.direction === "expense" ? "expense" : "income";
-    if (!directionSet.has(invDirection)) continue;
-    if (seenSet.has(inv.fakturowniaId)) continue;
+  async function deleteFinanceInvoiceWithVerifications(inv: {
+    _id: Id<"financeInvoices">;
+    fakturowniaId?: number;
+    fakturowniaDocumentId?: Id<"fakturowniaDocuments">;
+  }) {
+    if (deletedFinanceInvoiceIds.has(inv._id as string)) return;
+    deletedFinanceInvoiceIds.add(inv._id as string);
 
     const verifications = await ctx.db
       .query("invoicePaymentVerifications")
@@ -264,10 +273,107 @@ export async function pruneDeletedFakturowniaInvoicesCore(
       await ctx.db.delete(ver._id);
     }
     await ctx.db.delete(inv._id);
-    deleted += 1;
+    if (inv.fakturowniaId !== undefined) {
+      deletedFakturowniaIds.add(inv.fakturowniaId);
+    }
+    if (inv.fakturowniaDocumentId) {
+      deletedDocIdsFromFinance.add(inv.fakturowniaDocumentId as string);
+    }
   }
 
-  return { deleted };
+  if (hasDateWindow) {
+    const candidates = await ctx.db
+      .query("financeInvoices")
+      .withIndex("by_issue_date", (q) =>
+        q.gte("issueDate", args.pruneSinceIssueDate)
+      )
+      .collect();
+
+    for (const inv of candidates) {
+      if (inv.fakturowniaId === undefined) continue;
+      if (inv.source === "ksef") continue;
+      const invDirection = inv.direction === "expense" ? "expense" : "income";
+      const isConfirmedDeleted = confirmedDeletedSet.has(inv.fakturowniaId);
+      const isMissingInWindow =
+        directionSet.has(invDirection) && !seenSet.has(inv.fakturowniaId);
+
+      if (!isConfirmedDeleted && !isMissingInWindow) continue;
+
+      await deleteFinanceInvoiceWithVerifications(inv);
+    }
+  }
+
+  // Usuń również faktury z potwierdzonym 404 z Fakturowni spoza okna daty wystawienia
+  for (const fkId of confirmedDeletedSet) {
+    const matched = await ctx.db
+      .query("financeInvoices")
+      .withIndex("by_fakturownia_id", (q) => q.eq("fakturowniaId", fkId))
+      .collect();
+    for (const inv of matched) {
+      if (inv.source === "ksef") continue;
+      await deleteFinanceInvoiceWithVerifications(inv);
+    }
+  }
+
+  // Usuń powiązane dokumenty ze zleceń (fakturowniaDocuments), które zostały usunięte w Fakturowni
+  const allCrmDocs = await ctx.db.query("fakturowniaDocuments").collect();
+  const cutoffMs = args.pruneSinceIssueDate
+    ? Date.parse(`${args.pruneSinceIssueDate}T00:00:00.000Z`)
+    : Number.POSITIVE_INFINITY;
+
+  const orderDriveIdCache = new Map<string, string | null>();
+  const sharepointItemsToDelete: Array<{
+    driveId: string;
+    itemId: string;
+    fileName?: string;
+  }> = [];
+  let deletedCrmDocuments = 0;
+
+  for (const doc of allCrmDocs) {
+    const isConfirmedDeleted = confirmedDeletedSet.has(doc.fakturowniaId);
+    const wasPrunedFromFinance =
+      deletedDocIdsFromFinance.has(doc._id as string) ||
+      deletedFakturowniaIds.has(doc.fakturowniaId);
+    const isMissingInvoiceInWindow =
+      hasDateWindow &&
+      directionSet.has("income") &&
+      doc.kind !== "estimate" &&
+      doc.kind !== "client_order" &&
+      Number.isFinite(cutoffMs) &&
+      doc.createdAt >= cutoffMs &&
+      !seenSet.has(doc.fakturowniaId);
+
+    if (!isConfirmedDeleted && !wasPrunedFromFinance && !isMissingInvoiceInWindow) {
+      continue;
+    }
+
+    if (doc.sharepointItemId) {
+      const orderKey = doc.orderId as string;
+      let driveId = orderDriveIdCache.get(orderKey);
+      if (driveId === undefined) {
+        const order = await ctx.db.get(doc.orderId);
+        driveId = order?.sharepoint?.driveId ?? null;
+        orderDriveIdCache.set(orderKey, driveId);
+      }
+      if (driveId) {
+        sharepointItemsToDelete.push({
+          driveId,
+          itemId: doc.sharepointItemId,
+          fileName: doc.sharepointFileName,
+        });
+      }
+    }
+
+    await ctx.db.delete(doc._id);
+    deletedCrmDocuments += 1;
+    deletedFakturowniaIds.add(doc.fakturowniaId);
+  }
+
+  return {
+    deleted: deletedFakturowniaIds.size,
+    deletedCrmDocuments,
+    sharepointItemsToDelete,
+  };
 }
 
 export interface KsefInvoiceUpsertInput {

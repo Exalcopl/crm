@@ -3,7 +3,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { uploadFileToOrderSubfolder } from "./sharepoint";
+import { deleteDriveItem, uploadFileToOrderSubfolder } from "./sharepoint";
 
 function normalizeSubdomain(raw: string): string {
   return raw
@@ -778,7 +778,16 @@ export const deleteDocumentInFakturownia = action({
   args: {
     documentId: v.id("fakturowniaDocuments"),
   },
-  handler: async (ctx, { documentId }): Promise<{ deleted: true }> => {
+  handler: async (
+    ctx,
+    { documentId }
+  ): Promise<{
+    deleted: true;
+    deletedFinanceInvoices: number;
+    unlinkedFinanceInvoices: number;
+    removedChildDocuments: number;
+    deletedSharepointFiles: number;
+  }> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new ConvexError("Brak autoryzacji.");
@@ -824,10 +833,61 @@ export const deleteDocumentInFakturownia = action({
       throw new ConvexError(errMsg);
     }
 
-    await ctx.runMutation(internal.fakturowniaDocuments.removeDocument, {
-      id: documentId,
-    });
+    // Jeśli usuwamy zamówienie bazowe, sprawdź w Fakturowni które z powiązanych faktur już nie istnieją (404)
+    const deletedChildFakturowniaIds: number[] = [];
+    for (const child of check.childDocs) {
+      try {
+        const childRes = await fetch(
+          `https://${subdomain}.fakturownia.pl/invoices/${child.fakturowniaId}.json?api_token=${encodeURIComponent(apiToken)}`,
+          { headers: { Accept: "application/json" } }
+        );
+        if (childRes.status === 404) {
+          deletedChildFakturowniaIds.push(child.fakturowniaId);
+        }
+      } catch (err) {
+        console.error(
+          `Nie udało się sprawdzić statusu powiązanej faktury ${child.fakturowniaId} w Fakturowni:`,
+          err
+        );
+      }
+    }
 
-    return { deleted: true };
+    // Usuń powiązane pliki PDF z folderu SharePoint → Faktury (dla usuwanego dokumentu i odpinanych faktur)
+    const driveId = check.driveId || process.env.MS_GRAPH_DRIVE_ID;
+    let deletedSharepointFiles = 0;
+    if (driveId) {
+      const spItemsToDelete = [
+        check.doc.sharepointItemId,
+        ...check.childDocs.map((c) => c.sharepointItemId),
+      ].filter((itemId): itemId is string => Boolean(itemId));
+
+      for (const itemId of spItemsToDelete) {
+        try {
+          const removed = await deleteDriveItem({ driveId, itemId });
+          if (removed) deletedSharepointFiles += 1;
+        } catch (err) {
+          console.error(
+            `Nie udało się usunąć pliku PDF (${itemId}) z SharePoint Faktury:`,
+            err
+          );
+        }
+      }
+    }
+
+    const dbRes = await ctx.runMutation(
+      internal.fakturowniaDocuments.removeDocument,
+      {
+        id: documentId,
+        deletedChildFakturowniaIds,
+      }
+    );
+
+    return {
+      deleted: true,
+      deletedFinanceInvoices: dbRes.deletedFinanceInvoices,
+      unlinkedFinanceInvoices: dbRes.unlinkedFinanceInvoices,
+      removedChildDocuments: dbRes.removedChildDocuments,
+      deletedSharepointFiles,
+    };
   },
 });

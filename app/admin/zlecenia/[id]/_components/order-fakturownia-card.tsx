@@ -132,6 +132,10 @@ export function OrderFakturowniaCard({
   const [pendingDeleteDoc, setPendingDeleteDoc] = useState<{
     id: Id<"fakturowniaDocuments">;
     number: string;
+    kind: string;
+    hasSharepointPdf: boolean;
+    linkedChildCount: number;
+    linkedChildSharepointCount: number;
   } | null>(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
 
@@ -508,8 +512,19 @@ export function OrderFakturowniaCard({
     if (!pendingDeleteDoc || deletingDoc) return;
     setDeletingDoc(true);
     try {
-      await deleteInFakturownia({ documentId: pendingDeleteDoc.id });
-      toast.success(`Usunięto dokument ${pendingDeleteDoc.number}`);
+      const res = await deleteInFakturownia({ documentId: pendingDeleteDoc.id });
+      const details: string[] = [];
+      if (res.removedChildDocuments > 0) {
+        details.push(`odpięto powiązanych faktur: ${res.removedChildDocuments}`);
+      }
+      if (res.deletedSharepointFiles > 0) {
+        details.push(`usunięto plików PDF z SharePoint: ${res.deletedSharepointFiles}`);
+      }
+      toast.success(
+        details.length > 0
+          ? `Usunięto dokument ${pendingDeleteDoc.number} (${details.join(", ")})`
+          : `Usunięto dokument ${pendingDeleteDoc.number}`
+      );
       setPendingDeleteDoc(null);
     } catch (err) {
       const convexData = (err as { data?: unknown })?.data;
@@ -684,7 +699,35 @@ export function OrderFakturowniaCard({
           {isSuperAdmin && (
             <button
               type="button"
-              onClick={() => setPendingDeleteDoc({ id: doc._id, number: doc.number })}
+              onClick={() => {
+                const isBaseOrder = doc.kind === "estimate" || doc.kind === "client_order";
+                const allDocs = documents ?? [];
+                const otherBaseOrders = allDocs.filter(
+                  (d) =>
+                    d._id !== doc._id &&
+                    (d.kind === "estimate" || d.kind === "client_order")
+                );
+                const linkedChildren = isBaseOrder
+                  ? allDocs.filter(
+                      (d) =>
+                        d._id !== doc._id &&
+                        d.kind !== "estimate" &&
+                        d.kind !== "client_order" &&
+                        (d.parentFakturowniaId === doc.fakturowniaId ||
+                          (otherBaseOrders.length === 0 && !d.parentFakturowniaId))
+                    )
+                  : [];
+                setPendingDeleteDoc({
+                  id: doc._id,
+                  number: doc.number,
+                  kind: doc.kind,
+                  hasSharepointPdf: Boolean(doc.sharepointItemId),
+                  linkedChildCount: linkedChildren.length,
+                  linkedChildSharepointCount: linkedChildren.filter((c) =>
+                    Boolean(c.sharepointItemId)
+                  ).length,
+                });
+              }}
               title="Usuń dokument z Fakturowni i CRM"
               style={{
                 display: "inline-flex",
@@ -2224,10 +2267,25 @@ export function OrderFakturowniaCard({
 
       <ConfirmModal
         open={Boolean(pendingDeleteDoc)}
-        title="Usunąć dokument z Fakturowni?"
+        title={
+          pendingDeleteDoc &&
+          (pendingDeleteDoc.kind === "estimate" || pendingDeleteDoc.kind === "client_order")
+            ? "Usunąć zamówienie bazowe?"
+            : "Usunąć dokument z Fakturowni?"
+        }
         description={
           pendingDeleteDoc
-            ? `Dokument ${pendingDeleteDoc.number} zostanie usunięty z Fakturowni oraz z listy w CRM.`
+            ? pendingDeleteDoc.kind === "estimate" || pendingDeleteDoc.kind === "client_order"
+              ? pendingDeleteDoc.linkedChildCount > 0
+                ? `Zamówienie bazowe ${pendingDeleteDoc.number} zostanie usunięte z Fakturowni i CRM. Powiązane faktury (${pendingDeleteDoc.linkedChildCount}) zostaną odpięte od tego zlecenia${
+                    pendingDeleteDoc.linkedChildSharepointCount > 0
+                      ? `, a ich pliki PDF (${pendingDeleteDoc.linkedChildSharepointCount}) w folderze SharePoint „Faktury” zostaną usunięte`
+                      : ""
+                  }.`
+                : `Zamówienie bazowe ${pendingDeleteDoc.number} zostanie usunięte z Fakturowni oraz z listy w CRM.`
+              : pendingDeleteDoc.hasSharepointPdf
+                ? `Dokument ${pendingDeleteDoc.number} zostanie usunięty z Fakturowni, z listy w CRM oraz z folderu SharePoint „Faktury”.`
+                : `Dokument ${pendingDeleteDoc.number} zostanie usunięty z Fakturowni oraz z listy w CRM.`
             : ""
         }
         confirmLabel="Tak, usuń"

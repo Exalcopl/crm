@@ -9,6 +9,7 @@ import {
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { getFakturowniaCredentials } from "./fakturownia";
+import { deleteDriveItem } from "./sharepoint";
 import { requireFinanseAuth } from "./enableBankingDb";
 import {
   pruneDeletedFakturowniaInvoicesCore,
@@ -110,18 +111,35 @@ export const upsertSyncedInvoices = internalMutation({
         pruneSinceIssueDate: v.string(),
       })
     ),
+    confirmedDeletedFakturowniaIds: v.optional(v.array(v.number())),
   },
-  handler: async (ctx, { invoices, pruneOptions }) => {
+  handler: async (
+    ctx,
+    { invoices, pruneOptions, confirmedDeletedFakturowniaIds }
+  ) => {
     const stats = await upsertFinanceInvoicesCore(ctx, invoices);
-    const prune = pruneOptions
+    const shouldPrune =
+      Boolean(pruneOptions) ||
+      Boolean(
+        confirmedDeletedFakturowniaIds &&
+          confirmedDeletedFakturowniaIds.length > 0
+      );
+    const prune = shouldPrune
       ? await pruneDeletedFakturowniaInvoicesCore(ctx, {
           seenFakturowniaIds: invoices.map((i) => i.fakturowniaId),
-          pruneDirections: pruneOptions.pruneDirections,
-          pruneSinceIssueDate: pruneOptions.pruneSinceIssueDate,
+          pruneDirections: pruneOptions?.pruneDirections ?? [],
+          pruneSinceIssueDate: pruneOptions?.pruneSinceIssueDate ?? "",
+          confirmedDeletedFakturowniaIds,
         })
-      : { deleted: 0 };
+      : { deleted: 0, deletedCrmDocuments: 0, sharepointItemsToDelete: [] };
     const verification = await runPaymentVerificationCore(ctx);
-    return { ...stats, deleted: prune.deleted, verification };
+    return {
+      ...stats,
+      deleted: prune.deleted,
+      deletedCrmDocuments: prune.deletedCrmDocuments,
+      sharepointItemsToDelete: prune.sharepointItemsToDelete,
+      verification,
+    };
   },
 });
 
@@ -405,14 +423,80 @@ export const syncFakturowniaInvoices = action({
       };
     }
 
+    // Zweryfikuj w Fakturowni dokumenty przypisane do zleceń (fakturowniaDocuments), których nie było na pobranej liście
+    const allCrmDocs = await ctx.runQuery(
+      internal.fakturowniaDocuments.listAllForSync,
+      {}
+    );
+    const missingCrmDocs = allCrmDocs
+      .filter((d) => !seenIds.has(d.fakturowniaId))
+      .slice(0, 40);
+
+    const confirmedDeletedFakturowniaIds: number[] = [];
+    for (let i = 0; i < missingCrmDocs.length; i += 5) {
+      const batch = missingCrmDocs.slice(i, i + 5);
+      const checks = await Promise.all(
+        batch.map(async (doc) => {
+          try {
+            const res = await fetch(
+              `https://${subdomain}.fakturownia.pl/invoices/${doc.fakturowniaId}.json?api_token=${encodeURIComponent(apiToken)}`,
+              { headers: { Accept: "application/json" } }
+            );
+            return res.status === 404 ? doc.fakturowniaId : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+      for (const deletedId of checks) {
+        if (deletedId !== null) {
+          confirmedDeletedFakturowniaIds.push(deletedId);
+        }
+      }
+    }
+
     const result = (await ctx.runMutation(
       internal.finance.upsertSyncedInvoices,
-      { invoices: collected, pruneOptions }
-    )) as { inserted: number; updated: number; deleted: number };
+      {
+        invoices: collected,
+        pruneOptions,
+        confirmedDeletedFakturowniaIds:
+          confirmedDeletedFakturowniaIds.length > 0
+            ? confirmedDeletedFakturowniaIds
+            : undefined,
+      }
+    )) as {
+      inserted: number;
+      updated: number;
+      deleted: number;
+      deletedCrmDocuments: number;
+      sharepointItemsToDelete: Array<{
+        driveId: string;
+        itemId: string;
+        fileName?: string;
+      }>;
+    };
+
+    // Usuń z SharePoint (folder Faktury) pliki PDF po dokumentach usuniętych w Fakturowni
+    for (const spItem of result.sharepointItemsToDelete ?? []) {
+      try {
+        await deleteDriveItem({
+          driveId: spItem.driveId,
+          itemId: spItem.itemId,
+        });
+      } catch (err) {
+        console.error(
+          `Nie udało się usunąć z SharePoint pliku po usuniętej fakturze (${spItem.itemId}):`,
+          err
+        );
+      }
+    }
 
     return {
       fetched: collected.length,
-      ...result,
+      inserted: result.inserted,
+      updated: result.updated,
+      deleted: result.deleted,
     };
   },
 });

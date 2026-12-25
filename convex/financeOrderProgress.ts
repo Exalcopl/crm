@@ -25,7 +25,7 @@ export interface OrderProgressInvoiceRowInput {
 
 export interface OrderNetSettlementProgress {
   orderNetto: number;
-  orderValueSource: "fakturownia" | "crm" | null;
+  orderValueSource: "fakturownia" | "crm" | "invoiced" | null;
   fakturowniaOrderNumber: string | null;
   invoicedNetto: number;
   paidNetto: number;
@@ -123,7 +123,7 @@ export function computeOrderNetSettlementMap(
     const fkOrder = primaryFakturowniaOrderByOrderId.get(orderId);
 
     let orderNetto = 0;
-    let orderValueSource: "fakturownia" | "crm" | null = null;
+    let orderValueSource: "fakturownia" | "crm" | "invoiced" | null = null;
     let fakturowniaOrderNumber: string | null = null;
 
     if (fkOrder && fkOrder.totalNetto > 0) {
@@ -154,6 +154,11 @@ export function computeOrderNetSettlementMap(
 
     invoicedNetto = round2(invoicedNetto);
     paidNetto = round2(paidNetto);
+
+    if (orderNetto <= 0 && invoicedNetto > 0) {
+      orderNetto = invoicedNetto;
+      orderValueSource = "invoiced";
+    }
 
     const paidPct = orderNetto > 0 ? Math.round((paidNetto / orderNetto) * 100) : 0;
     const invoicedPct =

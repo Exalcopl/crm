@@ -1633,12 +1633,14 @@ function FinanseContent() {
                                 >
                                   {hasOrderProgress && settlement ? (
                                     <div
-                                      title={`Wartość zamówienia netto (${
+                                      title={`Wartość netto (${
                                         settlement.orderValueSource === "fakturownia"
                                           ? settlement.fakturowniaOrderNumber
                                             ? `Fakturownia ${settlement.fakturowniaOrderNumber}`
                                             : "Fakturownia"
-                                          : "zlecenie CRM"
+                                          : settlement.orderValueSource === "invoiced"
+                                            ? "brak wartości zlecenia — wg faktur"
+                                            : "zlecenie CRM"
                                       }): ${formatPLN(settlement.orderNetto, settlement.currency)} | Zafakturowano netto: ${formatPLN(settlement.invoicedNetto, settlement.currency)} (${settlement.invoicedPct}%) | Opłacono netto: ${formatPLN(settlement.paidNetto, settlement.currency)} (${settlement.paidPct}%, ${settlement.paidInvoicesCount}/${settlement.totalSalesInvoicesCount} faktur)`}
                                       style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 320 }}
                                     >
@@ -1743,8 +1745,11 @@ function FinanseContent() {
                                             ? settlement.fakturowniaOrderNumber
                                               ? `Zam. ${settlement.fakturowniaOrderNumber}`
                                               : "Zamówienie Fakturownia"
-                                            : "Zlecenie CRM"}
-                                          {settlement.invoicedNetto > 0 &&
+                                            : settlement.orderValueSource === "invoiced"
+                                              ? "Brak wartości zlecenia (wg faktur)"
+                                              : "Zlecenie CRM"}
+                                          {settlement.orderValueSource !== "invoiced" &&
+                                          settlement.invoicedNetto > 0 &&
                                           Math.abs(settlement.invoicedNetto - settlement.orderNetto) > 0.01
                                             ? ` · Zafakt.: ${settlement.invoicedPct}%`
                                             : ""}

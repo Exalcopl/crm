@@ -171,14 +171,50 @@ export const recordCreatedDocument = internalMutation({
   },
 });
 
+export function isBaseOrderKind(kind: string): boolean {
+  return kind === "estimate" || kind === "client_order";
+}
+
+function findLinkedChildDocuments<
+  T extends {
+    _id: Id<"fakturowniaDocuments">;
+    fakturowniaId: number;
+    kind: string;
+    parentFakturowniaId?: number;
+  },
+>(orderDocs: T[], baseDoc: T): T[] {
+  const otherBaseOrders = orderDocs.filter(
+    (d) => d._id !== baseDoc._id && isBaseOrderKind(d.kind)
+  );
+  return orderDocs.filter(
+    (d) =>
+      d._id !== baseDoc._id &&
+      !isBaseOrderKind(d.kind) &&
+      (d.parentFakturowniaId === baseDoc.fakturowniaId ||
+        (otherBaseOrders.length === 0 && d.parentFakturowniaId === undefined))
+  );
+}
+
 export async function removeFakturowniaDocumentCore(
   ctx: MutationCtx,
-  id: Id<"fakturowniaDocuments">
-): Promise<{ deleted: true; deletedFinanceInvoices: number }> {
+  id: Id<"fakturowniaDocuments">,
+  options?: {
+    deletedChildFakturowniaIds?: number[];
+  }
+): Promise<{
+  deleted: true;
+  deletedFinanceInvoices: number;
+  unlinkedFinanceInvoices: number;
+  removedChildDocuments: number;
+}> {
   const existing = await ctx.db.get(id);
   if (!existing) {
     throw new Error("Dokument nie istnieje.");
   }
+
+  let deletedFinanceInvoices = 0;
+  let unlinkedFinanceInvoices = 0;
+  let removedChildDocuments = 0;
 
   // Usuń powiązane zsynchronizowane faktury z tabeli financeInvoices oraz ich weryfikacje płatności
   const linkedFinanceInvoices = await ctx.db
@@ -188,7 +224,6 @@ export async function removeFakturowniaDocumentCore(
     )
     .collect();
 
-  let deletedFinanceInvoices = 0;
   for (const fi of linkedFinanceInvoices) {
     const verifications = await ctx.db
       .query("invoicePaymentVerifications")
@@ -201,8 +236,56 @@ export async function removeFakturowniaDocumentCore(
     deletedFinanceInvoices += 1;
   }
 
+  // Jeśli usuwamy zamówienie bazowe, wyczyść/odepnij powiązane faktury ze zlecenia
+  if (isBaseOrderKind(existing.kind)) {
+    const orderDocs = await ctx.db
+      .query("fakturowniaDocuments")
+      .withIndex("by_order", (q) => q.eq("orderId", existing.orderId))
+      .collect();
+
+    const childDocs = findLinkedChildDocuments(orderDocs, existing);
+    const deletedChildSet = new Set(options?.deletedChildFakturowniaIds ?? []);
+
+    for (const child of childDocs) {
+      const childFinanceInvoices = await ctx.db
+        .query("financeInvoices")
+        .withIndex("by_fakturownia_id", (q) =>
+          q.eq("fakturowniaId", child.fakturowniaId)
+        )
+        .collect();
+
+      for (const fi of childFinanceInvoices) {
+        if (deletedChildSet.has(child.fakturowniaId)) {
+          const verifications = await ctx.db
+            .query("invoicePaymentVerifications")
+            .withIndex("by_invoice", (q) => q.eq("financeInvoiceId", fi._id))
+            .collect();
+          for (const ver of verifications) {
+            await ctx.db.delete(ver._id);
+          }
+          await ctx.db.delete(fi._id);
+          deletedFinanceInvoices += 1;
+        } else {
+          await ctx.db.patch(fi._id, {
+            orderId: undefined,
+            fakturowniaDocumentId: undefined,
+          });
+          unlinkedFinanceInvoices += 1;
+        }
+      }
+
+      await ctx.db.delete(child._id);
+      removedChildDocuments += 1;
+    }
+  }
+
   await ctx.db.delete(id);
-  return { deleted: true, deletedFinanceInvoices };
+  return {
+    deleted: true,
+    deletedFinanceInvoices,
+    unlinkedFinanceInvoices,
+    removedChildDocuments,
+  };
 }
 
 export const getDocumentForDelete = internalQuery({
@@ -213,18 +296,98 @@ export const getDocumentForDelete = internalQuery({
   handler: async (ctx, { id, userId }) => {
     const isSuper = await isUserSuperAdmin(ctx, userId);
     if (!isSuper) {
-      return { allowed: false as const, doc: null };
+      return {
+        allowed: false as const,
+        doc: null,
+        childDocs: [] as Array<{
+          _id: Id<"fakturowniaDocuments">;
+          fakturowniaId: number;
+          number: string;
+          kind: string;
+          sharepointItemId?: string;
+          sharepointFileName?: string;
+        }>,
+        driveId: null as string | null,
+      };
     }
     const doc = await ctx.db.get(id);
-    return { allowed: true as const, doc };
+    if (!doc) {
+      return {
+        allowed: true as const,
+        doc: null,
+        childDocs: [] as Array<{
+          _id: Id<"fakturowniaDocuments">;
+          fakturowniaId: number;
+          number: string;
+          kind: string;
+          sharepointItemId?: string;
+          sharepointFileName?: string;
+        }>,
+        driveId: null as string | null,
+      };
+    }
+
+    const order = await ctx.db.get(doc.orderId);
+    let childDocs: Array<{
+      _id: Id<"fakturowniaDocuments">;
+      fakturowniaId: number;
+      number: string;
+      kind: string;
+      sharepointItemId?: string;
+      sharepointFileName?: string;
+    }> = [];
+
+    if (isBaseOrderKind(doc.kind)) {
+      const orderDocs = await ctx.db
+        .query("fakturowniaDocuments")
+        .withIndex("by_order", (q) => q.eq("orderId", doc.orderId))
+        .collect();
+      childDocs = findLinkedChildDocuments(orderDocs, doc).map((c) => ({
+        _id: c._id,
+        fakturowniaId: c.fakturowniaId,
+        number: c.number,
+        kind: c.kind,
+        sharepointItemId: c.sharepointItemId,
+        sharepointFileName: c.sharepointFileName,
+      }));
+    }
+
+    return {
+      allowed: true as const,
+      doc,
+      childDocs,
+      driveId: order?.sharepoint?.driveId ?? null,
+    };
+  },
+});
+
+export const listAllForSync = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const docs = await ctx.db.query("fakturowniaDocuments").collect();
+    return docs
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((d) => ({
+        _id: d._id,
+        orderId: d.orderId,
+        fakturowniaId: d.fakturowniaId,
+        kind: d.kind,
+        number: d.number,
+        createdAt: d.createdAt,
+        sharepointItemId: d.sharepointItemId,
+        sharepointFileName: d.sharepointFileName,
+      }));
   },
 });
 
 export const removeDocument = internalMutation({
   args: {
     id: v.id("fakturowniaDocuments"),
+    deletedChildFakturowniaIds: v.optional(v.array(v.number())),
   },
-  handler: async (ctx, { id }) => {
-    return await removeFakturowniaDocumentCore(ctx, id);
+  handler: async (ctx, { id, deletedChildFakturowniaIds }) => {
+    return await removeFakturowniaDocumentCore(ctx, id, {
+      deletedChildFakturowniaIds,
+    });
   },
 });

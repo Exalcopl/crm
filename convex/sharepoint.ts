@@ -2119,6 +2119,35 @@ export async function uploadFileToOrderSubfolder(args: {
   };
 }
 
+export async function deleteDriveItem(args: {
+  driveId: string;
+  itemId: string;
+}): Promise<boolean> {
+  const tenantId = process.env.MS_TENANT_ID;
+  const clientId = process.env.MS_CLIENT_ID;
+  const clientSecret = process.env.MS_CLIENT_SECRET;
+  if (!tenantId || !clientId || !clientSecret) {
+    return false;
+  }
+
+  const token = await getGraphToken(tenantId, clientId, clientSecret);
+  const res = await fetch(
+    `https://graph.microsoft.com/v1.0/drives/${args.driveId}/items/${args.itemId}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  if (res.status === 404) {
+    return false;
+  }
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Graph delete item ${res.status}: ${text}`);
+  }
+  return true;
+}
+
 export const getOrderFileForPreview = action({
   args: { orderId: v.id("orders"), fileId: v.string() },
   handler: async (ctx, { orderId, fileId }): Promise<{ base64: string; contentType: string }> => {

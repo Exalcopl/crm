@@ -6,6 +6,7 @@ import {
   removeFakturowniaDocumentCore,
 } from "./fakturowniaDocuments";
 import { pruneDeletedFakturowniaInvoicesCore } from "./financeCore";
+import { computeOrderNetSettlementMap } from "./financeOrderProgress";
 
 /**
  * Automatyczny test weryfikacyjny dla zapisu i odczytu dokumentów Fakturowni powiązanych ze zleceniem.
@@ -96,11 +97,18 @@ export const runFakturowniaDocumentsTest = internalMutation({
         throw new Error("Niepoprawnie zapisane dane dokumentu Fakturowni.");
       }
 
-      await removeFakturowniaDocumentCore(ctx, docId1);
+      const removeRes = await removeFakturowniaDocumentCore(ctx, docId1);
       const afterDelete = await ctx.db.get(docId1);
+      const childAfterDelete = await ctx.db.get(docId2);
       docId1 = null;
+      docId2 = null;
       if (afterDelete !== null) {
         throw new Error("Dokument nie został usunięty z bazy.");
+      }
+      if (childAfterDelete !== null || removeRes.removedChildDocuments !== 1) {
+        throw new Error(
+          "Powiązana faktura zaliczkowa nie została wyczyszczona ze zlecenia przy usunięciu zamówienia bazowego."
+        );
       }
 
       return {
@@ -109,12 +117,13 @@ export const runFakturowniaDocumentsTest = internalMutation({
           "recordCreatedFakturowniaDocumentCore",
           "listFakturowniaDocumentsByOrderCore",
           "removeFakturowniaDocumentCore",
+          "cascadeCleanupChildOnBaseOrderRemove",
         ],
       };
     } finally {
-      if (docId1) await ctx.db.delete(docId1);
-      if (docId2) await ctx.db.delete(docId2);
-      if (orderId) await ctx.db.delete(orderId);
+      if (docId1 && (await ctx.db.get(docId1))) await ctx.db.delete(docId1);
+      if (docId2 && (await ctx.db.get(docId2))) await ctx.db.delete(docId2);
+      if (orderId && (await ctx.db.get(orderId))) await ctx.db.delete(orderId);
     }
   },
 });
@@ -325,6 +334,308 @@ export const runFakturowniaDeleteSyncTest = internalMutation({
         if (await ctx.db.get(iid)) await ctx.db.delete(iid);
       }
       if (docId && (await ctx.db.get(docId))) await ctx.db.delete(docId);
+      if (orderId && (await ctx.db.get(orderId))) await ctx.db.delete(orderId);
+    }
+  },
+});
+
+/**
+ * Automatyczny test weryfikacyjny dla:
+ * 1) usuwania dokumentów z fakturowniaDocuments + financeInvoices + zbierania plików SharePoint podczas synchronizacji z Fakturowni
+ * 2) czyszczenia/odpinania powiązanych faktur przy usuwaniu zamówienia bazowego ze zlecenia
+ * Uruchomienie:
+ *   npx convex run testing_fakturownia_documents:runFakturowniaSyncAndBaseOrderCleanupTest
+ */
+export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const suffix = Date.now();
+    const baseFkId = 997001000 + (suffix % 100000);
+    const childKeepFkId = 997101000 + (suffix % 100000);
+    const childDeletedFkId = 997201000 + (suffix % 100000);
+    const syncDeletedInvFkId = 997301000 + (suffix % 100000);
+    const syncDeletedEstFkId = 997401000 + (suffix % 100000);
+
+    const createdDocIds: Id<"fakturowniaDocuments">[] = [];
+    const createdInvIds: Id<"financeInvoices">[] = [];
+    const createdVerIds: Id<"invoicePaymentVerifications">[] = [];
+    let orderId: Id<"orders"> | null = null;
+
+    try {
+      orderId = await ctx.db.insert("orders", {
+        orderNumber: `TEST_CLEAN_${suffix}`,
+        status: "nowe",
+        valueNetto: 2000,
+        valueVat: 460,
+        valueBrutto: 2460,
+        vatRate: 23,
+        items: [],
+        clientName: `TEST_Klient_${suffix}`,
+        sharepoint: {
+          status: "created",
+          attempts: 1,
+          lastTriedAt: suffix,
+          driveId: "test-drive-id",
+          subfolderItemId: "test-folder-id",
+          webUrl: "https://example.sharepoint.com/test",
+        },
+        createdAt: suffix,
+      });
+
+      // --- SCENARIUSZ 1: Prune podczas synchronizacji z Fakturowni (fakturowniaDocuments + financeInvoices + SharePoint) ---
+      const syncDelInvDocId = await recordCreatedFakturowniaDocumentCore(ctx, {
+        orderId,
+        fakturowniaId: syncDeletedInvFkId,
+        number: `FV_SYNC_DEL/${suffix}`,
+        kind: "vat",
+        sharepointItemId: "sp-item-sync-del-1",
+        sharepointFileName: "FV_SYNC_DEL.pdf",
+        vatRate: "23",
+        totalNetto: 1000,
+        totalBrutto: 1230,
+        positions: [],
+      });
+      createdDocIds.push(syncDelInvDocId);
+
+      const syncDelEstDocId = await recordCreatedFakturowniaDocumentCore(ctx, {
+        orderId,
+        fakturowniaId: syncDeletedEstFkId,
+        number: `ZAM_SYNC_DEL/${suffix}`,
+        kind: "estimate",
+        vatRate: "23",
+        totalNetto: 1000,
+        totalBrutto: 1230,
+        positions: [],
+      });
+      createdDocIds.push(syncDelEstDocId);
+
+      const syncDelFinanceInvId = await ctx.db.insert("financeInvoices", {
+        fakturowniaId: syncDeletedInvFkId,
+        source: "fakturownia",
+        number: `FV_SYNC_DEL/${suffix}`,
+        kind: "vat",
+        direction: "income",
+        invoiceCategory: "sales",
+        orderId,
+        fakturowniaDocumentId: syncDelInvDocId,
+        buyerName: "Test Klient",
+        issueDate: "2026-12-20",
+        currency: "PLN",
+        totalBrutto: 1230,
+        paidAmount: 0,
+        fakturowniaStatus: "issued",
+        syncedAt: suffix,
+      });
+      createdInvIds.push(syncDelFinanceInvId);
+
+      const pruneRes = await pruneDeletedFakturowniaInvoicesCore(ctx, {
+        seenFakturowniaIds: [],
+        pruneDirections: [],
+        pruneSinceIssueDate: "",
+        confirmedDeletedFakturowniaIds: [syncDeletedInvFkId, syncDeletedEstFkId],
+      });
+
+      if ((await ctx.db.get(syncDelInvDocId)) !== null) {
+        throw new Error("Usunięta w Fakturowni faktura pozostała w fakturowniaDocuments.");
+      }
+      if ((await ctx.db.get(syncDelEstDocId)) !== null) {
+        throw new Error("Usunięte w Fakturowni zamówienie pozostało w fakturowniaDocuments.");
+      }
+      if ((await ctx.db.get(syncDelFinanceInvId)) !== null) {
+        throw new Error("Usunięta w Fakturowni faktura pozostała w financeInvoices.");
+      }
+      if (pruneRes.deletedCrmDocuments !== 2) {
+        throw new Error(`Oczekiwano deletedCrmDocuments=2, otrzymano ${pruneRes.deletedCrmDocuments}.`);
+      }
+      if (
+        pruneRes.sharepointItemsToDelete.length !== 1 ||
+        pruneRes.sharepointItemsToDelete[0]?.itemId !== "sp-item-sync-del-1" ||
+        pruneRes.sharepointItemsToDelete[0]?.driveId !== "test-drive-id"
+      ) {
+        throw new Error("Niepoprawna lista plików SharePoint do usunięcia po synchronizacji.");
+      }
+
+      // --- SCENARIUSZ 2: Usunięcie zamówienia bazowego ze zlecenia ---
+      const baseDocId = await recordCreatedFakturowniaDocumentCore(ctx, {
+        orderId,
+        fakturowniaId: baseFkId,
+        number: `ZAM_BASE/${suffix}`,
+        kind: "estimate",
+        vatRate: "23",
+        totalNetto: 2000,
+        totalBrutto: 2460,
+        positions: [],
+      });
+      createdDocIds.push(baseDocId);
+
+      const childKeepDocId = await recordCreatedFakturowniaDocumentCore(ctx, {
+        orderId,
+        fakturowniaId: childKeepFkId,
+        number: `ZAL_KEEP/${suffix}`,
+        kind: "advance",
+        parentFakturowniaId: baseFkId,
+        sharepointItemId: "sp-item-child-keep",
+        vatRate: "23",
+        totalNetto: 600,
+        totalBrutto: 738,
+        positions: [],
+      });
+      createdDocIds.push(childKeepDocId);
+
+      const childDeletedDocId = await recordCreatedFakturowniaDocumentCore(ctx, {
+        orderId,
+        fakturowniaId: childDeletedFkId,
+        number: `ZAL_GONE/${suffix}`,
+        kind: "advance",
+        parentFakturowniaId: baseFkId,
+        sharepointItemId: "sp-item-child-gone",
+        vatRate: "23",
+        totalNetto: 400,
+        totalBrutto: 492,
+        positions: [],
+      });
+      createdDocIds.push(childDeletedDocId);
+
+      const childKeepFinanceId = await ctx.db.insert("financeInvoices", {
+        fakturowniaId: childKeepFkId,
+        source: "fakturownia",
+        number: `ZAL_KEEP/${suffix}`,
+        kind: "advance",
+        direction: "income",
+        invoiceCategory: "sales",
+        orderId,
+        fakturowniaDocumentId: childKeepDocId,
+        buyerName: "Test Klient",
+        issueDate: "2026-12-24",
+        currency: "PLN",
+        totalBrutto: 738,
+        paidAmount: 0,
+        fakturowniaStatus: "issued",
+        syncedAt: suffix,
+      });
+      createdInvIds.push(childKeepFinanceId);
+
+      const childDeletedFinanceId = await ctx.db.insert("financeInvoices", {
+        fakturowniaId: childDeletedFkId,
+        source: "fakturownia",
+        number: `ZAL_GONE/${suffix}`,
+        kind: "advance",
+        direction: "income",
+        invoiceCategory: "sales",
+        orderId,
+        fakturowniaDocumentId: childDeletedDocId,
+        buyerName: "Test Klient",
+        issueDate: "2026-12-24",
+        currency: "PLN",
+        totalBrutto: 492,
+        paidAmount: 0,
+        fakturowniaStatus: "issued",
+        syncedAt: suffix,
+      });
+      createdInvIds.push(childDeletedFinanceId);
+
+      const childDeletedVerId = await ctx.db.insert("invoicePaymentVerifications", {
+        financeInvoiceId: childDeletedFinanceId,
+        verificationStatus: "unpaid",
+        matchMethod: "none",
+        matchedAmount: 0,
+        updatedAt: suffix,
+      });
+      createdVerIds.push(childDeletedVerId);
+
+      const baseRemoveRes = await removeFakturowniaDocumentCore(ctx, baseDocId, {
+        deletedChildFakturowniaIds: [childDeletedFkId],
+      });
+
+      if (baseRemoveRes.removedChildDocuments !== 2) {
+        throw new Error(
+          `Oczekiwano removedChildDocuments=2, otrzymano ${baseRemoveRes.removedChildDocuments}.`
+        );
+      }
+      if (baseRemoveRes.unlinkedFinanceInvoices !== 1) {
+        throw new Error(
+          `Oczekiwano unlinkedFinanceInvoices=1, otrzymano ${baseRemoveRes.unlinkedFinanceInvoices}.`
+        );
+      }
+      if (baseRemoveRes.deletedFinanceInvoices !== 1) {
+        throw new Error(
+          `Oczekiwano deletedFinanceInvoices=1, otrzymano ${baseRemoveRes.deletedFinanceInvoices}.`
+        );
+      }
+
+      const remainingDocs = await listFakturowniaDocumentsByOrderCore(ctx, orderId);
+      if (remainingDocs.length !== 0) {
+        throw new Error(
+          `Po usunięciu zamówienia bazowego powinno zostać 0 dokumentów na zleceniu, zostało ${remainingDocs.length}.`
+        );
+      }
+
+      const keptFinance = await ctx.db.get(childKeepFinanceId);
+      if (!keptFinance) {
+        throw new Error("Aktywna w Fakturowni faktura została błędnie usunięta zamiast odpięta.");
+      }
+      if (keptFinance.orderId !== undefined || keptFinance.fakturowniaDocumentId !== undefined) {
+        throw new Error("Aktywna faktura w financeInvoices nie została odpięta od zlecenia.");
+      }
+
+      if ((await ctx.db.get(childDeletedFinanceId)) !== null) {
+        throw new Error("Usunięta w Fakturowni faktura potomna pozostała w financeInvoices.");
+      }
+      if ((await ctx.db.get(childDeletedVerId)) !== null) {
+        throw new Error("Weryfikacja płatności usuniętej faktury potomnej pozostała w bazie.");
+      }
+
+      // --- SCENARIUSZ 3: Fallback paska postępu netto gdy zlecenie ma valueNetto=0 i brak zamówienia bazowego ---
+      const fallbackMap = computeOrderNetSettlementMap(
+        [{ _id: "ord_zero", valueNetto: 0, vatRate: 23 }],
+        [],
+        [
+          {
+            orderId: "ord_zero",
+            direction: "income",
+            currency: "PLN",
+            priceNetto: 111516.7,
+            totalBrutto: 137165.54,
+            paidAmount: 0,
+            verificationStatus: "unpaid",
+            fakturowniaStatus: "issued",
+          },
+        ]
+      );
+      const fb = fallbackMap["ord_zero"];
+      if (
+        !fb ||
+        fb.orderValueSource !== "invoiced" ||
+        fb.orderNetto !== 111516.7 ||
+        fb.paidPct !== 0 ||
+        fb.invoicedPct !== 100
+      ) {
+        throw new Error(
+          `Niepoprawny fallback orderNetto dla zlecenia bez wartości: ${JSON.stringify(fb)}`
+        );
+      }
+
+      return {
+        ok: true,
+        checks: [
+          "syncPruneDeletesFakturowniaDocumentsAndFinanceInvoices",
+          "syncPruneCollectsSharepointPdfToDelete",
+          "baseOrderDeleteRemovesAllChildCrmDocs",
+          "baseOrderDeleteUnlinksActiveFinanceInvoices",
+          "baseOrderDeleteRemoves404FinanceInvoicesAndVerifications",
+          "orderProgressFallbackToInvoicedNettoWhenOrderValueZero",
+        ],
+      };
+    } finally {
+      for (const vid of createdVerIds) {
+        if (await ctx.db.get(vid)) await ctx.db.delete(vid);
+      }
+      for (const iid of createdInvIds) {
+        if (await ctx.db.get(iid)) await ctx.db.delete(iid);
+      }
+      for (const did of createdDocIds) {
+        if (await ctx.db.get(did)) await ctx.db.delete(did);
+      }
       if (orderId && (await ctx.db.get(orderId))) await ctx.db.delete(orderId);
     }
   },
