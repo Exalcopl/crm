@@ -626,3 +626,49 @@ export async function runPaymentVerificationCore(ctx: MutationCtx) {
     unpaid: matches.filter((m) => m.verificationStatus === "unpaid").length,
   };
 }
+
+export async function markInvoicePaidLocallyCore(
+  ctx: MutationCtx,
+  args: {
+    financeInvoiceId: Id<"financeInvoices">;
+    paidAmount: number;
+  }
+) {
+  const inv = await ctx.db.get(args.financeInvoiceId);
+  if (!inv) return;
+
+  const now = Date.now();
+  await ctx.db.patch(args.financeInvoiceId, {
+    fakturowniaStatus: "paid",
+    paidAmount: args.paidAmount,
+    syncedAt: now,
+  });
+
+  if (inv.fakturowniaDocumentId) {
+    await ctx.db.patch(inv.fakturowniaDocumentId, {
+      status: "paid",
+    });
+  }
+
+  const existingVer = await ctx.db
+    .query("invoicePaymentVerifications")
+    .withIndex("by_invoice", (q) =>
+      q.eq("financeInvoiceId", args.financeInvoiceId)
+    )
+    .first();
+
+  const verPayload = {
+    financeInvoiceId: args.financeInvoiceId,
+    verificationStatus: "verified",
+    matchMethod: inv.fakturowniaId ? "fakturownia_only" : "manual",
+    matchedAmount: args.paidAmount,
+    verifiedAt: now,
+    updatedAt: now,
+  };
+
+  if (existingVer) {
+    await ctx.db.patch(existingVer._id, verPayload);
+  } else {
+    await ctx.db.insert("invoicePaymentVerifications", verPayload);
+  }
+}

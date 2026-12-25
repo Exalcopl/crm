@@ -12,6 +12,7 @@ import { getFakturowniaCredentials } from "./fakturownia";
 import { deleteDriveItem } from "./sharepoint";
 import { requireFinanseAuth } from "./enableBankingDb";
 import {
+  markInvoicePaidLocallyCore,
   normalizeCompanyName,
   normalizeTaxNoDigits,
   pruneDeletedFakturowniaInvoicesCore,
@@ -259,18 +260,7 @@ export const markInvoicePaidLocally = internalMutation({
     paidAmount: v.number(),
   },
   handler: async (ctx, { financeInvoiceId, paidAmount }) => {
-    const inv = await ctx.db.get(financeInvoiceId);
-    if (!inv) return;
-    await ctx.db.patch(financeInvoiceId, {
-      fakturowniaStatus: "paid",
-      paidAmount,
-      syncedAt: Date.now(),
-    });
-    if (inv.fakturowniaDocumentId) {
-      await ctx.db.patch(inv.fakturowniaDocumentId, {
-        status: "paid",
-      });
-    }
+    await markInvoicePaidLocallyCore(ctx, { financeInvoiceId, paidAmount });
   },
 });
 
@@ -535,7 +525,7 @@ export const markInvoicePaidInFakturownia = action({
   handler: async (
     ctx,
     { financeInvoiceId, paidAmount }
-  ): Promise<{ ok: true; paidAmount: number }> => {
+  ): Promise<{ ok: true; paidAmount: number; syncedWithFakturownia: boolean }> => {
     await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
       action: "update",
     });
@@ -550,38 +540,37 @@ export const markInvoicePaidInFakturownia = action({
     if (!invoice) {
       throw new ConvexError("Faktura nie istnieje.");
     }
-    if (!invoice.fakturowniaId) {
-      throw new ConvexError(
-        "Ta faktura pochodzi bezpośrednio z KSeF (brak powiązania z Fakturownią)."
-      );
-    }
 
-    const { apiToken, subdomain } = getFakturowniaCredentials();
     const targetPaid = paidAmount ?? invoice.totalBrutto;
+    let syncedWithFakturownia = false;
 
-    const res = await fetch(
-      `https://${subdomain}.fakturownia.pl/invoices/${invoice.fakturowniaId}.json`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          api_token: apiToken,
-          invoice: {
-            status: "paid",
-            paid: targetPaid,
+    if (invoice.fakturowniaId) {
+      const { apiToken, subdomain } = getFakturowniaCredentials();
+      const res = await fetch(
+        `https://${subdomain}.fakturownia.pl/invoices/${invoice.fakturowniaId}.json`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
           },
-        }),
-      }
-    );
-
-    if (!res.ok) {
-      const text = await res.text();
-      throw new ConvexError(
-        `Nie udało się zaktualizować faktury w Fakturowni (${res.status}): ${text.slice(0, 300)}`
+          body: JSON.stringify({
+            api_token: apiToken,
+            invoice: {
+              status: "paid",
+              paid: targetPaid,
+            },
+          }),
+        }
       );
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new ConvexError(
+          `Nie udało się zaktualizować faktury w Fakturowni (${res.status}): ${text.slice(0, 300)}`
+        );
+      }
+      syncedWithFakturownia = true;
     }
 
     await ctx.runMutation(internal.finance.markInvoicePaidLocally, {
@@ -589,7 +578,7 @@ export const markInvoicePaidInFakturownia = action({
       paidAmount: targetPaid,
     });
 
-    return { ok: true, paidAmount: targetPaid };
+    return { ok: true, paidAmount: targetPaid, syncedWithFakturownia };
   },
 });
 

@@ -546,8 +546,12 @@ function FinanseContent() {
   async function handleMarkPaidInFakturownia(invoiceId: Id<"financeInvoices">) {
     try {
       setBusyAction(`paid-${invoiceId}`);
-      await markInvoicePaidInFakturownia({ financeInvoiceId: invoiceId });
-      toast.success("Faktura została oznaczona jako opłacona w Fakturowni.");
+      const res = await markInvoicePaidInFakturownia({ financeInvoiceId: invoiceId });
+      toast.success(
+        res.syncedWithFakturownia
+          ? "Faktura została oznaczona jako opłacona w Fakturowni."
+          : "Faktura została oznaczona jako opłacona w CRM."
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Nie udało się oznaczyć faktury jako opłaconej.");
     } finally {
@@ -982,8 +986,8 @@ function FinanseContent() {
               )}
 
             {row.financeInvoiceId &&
-              row.fakturowniaId !== undefined &&
-              row.fakturowniaStatus !== "paid" && (
+              row.fakturowniaStatus !== "paid" &&
+              row.verificationStatus !== "verified" && (
               <button
                 type="button"
                 disabled={busyAction === `paid-${row.financeInvoiceId}`}

@@ -6,6 +6,7 @@ import {
   removeFakturowniaDocumentCore,
 } from "./fakturowniaDocuments";
 import {
+  markInvoicePaidLocallyCore,
   pruneDeletedFakturowniaInvoicesCore,
   resolveFakturowniaExpenseCounterparty,
 } from "./financeCore";
@@ -673,6 +674,61 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
         throw new Error(`Zduplikowano numer zlecenia w nazwie pozycji: ${posNoDup}`);
       }
 
+      // --- SCENARIUSZ 6: Oznaczanie faktury z samego KSeF (bez fakturowniaId) jako opłaconej w CRM ---
+      const ksefOnlyInvId = await ctx.db.insert("financeInvoices", {
+        source: "ksef",
+        number: `KSEF_PAID_${suffix}`,
+        kind: "advance",
+        direction: "income",
+        invoiceCategory: "sales",
+        orderId,
+        buyerName: "Test KSeF Klient",
+        issueDate: "2026-12-23",
+        currency: "PLN",
+        priceNetto: 1000,
+        totalBrutto: 1230,
+        paidAmount: 0,
+        ksefId: `KSEF-PAID-TEST-${suffix}`,
+        ksefStatus: "ok",
+        fakturowniaStatus: "issued",
+        syncedAt: suffix,
+      });
+      createdInvIds.push(ksefOnlyInvId);
+
+      const ksefUnpaidVerId = await ctx.db.insert("invoicePaymentVerifications", {
+        financeInvoiceId: ksefOnlyInvId,
+        verificationStatus: "unpaid",
+        matchMethod: "none",
+        matchedAmount: 0,
+        updatedAt: suffix,
+      });
+      createdVerIds.push(ksefUnpaidVerId);
+
+      await markInvoicePaidLocallyCore(ctx, {
+        financeInvoiceId: ksefOnlyInvId,
+        paidAmount: 1230,
+      });
+
+      const updatedKsefInv = await ctx.db.get(ksefOnlyInvId);
+      const updatedKsefVer = await ctx.db.get(ksefUnpaidVerId);
+      if (
+        !updatedKsefInv ||
+        updatedKsefInv.fakturowniaStatus !== "paid" ||
+        updatedKsefInv.paidAmount !== 1230
+      ) {
+        throw new Error("Faktura KSeF nie została zaktualizowana jako opłacona.");
+      }
+      if (
+        !updatedKsefVer ||
+        updatedKsefVer.verificationStatus !== "verified" ||
+        updatedKsefVer.matchMethod !== "manual" ||
+        updatedKsefVer.matchedAmount !== 1230
+      ) {
+        throw new Error(
+          "Weryfikacja płatności faktury KSeF nie została zaktualizowana do verified/manual."
+        );
+      }
+
       return {
         ok: true,
         checks: [
@@ -684,6 +740,7 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
           "orderProgressFallbackToInvoicedNettoWhenOrderValueZero",
           "resolveFakturowniaExpenseCounterpartySwappedAndNormal",
           "appendOrderNumberToPositionNameWithoutDuplicates",
+          "markKsefOnlyInvoicePaidLocallyUpdatesInvoiceAndVerification",
         ],
       };
     } finally {

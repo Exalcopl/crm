@@ -927,8 +927,8 @@ export function InvoiceDetailDrawer({
               </button>
             )}
             {row.financeInvoiceId &&
-              hasFakturowniaId &&
-              row.fakturowniaStatus !== "paid" && (
+              row.fakturowniaStatus !== "paid" &&
+              row.verificationStatus !== "verified" && (
               <button
                 type="button"
                 disabled={busyAction === `paid-${row.financeInvoiceId}`}
