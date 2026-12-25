@@ -1397,7 +1397,11 @@ function FinanseContent() {
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Dokument</th>
                         <th style={{ padding: "10px 8px", fontWeight: 700, textAlign: "center", width: 52 }}>KSeF</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Powiązane zlecenie</th>
-                        <th style={{ padding: "10px 12px", fontWeight: 700 }}>Kontrahent</th>
+                        <th style={{ padding: "10px 12px", fontWeight: 700 }}>
+                          {categoryFilter === "cost" || categoryFilter === "purchase"
+                            ? "Dostawca (od kogo)"
+                            : "Kontrahent"}
+                        </th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Wystawiono</th>
                         <th style={{ padding: "10px 12px", fontWeight: 700 }}>Termin płatności</th>
                         <th

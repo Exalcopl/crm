@@ -5,7 +5,10 @@ import {
   recordCreatedFakturowniaDocumentCore,
   removeFakturowniaDocumentCore,
 } from "./fakturowniaDocuments";
-import { pruneDeletedFakturowniaInvoicesCore } from "./financeCore";
+import {
+  pruneDeletedFakturowniaInvoicesCore,
+  resolveFakturowniaExpenseCounterparty,
+} from "./financeCore";
 import { computeOrderNetSettlementMap } from "./financeOrderProgress";
 
 /**
@@ -615,6 +618,44 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
         );
       }
 
+      // --- SCENARIUSZ 4: Rozpoznawanie dostawcy (od kogo) na fakturach kosztowych Fakturowni ---
+      const ownTaxNos = new Set(["8221041556"]);
+      const ownNames = new Set(["alco józef sakowski"]);
+
+      // Przypadek A: Fakturownia wpisała naszą firmę w seller_*, a dostawcę w buyer_*
+      const expSwapped = resolveFakturowniaExpenseCounterparty(
+        {
+          seller_name: "ALCO JÓZEF SAKOWSKI",
+          seller_tax_no: "822-104-15-56",
+          buyer_name: "ALUPROF S.A.",
+          buyer_tax_no: "5470242884",
+        },
+        ownTaxNos,
+        ownNames
+      );
+      if (expSwapped.name !== "ALUPROF S.A." || expSwapped.taxNo !== "5470242884") {
+        throw new Error(
+          `Oczekiwano dostawcy ALUPROF S.A., otrzymano: ${JSON.stringify(expSwapped)}`
+        );
+      }
+
+      // Przypadek B: Standardowo dostawca w seller_*, nasza firma w buyer_*
+      const expNormal = resolveFakturowniaExpenseCounterparty(
+        {
+          seller_name: "ORLEN S.A.",
+          seller_tax_no: "7740001454",
+          buyer_name: "ALCO JÓZEF SAKOWSKI",
+          buyer_tax_no: "8221041556",
+        },
+        ownTaxNos,
+        ownNames
+      );
+      if (expNormal.name !== "ORLEN S.A." || expNormal.taxNo !== "7740001454") {
+        throw new Error(
+          `Oczekiwano dostawcy ORLEN S.A., otrzymano: ${JSON.stringify(expNormal)}`
+        );
+      }
+
       return {
         ok: true,
         checks: [
@@ -624,6 +665,7 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
           "baseOrderDeleteUnlinksActiveFinanceInvoices",
           "baseOrderDeleteRemoves404FinanceInvoicesAndVerifications",
           "orderProgressFallbackToInvoicedNettoWhenOrderValueZero",
+          "resolveFakturowniaExpenseCounterpartySwappedAndNormal",
         ],
       };
     } finally {

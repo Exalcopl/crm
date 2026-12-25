@@ -12,7 +12,10 @@ import { getFakturowniaCredentials } from "./fakturownia";
 import { deleteDriveItem } from "./sharepoint";
 import { requireFinanseAuth } from "./enableBankingDb";
 import {
+  normalizeCompanyName,
+  normalizeTaxNoDigits,
   pruneDeletedFakturowniaInvoicesCore,
+  resolveFakturowniaExpenseCounterparty,
   runPaymentVerificationCore,
   upsertFinanceInvoicesCore,
   upsertKsefInvoicesCore,
@@ -314,6 +317,13 @@ export const syncFakturowniaInvoices = action({
     }> = [];
     const seenIds = new Set<number>();
     const completedDirections: Array<"income" | "expense"> = [];
+    const ownTaxNos = new Set<string>();
+    const ownNames = new Set<string>();
+
+    const envKsefNip = normalizeTaxNoDigits(process.env.KSEF_NIP);
+    if (envKsefNip.length >= 8) ownTaxNos.add(envKsefNip);
+    const envSellerName = normalizeCompanyName(process.env.FAKTUROWNIA_SELLER_NAME);
+    if (envSellerName) ownNames.add(envSellerName);
 
     for (const incomeParam of ["yes", "no"] as const) {
       const dir: "income" | "expense" = incomeParam === "no" ? "expense" : "income";
@@ -351,12 +361,28 @@ export const syncFakturowniaInvoices = action({
           const isExpense = incomeParam === "no" || row.income === false;
           const direction = isExpense ? "expense" : "income";
           const invoiceCategory = isExpense ? "cost" : "sales";
-          const counterpartyName = isExpense
-            ? row.seller_name?.trim() || row.buyer_name?.trim() || "Nieznany dostawca"
-            : row.buyer_name?.trim() || "Nieznany kontrahent";
-          const counterpartyTaxNo = isExpense
-            ? row.seller_tax_no?.trim() || row.buyer_tax_no?.trim() || undefined
-            : row.buyer_tax_no?.trim() || undefined;
+
+          if (!isExpense) {
+            const ownTax = normalizeTaxNoDigits(row.seller_tax_no);
+            if (ownTax.length >= 8) ownTaxNos.add(ownTax);
+            const ownName = normalizeCompanyName(row.seller_name);
+            if (ownName) ownNames.add(ownName);
+          }
+
+          let counterpartyName: string;
+          let counterpartyTaxNo: string | undefined;
+          if (isExpense) {
+            const resolved = resolveFakturowniaExpenseCounterparty(
+              row,
+              ownTaxNos,
+              ownNames
+            );
+            counterpartyName = resolved.name;
+            counterpartyTaxNo = resolved.taxNo;
+          } else {
+            counterpartyName = row.buyer_name?.trim() || "Nieznany kontrahent";
+            counterpartyTaxNo = row.buyer_tax_no?.trim() || undefined;
+          }
 
           const totalBrutto = Number(row.price_gross ?? 0);
           const paidAmount = Number(row.paid ?? 0);

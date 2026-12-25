@@ -2,6 +2,68 @@ import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { matchInvoicesWithTransactions } from "./financeMatching";
 
+export function normalizeTaxNoDigits(raw?: string | null): string {
+  if (!raw) return "";
+  return raw.replace(/\D/g, "");
+}
+
+export function normalizeCompanyName(raw?: string | null): string {
+  if (!raw) return "";
+  return raw.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/**
+ * Rozpoznaje faktycznego dostawcę ("od kogo jest faktura") dla faktur kosztowych z Fakturowni.
+ * W API Fakturowni (income=no) zdarza się, że nasza firma (np. dział/department) jest w polu
+ * seller_*, a faktyczny wystawca/dostawca w buyer_* (albo odwrotnie — dostawca w seller_*, nasza firma w buyer_*).
+ */
+export function resolveFakturowniaExpenseCounterparty(
+  row: {
+    seller_name?: string | null;
+    seller_tax_no?: string | null;
+    buyer_name?: string | null;
+    buyer_tax_no?: string | null;
+  },
+  ownTaxNos: ReadonlySet<string>,
+  ownNames: ReadonlySet<string>
+): { name: string; taxNo?: string } {
+  const sellerName = row.seller_name?.trim() || "";
+  const sellerTax = row.seller_tax_no?.trim() || undefined;
+  const buyerName = row.buyer_name?.trim() || "";
+  const buyerTax = row.buyer_tax_no?.trim() || undefined;
+
+  const sellerTaxDigits = normalizeTaxNoDigits(sellerTax);
+  const buyerTaxDigits = normalizeTaxNoDigits(buyerTax);
+  const sellerNameNorm = normalizeCompanyName(sellerName);
+  const buyerNameNorm = normalizeCompanyName(buyerName);
+
+  const sellerIsOwn =
+    (sellerTaxDigits.length >= 8 && ownTaxNos.has(sellerTaxDigits)) ||
+    (sellerNameNorm.length > 0 && ownNames.has(sellerNameNorm));
+  const buyerIsOwn =
+    (buyerTaxDigits.length >= 8 && ownTaxNos.has(buyerTaxDigits)) ||
+    (buyerNameNorm.length > 0 && ownNames.has(buyerNameNorm));
+
+  if (sellerIsOwn && !buyerIsOwn && (buyerName || buyerTax)) {
+    return {
+      name: buyerName || (buyerTax ? `Dostawca NIP ${buyerTax}` : "Nieznany dostawca"),
+      taxNo: buyerTax,
+    };
+  }
+
+  if (!sellerIsOwn && (sellerName || sellerTax)) {
+    return {
+      name: sellerName || (sellerTax ? `Dostawca NIP ${sellerTax}` : "Nieznany dostawca"),
+      taxNo: sellerTax,
+    };
+  }
+
+  return {
+    name: buyerName || sellerName || "Nieznany dostawca",
+    taxNo: buyerTax || sellerTax,
+  };
+}
+
 export async function saveConnectionCore(
   ctx: MutationCtx,
   args: {
