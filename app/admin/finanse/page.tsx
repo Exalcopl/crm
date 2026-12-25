@@ -1732,36 +1732,6 @@ function FinanseContent() {
                                           }}
                                         />
                                       </div>
-
-                                      <div
-                                        style={{
-                                          display: "flex",
-                                          alignItems: "center",
-                                          justifyContent: "space-between",
-                                          gap: 8,
-                                          fontSize: 10,
-                                          fontFamily: "var(--mono)",
-                                          color: "var(--text-dim)",
-                                        }}
-                                      >
-                                        <span>
-                                          {settlement.orderValueSource === "fakturownia"
-                                            ? settlement.fakturowniaOrderNumber
-                                              ? `Zam. ${settlement.fakturowniaOrderNumber}`
-                                              : "Zamówienie Fakturownia"
-                                            : settlement.orderValueSource === "invoiced"
-                                              ? "Brak wartości zlecenia (wg faktur)"
-                                              : "Zlecenie CRM"}
-                                          {settlement.orderValueSource !== "invoiced" &&
-                                          settlement.invoicedNetto > 0 &&
-                                          Math.abs(settlement.invoicedNetto - settlement.orderNetto) > 0.01
-                                            ? ` · Zafakt.: ${settlement.invoicedPct}%`
-                                            : ""}
-                                        </span>
-                                        {group.latestIssueDate && (
-                                          <span>Ostatni: {group.latestIssueDate}</span>
-                                        )}
-                                      </div>
                                     </div>
                                   ) : (
                                     <span
