@@ -9,6 +9,7 @@ import {
   pruneDeletedFakturowniaInvoicesCore,
   resolveFakturowniaExpenseCounterparty,
 } from "./financeCore";
+import { appendOrderNumberToPositionName } from "./fakturownia";
 import { computeOrderNetSettlementMap } from "./financeOrderProgress";
 
 /**
@@ -656,6 +657,22 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
         );
       }
 
+      // --- SCENARIUSZ 5: Dopisywanie numeru zlecenia CRM na końcu nazwy pozycji faktury ---
+      const posWithOrder = appendOrderNumberToPositionName(
+        "Konstrukcja aluminiowa",
+        "ST-261225915"
+      );
+      if (posWithOrder !== "Konstrukcja aluminiowa ST-261225915") {
+        throw new Error(`Niepoprawna nazwa pozycji z numerem zlecenia: ${posWithOrder}`);
+      }
+      const posNoDup = appendOrderNumberToPositionName(
+        "Konstrukcja aluminiowa ST-261225915",
+        "ST-261225915"
+      );
+      if (posNoDup !== "Konstrukcja aluminiowa ST-261225915") {
+        throw new Error(`Zduplikowano numer zlecenia w nazwie pozycji: ${posNoDup}`);
+      }
+
       return {
         ok: true,
         checks: [
@@ -666,6 +683,7 @@ export const runFakturowniaSyncAndBaseOrderCleanupTest = internalMutation({
           "baseOrderDeleteRemoves404FinanceInvoicesAndVerifications",
           "orderProgressFallbackToInvoicedNettoWhenOrderValueZero",
           "resolveFakturowniaExpenseCounterpartySwappedAndNormal",
+          "appendOrderNumberToPositionNameWithoutDuplicates",
         ],
       };
     } finally {
