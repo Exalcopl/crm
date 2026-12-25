@@ -174,13 +174,35 @@ export const recordCreatedDocument = internalMutation({
 export async function removeFakturowniaDocumentCore(
   ctx: MutationCtx,
   id: Id<"fakturowniaDocuments">
-): Promise<{ deleted: true }> {
+): Promise<{ deleted: true; deletedFinanceInvoices: number }> {
   const existing = await ctx.db.get(id);
   if (!existing) {
     throw new Error("Dokument nie istnieje.");
   }
+
+  // Usuń powiązane zsynchronizowane faktury z tabeli financeInvoices oraz ich weryfikacje płatności
+  const linkedFinanceInvoices = await ctx.db
+    .query("financeInvoices")
+    .withIndex("by_fakturownia_id", (q) =>
+      q.eq("fakturowniaId", existing.fakturowniaId)
+    )
+    .collect();
+
+  let deletedFinanceInvoices = 0;
+  for (const fi of linkedFinanceInvoices) {
+    const verifications = await ctx.db
+      .query("invoicePaymentVerifications")
+      .withIndex("by_invoice", (q) => q.eq("financeInvoiceId", fi._id))
+      .collect();
+    for (const ver of verifications) {
+      await ctx.db.delete(ver._id);
+    }
+    await ctx.db.delete(fi._id);
+    deletedFinanceInvoices += 1;
+  }
+
   await ctx.db.delete(id);
-  return { deleted: true };
+  return { deleted: true, deletedFinanceInvoices };
 }
 
 export const getDocumentForDelete = internalQuery({

@@ -226,6 +226,50 @@ export async function upsertFinanceInvoicesCore(
   return { inserted, updated };
 }
 
+export async function pruneDeletedFakturowniaInvoicesCore(
+  ctx: MutationCtx,
+  args: {
+    seenFakturowniaIds: number[];
+    pruneDirections: Array<"income" | "expense">;
+    pruneSinceIssueDate: string;
+  }
+): Promise<{ deleted: number }> {
+  if (args.pruneDirections.length === 0 || !args.pruneSinceIssueDate) {
+    return { deleted: 0 };
+  }
+
+  const seenSet = new Set(args.seenFakturowniaIds);
+  const directionSet = new Set(args.pruneDirections);
+
+  const candidates = await ctx.db
+    .query("financeInvoices")
+    .withIndex("by_issue_date", (q) =>
+      q.gte("issueDate", args.pruneSinceIssueDate)
+    )
+    .collect();
+
+  let deleted = 0;
+  for (const inv of candidates) {
+    if (inv.fakturowniaId === undefined) continue;
+    if (inv.source === "ksef") continue;
+    const invDirection = inv.direction === "expense" ? "expense" : "income";
+    if (!directionSet.has(invDirection)) continue;
+    if (seenSet.has(inv.fakturowniaId)) continue;
+
+    const verifications = await ctx.db
+      .query("invoicePaymentVerifications")
+      .withIndex("by_invoice", (q) => q.eq("financeInvoiceId", inv._id))
+      .collect();
+    for (const ver of verifications) {
+      await ctx.db.delete(ver._id);
+    }
+    await ctx.db.delete(inv._id);
+    deleted += 1;
+  }
+
+  return { deleted };
+}
+
 export interface KsefInvoiceUpsertInput {
   ksefId: string;
   number: string;

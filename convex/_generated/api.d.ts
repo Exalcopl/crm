@@ -40,6 +40,7 @@ import type * as finance from "../finance.js";
 import type * as financeCore from "../financeCore.js";
 import type * as financeJwt from "../financeJwt.js";
 import type * as financeMatching from "../financeMatching.js";
+import type * as financeOrderProgress from "../financeOrderProgress.js";
 import type * as http from "../http.js";
 import type * as invoiceItemPresets from "../invoiceItemPresets.js";
 import type * as ksef from "../ksef.js";
@@ -175,6 +176,7 @@ declare const fullApi: ApiFromModules<{
   financeCore: typeof financeCore;
   financeJwt: typeof financeJwt;
   financeMatching: typeof financeMatching;
+  financeOrderProgress: typeof financeOrderProgress;
   http: typeof http;
   invoiceItemPresets: typeof invoiceItemPresets;
   ksef: typeof ksef;

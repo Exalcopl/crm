@@ -11,10 +11,12 @@ import type { Id } from "./_generated/dataModel";
 import { getFakturowniaCredentials } from "./fakturownia";
 import { requireFinanseAuth } from "./enableBankingDb";
 import {
+  pruneDeletedFakturowniaInvoicesCore,
   runPaymentVerificationCore,
   upsertFinanceInvoicesCore,
   upsertKsefInvoicesCore,
 } from "./financeCore";
+import { computeOrderNetSettlementMap } from "./financeOrderProgress";
 
 type FakturowniaInvoiceApiRow = {
   id: number;
@@ -100,11 +102,26 @@ export const upsertSyncedInvoices = internalMutation({
         viewUrl: v.optional(v.string()),
       })
     ),
+    pruneOptions: v.optional(
+      v.object({
+        pruneDirections: v.array(
+          v.union(v.literal("income"), v.literal("expense"))
+        ),
+        pruneSinceIssueDate: v.string(),
+      })
+    ),
   },
-  handler: async (ctx, { invoices }) => {
+  handler: async (ctx, { invoices, pruneOptions }) => {
     const stats = await upsertFinanceInvoicesCore(ctx, invoices);
+    const prune = pruneOptions
+      ? await pruneDeletedFakturowniaInvoicesCore(ctx, {
+          seenFakturowniaIds: invoices.map((i) => i.fakturowniaId),
+          pruneDirections: pruneOptions.pruneDirections,
+          pruneSinceIssueDate: pruneOptions.pruneSinceIssueDate,
+        })
+      : { deleted: 0 };
     const verification = await runPaymentVerificationCore(ctx);
-    return { ...stats, verification };
+    return { ...stats, deleted: prune.deleted, verification };
   },
 });
 
@@ -243,7 +260,7 @@ export const syncFakturowniaInvoices = action({
   handler: async (
     ctx,
     { period }
-  ): Promise<{ fetched: number; inserted: number; updated: number }> => {
+  ): Promise<{ fetched: number; inserted: number; updated: number; deleted: number }> => {
     await ctx.runQuery(internal.enableBankingDb.assertFinanseAccess, {
       action: "update",
     });
@@ -278,9 +295,12 @@ export const syncFakturowniaInvoices = action({
       viewUrl?: string;
     }> = [];
     const seenIds = new Set<number>();
+    const completedDirections: Array<"income" | "expense"> = [];
 
     for (const incomeParam of ["yes", "no"] as const) {
-      for (let page = 1; page <= 3; page++) {
+      const dir: "income" | "expense" = incomeParam === "no" ? "expense" : "income";
+      let reachedEnd = false;
+      for (let page = 1; page <= 10; page++) {
         const url = `https://${subdomain}.fakturownia.pl/invoices.json?income=${incomeParam}&period=${encodeURIComponent(
           selectedPeriod
         )}&per_page=100&page=${page}&api_token=${encodeURIComponent(apiToken)}`;
@@ -297,7 +317,10 @@ export const syncFakturowniaInvoices = action({
         }
 
         const rows = (await res.json()) as FakturowniaInvoiceApiRow[];
-        if (!Array.isArray(rows) || rows.length === 0) break;
+        if (!Array.isArray(rows) || rows.length === 0) {
+          reachedEnd = true;
+          break;
+        }
 
         for (const row of rows) {
           if (seenIds.has(row.id)) continue;
@@ -355,14 +378,37 @@ export const syncFakturowniaInvoices = action({
           });
         }
 
-        if (rows.length < 100) break;
+        if (rows.length < 100) {
+          reachedEnd = true;
+          break;
+        }
       }
+      if (reachedEnd) {
+        completedDirections.push(dir);
+      }
+    }
+
+    let pruneOptions:
+      | {
+          pruneDirections: Array<"income" | "expense">;
+          pruneSinceIssueDate: string;
+        }
+      | undefined;
+
+    if (completedDirections.length > 0 && selectedPeriod === "last_90_days") {
+      // Bufor 5 dni na różnice stref czasowych względem okna last_90_days w Fakturowni
+      const cutoff = new Date();
+      cutoff.setUTCDate(cutoff.getUTCDate() - 85);
+      pruneOptions = {
+        pruneDirections: completedDirections,
+        pruneSinceIssueDate: cutoff.toISOString().slice(0, 10),
+      };
     }
 
     const result = (await ctx.runMutation(
       internal.finance.upsertSyncedInvoices,
-      { invoices: collected }
-    )) as { inserted: number; updated: number };
+      { invoices: collected, pruneOptions }
+    )) as { inserted: number; updated: number; deleted: number };
 
     return {
       fetched: collected.length,
@@ -777,6 +823,15 @@ export const getFinanceDashboardData = query({
         Boolean(inv.paymentTo) &&
         inv.paymentTo! < today;
 
+      const resolvedPriceNetto =
+        inv.priceNetto !== undefined
+          ? inv.priceNetto
+          : crmDoc?.totalNetto !== undefined
+            ? crmDoc.totalNetto
+            : inv.priceTax !== undefined
+              ? Math.round((inv.totalBrutto - inv.priceTax) * 100) / 100
+              : undefined;
+
       return {
         rowKey: `inv-${inv._id}`,
         _id: inv._id as string,
@@ -801,7 +856,7 @@ export const getFinanceDashboardData = query({
         paymentType: inv.paymentType,
         description: inv.description,
         currency: inv.currency,
-        priceNetto: inv.priceNetto,
+        priceNetto: resolvedPriceNetto,
         priceTax: inv.priceTax,
         totalBrutto: inv.totalBrutto,
         paidAmount: inv.paidAmount,
@@ -1017,12 +1072,38 @@ export const getFinanceDashboardData = query({
       ksefProcessingCount,
     };
 
+    const orderSettlementByOrderId = computeOrderNetSettlementMap(
+      orders.map((o) => ({
+        _id: o._id as string,
+        valueNetto: o.valueNetto,
+        vatRate: o.vatRate,
+      })),
+      crmDocs.map((d) => ({
+        orderId: d.orderId as string,
+        kind: d.kind,
+        number: d.number,
+        totalNetto: d.totalNetto,
+        createdAt: d.createdAt,
+      })),
+      rows.map((r) => ({
+        orderId: r.orderId ? (r.orderId as string) : null,
+        direction: r.direction,
+        currency: r.currency,
+        priceNetto: r.priceNetto,
+        totalBrutto: r.totalBrutto,
+        paidAmount: r.paidAmount,
+        verificationStatus: r.verificationStatus,
+        fakturowniaStatus: r.fakturowniaStatus,
+      }))
+    );
+
     return {
       rows,
       unmatchedCredits,
       orderOptions,
       categories,
       summary,
+      orderSettlementByOrderId,
     };
   },
 });

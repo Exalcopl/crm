@@ -477,7 +477,11 @@ function FinanseContent() {
     try {
       setBusyAction("sync-fk");
       const res = await syncFakturowniaInvoices({ period: "last_90_days" });
-      toast.success(`Zsynchronizowano ${res.fetched} faktur z Fakturowni.`);
+      toast.success(
+        res.deleted > 0
+          ? `Zsynchronizowano ${res.fetched} faktur z Fakturowni (usunięto ${res.deleted} nieistniejących).`
+          : `Zsynchronizowano ${res.fetched} faktur z Fakturowni.`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Błąd synchronizacji z Fakturownią.");
     } finally {
@@ -1493,6 +1497,10 @@ function FinanseContent() {
                             group.buyerTaxNos.size === 1 ? Array.from(group.buyerTaxNos)[0] : null;
                           const totalDocs = group.rows.length;
                           const allPaid = group.verifiedCount === totalDocs;
+                          const settlement = group.orderId
+                            ? dashboard?.orderSettlementByOrderId?.[String(group.orderId)] ?? null
+                            : null;
+                          const hasOrderProgress = Boolean(settlement && settlement.orderNetto > 0);
 
                           return (
                             <React.Fragment key={group.key}>
@@ -1620,12 +1628,143 @@ function FinanseContent() {
                                   colSpan={2}
                                   style={{
                                     padding: "9px 12px",
-                                    fontFamily: "var(--mono)",
-                                    fontSize: 11,
-                                    color: "var(--text-dim)",
+                                    minWidth: 230,
                                   }}
                                 >
-                                  {group.latestIssueDate ? `Ostatni: ${group.latestIssueDate}` : ""}
+                                  {hasOrderProgress && settlement ? (
+                                    <div
+                                      title={`Wartość zamówienia netto (${
+                                        settlement.orderValueSource === "fakturownia"
+                                          ? settlement.fakturowniaOrderNumber
+                                            ? `Fakturownia ${settlement.fakturowniaOrderNumber}`
+                                            : "Fakturownia"
+                                          : "zlecenie CRM"
+                                      }): ${formatPLN(settlement.orderNetto, settlement.currency)} | Zafakturowano netto: ${formatPLN(settlement.invoicedNetto, settlement.currency)} (${settlement.invoicedPct}%) | Opłacono netto: ${formatPLN(settlement.paidNetto, settlement.currency)} (${settlement.paidPct}%, ${settlement.paidInvoicesCount}/${settlement.totalSalesInvoicesCount} faktur)`}
+                                      style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 320 }}
+                                    >
+                                      <div
+                                        style={{
+                                          display: "flex",
+                                          alignItems: "baseline",
+                                          justifyContent: "space-between",
+                                          gap: 8,
+                                          fontSize: 11,
+                                        }}
+                                      >
+                                        <span
+                                          style={{
+                                            fontWeight: 700,
+                                            color: settlement.isOverpaid
+                                              ? "var(--text-accent)"
+                                              : settlement.paidPct >= 100
+                                                ? "var(--tone-success)"
+                                                : "var(--text-primary)",
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          Opłacono netto: {settlement.paidPct}%
+                                          <span
+                                            style={{
+                                              marginLeft: 5,
+                                              fontWeight: 500,
+                                              fontSize: 10.5,
+                                              color: "var(--text-dim)",
+                                            }}
+                                          >
+                                            ({settlement.paidInvoicesCount}/{settlement.totalSalesInvoicesCount} fakt.)
+                                          </span>
+                                        </span>
+                                        <span
+                                          style={{
+                                            fontFamily: "var(--mono)",
+                                            fontSize: 10.5,
+                                            fontWeight: 600,
+                                            color: "var(--text-secondary)",
+                                            whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          {formatPLN(settlement.paidNetto, settlement.currency)} /{" "}
+                                          {formatPLN(settlement.orderNetto, settlement.currency)}
+                                        </span>
+                                      </div>
+
+                                      <div
+                                        style={{
+                                          position: "relative",
+                                          height: 7,
+                                          borderRadius: 999,
+                                          background: "var(--bg-progress-track)",
+                                          overflow: "hidden",
+                                        }}
+                                      >
+                                        {settlement.invoicedPct > 0 && (
+                                          <div
+                                            style={{
+                                              position: "absolute",
+                                              top: 0,
+                                              left: 0,
+                                              bottom: 0,
+                                              width: `${Math.min(100, Math.max(0, settlement.invoicedPct))}%`,
+                                              background: "rgba(100, 116, 139, 0.28)",
+                                              borderRadius: 999,
+                                              transition: "width 200ms ease",
+                                            }}
+                                          />
+                                        )}
+                                        <div
+                                          style={{
+                                            position: "relative",
+                                            height: "100%",
+                                            width: `${Math.min(100, Math.max(0, settlement.paidPct))}%`,
+                                            background: settlement.isOverpaid
+                                              ? "var(--text-accent)"
+                                              : settlement.paidPct >= 100
+                                                ? "var(--tone-success)"
+                                                : "var(--accent-primary)",
+                                            borderRadius: 999,
+                                            transition: "width 200ms ease",
+                                          }}
+                                        />
+                                      </div>
+
+                                      <div
+                                        style={{
+                                          display: "flex",
+                                          alignItems: "center",
+                                          justifyContent: "space-between",
+                                          gap: 8,
+                                          fontSize: 10,
+                                          fontFamily: "var(--mono)",
+                                          color: "var(--text-dim)",
+                                        }}
+                                      >
+                                        <span>
+                                          {settlement.orderValueSource === "fakturownia"
+                                            ? settlement.fakturowniaOrderNumber
+                                              ? `Zam. ${settlement.fakturowniaOrderNumber}`
+                                              : "Zamówienie Fakturownia"
+                                            : "Zlecenie CRM"}
+                                          {settlement.invoicedNetto > 0 &&
+                                          Math.abs(settlement.invoicedNetto - settlement.orderNetto) > 0.01
+                                            ? ` · Zafakt.: ${settlement.invoicedPct}%`
+                                            : ""}
+                                        </span>
+                                        {group.latestIssueDate && (
+                                          <span>Ostatni: {group.latestIssueDate}</span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span
+                                      style={{
+                                        fontFamily: "var(--mono)",
+                                        fontSize: 11,
+                                        color: "var(--text-dim)",
+                                      }}
+                                    >
+                                      {group.latestIssueDate ? `Ostatni: ${group.latestIssueDate}` : ""}
+                                    </span>
+                                  )}
                                 </td>
 
                                 <td style={{ padding: "9px 12px", textAlign: "right", fontFamily: "var(--mono)" }}>
